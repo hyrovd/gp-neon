@@ -8,6 +8,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0A0E1A">
   <title>GP NEON – Neon Racing</title>
+  <!-- Schrift: Barlow Condensed (sieht auf allen Geräten gleich aus) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5.0.13/latin-500.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5.0.13/latin-600.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5.0.13/latin-700.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5.0.13/latin-700-italic.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5.0.13/latin-800-italic.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5.0.13/latin-900-italic.css">
   <link rel="stylesheet" href="css/ui.css">
   <link rel="stylesheet" href="css/hud.css">
   <link rel="stylesheet" href="css/menu.css">
@@ -27,9 +34,11 @@
   </div>
 
   <!-- Nach dem Laden: Tippen/Klicken startet (schaltet auch den Ton frei) -->
-  <div id="press-start" class="screen carbon hidden">
-    <div>
+  <div id="press-start" class="screen hidden">
+    <div class="ps-inner">
+      <div class="ps-kicker">Arcade Racing</div>
       <h1 class="neon-title">GP Neon</h1>
+      <div class="ps-tags"><span>11 Teams</span><span>5 Strecken</span><span>Eigenes Auto bauen</span><span>Mit Freunden fahren</span></div>
       <button class="btn go" data-action="start">Los geht's <span class="key">Enter</span></button>
       <div class="tip">Klicke oder tippe – dann ist auch der Ton an.</div>
     </div>

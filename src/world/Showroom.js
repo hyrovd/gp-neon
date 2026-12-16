@@ -1,5 +1,37 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createCarModel } from '../car/CarModel.js';
+
+// Bodenraster (feine Fugen)
+function gridTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, 128, 128);
+  g.fillStyle = '#7d8599';
+  g.fillRect(0, 0, 128, 2);
+  g.fillRect(0, 0, 2, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// Weicher runder Lichtfleck
+function radialTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const r = g.createRadialGradient(128, 128, 10, 128, 128, 128);
+  r.addColorStop(0, 'rgba(255,255,255,0.55)');
+  r.addColorStop(0.5, 'rgba(255,255,255,0.18)');
+  r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r;
+  g.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 
 // Garage für die Menüs: Auto auf einer Drehscheibe mit Neon-Ring, Scheinwerfern und Spiegelboden.
 export class Showroom {
@@ -21,46 +53,84 @@ export class Showroom {
 
   #build() {
     const s = this.scene;
-    s.add(new THREE.HemisphereLight('#9fb5ff', '#1a0f20', 0.5));
-    const key = new THREE.SpotLight('#ffffff', 220, 30, 0.6, 0.5);
-    key.position.set(4, 8, 5);
+    // Spiegelungen im Lack: weiches Studio-Licht als Umgebung
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    s.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    s.environmentIntensity = 0.55;
+    pmrem.dispose();
+    s.background = new THREE.Color('#05070d');
+    s.fog = new THREE.Fog('#05070d', 16, 34);
+
+    s.add(new THREE.HemisphereLight('#a9bcff', '#120a16', 0.35));
+    const key = new THREE.SpotLight('#ffffff', 260, 30, 0.55, 0.6);
+    key.position.set(3, 9, 5);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
+    key.shadow.bias = -0.0005;
     s.add(key);
-    const pink = new THREE.PointLight('#FF2E88', 40, 14);
-    pink.position.set(-5, 2, -3);
-    const cyan = new THREE.PointLight('#00E5FF', 40, 14);
-    cyan.position.set(5, 2, -4);
-    s.add(pink, cyan);
-    this.lights = { key, pink, cyan };
+    // Kantenlichter in Teamfarben (links/rechts hinten)
+    const rimA = new THREE.SpotLight('#FF2E88', 55, 24, 0.45, 0.9);
+    rimA.position.set(-7, 4, -5);
+    const rimB = new THREE.SpotLight('#00E5FF', 70, 24, 0.45, 0.9);
+    rimB.position.set(7, 4, -4);
+    s.add(rimA, rimB);
+    this.lights = { key, pink: rimA, cyan: rimB };
 
-    // Boden
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 64), new THREE.MeshStandardMaterial({ color: '#0b0e18', roughness: 0.35, metalness: 0.6 }));
+    // Boden: dunkler Lack mit feinem Fliesenraster, glänzend
+    const floorTex = gridTexture();
+    floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
+    floorTex.repeat.set(24, 24);
+    floorTex.anisotropy = 8;
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: '#0d1120', map: floorTex, roughness: 0.28, metalness: 0.55 }));
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     s.add(floor);
-    // Drehscheibe
+
+    // Lichtpfütze unter dem Auto
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(5.5, 64), new THREE.MeshBasicMaterial({ map: radialTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 }));
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.y = 0.005;
+    s.add(pool);
+    this.pool = pool;
+
+    // Drehteller: flach, gebürstetes Metall, feine Leuchtkante
     this.turntable = new THREE.Group();
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.7, 0.12, 64), new THREE.MeshStandardMaterial({ color: '#141a2b', roughness: 0.4, metalness: 0.7 }));
-    disc.position.y = 0.06;
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.48, 0.08, 96), new THREE.MeshStandardMaterial({ color: '#1a2033', roughness: 0.35, metalness: 0.85 }));
+    disc.position.y = 0.04;
     disc.receiveShadow = true;
     this.turntable.add(disc);
     s.add(this.turntable);
-    // Neon-Ringe
-    const ring = (r, color) => {
-      const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.03, 8, 128), new THREE.MeshBasicMaterial({ color }));
-      m.rotation.x = Math.PI / 2;
-      m.position.y = 0.13;
-      return m;
-    };
-    s.add(ring(3.72, '#FF2E88'), ring(4.4, '#00E5FF'));
-    // Hintergrund: Leuchtstreifen an der Wand
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 5, 0.12), new THREE.MeshBasicMaterial({ color: i % 2 ? '#00E5FF' : '#FF2E88' }));
-      bar.position.set(Math.cos(a) * 16, 2.5, Math.sin(a) * 16);
-      s.add(bar);
+    const edge = new THREE.Mesh(new THREE.TorusGeometry(3.47, 0.018, 6, 160), new THREE.MeshBasicMaterial({ color: '#00E5FF' }));
+    edge.rotation.x = Math.PI / 2;
+    edge.position.y = 0.075;
+    s.add(edge);
+    this.edge = edge;
+
+    // Rückwand: gebogene Paneele mit waagerechten LED-Leisten
+    const wallMat = new THREE.MeshStandardMaterial({ color: '#0a0d18', roughness: 0.6, metalness: 0.3, side: THREE.BackSide });
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(15, 15, 9, 64, 1, true, Math.PI * 0.62, Math.PI * 0.76), wallMat);
+    wall.position.y = 4.5;
+    s.add(wall);
+    this.leds = [];
+    for (const [y, w] of [[0.9, 0.05], [2.6, 0.035], [6.2, 0.05]]) {
+      const led = new THREE.Mesh(new THREE.CylinderGeometry(14.9, 14.9, w, 64, 1, true, Math.PI * 0.62, Math.PI * 0.76),
+        new THREE.MeshBasicMaterial({ color: y === 2.6 ? '#FF2E88' : '#00E5FF', side: THREE.BackSide, transparent: true, opacity: 0.9 }));
+      led.position.y = y;
+      s.add(led);
+      this.leds.push(led);
     }
+    // Senkrechte Wandträger
+    for (let k = 0; k <= 8; k++) {
+      const a = Math.PI * 0.62 + (k / 8) * Math.PI * 0.76;
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, 9, 0.35), new THREE.MeshStandardMaterial({ color: '#111627', roughness: 0.5, metalness: 0.6 }));
+      post.position.set(Math.sin(a) * 14.7, 4.5, Math.cos(a) * 14.7);
+      s.add(post);
+    }
+    // Leuchtfeld an der Decke (Softbox), spiegelt sich im Lack
+    const box = new THREE.Mesh(new THREE.PlaneGeometry(7, 2.2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9 }));
+    box.rotation.x = Math.PI / 2;
+    box.position.set(0, 8.5, 0);
+    s.add(box);
   }
 
   #controls() {
@@ -86,8 +156,16 @@ export class Showroom {
     this.car = createCarModel({ ...livery, helmet: opts.helmet || livery.helmet }, opts);
     this.car.root.position.y = 0.12;
     this.turntable.add(this.car.root);
-    this.lights.pink.color.set(livery.primary === '#FFFFFF' ? '#FF2E88' : livery.primary);
-    this.lights.cyan.color.set(livery.accent || '#00E5FF');
+    // Licht und Leuchtkanten passen sich den Teamfarben an
+    const main = /^#f{6}$/i.test(livery.primary) || /^#0{6}$/.test(livery.primary) ? '#FF2E88' : livery.primary;
+    const acc = livery.accent || '#00E5FF';
+    this.lights.pink.color.set(main);
+    this.lights.cyan.color.set(acc);
+    this.edge.material.color.set(acc);
+    this.leds[0].material.color.set(acc);
+    this.leds[2].material.color.set(acc);
+    this.leds[1].material.color.set(main);
+    this.pool.material.color.set(acc).lerp(new THREE.Color('#ffffff'), 0.6);
   }
 
   resize() {

@@ -9,7 +9,7 @@
   --white: #F4F7FF;
   --muted: #8C96B3;
   --team: var(--pink);             /* wird pro Team überschrieben */
-  --font: "Avenir Next Condensed", "DIN Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
+  --font: "Barlow Condensed", "Avenir Next Condensed", "DIN Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
   --mono: "SF Mono", "Menlo", "Consolas", monospace;
   --cut: 14px;                     /* abgeschrägte Ecken */
 }

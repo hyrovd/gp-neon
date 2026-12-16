@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 import { CALENDAR, POINTS, CHAMPION_BONUS, newChampionship, standings } from '../progress/Championship.js';
 import { TRACK_LAYOUTS } from '../track/TrackLayouts.js';
 import { TIMES, WEATHER } from '../world/Environment.js';
@@ -50,7 +51,7 @@ export class ChampionshipView {
     let action;
     if (ch.done) {
       const pos = me?.position || 99;
-      action = `<div class="champ-end">${pos === 1 ? '🏆 Du bist Weltmeister!' : `Saison beendet – Platz ${pos}`}</div>
+      action = `<div class="champ-end">${pos === 1 ? `${icon('trophy')} Du bist Weltmeister!` : `Saison beendet – Platz ${pos}`}</div>
         <button class="btn" data-newseason>Neue Saison starten</button>`;
     } else {
       const r = CALENDAR[ch.round];

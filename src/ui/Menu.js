@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 import { TEAMS } from '../config.js';
 import { levelInfo, writeSave } from '../utils/storage.js';
 import { formatTime } from '../utils/format.js';
@@ -69,6 +70,8 @@ export class Menu {
     const portrait = innerHeight > innerWidth;
     g.showroom.offsetX = (innerWidth < 700 && this.view !== 'builder') || portrait ? 0 : this.view === 'main' ? 0.16 : this.view === 'cars' ? 0.18 : this.view === 'builder' ? 0.24 : 0.2;
     g.showroom.offsetY = this.view === 'builder' && portrait && innerWidth <= 900 ? 0.26 : 0;
+    // Rennauswahl: Strecken oben, Einstellungen rechts -> Auto unten in die Mitte
+    if (this.view === 'race' && !portrait && innerWidth >= 700) { g.showroom.offsetX = -0.08; g.showroom.offsetY = -0.24; }
     if (this.view !== 'music') { this.views.music?.leave?.(); g.lobbyMusic?.(); }
     this.views[this.view]?.mounted?.(this);
     if (this.view === 'profile') this.#loadOnline();
@@ -89,21 +92,21 @@ export class Menu {
     const song = findTrack(save.music?.selected);
     const fr = g.friends;
     const tiles = [
-      ['friends', '👥', 'Freunde', fr?.inRoom ? `Im Raum ${fr.code} · ${fr.players().length} Fahrer` : 'Race mit Code'],
-      ['timetrial', '⏱', 'Zeitfahren', 'Gegen dein Geister-Auto'],
-      ...(this.views.championship ? [['championship', '🏆', 'Meisterschaft', chTxt]] : []),
-      ...(this.views.garage ? [['garage', '🔧', 'Garage', `Tuning ${tun} / ${tunMax}`, canTune && 'Upgrade möglich']] : []),
-      ...(this.views.builder ? [['builder', '🛠', 'Eigenes Auto', miss ? `Bauplan ${7 - miss} / 7 Teile` : 'Fahrbereit ✓']] : []),
-      ['cars', '🏎', 'Autohaus', `${teams} / ${teamsAll} Teams`, canCar && 'Neues Team kaufbar'],
-      ...(this.views.music ? [['music', '♪', 'Musik', song ? `Läuft: ${song.name}` : 'Musik aus']] : []),
-      ['profile', '👤', 'Profil', `${save.profile.name} · Level ${lv.level}`],
-      ['settings', '⚙', 'Einstellungen', 'Steuerung · Kamera · Ton'],
+      ['friends', icon('friends'), 'Freunde', fr?.inRoom ? `Im Raum ${fr.code} · ${fr.players().length} Fahrer` : 'Race mit Code'],
+      ['timetrial', icon('timer'), 'Zeitfahren', 'Gegen dein Geister-Auto'],
+      ...(this.views.championship ? [['championship', icon('trophy'), 'Meisterschaft', chTxt]] : []),
+      ...(this.views.garage ? [['garage', icon('wrench'), 'Garage', `Tuning ${tun} / ${tunMax}`, canTune && 'Upgrade möglich']] : []),
+      ...(this.views.builder ? [['builder', icon('build'), 'Eigenes Auto', miss ? `Bauplan ${7 - miss} / 7 Teile` : 'Fahrbereit ✓']] : []),
+      ['cars', icon('car'), 'Autohaus', `${teams} / ${teamsAll} Teams`, canCar && 'Neues Team kaufbar'],
+      ...(this.views.music ? [['music', icon('music'), 'Musik', song ? `Läuft: ${song.name}` : 'Musik aus']] : []),
+      ['profile', icon('user'), 'Profil', `${save.profile.name} · Level ${lv.level}`],
+      ['settings', icon('settings'), 'Einstellungen', 'Steuerung · Kamera · Ton'],
     ];
     return `
       <div class="m-main">
         <h1 class="neon-title m-logo">GP Neon</h1>
         ${g.daily?.bannerHtml?.() || ''}
-        <button class="m-race" data-go="race"><span>Rennen</span><small>5 Strecken · 10 Gegner · Tag & Nacht</small><b>▶</b></button>
+        <button class="m-race" data-go="race"><span>Rennen</span><small>5 Strecken · 10 Gegner · Tag & Nacht</small><b>${icon('play')}</b></button>
         <nav class="m-grid">
           ${tiles.map(([id, ic, name, sub, badge], i) => `
             <button class="m-tile" data-go="${id}" style="--i:${i}">
@@ -209,7 +212,7 @@ export class Menu {
           <div class="swatches">${HELMET_COLORS.map((c) => `<button class="sw ${c === p.helmet ? 'on' : ''}" style="background:${c}" data-helmet="${c}" aria-label="Helmfarbe ${c}"></button>`).join('')}</div>
           <div class="label">Helm-Zweitfarbe</div>
           <div class="swatches">${HELMET_COLORS.map((c) => `<button class="sw ${c === p.helmet2 ? 'on' : ''}" style="background:${c}" data-helmet2="${c}" aria-label="Zweitfarbe ${c}"></button>`).join('')}</div>
-          <button class="btn cyan small pf-transfer" data-go="transfer">📲 Spielstand auf anderes Gerät übertragen</button>
+          <button class="btn cyan small pf-transfer" data-go="transfer">${icon('phone', 'inl')} Spielstand auf anderes Gerät übertragen</button>
           <div class="pf-level"><b>Level ${lv.level}</b><div class="xp big"><i style="width:${Math.round(lv.progress * 100)}%"></i></div><small>noch ${lv.next} XP bis Level ${lv.level + 1}</small></div>
         </section>
         <section class="panel">

@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, tierOf, totalLevel, TIERS } from '../progress/Tuning.js';
 import { writeSave } from '../utils/storage.js';
 import { esc } from './Menu.js';
@@ -26,7 +27,7 @@ export class GarageView {
       }).join('');
       return `
         <div class="tune-card" style="--tier:${tier.color};--i:${i}">
-          <div class="tc-head"><span class="tc-icon">${p.icon}</span><div><b>${p.name}</b><small>${p.desc}</small></div>
+          <div class="tc-head"><span class="tc-icon">${icon(p.id)}</span><div><b>${p.name}</b><small>${p.desc}</small></div>
             <span class="tier-badge">${tier.name}</span></div>
           <div class="tc-level"><span class="lv">${lv}</span><span class="of">/ ${MAX_LEVEL}</span><span class="eff">+${pct.toFixed(1)}%</span></div>
           <div class="tc-bar">${segs}</div>

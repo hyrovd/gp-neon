@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 import { PART_SLOTS, RIMS, FINISHES, PATTERNS, COLOR_PRESETS, DEFAULT_CUSTOM, ownsPart, customBonus, missingSlots, slotUnlocked, findOption } from '../progress/Parts.js';
 import { writeSave } from '../utils/storage.js';
 import { esc } from './Menu.js';
@@ -43,7 +44,7 @@ export class BuilderView {
     const steps = PART_SLOTS.map((sl, i) => {
       const has = !missing.includes(sl.id), open = slotUnlocked(c, sl.id);
       const cls = `${sl.id === this.tab ? 'on' : ''} ${has ? 'done' : open ? 'next' : 'lock'}`;
-      return `<button class="b-step ${cls}" data-tab="${sl.id}" ${open ? '' : 'disabled'} title="${sl.name}"><i>${has ? '✓' : open ? i + 1 : '🔒'}</i><span>${sl.name}</span></button>`;
+      return `<button class="b-step ${cls}" data-tab="${sl.id}" ${open ? '' : 'disabled'} title="${sl.name}"><i>${has ? '✓' : open ? i + 1 : icon('lock')}</i><span>${sl.name}</span></button>`;
     }).join('');
     const extras = [['rims', 'Felgen'], ['paint', 'Lack'], ['pattern', 'Muster'], ['details', '✎ Name']]
       .map(([id, n]) => `<button class="b-tab ${id === this.tab ? 'on' : ''}" data-tab="${id}">${n}</button>`).join('');
@@ -93,7 +94,7 @@ export class BuilderView {
     if (equipped) btn = '<span class="b-eq">Eingebaut</span>';
     else if (owned) btn = `<button class="btn small cyan" data-equip="${key}">Einbauen</button>`;
     else btn = `<button class="btn small ${can ? 'gold' : 'ghost'}" data-buypart="${key}" ${can ? '' : 'disabled'}><span class="coin-icon small"></span> ${price.toLocaleString('de-DE')}</button>`;
-    return `<div class="b-opt ${equipped ? 'on' : ''} ${owned ? '' : 'locked'} ${trying ? 'trying' : ''}"><button class="b-try" data-try="${key}" title="Am Auto anschauen">${extra}<div class="b-opt-txt"><b>${esc(name)}</b><div class="b-fx">${fx}</div></div><em>${trying ? '👁 Vorschau' : '👁'}</em></button>${btn}</div>`;
+    return `<div class="b-opt ${equipped ? 'on' : ''} ${owned ? '' : 'locked'} ${trying ? 'trying' : ''}"><button class="b-try" data-try="${key}" title="Am Auto anschauen">${extra}<div class="b-opt-txt"><b>${esc(name)}</b><div class="b-fx">${fx}</div></div><em>${icon('eye')}${trying ? ' Vorschau' : ''}</em></button>${btn}</div>`;
   }
 
   #tabBody(c, save) {

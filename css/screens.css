@@ -510,3 +510,45 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 .pf-transfer { margin: 12px 0 4px; }
 @media (orientation: portrait) and (max-width: 900px) { .transfer { width: auto; left: 12px; right: 12px; } .tr-grid { grid-template-columns: 1fr; } }
 @media (max-height: 520px) { .transfer { top: 50px; bottom: 6px; width: 92vw; left: 8px; } .tr-card { padding: 10px; gap: 6px; } .tr-card b { font-size: 18px; } .fr-big { font-size: 24px; } .tr-code { font-size: 28px; } }
+
+/* ======================================================================
+   Stil v2: einheitliche Symbole, Kacheln mit Kante und Leuchten
+   ====================================================================== */
+.ico { width: 1em; height: 1em; display: block; }
+.m-ic { border-radius: 10px; font-size: 22px; transform: skewX(-8deg);
+  background: linear-gradient(150deg, rgba(0,229,255,.22), rgba(0,229,255,.04)); box-shadow: inset 0 0 0 1px rgba(0,229,255,.45), 0 0 14px rgba(0,229,255,.12); }
+.m-ic .ico { transform: skewX(8deg); }
+.m-tile { background: linear-gradient(100deg, rgba(14,19,34,.9), rgba(10,14,26,.72)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%); overflow: hidden; }
+.m-tile::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.08) 50%, transparent 70%);
+  transform: translateX(-120%); transition: transform .5s; pointer-events: none; }
+.m-tile:hover::after { transform: translateX(120%); }
+.m-tile:hover { background: linear-gradient(100deg, rgba(255,46,136,.32), rgba(138,43,226,.18)); }
+.m-tile:hover .m-ic { color: #fff; background: linear-gradient(150deg, var(--pink), var(--purple)); box-shadow: 0 0 18px rgba(255,46,136,.6); }
+.m-tile:active { transform: translateX(2px) scale(.98); }
+.m-tile:focus-visible, .m-race:focus-visible, .btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.m-race { position: relative; overflow: hidden; }
+.m-race b { font-size: 24px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.16); }
+.m-race::after { content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.28), transparent); transform: skewX(-20deg); animation: race-shine 3.6s ease-in-out infinite; }
+@keyframes race-shine { 0%, 55% { left: -60%; } 85%, 100% { left: 130%; } }
+.m-logo { letter-spacing: .02em; }
+.tc-icon { font-size: 26px; width: 40px; height: 40px; display: grid; place-items: center; color: var(--cyan); border-radius: 10px;
+  background: rgba(0,229,255,.1); box-shadow: inset 0 0 0 1px rgba(0,229,255,.35); flex: none; }
+@media (max-height: 520px) { .m-ic { font-size: 16px; } .m-race b { width: 30px; height: 30px; font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { .m-race::after { animation: none; } }
+/* Garage kompakter: alle 7 Teile auf einen Blick */
+.tune-card { padding: 9px 12px 10px; }
+.tc-head b { font-size: 17px; }
+.tc-head small { font-size: 12px; line-height: 1.2; display: block; }
+.tc-level { margin: 5px 0 4px; }
+.tc-level .lv { font-size: 24px; }
+.tc-bar { margin-bottom: 7px; }
+.tc-bar i { height: 5px; }
+.tc-buy.btn { padding-top: 7px; padding-bottom: 7px; font-size: 15px; }
+.tune-grid { -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent); mask-image: linear-gradient(#000 calc(100% - 26px), transparent); padding-bottom: 22px; }
+.garage { bottom: 20px; }
+.ico.inl { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -.2em; margin-right: .2em; }
+.fr-big { color: var(--cyan); }
+.fr-big .ico { width: 44px; height: 44px; filter: drop-shadow(0 0 10px rgba(0,229,255,.5)); }
+.b-step i .ico { width: 14px; height: 14px; }

@@ -170,3 +170,26 @@ body.touch-mode #tower { display: none; }
 body:not(.in-menu) .panel { backdrop-filter: none; background: linear-gradient(135deg, rgba(18,24,41,.92), rgba(10,14,26,.86)); }
 .t-btn { backdrop-filter: none; background: rgba(10,14,26,.7); }
 body.touch-mode .panel { backdrop-filter: none; }
+
+/* Startbildschirm: Kameraflug über die Strecke bleibt sichtbar */
+#press-start { background: radial-gradient(ellipse at 50% 55%, rgba(5,7,13,.35), rgba(5,7,13,.88) 75%), linear-gradient(transparent 60%, rgba(5,7,13,.9)); }
+#press-start .ps-inner { animation: ps-in .9s cubic-bezier(.2,1,.3,1) both; }
+#press-start .neon-title { font-size: clamp(64px, 12vw, 150px); margin: 4px 0 10px; }
+.ps-kicker { font: italic 800 16px var(--font); letter-spacing: .5em; text-transform: uppercase; color: var(--cyan); text-shadow: 0 0 12px rgba(0,229,255,.6); }
+.ps-tags { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.ps-tags span { font: 700 14px var(--font); letter-spacing: .08em; text-transform: uppercase; padding: 5px 12px; background: rgba(255,255,255,.08);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); transform: skewX(-10deg); }
+#press-start .go { animation: go-pulse 2s ease-in-out infinite; }
+@keyframes ps-in { from { opacity: 0; transform: translateY(24px) scale(.96); } }
+@keyframes go-pulse { 50% { filter: brightness(1.2) drop-shadow(0 0 22px rgba(255,46,136,.8)); } }
+@media (max-height: 520px) { #press-start .neon-title { font-size: 64px; } .ps-tags span { font-size: 11px; padding: 3px 8px; } #press-start .go { margin-top: 14px; } }
+
+/* Rennanzeige passt sich der Fenstergröße an (--hud wird in Hud.js berechnet) */
+@media (min-height: 521px) {
+  body:not(.touch-mode) #lap-panel { transform: scale(var(--hud, 1)); transform-origin: top left; }
+  body:not(.touch-mode) #speedo { transform: scale(var(--hud, 1)); transform-origin: bottom right; }
+  body:not(.touch-mode) #lights { transform: translateX(-50%) scale(var(--hud, 1)); transform-origin: top center; }
+  body:not(.touch-mode) #minimap { top: calc(232px * var(--hud, 1)); transform: scale(var(--hud, 1)); transform-origin: top left; }
+  body:not(.touch-mode) #tower { top: calc(448px * var(--hud, 1)); transform: scale(var(--hud, 1)); transform-origin: top left; }
+  #message { font-size: calc(96px * var(--hud, 1)); }
+}

@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 import { startSending, receive, applySave, downloadSave, readSaveFile } from '../online/SaveTransfer.js';
 import { levelInfo } from '../utils/storage.js';
 import { esc } from './Menu.js';
@@ -37,8 +38,8 @@ export class TransferView {
       <div class="transfer">
         ${confirm}
         <div class="tr-grid">
-          <div class="panel tr-card"><div class="fr-big">📤</div><b>Senden</b>${sendBody}</div>
-          <div class="panel tr-card"><div class="fr-big">📥</div><b>Empfangen</b>
+          <div class="panel tr-card"><div class="fr-big">${icon('upload')}</div><b>Senden</b>${sendBody}</div>
+          <div class="panel tr-card"><div class="fr-big">${icon('download')}</div><b>Empfangen</b>
             <p>Auf dem Gerät, das den Fortschritt <b>bekommen</b> soll:</p>
             <input id="tr-code" class="fr-code-in" maxlength="6" placeholder="CODE" value="${esc(this.code)}" autocomplete="off" autocapitalize="characters" spellcheck="false">
             <button class="btn cyan" data-trrecv ${this.busy || this.code.length !== 6 ? 'disabled' : ''}>Spielstand holen</button>

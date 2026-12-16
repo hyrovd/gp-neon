@@ -836,9 +836,10 @@ export class Game {
       this.renderer.toneMappingExposure = this.exposure;
       if (!this.race) {
         // Vor dem Start: Kamera fährt langsam um die Start-Brücke
+        // Vor dem Start: langsamer Hubschrauber-Flug hoch über Start/Ziel (nicht durch Gebäude)
         const t = now / 1000, p = this.track.pointAt(this.track.length - 40);
-        this.camera.position.set(p.pos.x + Math.cos(t * 0.15) * 60, 18, p.pos.z + Math.sin(t * 0.15) * 60);
-        this.camera.lookAt(p.pos.x, 4, p.pos.z);
+        this.camera.position.set(p.pos.x + Math.cos(t * 0.06) * 120, 42 + Math.sin(t * 0.2) * 4, p.pos.z + Math.sin(t * 0.06) * 120);
+        this.camera.lookAt(p.pos.x, 0, p.pos.z);
       } else if (this.photo.active) {
         this.photo.update(this.camera, this.player.physics.position);
         this.audio.update(this.player, Infinity, false);

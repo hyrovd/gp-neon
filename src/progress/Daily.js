@@ -1,3 +1,4 @@
+import { icon } from '../ui/icons.js';
 import { writeSave } from '../utils/storage.js';
 
 // Tägliche Belohnung: jeden Tag einmal abholen. Mehr Coins, je länger die Serie (max. Tag 7).
@@ -57,7 +58,7 @@ export class Daily {
   }
 
   bannerHtml() {
-    if (!this.available) return `<div class="daily-chip muted">Tagesbonus abgeholt · Serie ${this.game.save.daily.streak} 🔥</div>`;
-    return `<button class="daily-chip on" data-daily>🎁 Tagesbonus abholen</button>`;
+    if (!this.available) return `<div class="daily-chip muted">Tagesbonus abgeholt · Serie ${this.game.save.daily.streak} ${icon('fire', 'inl')}</div>`;
+    return `<button class="daily-chip on" data-daily>${icon('gift', 'inl')} Tagesbonus abholen</button>`;
   }
 }

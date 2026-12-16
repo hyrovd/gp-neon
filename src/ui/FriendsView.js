@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 import { TRACK_LAYOUTS } from '../track/TrackLayouts.js';
 import { TIMES, WEATHER } from '../world/Environment.js';
 import { trackSvg } from './trackSvg.js';
@@ -27,10 +28,10 @@ export class FriendsView {
            <b>Verbinde mit claude.ai …</b>
            <p>Das kann beim ersten Mal bis zu einer Minute dauern. Du kannst solange im Menü bleiben.</p>`
         : st === 'local'
-          ? `<div class="fr-big">📶</div>
+          ? `<div class="fr-big">${icon('wifi')}</div>
              <b>Server ohne Freunde-Dienst</b>
              <p>Der Freunde-Modus im WLAN braucht den neuen Spiel-Server. Starte das Spiel auf dem Mac mit einem Doppelklick auf <b>start.command</b> neu und lade die Seite neu.</p>`
-          : `<div class="fr-big">⚠️</div>
+          : `<div class="fr-big">${icon('warn')}</div>
              <b>Keine Verbindung zum Freunde-Dienst</b>
              <p>claude.ai hat die Verbindung gerade nicht erlaubt. Lade die Seite neu (Cmd + R). Hilft das nicht, sag Claude Bescheid.</p>
              <button class="btn small cyan" data-frretry>Nochmal versuchen</button>`;
@@ -40,13 +41,13 @@ export class FriendsView {
       <div class="friends">
         <div class="fr-choice">
           <div class="fr-card panel">
-            <div class="fr-big">🏁</div>
+            <div class="fr-big">${icon('flag')}</div>
             <b>Race erstellen</b>
             <p>Du bekommst einen Code. Schick ihn deinen Freunden.</p>
             <button class="btn" data-frcreate ${this.busy ? 'disabled' : ''}>Race erstellen</button>
           </div>
           <div class="fr-card panel">
-            <div class="fr-big">🔑</div>
+            <div class="fr-big">${icon('key')}</div>
             <b>Beitreten</b>
             <p>Gib den Code von deinem Freund ein.</p>
             <input id="fr-code" class="fr-code-in" maxlength="5" placeholder="CODE" value="${esc(this.codeInput)}" autocomplete="off" autocapitalize="characters" spellcheck="false">
@@ -55,9 +56,9 @@ export class FriendsView {
         </div>
         ${this.error || f.endMsg ? `<div class="fr-error">${esc(this.error || f.endMsg)}</div>` : ''}
         <p class="muted fr-note">${f.mode === 'lan'
-          ? `📶 WLAN-Modus: ohne Anmeldung. Alle müssen im selben WLAN sein und das Spiel über <b>${esc(location.host)}</b> öffnen.`
+          ? `${icon('wifi', 'inl')} WLAN-Modus: ohne Anmeldung. Alle müssen im selben WLAN sein und das Spiel über <b>${esc(location.host)}</b> öffnen.`
           : f.mode === 'p2p'
-          ? '🌍 Online ohne Anmeldung: Wer das Race erstellt, ist der Server. Lass das Spiel beim Host offen, bis alle fertig sind.'
+          ? `${icon('globe', 'inl')} Online ohne Anmeldung: Wer das Race erstellt, ist der Server. Lass das Spiel beim Host offen, bis alle fertig sind.`
           : 'Alle brauchen den claude.ai-Link des Spiels und ein claude.ai-Konto.'} Jeder fährt mit seinem eigenen Auto.</p>
       </div>`;
     return head + this.#lobby(f);
@@ -72,7 +73,7 @@ export class FriendsView {
       return `<div class="fr-player ${p.sameTab ? 'me' : ''}" style="--i:${i}">
         <i class="fr-car" style="background:linear-gradient(135deg, ${safeColor(pr.colors?.primary)} 55%, ${safeColor(pr.colors?.accent)} 55%)"></i>
         <span><b>${esc(pr.name || 'Spieler')}</b><small>#${Number(pr.num) || 1} · ${esc(pr.car || '')}</small></span>
-        <em>${p === host ? '👑 Host' : ''}${p.sameTab ? ' · Du' : ''}${racing ? ' · fährt' : ''}</em>
+        <em>${p === host ? `${icon('crown', 'inl')} Host` : ''}${p.sameTab ? ' · Du' : ''}${racing ? ' · fährt' : ''}</em>
       </div>`;
     }).join('') || '<div class="muted">Verbinde …</div>';
     const tracks = Object.entries(TRACK_LAYOUTS).map(([id, t]) => `
