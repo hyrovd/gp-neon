@@ -164,3 +164,9 @@ body.touch-mode #tower { display: none; }
   body.touch-mode #coin-feed { top: 46px; right: 6px; transform: scale(.7); transform-origin: top right; }
   body.touch-mode #message { font-size: 56px; }
 }
+
+/* Leistung: Milchglas-Unschärfe muss bei jedem Bild neu berechnet werden.
+   Im Rennen und auf Touch-Geräten daher ohne Unschärfe, dafür etwas deckender. */
+body:not(.in-menu) .panel { backdrop-filter: none; background: linear-gradient(135deg, rgba(18,24,41,.92), rgba(10,14,26,.86)); }
+.t-btn { backdrop-filter: none; background: rgba(10,14,26,.7); }
+body.touch-mode .panel { backdrop-filter: none; }

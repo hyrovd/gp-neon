@@ -5,7 +5,7 @@ import { Track } from '../track/Track.js';
 import { Environment } from '../world/Environment.js';
 import { TrackDecor, loadProps } from '../world/TrackDecor.js';
 import { Sparks } from '../world/Sparks.js';
-import { loadCarTemplate } from '../car/CarModel.js';
+import { loadCarTemplate, setCarDetail } from '../car/CarModel.js';
 import { Car } from '../car/Car.js';
 import { PlayerController } from '../car/PlayerController.js';
 import { AIController } from '../car/AIController.js';
@@ -446,9 +446,17 @@ export class Game {
   // Einstellungen anwenden (wird bei jeder Änderung aufgerufen)
   applySettings() {
     const d = this.settings.data;
+    setCarDetail(d.graphics.quality);   // gilt für alle Autos, die ab jetzt gebaut werden
     this.renderer.setPixelRatio(this.#pixelRatio());
-    this.env.sun.castShadow = d.graphics.shadows;
-    if (this.decor.crowdMesh) this.decor.crowdMesh.visible = d.graphics.crowd;
+    this.env.sun.castShadow = d.graphics.shadows && d.graphics.quality !== 'low';
+    // Schattenauflösung je nach Grafikstufe
+    const ms = d.graphics.quality === 'high' ? 2048 : 1024;
+    if (this.env.sun.shadow.mapSize.x !== ms) {
+      this.env.sun.shadow.mapSize.set(ms, ms);
+      this.env.sun.shadow.map?.dispose();
+      this.env.sun.shadow.map = null;
+    }
+    for (const m of this.decor.crowdMeshes || []) m.visible = d.graphics.crowd;
     document.querySelector('#speedlines').classList.toggle('hidden', !d.graphics.speedEffects);
     document.querySelector('#fps').classList.toggle('hidden', !d.graphics.fps);
     document.querySelector('#minimap').classList.toggle('hidden', !d.hud.minimap || !this.started);
@@ -810,7 +818,7 @@ export class Game {
     let last = performance.now(), frames = 0, fpsT = 0;
     const fpsEl = document.querySelector('#fps');
     const frame = (now) => {
-      const dt = Math.min(0.1, (now - last) / 1000);
+      const dt = Math.min(window.__testMaxDt || 0.1, (now - last) / 1000);   // __testMaxDt: nur für automatische Tests
       last = now;
       frames++;
       fpsT += dt;
@@ -857,6 +865,7 @@ export class Game {
       impact = Math.max(impact, this.player.physics.wallHit);
       this.accumulator -= FIXED_DT;
     }
+    for (const car of this.cars) car.lod(this.camera.position);
     // Überholen: Coins für jede neue Bestposition im Rennen
     if (this.race.state === 'racing' && this.cars.length > 1) {
       const pos = this.race.positionOf(this.player);

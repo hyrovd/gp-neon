@@ -50,6 +50,18 @@ export class Car {
     this.drsAvailable = false;
     this.inDrsZone = false;
     this.flap = 0;
+    // Aufkleber (Nummer/Name) – aus der Ferne unsichtbar, also nicht zeichnen
+    this.decals = [];
+    this.body.traverse((o) => { if (o.isMesh && o.material.map && o.material.transparent) this.decals.push(o); });
+    this.lodNear = true;
+  }
+
+  // Detailstufe nach Entfernung zur Kamera
+  lod(camPos) {
+    const near = this.object.position.distanceToSquared(camPos) < 75 * 75;
+    if (near === this.lodNear) return;
+    this.lodNear = near;
+    for (const d of this.decals) d.visible = near;
   }
 
   get color() {

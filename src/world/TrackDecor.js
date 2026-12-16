@@ -27,6 +27,18 @@ export async function loadProps() {
   return props;
 }
 
+// Objekte in Bereiche (Raster) aufteilen
+function chunk(items, posOf, size = 260) {
+  const cells = new Map();
+  for (const it of items) {
+    const p = posOf(it);
+    const key = Math.floor(p.x / size) + ',' + Math.floor(p.z / size);
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(it);
+  }
+  return [...cells.values()];
+}
+
 export class TrackDecor {
   constructor(track) {
     this.track = track;
@@ -104,24 +116,32 @@ export class TrackDecor {
     return obj;
   }
 
-  // Viele gleiche Objekte effizient zeichnen (ein Draw-Call je Material)
-  instance(name, transforms, { shadows = true } = {}) {
-    const src = props.getObjectByName(name);
-    src.updateMatrixWorld(true);
-    const inv = src.matrixWorld.clone().invert();
-    src.traverse((m) => {
-      if (!m.isMesh) return;
-      const local = inv.clone().multiply(m.matrixWorld);
-      const inst = new THREE.InstancedMesh(m.geometry, m.material, transforms.length);
-      transforms.forEach((t, i) => {
-        const mat = new THREE.Matrix4().compose(t.pos, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.yaw),
-          new THREE.Vector3().setScalar(t.scale || 1));
-        inst.setMatrixAt(i, mat.multiply(local));
-      });
-      inst.castShadow = shadows;
-      inst.receiveShadow = true;
-      this.group.add(inst);
-    });
+  // Viele gleiche Objekte effizient zeichnen: ein Draw-Call je Material UND je Bereich der Strecke.
+  // Bereiche außerhalb des Bildes werden von Three.js gar nicht gezeichnet (Frustum Culling).
+  instance(name, transforms, { shadows = true, parts = null, cell = 0 } = {}) {
+    const meshes = [];
+    if (parts) meshes.push(...parts);
+    else {
+      const src = props.getObjectByName(name);
+      src.updateMatrixWorld(true);
+      const inv = src.matrixWorld.clone().invert();
+      src.traverse((m) => { if (m.isMesh) meshes.push({ geometry: m.geometry, material: m.material, local: inv.clone().multiply(m.matrixWorld) }); });
+    }
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const cellItems of (cell ? chunk(transforms, (t) => t.pos, cell) : [transforms])) {
+      const cell = cellItems;
+      for (const m of meshes) {
+        const inst = new THREE.InstancedMesh(m.geometry, m.material, cell.length);
+        cell.forEach((t, i) => {
+          const mat = new THREE.Matrix4().compose(t.pos, new THREE.Quaternion().setFromAxisAngle(up, t.yaw), new THREE.Vector3().setScalar(t.scale || 1));
+          inst.setMatrixAt(i, m.local ? mat.multiply(m.local) : mat);
+        });
+        inst.computeBoundingSphere();
+        inst.castShadow = shadows;
+        inst.receiveShadow = true;
+        this.group.add(inst);
+      }
+    }
   }
 
   // ------------------------------------------------------------ Bauwerke
@@ -203,13 +223,11 @@ export class TrackDecor {
   #crowd() {
     const G = GRANDSTAND;
     const perRow = Math.floor((G.length - 1) / 0.62);
-    const count = this.grandstands.length * G.rows * perRow;
     const body = new THREE.CylinderGeometry(0.13, 0.2, 0.62, 5, 1, true).toNonIndexed();
     body.translate(0, 0.31, 0);
     const head = new THREE.OctahedronGeometry(0.14, 0);
     head.translate(0, 0.76, 0);
     const geo = mergeGeometries([body, head]);
-    const phases = new Float32Array(count);
     const mat = new THREE.MeshLambertMaterial();
     this.crowdUniforms = { uTime: { value: 0 }, uCar: { value: new THREE.Vector3(1e5, 0, 1e5) }, uCheer: { value: 0 } };
     mat.onBeforeCompile = (sh) => {
@@ -221,29 +239,37 @@ export class TrackDecor {
           float amp = (1.0 - smoothstep(60.0, 140.0, distance(ip.xz, uCar.xz))) * (0.1 + uCheer * 0.25);
           transformed.y += max(0.0, sin(uTime * (7.0 + uCheer * 4.0) + aPhase)) * amp;`);
     };
-    const mesh = new THREE.InstancedMesh(geo, mat, count);
     const color = new THREE.Color();
-    let i = 0;
+    const people = [];
     for (const gs of this.grandstands) {
       const rot = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), gs.yaw);
       for (let r = 0; r < G.rows; r++) {
         for (let k = 0; k < perRow; k++) {
           if (Math.random() < 0.12) continue; // ein paar freie Plätze
           const local = new THREE.Vector3(-G.length / 2 + 0.7 + k * 0.62 + (Math.random() - 0.5) * 0.15, G.baseH + r * G.stepH, -(r + 0.55) * G.stepD);
-          const pos = local.applyQuaternion(rot).add(gs.pos);
-          phases[i] = Math.random() * 10;
-          mesh.setMatrixAt(i, new THREE.Matrix4().compose(pos, rot, new THREE.Vector3(1, 1, 1)));
-          mesh.setColorAt(i, color.set(CROWD_COLORS[(Math.random() * CROWD_COLORS.length) | 0]));
-          i++;
+          people.push({ pos: local.applyQuaternion(rot).add(gs.pos), rot });
         }
       }
     }
-    geo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phases, 1));
-    mesh.count = i;
-    mesh.castShadow = false;
-    this.crowdMesh = mesh;
-    this.crowdCount = i;
-    this.group.add(mesh);
+    this.crowdMeshes = [];
+    for (const cell of chunk(people, (p) => p.pos)) {
+      const g = geo.clone();
+      const phases = new Float32Array(cell.length);
+      const mesh = new THREE.InstancedMesh(g, mat, cell.length);
+      cell.forEach((p, n) => {
+        phases[n] = Math.random() * 10;
+        mesh.setMatrixAt(n, new THREE.Matrix4().compose(p.pos, p.rot, new THREE.Vector3(1, 1, 1)));
+        mesh.setColorAt(n, color.set(CROWD_COLORS[(Math.random() * CROWD_COLORS.length) | 0]));
+      });
+      g.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phases, 1));
+      mesh.computeBoundingSphere();
+      mesh.boundingSphere.radius += 1;   // Hüpfen
+      mesh.castShadow = false;
+      this.crowdMeshes.push(mesh);
+      this.group.add(mesh);
+    }
+    this.crowdMesh = this.crowdMeshes[0] || null;
+    this.crowdCount = people.length;
   }
 
   #gravel() {
@@ -281,7 +307,25 @@ export class TrackDecor {
       const pos = smp.pos.clone().addScaledVector(smp.side, smp.gravel * (wall - 0.45));
       list.push({ pos, yaw: Math.atan2(-smp.tangent.z, smp.tangent.x) }); // Modul-Länge entlang der Strecke
     }
-    this.instance('TireStack', list);
+    // Eigene, sparsame Form: je Säule ein schwarzer Zylinder + weißes Band (statt 9 einzelner Reifen)
+    const src = props.getObjectByName('TireStack');
+    const mats = {};
+    src.traverse((m) => { if (m.isMesh) mats[m.material.name] = m.material; });
+    const cols = [-0.66, 0, 0.66];
+    const tire = mergeGeometries(cols.map((x) => {
+      const g = new THREE.CylinderGeometry(0.33, 0.33, 0.78, 9, 1, false).toNonIndexed();
+      g.translate(x, 0.39, 0);
+      return g;
+    }));
+    const band = mergeGeometries(cols.map((x) => {
+      const g = new THREE.CylinderGeometry(0.336, 0.336, 0.24, 9, 1, true).toNonIndexed();
+      g.translate(x, 0.39, 0);
+      return g;
+    }));
+    this.instance('TireStack', list, { cell: 260, parts: [
+      { geometry: tire, material: mats.Tire || new THREE.MeshStandardMaterial({ color: '#111', roughness: 0.9 }) },
+      { geometry: band, material: mats.TireBand || new THREE.MeshStandardMaterial({ color: '#eee', roughness: 0.7 }) },
+    ] });
   }
 
   #billboards() {

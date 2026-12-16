@@ -15,6 +15,15 @@ export const DEFAULT_SETTINGS = {
   touch: { steering: 'buttons', sensitivity: 1, size: 1, opacity: 0.85 },
 };
 
+function guessQuality() {
+  const touch = matchMedia('(pointer: coarse)').matches;
+  const small = Math.min(screen.width, screen.height) < 600;
+  const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+  if (touch && small && weak) return 'low';
+  if (touch || weak) return 'medium';
+  return 'high';
+}
+
 function deepMerge(base, over) {
   const out = structuredClone(base);
   for (const k of Object.keys(over || {})) {
@@ -31,6 +40,8 @@ export class Settings {
       saved = JSON.parse(localStorage.getItem(KEY) || '{}');
     } catch {}
     this.data = deepMerge(DEFAULT_SETTINGS, saved);
+    // Erster Start: Grafikstufe passend zum Gerät wählen (Handy/Tablet/schwacher PC -> Mittel)
+    if (!saved.graphics?.quality) this.data.graphics.quality = guessQuality();
     this.listeners = [];
   }
 

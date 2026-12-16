@@ -44,6 +44,10 @@ const FINISH = {
 
 // livery = { primary, secondary, accent, finish, pattern?, rim?, helmet?, compound?, glow? }
 // opts  = { number, text, shape: { Teilname: [sx, sy, sz] }, extras: ['fin', ...] }
+// Detailstufe der Autos: 'high' = Lack mit Klarlack-Schicht, sonst einfacher (schneller) Lack
+let carDetail = 'high';
+export function setCarDetail(level) { carDetail = level; }
+
 export function createCarModel(livery, opts = {}) {
   const root = template.clone(true);
   const slots = {
@@ -65,7 +69,9 @@ export function createCarModel(livery, opts = {}) {
       const src = o.material;
       let m;
       if (name.startsWith('Livery_') || name === 'WheelCover') {
-        m = new THREE.MeshPhysicalMaterial({ color: slots[name], ...fin, clearcoatRoughness: 0.15 });
+        m = carDetail === 'high'
+          ? new THREE.MeshPhysicalMaterial({ color: slots[name], ...fin, clearcoatRoughness: 0.15 })
+          : new THREE.MeshStandardMaterial({ color: slots[name], roughness: fin.roughness, metalness: fin.metalness });
         if (name === 'Livery_Primary' && livery.pattern && livery.pattern !== 'none') applyPattern(m, livery);
       } else if (name === 'Rim' && livery.rim) {
         m = new THREE.MeshStandardMaterial({ color: livery.rim.color, metalness: livery.rim.metal, roughness: livery.rim.metal > 0.9 ? 0.12 : 0.35 });
@@ -97,33 +103,87 @@ export function createCarModel(livery, opts = {}) {
 
 // Im Rennen bewegen sich nur Räder und DRS-Klappe. Alle anderen Teile werden pro Material
 // zu EINEM Mesh verschmolzen: aus ~50 Draw-Calls pro Auto werden ~20 (11 Autos -> viel flüssiger).
+// Weniger Zeichen-Aufträge: Teile mit ähnlicher Oberfläche werden zu EINEM Mesh zusammengefasst,
+// ihre Farbe wandert in die Ecken (Vertex-Farben). Sieht gleich aus, ist aber ~3x schneller.
+// Bewegliche Teile (Räder, DRS-Klappe) werden je für sich zusammengefasst.
+function surfaceKey(m, coarse = false) {
+  if (m.map || m.transparent || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return null; // eigene Gruppe
+  const em = m.emissive && m.emissiveIntensity > 0 && m.emissive.getHex() ? m.emissive.getHexString() + m.emissiveIntensity : '';
+  if (coarse) return [m.metalness >= 0.5 ? 1 : 0, em].join('|');   // Räder: nur Metall / kein Metall
+  return [m.roughness < 0.5 ? 'g' : 'm', m.metalness >= 0.5 ? 1 : 0, em, m.side].join('|');
+}
+
+function mergeGroup(meshes, space, keepColors, coarse = false) {
+  const groups = new Map();
+  for (const o of meshes) {
+    const sk = surfaceKey(o.material, coarse);
+    const key = sk ?? o.material.uuid;
+    if (!groups.has(key)) groups.set(key, { mat: o.material, list: [], vc: sk !== null });
+    groups.get(key).list.push(o);
+  }
+  const out = [];
+  for (const { mat, list, vc } of groups.values()) {
+    if (list.length === 1 && !vc) { out.push(null); continue; }
+    const geos = list.map((o) => {
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      const m = new THREE.Matrix4().multiplyMatrices(space, o.matrixWorld);
+      if (keepColors && !g.attributes.carPos) g.setAttribute('carPos', g.attributes.position.clone().applyMatrix4(m));
+      g.applyMatrix4(m);
+      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'carPos'].includes(k)) g.deleteAttribute(k);
+      if (!g.attributes.normal) g.computeVertexNormals();
+      if (!g.attributes.carPos) g.setAttribute('carPos', g.attributes.position.clone());
+      if (vc) {
+        const n = g.attributes.position.count, c = o.material.color, arr = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+        g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+      }
+      return g;
+    });
+    const merged = mergeGeometries(geos);
+    if (!merged) continue;
+    let material = mat;
+    if (vc) {
+      material = mat.clone();
+      material.color.set('#ffffff');
+      material.vertexColors = true;
+      material.name = 'Merged_' + mat.name;
+    }
+    const mesh = new THREE.Mesh(merged, material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    out.push({ mesh, list });
+  }
+  return out;
+}
+
 export function bakeStatic(model) {
   const { root, parts } = model;
   root.updateMatrixWorld(true);
-  const inv = root.matrixWorld.clone().invert();
+  const movingRoots = ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR', 'RearWingFlap'].map((n) => parts[n]).filter(Boolean);
   const moving = new Set();
-  for (const n of ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR', 'RearWingFlap']) parts[n]?.traverse((o) => moving.add(o));
-  const groups = new Map(), remove = [];
-  root.traverse((o) => {
-    if (!o.isMesh || moving.has(o) || o.material.map || o.material.transparent || o.userData.holo) return;
-    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-    const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
-    if (!g.attributes.carPos) g.setAttribute('carPos', g.attributes.position.clone().applyMatrix4(m));
-    g.applyMatrix4(m);
-    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'carPos'].includes(k)) g.deleteAttribute(k);
-    if (!g.attributes.normal) g.computeVertexNormals();
-    if (!groups.has(o.material)) groups.set(o.material, []);
-    groups.get(o.material).push(g);
-    remove.push(o);
-  });
-  for (const o of remove) o.removeFromParent();
-  for (const [mat, geos] of groups) {
-    const merged = mergeGeometries(geos);
-    if (!merged) continue;
-    const mesh = new THREE.Mesh(merged, mat);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    root.add(mesh);
+  for (const r of movingRoots) r.traverse((o) => moving.add(o));
+  const skip = (o) => !o.isMesh || o.userData.holo || o.material.map || o.material.transparent;
+
+  // 1) Karosserie
+  const body = [];
+  root.traverse((o) => { if (!skip(o) && !moving.has(o)) body.push(o); });
+  const inv = root.matrixWorld.clone().invert();
+  for (const r of mergeGroup(body, inv, true)) {
+    if (!r) continue;
+    for (const o of r.list) o.removeFromParent();
+    root.add(r.mesh);
+  }
+  // 2) jedes Rad (und die DRS-Klappe) für sich
+  for (const wr of movingRoots) {
+    const list = [];
+    wr.traverse((o) => { if (!skip(o)) list.push(o); });
+    if (list.length < 2) continue;
+    const winv = wr.matrixWorld.clone().invert();
+    for (const r of mergeGroup(list, winv, false, true)) {
+      if (!r) continue;
+      for (const o of r.list) o.removeFromParent();
+      wr.add(r.mesh);
+    }
   }
   return model;
 }
