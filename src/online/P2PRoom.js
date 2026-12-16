@@ -2,22 +2,9 @@
 // Die Browser verbinden sich direkt miteinander (WebRTC). Nur zum ersten "Finden" wird ein
 // kostenloser Vermittlungsdienst benutzt (PeerJS) – die Rennen-Daten laufen direkt zwischen den Spielern.
 // Bietet dieselben Funktionen wie die anderen Raum-Dienste (join -> presence / onPeers / peers / leave).
-const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+import { loadPeerJS } from './peerjs.js';
 const SEND_MS = 60;      // Client -> Host: höchstens ~16x pro Sekunde
 const BROADCAST_MS = 66; // Host -> alle: ~15x pro Sekunde
-
-let loading = null;
-function loadPeerJS() {
-  if (window.Peer) return Promise.resolve(window.Peer);
-  loading ||= new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = PEERJS_URL;
-    s.onload = () => (window.Peer ? resolve(window.Peer) : reject(new Error('peerjs')));
-    s.onerror = () => reject(new Error('peerjs'));
-    document.head.appendChild(s);
-  });
-  return loading;
-}
 
 export async function p2pRoomService() {
   try {
@@ -108,6 +95,11 @@ async function hostRoom(name) {
     const drop = () => { conns.delete(conn.peer); players.delete(conn.peer); changed = true; };
     conn.on('close', drop);
     conn.on('error', drop);
+  });
+
+  peer.on('disconnected', () => { if (alive && !peer.destroyed) setTimeout(() => alive && !peer.destroyed && peer.reconnect(), 500); });
+  document.addEventListener('visibilitychange', () => {
+    if (alive && !document.hidden && peer.disconnected && !peer.destroyed) peer.reconnect();
   });
 
   const tick = setInterval(() => {

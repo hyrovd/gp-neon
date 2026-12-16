@@ -209,6 +209,7 @@ export class Menu {
           <div class="swatches">${HELMET_COLORS.map((c) => `<button class="sw ${c === p.helmet ? 'on' : ''}" style="background:${c}" data-helmet="${c}" aria-label="Helmfarbe ${c}"></button>`).join('')}</div>
           <div class="label">Helm-Zweitfarbe</div>
           <div class="swatches">${HELMET_COLORS.map((c) => `<button class="sw ${c === p.helmet2 ? 'on' : ''}" style="background:${c}" data-helmet2="${c}" aria-label="Zweitfarbe ${c}"></button>`).join('')}</div>
+          <button class="btn cyan small pf-transfer" data-go="transfer">📲 Spielstand auf anderes Gerät übertragen</button>
           <div class="pf-level"><b>Level ${lv.level}</b><div class="xp big"><i style="width:${Math.round(lv.progress * 100)}%"></i></div><small>noch ${lv.next} XP bis Level ${lv.level + 1}</small></div>
         </section>
         <section class="panel">

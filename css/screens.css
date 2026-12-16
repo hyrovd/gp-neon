@@ -489,3 +489,24 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
   .trk.small .track-svg { height: 34px; }
   .fr-right .go-btn { position: static; }
 }
+
+/* ===== Spielstand übertragen ===== */
+.view-transfer .m-top { display: none; }
+.transfer { position: absolute; left: clamp(16px, 4vw, 50px); top: 86px; bottom: 18px; width: min(760px, 62vw); display: grid; align-content: start; gap: 12px; overflow-y: auto; }
+.tr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tr-card { padding: 20px; display: grid; gap: 10px; justify-items: start; align-content: start; }
+.tr-card b { font: italic 900 24px var(--font); text-transform: uppercase; }
+.tr-card p { margin: 0; color: var(--muted); }
+.tr-code { font: 900 40px/1.1 var(--mono); letter-spacing: .2em; color: var(--cyan); text-shadow: 0 0 18px rgba(0,229,255,.6); }
+.tr-file { padding: 12px 16px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.tr-file b { font: italic 800 16px var(--font); text-transform: uppercase; }
+.tr-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.tr-upload { position: relative; overflow: hidden; cursor: pointer; }
+.tr-upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.tr-confirm { padding: 16px 18px; display: grid; gap: 8px; border-left: 3px solid var(--gold); }
+.tr-confirm b { font: italic 900 22px var(--font); text-transform: uppercase; color: var(--gold); }
+.tr-confirm p { margin: 0; }
+.tr-note { margin: 0; font-size: 13px; }
+.pf-transfer { margin: 12px 0 4px; }
+@media (orientation: portrait) and (max-width: 900px) { .transfer { width: auto; left: 12px; right: 12px; } .tr-grid { grid-template-columns: 1fr; } }
+@media (max-height: 520px) { .transfer { top: 50px; bottom: 6px; width: 92vw; left: 8px; } .tr-card { padding: 10px; gap: 6px; } .tr-card b { font-size: 18px; } .fr-big { font-size: 24px; } .tr-code { font-size: 28px; } }

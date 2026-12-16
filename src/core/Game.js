@@ -32,6 +32,7 @@ import { MusicView } from '../ui/MusicView.js';
 import { Music } from '../audio/Music.js';
 import { Friends } from '../online/Friends.js';
 import { FriendsView } from '../ui/FriendsView.js';
+import { TransferView } from '../ui/TransferView.js';
 import { RaceSetupView } from '../ui/RaceSetup.js';
 import { ChampionshipView } from '../ui/ChampionshipView.js';
 import { Daily } from '../progress/Daily.js';
@@ -149,6 +150,7 @@ export class Game {
     this.menu.registerView('builder', new BuilderView(this));
     this.menu.registerView('music', new MusicView(this));
     this.menu.registerView('friends', new FriendsView(this));
+    this.menu.registerView('transfer', new TransferView(this));
     this.menu.registerView('race', new RaceSetupView(this, 'race'));
     this.menu.registerView('timetrial', new RaceSetupView(this, 'timetrial'));
     this.menu.registerView('championship', new ChampionshipView(this));

@@ -2,6 +2,20 @@ import * as THREE from 'three';
 import { createCarModel, bakeStatic } from '../car/CarModel.js';
 import { lanRoomService } from './LanRoom.js';
 import { p2pRoomService } from './P2PRoom.js';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js';
+import { TIMES, WEATHER } from '../world/Environment.js';
+
+// Einstellungen vom Host nie blind übernehmen: nur bekannte Werte, sonst Standard
+function cleanLobby(l) {
+  const o = l && typeof l === 'object' ? l : {};
+  const own = (obj, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(obj, k);
+  return {
+    track: own(TRACK_LAYOUTS, o.track) ? o.track : 'neonRing',
+    laps: Math.max(1, Math.min(10, Math.round(Number(o.laps) || 3))),
+    time: own(TIMES, o.time) ? o.time : 'day',
+    weather: own(WEATHER, o.weather) ? o.weather : 'clear',
+  };
+}
 
 // Freunde-Modus: Rennen mit Code. Läuft über den "room"-Dienst von claude.ai:
 // Jeder Spieler teilt nur seinen eigenen Zustand (Name, Auto, Position) als "presence".
@@ -34,11 +48,12 @@ export class Friends {
     this.status = 'connecting';
     for (let i = 0; i < 6 && !window.claude?.use; i++) await new Promise((r) => setTimeout(r, 250));
     if (!window.claude?.use) {
-      // WLAN-Version: Freunde-Dienst vom Mac (server.py), ohne Anmeldung
-      this.room = await lanRoomService();
-      this.mode = this.room ? 'lan' : null;
-      // Öffentliche Version: wer den Code erstellt, ist der Server (direkt von Browser zu Browser)
-      if (!this.room) { this.room = await p2pRoomService(); this.mode = this.room ? 'p2p' : null; }
+      // Außerhalb von claude.ai: wer den Code erstellt, ist der Server (direkt von Browser zu Browser).
+      // So finden sich alle – egal ob sie über GitHub, die WLAN-Adresse oder localhost spielen.
+      this.room = await p2pRoomService();
+      this.mode = this.room ? 'p2p' : null;
+      // Ohne Internet: Freunde-Dienst vom Mac (server.py) im WLAN
+      if (!this.room) { this.room = await lanRoomService(); this.mode = this.room ? 'lan' : null; }
       this.status = this.room ? 'ok' : 'local';
       return this.#changed();
     }
@@ -160,9 +175,9 @@ export class Friends {
     // Nicht-Host: startet, sobald der Host ein neues Rennen ausruft
     const h = this.host();
     if (h && !h.sameTab && h.presence.state === 'race' && h.presence.go && h.presence.go !== this.lastGo) {
-      this.#begin(h.presence.go, h.presence.lobby || {});
+      this.#begin(h.presence.go, cleanLobby(h.presence.lobby));
     }
-    if (h?.presence.lobby && !h.sameTab) this.lobby = h.presence.lobby;
+    if (h?.presence.lobby && !h.sameTab) this.lobby = cleanLobby(h.presence.lobby);
     this.#changed();
   }
 
