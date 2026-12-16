@@ -1,0 +1,924 @@
+import * as THREE from 'three';
+import { RENDER, TRACK, PLAYER, TEAMS, COINS } from '../config.js';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js';
+import { Track } from '../track/Track.js';
+import { Environment } from '../world/Environment.js';
+import { TrackDecor, loadProps } from '../world/TrackDecor.js';
+import { Sparks } from '../world/Sparks.js';
+import { loadCarTemplate } from '../car/CarModel.js';
+import { Car } from '../car/Car.js';
+import { PlayerController } from '../car/PlayerController.js';
+import { AIController } from '../car/AIController.js';
+import { resolveCollisions } from '../race/Collisions.js';
+import { RaceManager } from '../race/RaceManager.js';
+import { Wallet } from '../race/Wallet.js';
+import { ChaseCamera } from './ChaseCamera.js';
+import { Input } from './Input.js';
+import { Audio } from './Audio.js';
+import { Hud } from '../ui/Hud.js';
+import { Settings } from './Settings.js';
+import { SettingsMenu } from '../ui/SettingsMenu.js';
+import { TouchControls } from '../ui/TouchControls.js';
+import { Minimap } from '../ui/Minimap.js';
+import { CoinDisplay } from '../ui/CoinDisplay.js';
+import { formatTime } from '../utils/format.js';
+import { loadSave, writeSave, levelInfo } from '../utils/storage.js';
+import { Showroom } from '../world/Showroom.js';
+import { Menu } from '../ui/Menu.js';
+import { Online } from '../online/Online.js';
+import { GarageView } from '../ui/Garage.js';
+import { BuilderView } from '../ui/Builder.js';
+import { MusicView } from '../ui/MusicView.js';
+import { Music } from '../audio/Music.js';
+import { Friends } from '../online/Friends.js';
+import { FriendsView } from '../ui/FriendsView.js';
+import { RaceSetupView } from '../ui/RaceSetup.js';
+import { ChampionshipView } from '../ui/ChampionshipView.js';
+import { Daily } from '../progress/Daily.js';
+import { ACHIEVEMENTS, checkAchievements } from '../progress/Achievements.js';
+import { addRound, standings, CHAMPION_BONUS } from '../progress/Championship.js';
+import { esc } from '../ui/Menu.js';
+import { Ghost } from '../race/Ghost.js';
+import { PhotoMode } from '../ui/PhotoMode.js';
+import { RIMS, customBonus as partsBonus, customShape, DEFAULT_CUSTOM, normalizeCustom } from '../progress/Parts.js';
+import { tuningBonus, totalLevel, tierOf, TUNING_PARTS } from '../progress/Tuning.js';
+import { computeStats } from '../car/Car.js';
+
+const FIXED_DT = 1 / 120;
+const PIT = { s: 150, len: 12, time: 2.6, maxSpeed: 24 };   // Boxen-Feld: Position, Länge, Dauer, max. Einfahrt-Tempo (m/s)
+const TYRE_WEAR = 1.6e-5;                                     // Verschleiß pro Meter (≈ 4 % pro Runde)
+
+// Das Spiel: verbindet Grafik, Strecke, Autos, Rennablauf, Sound, Coins und Anzeige.
+export class Game {
+  constructor(container) {
+    this.container = container;
+    this.settings = new Settings();
+    this.input = new Input(this.settings.data.controls);
+    this.audio = new Audio();
+    this.music = new Music(this.audio);
+    this.audio.setVolumes(this.settings.data.audio);
+    this.save = loadSave();
+    if (normalizeCustom(this.save)) writeSave(this.save);
+    this.save.stats.visits++;
+    writeSave(this.save);
+    this.online = new Online();
+    this.friends = new Friends(this);
+    this.online.push(this.save);
+    this.inMenu = false;
+    this.paused = false;
+    this.started = false;
+    this.frameCount = 0;
+    this.#initRenderer();
+    // Ton darf erst nach einer Nutzeraktion starten (Safari/iPad: nur bei Klick, Tipp oder Taste)
+    const unlock = () => this.audio.unlock();
+    for (const ev of ['keydown', 'click', 'touchend', 'pointerup']) addEventListener(ev, unlock, true);
+  }
+
+  #initRenderer() {
+    const r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    r.setPixelRatio(this.#pixelRatio());
+    r.setSize(innerWidth, innerHeight);
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 0.9;
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    r.shadowMap.enabled = RENDER.shadows;
+    r.shadowMap.type = this.settings.data.graphics.quality === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    this.container.appendChild(r.domElement);
+    this.renderer = r;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.3, 12000);
+    addEventListener('resize', () => {
+      this.camera.aspect = innerWidth / innerHeight;
+      this.camera.updateProjectionMatrix();
+      r.setSize(innerWidth, innerHeight);
+      this.showroom?.resize();
+    });
+  }
+
+  #pixelRatio() {
+    return this.#basePixelRatio() * (this.dynScale || 1);
+  }
+
+  // Automatische Leistung: ruckelt es (unter ~45 FPS), wird die Auflösung schrittweise gesenkt,
+  // läuft es lange flüssig, wieder erhöht. Abschaltbar in Einstellungen -> Grafik.
+  #autoQuality(dt) {
+    if (this.settings.data.graphics.auto === false) { if (this.dynScale !== 1) { this.dynScale = 1; this.renderer.setPixelRatio(this.#pixelRatio()); } return; }
+    const a = (this.aq ||= { t: 0, n: 0, good: 0 });
+    a.t += Math.min(dt, 0.25);
+    a.n++;
+    if (a.t < 2) return;
+    const fps = a.n / a.t;
+    a.t = 0; a.n = 0;
+    const before = this.dynScale || 1;
+    if (fps < 45) { this.dynScale = Math.max(0.55, before - 0.12); a.good = 0; }
+    else if (fps > 57) { if (++a.good >= 3 && before < 1) { this.dynScale = Math.min(1, before + 0.06); a.good = 0; } }
+    else a.good = 0;
+    if (this.dynScale !== before) this.renderer.setPixelRatio(this.#pixelRatio());
+  }
+
+  #basePixelRatio() {
+    const q = this.settings.data.graphics.quality;
+    return q === 'low' ? Math.min(devicePixelRatio, 1) * 0.75 : q === 'medium' ? Math.min(devicePixelRatio, 1.25) : Math.min(devicePixelRatio, RENDER.pixelRatioMax);
+  }
+
+  async load(onProgress) {
+    await Promise.all([loadCarTemplate((p) => onProgress?.(p * 0.8)), loadProps()]);
+    this.chase = new ChaseCamera(this.camera, this.settings);
+    this.hud = new Hud();
+    this.hud.setCamera(this.chase.modeName);
+    this.buildWorld(TRACK);
+    this.touch = new TouchControls(this.input, this.settings);
+    this.settingsMenu = new SettingsMenu(this.settings, {
+      onClose: () => this.input.enabled = true,
+      onTestSound: () => this.audio.test(),
+      onTilt: () => this.touch.enableTilt(),
+    });
+    this.settings.onChange(() => this.applySettings());
+    this.coinUi = new CoinDisplay();
+    this.coinUi.set(this.save.coins);
+    this.coinUi.show(true);
+    this.wallet = new Wallet(this.save, (e) => {
+      this.coinUi.change(e);
+      if (e.wanted > 0) this.audio.coin();
+      else this.audio.coinLoss();
+    });
+    this.hud.setMuted(this.audio.muted);
+    this.showroom = new Showroom(this.renderer);
+    this.menu = new Menu(this);
+    this.menu.registerView('garage', new GarageView(this));
+    this.menu.registerView('builder', new BuilderView(this));
+    this.menu.registerView('music', new MusicView(this));
+    this.menu.registerView('friends', new FriendsView(this));
+    this.menu.registerView('race', new RaceSetupView(this, 'race'));
+    this.menu.registerView('timetrial', new RaceSetupView(this, 'timetrial'));
+    this.menu.registerView('championship', new ChampionshipView(this));
+    this.daily = new Daily(this);
+    this.photo = new PhotoMode(this);
+    this.input.onPress('photo', () => this.photo.toggle());
+
+    this.input.onPress('camera', () => {
+      this.chase.next();
+      this.hud.setCamera(this.chase.modeName);
+    });
+    this.input.onPress('reset', () => this.player && !this.paused && this.player.resetToTrack());
+    this.input.onPress('pause', () => {
+      if (this.inMenu) { if (this.menu.view !== 'main' && !this.settingsMenu.isOpen) { this.menu.show('main'); this.showPlayerCar(); } }
+      else this.togglePause();
+    });
+    this.input.onPress('mute', () => this.#toggleMute());
+    this.input.onPress('map', () => this.settings.set('hud.minimap', !this.settings.data.hud.minimap));
+    addEventListener('keydown', (e) => {
+      if (e.code !== 'Enter' || e.target?.tagName === 'INPUT') return;
+      if (!this.started) this.#pressStart();
+      else if (this.race?.state === 'finished' && !this.inMenu && !document.querySelector('#finish').classList.contains('hidden')) {
+        if (this.mode === 'friends') this.openMenu('friends');
+        else if (this.raceOptions?.championship) this.openMenu('championship');
+        else this.startRace();
+      }
+    });
+    document.querySelectorAll('[data-action]').forEach((b) =>
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.audio.click();
+        const a = b.dataset.action;
+        if (a === 'start') this.#pressStart();
+        if (a === 'restart') { if (this.mode === 'friends') this.openMenu('friends'); else this.startRace(); }
+        if (a === 'resume') this.togglePause(false);
+        if (a === 'pause') this.togglePause();
+        if (a === 'mute') this.#toggleMute();
+        if (a === 'settings') this.openSettings();
+        if (a === 'device') this.settings.set('device', this.settings.touchMode ? 'pc' : 'touch');
+        if (a === 'menu') this.openMenu(this.mode === 'friends' && this.friends.inRoom ? 'friends' : 'main');
+        if (a === 'champ-next') this.openMenu('championship');
+        if (a === 'photo') this.photo.toggle();
+      }));
+    this.applySettings();
+  }
+
+  // Strecke + Umgebung bauen (bei jedem Streckenwechsel neu).
+  // cond = { time: 'day'|'sunset'|'night', weather: 'clear'|'cloudy'|'rain' }
+  buildWorld(trackId, cond = {}) {
+    const layout = TRACK_LAYOUTS[trackId] || TRACK_LAYOUTS[TRACK];
+    const theme = layout.theme || {};
+    const time = cond.time || theme.time || 'day', weather = cond.weather || theme.weather || 'clear';
+    const key = [trackId, time, weather].join('|');
+    if (this.worldKey === key) return;
+    if (this.scene) this.scene.traverse((o) => o.geometry?.dispose?.());
+    this.worldKey = key;
+    this.scene = new THREE.Scene();
+    this.track = new Track(trackId, layout);
+    this.scene.add(this.track.group);
+    this.decor = new TrackDecor(this.track);
+    this.scene.add(this.decor.group);
+    const center = new THREE.Vector3();
+    layout.points.forEach(([x, z]) => center.add(new THREE.Vector3(x, 0, z)));
+    center.divideScalar(layout.points.length);
+    this.env = new Environment(this.scene, this.renderer, center, { ...theme, time, weather });
+    this.exposure = this.renderer.toneMappingExposure;
+    this.conditions = { time, weather, grip: weather === 'rain' ? 0.8 : 1 };
+    this.track.setConditions({ wet: weather === 'rain', night: time === 'night' });
+    this.sparks = new Sparks(this.scene);
+    this.minimap = new Minimap(this.track, document.querySelector('#minimap canvas'));
+    this.racingLine = this.track.buildRacingLineMesh();
+    this.scene.add(this.racingLine);
+    this.#pitBox();
+    this.audio.raining = weather === 'rain';
+    if (this.hud) this.applySettings();
+  }
+
+  // Boxen-Feld auf der Start-Ziel-Geraden (Seite der Boxengebäude)
+  #pitBox() {
+    const tr = this.track, p = tr.pointAt(PIT.s);
+    this.pitOffset = -(tr.halfWidth - 2.8);
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.strokeStyle = '#FFC83D';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(8, 8, 112, 240);
+    ctx.fillStyle = 'rgba(255,200,61,.18)';
+    ctx.fillRect(8, 8, 112, 240);
+    ctx.fillStyle = '#FFC83D';
+    ctx.font = 'italic 900 48px Arial Black, Arial';
+    ctx.textAlign = 'center';
+    ctx.save();
+    ctx.translate(64, 128);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText('PIT', 0, 16);
+    ctx.restore();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(4.6, PIT.len), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8 }));
+    m.rotation.set(-Math.PI / 2, 0, Math.atan2(p.tangent.x, p.tangent.z));
+    m.position.copy(p.pos).addScaledVector(p.side, this.pitOffset).setY(0.09);
+    this.scene.add(m);
+  }
+
+  // Startbildschirm: erster Klick/Tipp schaltet Ton frei und startet das Rennen
+  showPressStart() {
+    document.querySelector('#press-start').classList.remove('hidden');
+  }
+
+  #pressStart() {
+    if (this.started) return;
+    this.started = true;
+    this.audio.unlock();
+    document.querySelector('#press-start').classList.add('hidden');
+    document.querySelector('#top-buttons').classList.remove('hidden');
+    this.daily?.check();
+    this.openMenu();
+  }
+
+  // ------------------------------------------------------------ Menü
+
+  openMenu(view = 'main') {
+    this.photo?.toggle(false);
+    clearInterval(this.friendsFinishTimer);
+    if (this.mode === 'friends' && this.friends.racing) this.friends.backToLobby();
+    this.ghost?.dispose();
+    this.ghost = null;
+    this.paused = false;
+    document.querySelector('#pause').classList.add('hidden');
+    document.querySelector('#finish').classList.add('hidden');
+    for (const c of this.cars || []) this.scene.remove(c.object);
+    this.cars = [];
+    this.race = null;
+    this.player = null;
+    this.inMenu = true;
+    this.hud.show(false);
+    document.body.classList.add('in-menu');
+    this.applySettings();
+    this.showPlayerCar();
+    this.menu.show(view);
+  }
+
+  // Im Menü läuft der ausgewählte Lobby-Song
+  lobbyMusic() {
+    if (!this.inMenu) return;
+    const id = this.save.music?.selected;
+    if (id) this.music.play(id); else this.music.stop();
+  }
+
+  // Freunde-Rennen: vom Host ausgelöst (auch mitten im Menü)
+  startFriendsRace(o) {
+    this.music.stop();
+    this.menu.hide();
+    this.settingsMenu?.close?.();
+    this.inMenu = false;
+    document.body.classList.remove('in-menu');
+    this.startRace({ mode: 'friends', track: o.track, laps: o.laps, time: o.time || 'day', weather: o.weather || 'clear', championship: null, friendsSlot: o.slot, friendsCount: o.count });
+    this.friends.raceStarted();
+  }
+
+  startFromMenu(mode, extra = {}) {
+    this.music.stop();
+    this.menu.hide();
+    this.inMenu = false;
+    document.body.classList.remove('in-menu');
+    this.startRace({ mode, ...extra });
+  }
+
+  // Name, Farben und Werte des aktuell gewählten Autos
+  playerCarInfo() {
+    if (this.save.selectedCar === 'custom' && this.customCarInfo) return this.customCarInfo();
+    return TEAMS[this.playerTeamId()];
+  }
+
+  showPlayerCar() {
+    const info = this.playerCarInfo();
+    this.showroom.showCar({ ...(info.livery || info.colors), ...this.#glow() }, { helmet: this.save.profile.helmet, ...this.#modelOpts(info) });
+  }
+
+  // Im Baukasten immer das eigene Auto zeigen
+  // preview = { Platz: Teil-Id } zum Anprobieren, ohne zu kaufen
+  showCustomCar(preview) {
+    const info = this.customCarInfo(preview);
+    this.showroom.showCar(info.livery, { helmet: this.save.profile.helmet, ...this.#modelOpts(info) });
+  }
+
+  #modelOpts(info) {
+    return info.model || { number: info.number, text: info.name };
+  }
+
+  // Das eigene Auto als "Team"
+  customCarInfo(preview) {
+    const c = { ...DEFAULT_CUSTOM, ...(this.save.custom || {}) };
+    c.parts = { ...DEFAULT_CUSTOM.parts, ...c.parts, ...(preview?.parts || {}) };
+    for (const k of ['rim', 'finish', 'pattern']) if (preview?.[k]) c[k] = preview[k];
+    const { shape, extras, missing, engine } = customShape(c);
+    const b = partsBonus(c);
+    return {
+      name: c.name, short: 'YOU', number: this.save.profile.number,
+      livery: { primary: c.primary, secondary: c.secondary, accent: c.accent, finish: c.finish, pattern: c.pattern, rim: RIMS.find((r) => r.id === c.rim) },
+      colors: { primary: c.primary, secondary: c.secondary, accent: c.accent },
+      stats: { speed: b.speed, accel: b.accel, grip: b.grip },
+      model: { number: this.save.profile.number, text: c.name, shape, extras, missing, engine },
+    };
+  }
+
+  customBonus() {
+    return partsBonus({ ...DEFAULT_CUSTOM, ...(this.save.custom || {}) });
+  }
+
+  // Unterboden-Licht ab Tuning-Rang Bronze (Durchschnitt aller Teile)
+  #glow() {
+    const avg = totalLevel(this.save, this.save.selectedCar) / TUNING_PARTS.length;
+    if (avg < 10) return {};
+    return { glow: tierOf(avg).color, glowStrength: avg / 50 };
+  }
+
+  // Werte des Spieler-Autos inkl. Tuning
+  playerStats(teamId) {
+    const base = this.save.selectedCar === 'custom' && this.customBonus ? this.customBonus() : {};
+    const tun = tuningBonus(this.save, this.save.selectedCar);
+    const b = {};
+    for (const k of Object.keys(tun)) b[k] = tun[k] * (base[k] ?? 1);
+    return computeStats(teamId, b);
+  }
+
+  // Leistungs-Zahl fürs Menü (1.00 = Serien-Auto)
+  performanceIndex() {
+    const st = this.playerStats(this.playerTeamId());
+    const base = computeStats('none');
+    return (st.maxSpeed / base.maxSpeed + st.acceleration / base.acceleration + st.grip / base.grip + (st.brakeDecel / base.brakeDecel) * 0.5 + (st.aero / base.aero) * 0.3) / 3.8;
+  }
+
+  trackName(id) {
+    return TRACK_LAYOUTS[id]?.name || id;
+  }
+
+  // Großes Banner in der Bildschirmmitte
+  celebrate(text, sub = '') {
+    const box = document.querySelector('#celebrate');
+    const el = document.createElement('div');
+    el.className = 'cb';
+    el.textContent = text;
+    if (sub) {
+      const s = document.createElement('small');
+      s.textContent = sub;
+      el.appendChild(s);
+    }
+    box.appendChild(el);
+    setTimeout(() => el.remove(), 2900);
+  }
+
+  // Erfahrungspunkte; bei Level-Aufstieg gibt es Coins
+  addXp(amount) {
+    const before = levelInfo(this.save.profile.xp).level;
+    this.save.profile.xp += Math.round(amount);
+    const after = levelInfo(this.save.profile.xp).level;
+    if (after > before) {
+      const reward = 100 + after * 25;
+      setTimeout(() => {
+        this.celebrate(`Level ${after}!`, `+${reward} Coins`);
+        this.wallet.add(reward, `Level ${after}`);
+        this.audio.fanfare();
+      }, 2600);
+    }
+    writeSave(this.save);
+  }
+
+  #toggleMute() {
+    this.audio.unlock();
+    this.hud.setMuted(this.audio.toggleMute());
+    this.#syncButtons();
+  }
+
+  openSettings() {
+    if (this.race && this.race.state !== 'finished' && !this.paused) this.togglePause(true);
+    this.input.enabled = false;
+    this.settingsMenu.open(this.settings.touchMode && this.settingsMenu.tab === 'controls' ? 'touch' : undefined);
+  }
+
+  #syncButtons() {
+    const mute = document.querySelector('[data-action="mute"]');
+    mute.querySelector('.waves').classList.toggle('hidden', this.audio.muted);
+    mute.querySelector('.x').classList.toggle('hidden', !this.audio.muted);
+    mute.classList.toggle('attention', !this.audio.muted && this.started && !this.audio.running);
+    const touch = this.settings.touchMode;
+    document.querySelector('.ic-phone').classList.toggle('hidden', touch);
+    document.querySelector('.ic-pc').classList.toggle('hidden', !touch);
+  }
+
+  // Einstellungen anwenden (wird bei jeder Änderung aufgerufen)
+  applySettings() {
+    const d = this.settings.data;
+    this.renderer.setPixelRatio(this.#pixelRatio());
+    this.env.sun.castShadow = d.graphics.shadows;
+    if (this.decor.crowdMesh) this.decor.crowdMesh.visible = d.graphics.crowd;
+    document.querySelector('#speedlines').classList.toggle('hidden', !d.graphics.speedEffects);
+    document.querySelector('#fps').classList.toggle('hidden', !d.graphics.fps);
+    document.querySelector('#minimap').classList.toggle('hidden', !d.hud.minimap || !this.started);
+    this.minimap.rotate = d.hud.minimapRotate;
+    this.racingLine.visible = d.race.racingLine;
+    this.hud.units = d.hud.units;
+    this.audio.setVolumes(d.audio);
+    this.input.bindings = d.controls;
+    this.#syncButtons();
+  }
+
+  // Neues Rennen. options.mode: 'race' (gegen KI) | 'timetrial' (allein)
+  startRace(options = {}) {
+    for (const c of this.cars || []) this.scene.remove(c.object);
+    document.querySelector('#finish').classList.add('hidden');
+    this.togglePause(false);
+    this.mode = options.mode || this.mode || 'race';
+    this.raceOptions = { ...(this.raceOptions || {}), ...options };
+    const ro = this.raceOptions;
+    this.buildWorld(ro.track || TRACK, { time: ro.time, weather: ro.weather });
+    const rs = this.settings.data.race;
+
+    const teamId = this.playerTeamId();
+    document.documentElement.style.setProperty('--team', this.playerCarInfo().colors.primary || '#FF2E88');
+    this.player = this.createPlayerCar(teamId);
+    this.player.isPlayer = true;
+    this.cars = [this.player];
+
+    // Gegner: alle anderen Teams (zufällige Reihenfolge)
+    const nAI = this.mode === 'timetrial' || this.mode === 'friends' ? 0 : Math.min(rs.opponents, Object.keys(TEAMS).length - 1);
+    const rivals = Object.keys(TEAMS).filter((t) => t !== teamId).sort(() => Math.random() - 0.5).slice(0, nAI);
+    for (const t of rivals) {
+      const ai = new AIController(rs.difficulty, 0.985 + Math.random() * 0.03);
+      const car = new Car({ teamId: t, controller: ai, track: this.track });
+      this.cars.push(car);
+    }
+    for (const c of this.cars) if (c.controller.others) c.controller.others = this.cars;
+
+    // Startaufstellung: 2 Reihen versetzt, 8 m Abstand
+    const n = this.cars.length;
+    let playerSlot = { back: n - 1, middle: Math.floor(n / 2), front: 0, random: Math.floor(Math.random() * n) }[rs.grid] ?? 0;
+    const order = this.cars.slice(1);
+    order.splice(playerSlot, 0, this.player);
+    order.forEach((car, k) => {
+      car.placeAt(this.track.length - 14 - k * 8, k % 2 ? 3.4 : -3.4);
+      this.scene.add(car.object);
+    });
+    if (this.mode === 'friends') {
+      const k = ro.friendsSlot || 0;
+      this.player.placeAt(this.track.length - 14 - k * 8, k % 2 ? 3.4 : -3.4);
+      playerSlot = k;
+    }
+    this.gridPos = playerSlot + 1;
+    this.bestPos = this.gridPos;
+
+    this.race = new RaceManager({
+      track: this.track, cars: this.cars, laps: ro.laps || rs.laps, mode: this.mode,
+      onEvent: (e) => this.#onRaceEvent(e),
+    });
+    this.race.order = order;
+    for (const c of this.cars) {
+      c.drsAvailable = this.mode === 'timetrial' || n === 1;
+      c.ers = 1;
+      c.physics.gripFactor = this.conditions.grip;
+    }
+    this.wallet.resetSession();
+    this.lapState = { crashed: false, offTrack: false, topSpeed: false };
+    this.lastCrash = -99;
+    this.raceCrashes = 0;
+    this.player.tyres = 1;
+    this.pit = null;
+    this.pitUsed = false;
+    this.ghost?.dispose();
+    this.ghost = this.mode === 'timetrial' ? new Ghost(this.scene, this.track.id) : null;
+    this.cheer = 0;
+    this.towerTimer = 0;
+    this.hud.show(true);
+    this.applySettings();
+    this.hud.setLights(0);
+    this.decor.setStartLights(0);
+    this.chase.first = true;
+    this.accumulator = 0;
+  }
+
+  // Welches Team fährt der Spieler? (ab Etappe 4 aus dem Speicherstand)
+  playerTeamId() {
+    if (this.save.selectedCar === 'custom') return 'custom';
+    return this.save.selectedCar && TEAMS[this.save.selectedCar] ? this.save.selectedCar : PLAYER.team;
+  }
+
+  createPlayerCar(teamId) {
+    const info = this.playerCarInfo();
+    return new Car({
+      teamId, track: this.track, controller: new PlayerController(this.input, this.settings),
+      livery: { ...(info.livery || info.colors), helmet: this.save.profile.helmet, ...this.#glow() },
+      stats: this.playerStats(teamId), name: teamId === 'custom' ? info.name : this.save.profile.name,
+      model: info.model || { number: this.save.profile.number, text: info.name },
+    });
+  }
+
+  #onRaceEvent(e) {
+    const best = this.save.bestLaps[this.track.id];
+    if (e.type === 'light') {
+      this.hud.setLights(e.count);
+      this.decor.setStartLights(e.count);
+      this.audio.startLight();
+    }
+    if (e.type === 'go') {
+      this.ghost?.lapStarted();
+      this.hud.lightsOut();
+      this.decor.setStartLights(0);
+      this.hud.message('LOS!', 'go', '', 1100);
+      this.audio.go();
+      this.audio.cheer();
+      this.cheer = 1;
+    }
+    if (e.type === 'lap' && e.car.isPlayer && this.ghost && this.ghost.lapFinished(e.time)) {
+      setTimeout(() => this.hud.message('Neuer Geist', 'best', 'Fahr gegen deine Bestzeit!', 1600), 2300);
+    }
+    if (e.type === 'lap' && e.car.isPlayer && this.race.state === 'racing') {
+      const isRecord = best == null || e.time < best;
+      this.save.stats.laps++;
+      this.wallet.add(COINS.lap, 'Runde');
+      if (!this.lapState.crashed && !this.lapState.offTrack) this.wallet.add(COINS.cleanLap, 'Saubere Runde');
+      if (isRecord) {
+        this.save.bestLaps[this.track.id] = e.time;
+        this.wallet.add(COINS.bestLap, 'Bestzeit');
+      }
+      writeSave(this.save);
+      this.lapState = { crashed: false, offTrack: false, topSpeed: false };
+      if (e.lap < this.race.totalLaps) {
+        const last = e.lap === this.race.totalLaps - 1;
+        this.hud.message(isRecord ? 'Bestzeit!' : last ? 'Letzte Runde' : `Runde ${e.lap + 1}`, isRecord ? 'best' : 'lap', formatTime(e.time), 2200);
+      }
+      this.cheer = 1;
+    }
+    if (e.type === 'fastest' && this.race.cars.length > 1 && this.race.state === 'racing') {
+      if (e.car.isPlayer) this.hud.message('Schnellste Runde', 'best', formatTime(e.time), 1800);
+    }
+    if (e.type === 'drs' && e.available) this.hud.message('DRS frei', 'go', 'Taste E / DRS-Knopf', 1200);
+    if (e.type === 'finish' && this.mode === 'friends') return this.#friendsFinish(e, best);
+    if (e.type === 'finish') {
+      const pos = this.race.positionOf(this.player), multi = this.race.cars.length > 1;
+      if (multi) {
+        this.wallet.add(COINS.positions[pos - 1] ?? 30, `Platz ${pos}`);
+        if (this.race.fastest.car === this.player) this.wallet.add(COINS.fastestLap, 'Schnellste Runde');
+        this.save.stats.wins = (this.save.stats.wins || 0) + (pos === 1 ? 1 : 0);
+        this.save.stats.podiums = (this.save.stats.podiums || 0) + (pos <= 3 ? 1 : 0);
+      } else this.wallet.add(COINS.raceFinish, 'Rennen beendet');
+      if (this.mode === 'timetrial') this.save.stats.timeTrials++;
+      this.addXp(this.race.totalLaps * 30 + (multi ? Math.max(0, 12 - pos) * 20 : 60));
+      this.save.stats.races++;
+      this.#championshipRound(multi);
+      this.pendingAchievements = { finished: true, position: pos, grid: this.gridPos, cars: this.race.cars.length, crashes: this.raceCrashes,
+        difficulty: this.settings.data.race.difficulty, weather: this.conditions.weather, time: this.conditions.time };
+      writeSave(this.save);
+      this.online.push(this.save);
+      this.audio.fanfare();
+      this.audio.cheer();
+      this.cheer = 1.5;
+      this.#showFinish(e, best);
+      setTimeout(() => this.checkAchievements(this.pendingAchievements), 2600);
+    }
+  }
+
+  // Meisterschafts-Punkte eintragen
+  #championshipRound(multi) {
+    this.champRound = null;
+    if (!this.raceOptions?.championship || !multi) return;
+    const ch = this.save.championship;
+    const results = this.race.results().map((r) => ({ id: r.car.isPlayer ? 'player' : r.car.teamId, position: r.position, fastest: this.race.fastest.car === r.car }));
+    const round = addRound(ch, results);
+    this.champRound = { pts: round.find((r) => r.id === 'player').pts, round: ch.round, done: ch.done };
+    if (ch.done) {
+      const pos = standings(ch).find((r) => r.id === 'player').position;
+      this.champRound.final = pos;
+      if (pos <= 3) {
+        const bonus = CHAMPION_BONUS[pos - 1];
+        setTimeout(() => {
+          this.celebrate(pos === 1 ? 'Weltmeister!' : `Gesamt-Platz ${pos}`, `+${bonus.toLocaleString('de-DE')} Coins`);
+          this.wallet.add(bonus, pos === 1 ? 'Weltmeister-Bonus' : `Meisterschaft P${pos}`);
+          this.audio.fanfare();
+        }, 3000);
+        if (pos === 1) this.save.trophies = (this.save.trophies || 0) + 1;
+      }
+    }
+    writeSave(this.save);
+  }
+
+  // Erfolge prüfen und neue anzeigen (mit Coin-Belohnung)
+  checkAchievements(ctx) {
+    const fresh = checkAchievements(this.save, ctx);
+    fresh.forEach((a, i) => setTimeout(() => {
+      this.toast(`🏅 ${a.name}`, `${a.desc} · +${a.coins} Coins`);
+      this.wallet.add(a.coins, `Erfolg: ${a.name}`);
+      this.audio.fanfare();
+    }, i * 1600));
+    if (fresh.length) writeSave(this.save);
+  }
+
+  toast(title, sub) {
+    const box = document.querySelector('#toasts');
+    const el = document.createElement('div');
+    el.className = 'toast';
+    const b = document.createElement('b');
+    b.textContent = title;
+    const sm = document.createElement('small');
+    sm.textContent = sub;
+    el.append(b, sm);
+    box.appendChild(el);
+    setTimeout(() => el.remove(), 4200);
+  }
+
+  achievementsHtml() {
+    const got = ACHIEVEMENTS.filter((a) => this.save.achievements[a.id]).length;
+    return `<h3>Erfolge <small class="muted">${got} / ${ACHIEVEMENTS.length}</small></h3><div class="ach-grid">${ACHIEVEMENTS.map((a) => {
+      const ok = !!this.save.achievements[a.id];
+      return `<div class="ach ${ok ? 'ok' : ''}" title="${esc(a.desc)}"><span>${ok ? '🏅' : '🔒'}</span><div><b>${esc(a.name)}</b><small>${esc(a.desc)} · ${a.coins} Coins</small></div></div>`;
+    }).join('')}</div>${this.save.trophies ? `<div class="trophies">${'🏆'.repeat(Math.min(10, this.save.trophies))} <small>${this.save.trophies}× Weltmeister</small></div>` : ''}`;
+  }
+
+  // Ziel im Freunde-Rennen: Platz unter den Freunden, Ergebnisliste aktualisiert sich live
+  #friendsFinish(e, best) {
+    this.friends.finished(e.total);
+    const st = this.friends.standings();
+    const me = st.find((r) => r.me);
+    const n = st.length, pos = me?.position || 1;
+    if (n > 1) this.wallet.add(COINS.positions[pos - 1] ?? 30, `Freunde-Rennen Platz ${pos}`);
+    else this.wallet.add(COINS.raceFinish, 'Rennen beendet');
+    if (n > 1 && pos === 1) this.save.stats.friendWins = (this.save.stats.friendWins || 0) + 1;
+    this.save.stats.races++;
+    this.addXp(this.race.totalLaps * 30 + (n > 1 ? Math.max(0, 8 - pos) * 25 : 40));
+    writeSave(this.save);
+    this.online.push(this.save);
+    this.audio.fanfare();
+    this.audio.cheer();
+    this.cheer = 1.5;
+    this.champRound = null;
+    this.#showFinish(e, best);
+    const f = document.querySelector('#finish');
+    const draw = () => {
+      const list = this.friends.standings();
+      const m = list.find((r) => r.me);
+      f.querySelector('.finish-pos').textContent = list.length < 2 ? 'ZIEL' : m.position === 1 ? 'SIEG!' : `PLATZ ${m.position}`;
+      const lead = list.find((r) => r.fin != null)?.fin;
+      f.querySelector('.results').innerHTML = list.map((r) => {
+        const t = r.fin == null ? 'fährt noch …' : r.fin === lead ? formatTime(r.fin) : `+${(r.fin - lead).toFixed(3)}`;
+        return `<div class="r ${r.me ? 'me' : ''}"><b>${r.position}</b><i style="background:${/^#[0-9a-f]{6}$/i.test(r.color) ? r.color : '#888'}"></i><span>${esc(r.name)}</span><span class="t2">${t}</span><span class="c"></span></div>`;
+      }).join('');
+    };
+    draw();
+    clearInterval(this.friendsFinishTimer);
+    this.friendsFinishTimer = setInterval(draw, 1000);
+  }
+
+  #showFinish(e, previousBest) {
+    const f = document.querySelector('#finish');
+    f.querySelector('.total').textContent = formatTime(e.total);
+    f.querySelector('.best').textContent = formatTime(e.best);
+    f.querySelector('.laps').innerHTML = e.laps
+      .map((t, i) => `<div class="${t === e.best ? 'fast' : ''}">R${i + 1} &nbsp;${formatTime(t)}</div>`).join('');
+    f.querySelector('.record-slot').innerHTML = previousBest == null || e.best < previousBest ? '<div class="new-record">Neuer Streckenrekord</div>' : '';
+    const multi = this.race.cars.length > 1;
+    const res = multi ? this.race.results() : [];
+    const me = res.find((r) => r.car === this.player);
+    f.querySelector('.finish-pos').textContent = multi ? (me.position === 1 ? 'SIEG!' : `PLATZ ${me.position}`) : 'ZIEL';
+    f.querySelector('.results').innerHTML = res.map((r, i) => {
+      const gap = i === 0 ? formatTime(r.time) : `+${(r.time - res[0].time).toFixed(3)}`;
+      const coins = COINS.positions[r.position - 1] ?? 30;
+      return `<div class="r ${r.car === this.player ? 'me' : ''}"><b>${r.position}</b><i style="background:${r.car.color}"></i><span>${esc(r.car.team.name)}</span><span class="t2">${gap}</span><span class="c">${r.car === this.player ? '+' + coins : ''}</span></div>`;
+    }).join('');
+    const sum = this.wallet.sessionSummary();
+    const fmt = (n) => `<b class="${n >= 0 ? 'plus' : 'minus'}">${n >= 0 ? '+' : ''}${n}</b>`;
+    f.querySelector('.payout').innerHTML =
+      sum.items.map((it) => `<div class="row"><span>${it.reason}${it.count > 1 ? ` ×${it.count}` : ''}</span>${fmt(it.amount)}</div>`).join('') +
+      `<div class="row total"><span>Coins</span>${fmt(sum.total)}</div>`;
+    const cr = this.champRound;
+    f.querySelector('.champ-slot').innerHTML = cr ? `<div class="champ-line">Meisterschaft: <b>+${cr.pts} Punkte</b> · Rennen ${cr.round}/5${cr.done ? ` · Endstand Platz ${cr.final}` : ''}</div>` : '';
+    f.querySelector('[data-action="restart"]').classList.toggle('hidden', !!cr);
+    f.querySelector('[data-action="restart"]').innerHTML = `${this.mode === 'friends' ? 'Zur Lobby' : 'Nochmal'} <span class="key">Enter</span>`;
+    f.querySelector('[data-action="champ-next"]').classList.toggle('hidden', !cr);
+    setTimeout(() => f.classList.remove('hidden'), 1800);
+    // Spieler-Auto fährt vom Computer gesteuert weiter (Auslaufrunde)
+    const ai = new AIController('easy');
+    ai.others = this.cars;
+    this.player.controller = ai;
+  }
+
+  // Reifen nutzen sich ab (mehr beim Rutschen); im PIT-Feld anhalten = neue Reifen + volle Batterie
+  #tyresAndPit(dt) {
+    const car = this.player, ph = car.physics;
+    const slip = Math.min(3, Math.abs(ph.lateral) / 4);
+    car.tyres = Math.max(0.25, car.tyres - Math.max(0, ph.speed) * dt * TYRE_WEAR * (1 + slip));
+    ph.gripFactor = this.conditions.grip * (0.86 + 0.14 * car.tyres);
+    const proj = car.proj;
+    if (!proj) return;
+    const inBox = Math.abs(proj.s - PIT.s) < PIT.len / 2 && Math.abs(proj.offset - this.pitOffset) < 2.6;
+    if (this.pit) {
+      this.pit.t -= dt;
+      ph.velocity.multiplyScalar(0.9);
+      if (this.pit.t <= 0) {
+        car.frozen = false;
+        car.tyres = 1;
+        car.ers = 1;
+        this.pit = null;
+        this.pitUsed = true;
+        this.hud.message('Neue Reifen!', 'go', 'Gib Gas!', 1200);
+      }
+      return;
+    }
+    if (inBox && !this.pitUsed && ph.speed < PIT.maxSpeed && this.race.time > 5) {
+      this.pit = { t: PIT.time };
+      car.frozen = true;
+      this.audio.pitStop();
+      this.hud.message('Boxenstopp', 'lap', 'Reifenwechsel …', PIT.time * 1000);
+    } else if (inBox && !this.pitUsed && ph.speed >= PIT.maxSpeed && !this.pitWarn) {
+      this.pitWarn = true;
+      this.hud.message('Zu schnell für die Box', 'lap', 'Unter 85 km/h einfahren', 1200);
+      setTimeout(() => (this.pitWarn = false), 3000);
+    }
+    if (this.pitUsed && Math.abs(proj.s - PIT.s) > 300) this.pitUsed = false;
+  }
+
+  // Crash: Coins abziehen, Funken, Geräusch, Bildschirm-Blitz
+  #handleImpact(impact) {
+    const ph = this.player.physics;
+    const cfg = COINS.crash;
+    if (impact > 2) {
+      const dir = ph.velocity.clone().setY(0).normalize();
+      this.sparks.emit(ph.position.clone().addScaledVector(dir, 2), dir, Math.min(80, 10 + impact * 4), 0.6 + impact / 20);
+      this.chase.bump(impact);
+    }
+    if (impact < cfg.minImpact || this.race.time - this.lastCrash < cfg.cooldown || this.race.state !== 'racing') {
+      if (impact > 2) this.audio.crash(impact * 0.4);
+      return;
+    }
+    this.lastCrash = this.race.time;
+    this.raceCrashes++;
+    this.lapState.crashed = true;
+    this.save.stats.crashes++;
+    const loss = Math.round(Math.min(cfg.max, Math.max(cfg.min, impact * cfg.perImpact)));
+    this.wallet.add(-loss, 'Crash!');
+    this.audio.crash(impact);
+    const flash = document.querySelector('#crash-flash');
+    flash.classList.remove('on');
+    void flash.offsetWidth;
+    flash.classList.add('on');
+  }
+
+  togglePause(force) {
+    if (!this.race || this.settingsMenu?.isOpen || this.inMenu) return;
+    const want = force ?? !this.paused;
+    if (want && this.race.state === 'finished') return;
+    this.paused = want;
+    document.querySelector('#pause').classList.toggle('hidden', !want);
+  }
+
+  run() {
+    let last = performance.now(), frames = 0, fpsT = 0;
+    const fpsEl = document.querySelector('#fps');
+    const frame = (now) => {
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      frames++;
+      fpsT += dt;
+      if (!document.hidden) this.#autoQuality(dt);
+      if (fpsT > 0.5) { fpsEl.textContent = `${Math.round(frames / fpsT)} FPS`; frames = 0; fpsT = 0; }
+      if (this.inMenu) {
+        this.renderer.toneMappingExposure = 0.95;
+        this.showroom.active = !this.settingsMenu.isOpen;
+        this.showroom.render(dt);
+        this.audio.update(null, Infinity, false);
+        requestAnimationFrame(frame);
+        return;
+      }
+      this.showroom.active = false;
+      this.renderer.toneMappingExposure = this.exposure;
+      if (!this.race) {
+        // Vor dem Start: Kamera fährt langsam um die Start-Brücke
+        const t = now / 1000, p = this.track.pointAt(this.track.length - 40);
+        this.camera.position.set(p.pos.x + Math.cos(t * 0.15) * 60, 18, p.pos.z + Math.sin(t * 0.15) * 60);
+        this.camera.lookAt(p.pos.x, 4, p.pos.z);
+      } else if (this.photo.active) {
+        this.photo.update(this.camera, this.player.physics.position);
+        this.audio.update(this.player, Infinity, false);
+      } else if (!this.paused) this.#tick(dt);
+      else this.audio.update(this.player, Infinity, false);
+      this.renderer.render(this.scene, this.camera);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+
+  #tick(dt) {
+    this.accumulator += dt;
+    let impact = 0;
+    while (this.accumulator >= FIXED_DT) {
+      this.race.update(FIXED_DT);
+      for (const car of this.cars) car.update(FIXED_DT);
+      if (this.cars.length > 1) {
+        const hits = resolveCollisions(this.cars);
+        const h = hits.get(this.player);
+        if (h) impact = Math.max(impact, h * 1.4);
+        for (const [car, v] of hits) if (v > 3) this.sparks.emit(car.physics.position, car.physics.forward.negate(), 6, 0.4);
+      }
+      impact = Math.max(impact, this.player.physics.wallHit);
+      this.accumulator -= FIXED_DT;
+    }
+    // Überholen: Coins für jede neue Bestposition im Rennen
+    if (this.race.state === 'racing' && this.cars.length > 1) {
+      const pos = this.race.positionOf(this.player);
+      if (pos < this.bestPos && this.race.time > 2) {
+        this.wallet.add((this.bestPos - pos) * COINS.overtake, pos === 1 ? 'Führung!' : 'Überholt');
+        this.save.stats.overtakes += this.bestPos - pos;
+        this.bestPos = pos;
+      }
+    }
+    const ph = this.player.physics;
+    if (this.race.state === 'racing') {
+      this.save.stats.km += Math.max(0, ph.speed) * dt / 1000;
+      this.#tyresAndPit(dt);
+      if (this.ghost) {
+        const lt = this.race.tracker(this.player).current(this.race.time);
+        this.ghost.record(this.player, lt);
+        this.ghost.update(lt, ph.position);
+      }
+    }
+    if (impact > 0) this.#handleImpact(impact);
+    if (this.race.state === 'racing') {
+      if (ph.surface === 'grass' || ph.surface === 'gravel') this.lapState.offTrack = true;
+      if (ph.kmh > (this.save.stats.topSpeed || 0)) this.save.stats.topSpeed = Math.round(ph.kmh);
+      if (!this.lapState.topSpeed && ph.kmh >= COINS.topSpeed.kmh) {
+        this.lapState.topSpeed = true;
+        this.wallet.add(COINS.topSpeed.coins, `Über ${COINS.topSpeed.kmh} km/h`);
+      }
+    }
+    // Staub im Kies/Rasen
+    if ((ph.surface === 'gravel' || ph.surface === 'grass') && ph.kmh > 40 && Math.random() < 0.5) {
+      this.sparks.emit(ph.position, ph.velocity.clone().normalize().negate(), 2, 0.3, ph.surface === 'gravel' ? '#d8c39a' : '#7fae5a');
+    }
+
+    for (const car of this.cars) car.syncVisual(dt);
+    this.sparks.update(dt);
+    this.cheer = Math.max(0, this.cheer - dt * 0.4);
+    this.decor.update(dt, ph.position, this.cheer);
+    this.chase.update(dt, this.player);
+    this.env.follow(ph.position, this.camera, dt);
+    this.audio.update(this.player, this.decor.nearestGrandstand(ph.position), true);
+    if (this.settings.data.hud.minimap) {
+      const dots = this.cars.map((c) => ({ x: c.physics.position.x, z: c.physics.position.z, yaw: c.physics.yaw, color: c.color, player: !!c.isPlayer }));
+      if (this.mode === 'friends') dots.push(...this.friends.minimapCars());
+      this.minimap.draw(dots, ph.yaw);
+    }
+    if (this.frameCount++ % 30 === 0) this.#syncButtons();
+    this.towerTimer -= dt;
+    const showTower = this.cars.length > 1 && this.settings.data.hud.positionTower;
+    document.querySelector('#tower').classList.toggle('hidden', !showTower);
+    if (showTower && this.towerTimer <= 0) { this.towerTimer = 0.3; this.hud.updateTower(this.race, this.player); }
+    const drsBtn = document.querySelector('.t-drs');
+    if (drsBtn) drsBtn.classList.toggle('ready', this.player.drsAvailable && this.player.inDrsZone);
+    const tracker = this.race.tracker(this.player);
+    let position = this.race.positionOf(this.player), carCount = this.cars.length;
+    if (this.mode === 'friends') {
+      this.friends.update(dt);
+      const st = this.friends.standings();
+      position = st.find((r) => r.me)?.position || 1;
+      carCount = Math.max(1, st.length);
+    }
+    this.hud.update({
+      car: this.player, tracker, totalLaps: this.race.totalLaps, raceTime: this.race.time,
+      best: this.save.bestLaps[this.track.id] ?? null,
+      position, carCount,
+    });
+  }
+}

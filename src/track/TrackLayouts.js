@@ -1,0 +1,69 @@
+// Streckenlayouts. Jede Strecke ist eine geschlossene Kurve aus Kontrollpunkten [x, z] in Metern.
+// Neue Strecken einfach hier hinzufügen und mit `python3 tools/check_track.py src/track/TrackLayouts.js` prüfen.
+export const TRACK_LAYOUTS = {
+  neonRing: {
+    name: 'Neon Ring Grand Prix',
+    short: 'Neon Ring',
+    theme: { time: 'day', weather: 'clear' },
+    width: 15,          // Fahrbahnbreite in Metern
+    wallDistance: 24,   // Abstand der Leitplanken von der Mittellinie
+    laps: 3,
+    points: [
+      [-380, 0], [-100, 0], [200, 0], [500, 0],
+      [585, 12], [625, 75], [615, 160],
+      [600, 260], [635, 350], [600, 430], [515, 425], [495, 340],
+      [480, 260], [400, 225],
+      [320, 260], [240, 225], [170, 250],
+      [95, 235], [45, 280], [-20, 290],
+      [-150, 285],
+      [-350, 300], [-480, 250], [-525, 140], [-480, 45],
+    ], // end-points
+  },
+  coast: {
+    name: 'Küsten-Grand-Prix',
+    short: 'Küste',
+    theme: { time: 'sunset', weather: 'clear', grass: '#b8d6a0', hillNear: '#4f8f8a', hillFar: '#2c5f8a', hillHeight: 0.7 },
+    width: 15,
+    wallDistance: 24,
+    laps: 3,
+    points: [
+      [-250, 0], [50, 0], [350, 0], [430, 40], [450, 130], [400, 200], [300, 210], [220, 250], [200, 340],
+      [120, 400], [0, 390], [-80, 320], [-180, 310], [-300, 330], [-420, 290], [-480, 190], [-470, 80], [-400, 20],
+    ], // end-points
+  },
+  desert: {
+    name: 'Wüsten-Speedway',
+    short: 'Wüste',
+    theme: { time: 'day', weather: 'clear', grass: '#e8c890', hillNear: '#c98c55', hillFar: '#e6b98a', hillHeight: 1.3 },
+    width: 16,
+    wallDistance: 24,
+    laps: 3,
+    points: [
+      [-300, 0], [0, 0], [300, 0], [420, 30], [480, 130], [440, 240], [320, 280], [0, 285], [-300, 280], [-420, 250], [-480, 150], [-430, 40],
+    ], // end-points
+  },
+  mountain: {
+    name: 'Bergpass-Ring',
+    short: 'Bergpass',
+    theme: { time: 'day', weather: 'cloudy', grass: '#8fb878', hillNear: '#4d6b4a', hillFar: '#8d9db3', hillHeight: 3 },
+    width: 14,
+    wallDistance: 23,
+    laps: 3,
+    points: [
+      [-200, 0], [100, 0], [250, 0], [340, 50], [340, 140], [270, 195], [215, 265], [250, 345], [335, 385], [345, 470], [250, 520],
+      [120, 500], [60, 420], [-40, 380], [-150, 420], [-270, 410], [-330, 320], [-320, 220], [-360, 130], [-360, 50], [-300, 8],
+    ], // end-points
+  },
+  city: {
+    name: 'Neon-City Nachtrennen',
+    short: 'Neon-City',
+    theme: { time: 'night', weather: 'clear', grass: '#7c8a80', hillNear: '#1d2340', hillFar: '#2a1d48', hillHeight: 1.6 },
+    width: 14,
+    wallDistance: 22,
+    laps: 3,
+    points: [
+      [-250, 0], [100, 0], [350, 0], [440, 50], [440, 140], [350, 180], [300, 240], [310, 310], [225, 370], [100, 370], [40, 300],
+      [-60, 290], [-120, 355], [-230, 380], [-345, 320], [-385, 210], [-370, 110], [-320, 30],
+    ], // end-points
+  },
+};

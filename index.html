@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta name="description" content="GP NEON – ein 3D-Arcade-Rennspiel im Browser mit Garage, Baukasten, Meisterschaft und Freunde-Modus.">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0A0E1A">
+  <title>GP NEON – Neon Racing</title>
+  <link rel="stylesheet" href="css/ui.css">
+  <link rel="stylesheet" href="css/hud.css">
+  <link rel="stylesheet" href="css/menu.css">
+  <link rel="stylesheet" href="css/screens.css">
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <!-- Ladebildschirm -->
+  <div id="loading" class="screen carbon">
+    <div>
+      <h1 class="neon-title">GP Neon</h1>
+      <div class="bar"><i></i></div>
+      <div class="hint label">Auto wird in die Box geschoben …</div>
+    </div>
+  </div>
+
+  <!-- Nach dem Laden: Tippen/Klicken startet (schaltet auch den Ton frei) -->
+  <div id="press-start" class="screen carbon hidden">
+    <div>
+      <h1 class="neon-title">GP Neon</h1>
+      <button class="btn go" data-action="start">Los geht's <span class="key">Enter</span></button>
+      <div class="tip">Klicke oder tippe – dann ist auch der Ton an.</div>
+    </div>
+  </div>
+
+  <!-- Handy im Hochformat -->
+  <div id="rotate" class="carbon">
+    <div><div class="phone"></div><h2>Bitte quer halten</h2><p>GP Neon spielt man im Querformat.</p></div>
+  </div>
+
+  <div id="speedlines"></div>
+  <div id="crash-flash"></div>
+
+  <!-- Coins: immer sichtbar -->
+  <div id="coins" class="panel hidden"><div class="coin-icon"></div><div class="value">0</div></div>
+  <div id="coin-feed"></div>
+
+  <!-- Knöpfe oben -->
+  <div id="top-buttons" class="hidden">
+    <button class="icon-btn" data-action="photo" aria-label="Fotomodus" title="Fotomodus (P)">
+      <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+    </button>
+    <button class="icon-btn" data-action="device" aria-label="Handy/PC-Modus umschalten" title="Handy/PC-Modus">
+      <svg viewBox="0 0 24 24" class="ic-phone"><rect x="7" y="2.5" width="10" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 18.5h2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <svg viewBox="0 0 24 24" class="ic-pc hidden"><rect x="2.5" y="4" width="19" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 20h8M12 16v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <button class="icon-btn" data-action="mute" aria-label="Ton an/aus" title="Ton (M)">
+      <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="x hidden" d="m16 9 5 6m0-6-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <button class="icon-btn" data-action="pause" aria-label="Pause" title="Pause (Esc)">
+      <svg viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>
+    </button>
+    <button class="icon-btn" data-action="settings" aria-label="Einstellungen" title="Einstellungen">
+      <svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.4 5.1-1.9-.3a6.9 6.9 0 0 1-.6 1.5l1.1 1.6-1.9 1.9-1.6-1.1c-.5.3-1 .5-1.5.6l-.3 1.9h-2.7l-.3-1.9a6.9 6.9 0 0 1-1.5-.6l-1.6 1.1-1.9-1.9 1.1-1.6a6.9 6.9 0 0 1-.6-1.5l-1.9-.3v-2.7l1.9-.3c.1-.5.3-1 .6-1.5L5.6 7l1.9-1.9 1.6 1.1c.5-.3 1-.5 1.5-.6l.3-1.9h2.7l.3 1.9c.5.1 1 .3 1.5.6l1.6-1.1L18.9 7l-1.1 1.6c.3.5.5 1 .6 1.5l1.9.3v2.7Z" fill="currentColor"/></svg>
+    </button>
+  </div>
+
+  <div id="minimap" class="panel hidden"><canvas width="240" height="240"></canvas></div>
+  <div id="tower" class="hidden"></div>
+  <div id="fps" class="hidden"></div>
+  <div id="touch" class="hidden"></div>
+
+  <!-- Anzeige im Rennen -->
+  <div id="hud" class="hidden">
+    <div id="lap-panel" class="panel">
+      <div class="lap-row"><div class="lap">RUNDE 1<small>/3</small></div><div class="pos">P1<small>/1</small></div></div>
+      <div class="times">
+        <span class="label">Zeit</span><span class="t current">0:00.000</span>
+        <span class="label">Letzte</span><span class="t last">--:--.---</span>
+        <span class="label">Beste</span><span class="t best">--:--.---</span>
+      </div>
+      <div class="sectors"><i></i><i></i><i></i></div>
+    </div>
+
+    <div id="lights">
+      <div class="pod"><b></b><b></b></div><div class="pod"><b></b><b></b></div><div class="pod"><b></b><b></b></div>
+      <div class="pod"><b></b><b></b></div><div class="pod"><b></b><b></b></div>
+    </div>
+
+    <div id="speedo">
+      <div class="shift"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <svg viewBox="0 0 290 220">
+        <defs>
+          <linearGradient id="g-rpm" x1="0" x2="1"><stop offset="0" stop-color="#00E5FF"/><stop offset=".7" stop-color="#8A2BE2"/><stop offset="1" stop-color="#FF2E88"/></linearGradient>
+        </defs>
+        <!-- Bögen: pathLength=100, 270° -->
+        <circle cx="145" cy="120" r="100" fill="none" stroke="#1b2033" stroke-width="14" pathLength="100" stroke-dasharray="75 100" transform="rotate(135 145 120)"/>
+        <circle class="rpm" cx="145" cy="120" r="100" fill="none" stroke="url(#g-rpm)" stroke-width="14" pathLength="100" stroke-dasharray="100 100" stroke-dashoffset="100" transform="rotate(135 145 120)" style="filter: drop-shadow(0 0 6px #FF2E88)"/>
+        <circle cx="145" cy="120" r="84" fill="none" stroke="#1b2033" stroke-width="3" pathLength="100" stroke-dasharray="75 100" transform="rotate(135 145 120)"/>
+        <circle class="spd" cx="145" cy="120" r="84" fill="none" stroke="#FFC83D" stroke-width="3" pathLength="100" stroke-dasharray="100 100" stroke-dashoffset="100" transform="rotate(135 145 120)"/>
+      </svg>
+      <div class="drs-ers">
+        <div class="drs" title="DRS (E)">DRS</div>
+        <div class="ers" title="ERS-Boost (Shift)"><span>ERS</span><div class="bar"><i></i></div></div>
+        <div class="tyre" title="Reifen – in der Box (PIT auf der Start-Geraden) wechseln"><span>Reifen</span><b>100%</b></div>
+      </div>
+      <div class="speed">0</div>
+      <div class="unit label">km/h</div>
+      <div class="gear">N</div>
+    </div>
+
+    <div id="info">
+      <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / Pfeile fahren &nbsp; <kbd>Leertaste</kbd> bremsen</div>
+      <div><kbd>R</kbd> zurück auf Strecke &nbsp; <kbd>C</kbd> Kamera: <span class="cam">Verfolger</span> &nbsp; <kbd>Esc</kbd> Pause &nbsp; <kbd>M</kbd> Ton: <span class="mute">an</span> &nbsp; <kbd>N</kbd> Karte &nbsp; <kbd>P</kbd> Foto</div>
+    </div>
+
+    <div id="message"></div>
+  </div>
+
+  <!-- Ziel -->
+  <div id="finish" class="screen overlay hidden">
+    <div class="card panel">
+      <div class="pos finish-pos">ZIEL</div>
+      <h1 class="neon-title" style="font-size:72px">Rennen beendet</h1>
+      <div class="record-slot"></div>
+      <div class="grid">
+        <div><div class="label">Gesamtzeit</div><div class="t total"></div></div>
+        <div><div class="label">Schnellste Runde</div><div class="t best"></div></div>
+      </div>
+      <div class="champ-slot"></div>
+      <div class="results"></div>
+      <div class="laps"></div>
+      <div class="payout"></div>
+      <div class="buttons">
+        <button class="btn" data-action="restart">Nochmal <span class="key">Enter</span></button>
+        <button class="btn cyan hidden" data-action="champ-next">Weiter zur Meisterschaft <span class="key">Enter</span></button>
+        <button class="btn ghost" data-action="menu">Menü</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause -->
+  <div id="pause" class="screen overlay hidden">
+    <div class="card panel">
+      <h1 class="neon-title" style="font-size:72px">Pause</h1>
+      <div class="buttons">
+        <button class="btn cyan" data-action="resume">Weiterfahren <span class="key">Esc</span></button>
+        <button class="btn" data-action="restart">Neustart</button>
+        <button class="btn ghost" data-action="settings">Einstellungen</button>
+        <button class="btn ghost" data-action="menu">Menü</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Menüs (Hauptmenü, Autohaus, Profil, Garage …) -->
+  <div id="menu" class="screen menu-screen hidden"></div>
+  <div id="celebrate"></div>
+  <div id="toasts"></div>
+  <div id="photo" class="hidden"></div>
+  <div id="daily" class="screen overlay hidden"></div>
+
+  <!-- Einstellungen -->
+  <div id="settings" class="screen overlay hidden"></div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

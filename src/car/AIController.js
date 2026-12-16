@@ -1,0 +1,102 @@
+// Computer-Fahrer: folgt der Ideallinie, bremst nach dem Tempo-Profil der Strecke,
+// überholt, weicht aus und nutzt DRS/ERS. Gleiche Schnittstelle wie PlayerController.
+export const DIFFICULTY = {
+  easy:   { pace: 0.84, mistakes: 0.6, aggression: 0.3 },
+  normal: { pace: 0.91, mistakes: 0.3, aggression: 0.5 },
+  hard:   { pace: 0.96, mistakes: 0.12, aggression: 0.7 },
+  pro:    { pace: 1.0,  mistakes: 0.04, aggression: 0.9 },
+};
+
+export class AIController {
+  constructor(difficulty = 'normal', skill = 1) {
+    const d = DIFFICULTY[difficulty] || DIFFICULTY.normal;
+    this.pace = d.pace * skill;            // wie nah am Limit
+    this.mistakes = d.mistakes;
+    this.aggression = d.aggression;
+    this.lane = 0;                         // seitliche Verschiebung zur Ideallinie (Überholen)
+    this.laneTarget = 0;
+    this.wobble = Math.random() * 100;
+    this.mistakeTimer = 0;
+    this.others = [];                      // alle Autos (für Überholen/Ausweichen)
+  }
+
+  update(car, dt) {
+    const tr = car.track, ph = car.physics, s = car.proj.s;
+    const v = Math.max(0, ph.speed);
+    this.wobble += dt;
+
+    // --- Verkehr: Auto vor mir auf ähnlicher Linie?
+    let blocked = null, blockDist = Infinity, sideLeft = false, sideRight = false;
+    const myOff = car.proj.offset;
+    for (const o of this.others) {
+      if (o === car) continue;
+      let ds = o.proj.s - s;
+      if (ds < -tr.length / 2) ds += tr.length;
+      if (ds > tr.length / 2) ds -= tr.length;
+      const lat = o.proj.offset - myOff;
+      if (ds > 0 && ds < 30 && Math.abs(lat) < 2.4 && ds < blockDist) {
+        blocked = o;
+        blockDist = ds;
+      }
+      // Auto direkt neben mir? Dann nicht dorthin lenken
+      if (Math.abs(ds) < 6 && Math.abs(lat) < 4.5) {
+        if (lat > 0) sideLeft = true;
+        else sideRight = true;
+      }
+    }
+    const line = tr.at(car.proj.index).line;
+    if (blocked && blocked.physics.speed < v + 2) {
+      // Auf die Seite mit mehr Platz ausweichen
+      if (this.laneTarget === 0) {
+        const room = blocked.proj.offset > line ? -1 : 1;
+        this.laneTarget = room * (3.2 + this.aggression * 1.5);
+      }
+    } else if (!blocked) this.laneTarget *= 0.995;
+    // Nie neben die Strecke planen
+    // Nicht in ein Auto daneben hineinziehen
+    if (sideLeft && this.laneTarget > this.lane) this.laneTarget = this.lane;
+    if (sideRight && this.laneTarget < this.lane) this.laneTarget = this.lane;
+    const maxOff = tr.halfWidth - 1.4;
+    this.laneTarget = Math.max(-maxOff - line, Math.min(maxOff - line, this.laneTarget));
+    this.lane += (this.laneTarget - this.lane) * Math.min(1, dt * 1.6);
+
+    // --- Lenken: auf einen Punkt vor dem Auto zielen (Pure Pursuit)
+    const look = 7 + v * 0.38;
+    const p = tr.pointAt(s + look);
+    const target = p.pos.clone().addScaledVector(p.side, tr.at(Math.round((s + look) / tr.ds)).line + this.lane);
+    const dx = target.x - ph.position.x, dz = target.z - ph.position.z;
+    let ang = Math.atan2(dx, dz) - ph.yaw;
+    ang = Math.atan2(Math.sin(ang), Math.cos(ang));
+    let steer = Math.max(-1, Math.min(1, -ang * 3.2));
+
+    // --- Tempo: Profil der Strecke, angepasst an Auto und Können
+    const grip = (ph.stats.grip / 13) * ph.gripFactor;
+    let vmax = tr.targetSpeed(s, v, grip) * this.pace;
+    // Abstand halten: kein Auffahren auf den Vordermann
+    if (blocked) {
+      const follow = blocked.physics.speed + (blockDist - 9) * 0.6;
+      if (blockDist < 22) vmax = Math.min(vmax, Math.max(0, follow));
+    }
+    // Fehler: ab und zu kurz zu spät bremsen oder verlenken
+    if (this.mistakeTimer > 0) {
+      this.mistakeTimer -= dt;
+      vmax *= 1.08;
+      steer *= 0.85;
+    } else if (Math.random() < this.mistakes * dt * 0.05) this.mistakeTimer = 0.6 + Math.random();
+    // kleines menschliches Zittern
+    steer += Math.sin(this.wobble * 2.3) * 0.02;
+
+    let throttle = 0, brake = 0;
+    if (v < vmax - 1) throttle = 1;
+    else if (v > vmax + 1.5) brake = Math.min(1, (v - vmax) / 6);
+    else throttle = 0.5;
+
+    // --- Ins Kiesbett geraten? Zurück zur Strecke
+    if (Math.abs(car.proj.offset) > tr.halfWidth + 2) throttle = Math.min(throttle, 0.6);
+
+    // --- DRS auf Geraden, ERS beim Herausbeschleunigen
+    const drs = car.drsAvailable && car.inDrsZone;
+    const boost = car.ers > 0.35 && throttle === 1 && v > 30 && v < vmax * 0.95 && (blocked || Math.random() < 0.5);
+    return { throttle, brake, steer, drs, boost };
+  }
+}

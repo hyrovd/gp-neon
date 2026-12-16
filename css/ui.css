@@ -1,0 +1,88 @@
+/* ===== Design-System: Farben, Schrift, Buttons, Panels. Alle Menüs bauen hierauf auf. ===== */
+:root {
+  --bg: #0A0E1A;
+  --bg-2: #121829;
+  --pink: #FF2E88;
+  --cyan: #00E5FF;
+  --gold: #FFC83D;
+  --purple: #8A2BE2;
+  --white: #F4F7FF;
+  --muted: #8C96B3;
+  --team: var(--pink);             /* wird pro Team überschrieben */
+  --font: "Avenir Next Condensed", "DIN Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
+  --mono: "SF Mono", "Menlo", "Consolas", monospace;
+  --cut: 14px;                     /* abgeschrägte Ecken */
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--white); font-family: var(--font); overflow: hidden;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+canvas { display: block; }
+
+/* Karbon-Muster als Hintergrund für Menüs */
+.carbon {
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(45deg, rgba(255,255,255,.025) 25%, transparent 25%, transparent 75%, rgba(255,255,255,.025) 75%),
+    linear-gradient(45deg, rgba(255,255,255,.025) 25%, transparent 25%, transparent 75%, rgba(255,255,255,.025) 75%);
+  background-size: 8px 8px;
+  background-position: 0 0, 4px 4px;
+}
+
+/* ----- Panel: dunkles Glas mit Neon-Kante und schräger Ecke ----- */
+.panel {
+  position: relative;
+  background: linear-gradient(135deg, rgba(18,24,41,.88), rgba(10,14,26,.78));
+  backdrop-filter: blur(8px);
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+  padding: 14px 20px;
+}
+.panel::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  background: linear-gradient(var(--pink), var(--cyan));
+  box-shadow: 0 0 12px var(--pink);
+}
+
+/* ----- Button: Rennstrecken-Ecken, Verlauf, Leuchten, Blitz beim Klicken ----- */
+.btn {
+  --c1: var(--pink); --c2: var(--purple);
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-width: 220px; padding: 16px 34px;
+  font: italic 800 20px/1 var(--font); letter-spacing: .12em; text-transform: uppercase;
+  color: var(--white); border: 0; cursor: pointer;
+  background: linear-gradient(100deg, var(--c1), var(--c2));
+  clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
+  transition: transform .18s cubic-bezier(.2,.9,.3,1.4), filter .18s, box-shadow .18s;
+  filter: drop-shadow(0 0 0 transparent);
+  overflow: hidden;
+}
+.btn::after { /* Glanz-Streifen, der beim Hover durchläuft */
+  content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.45), transparent);
+  transform: skewX(-20deg); transition: left .45s ease;
+}
+.btn:hover { transform: translateX(6px) scale(1.04); filter: drop-shadow(0 0 14px var(--c1)) brightness(1.12); }
+.btn:hover::after { left: 120%; }
+.btn:active { transform: translateX(6px) scale(.97); filter: drop-shadow(0 0 24px #fff) brightness(1.6); }
+.btn.cyan { --c1: var(--cyan); --c2: #2E6BFF; color: var(--bg); }
+.btn.gold { --c1: var(--gold); --c2: #FF8A00; color: var(--bg); }
+.btn.ghost { background: transparent; box-shadow: inset 0 0 0 2px var(--c1); }
+.btn .key { font: 700 12px var(--mono); padding: 3px 7px; border-radius: 4px; background: rgba(0,0,0,.35); letter-spacing: 0; }
+
+/* Tasten-Symbol */
+kbd {
+  display: inline-block; min-width: 26px; padding: 3px 7px; margin: 0 2px;
+  font: 700 12px var(--mono); text-align: center; color: var(--white);
+  background: var(--bg-2); border: 1px solid #2a3350; border-bottom-width: 3px; border-radius: 5px;
+}
+
+/* Neon-Überschrift */
+.neon-title {
+  font: italic 900 clamp(48px, 9vw, 120px)/0.9 var(--font); letter-spacing: .02em; text-transform: uppercase; margin: 0;
+  background: linear-gradient(100deg, var(--white) 10%, var(--cyan) 45%, var(--pink) 80%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 18px rgba(255,46,136,.55));
+}
+
+.label { font: 700 11px var(--font); letter-spacing: .25em; text-transform: uppercase; color: var(--muted); }
+.hidden { display: none !important; }

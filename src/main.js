@@ -1,0 +1,19 @@
+import { Game } from './core/Game.js';
+
+// Einstiegspunkt: Spiel laden, Ladebalken zeigen, Rennen starten.
+const bar = document.querySelector('#loading .bar i');
+const game = new Game(document.body);
+window.game = game; // zum Ausprobieren in der Browser-Konsole
+
+game.load((p) => (bar.style.width = `${Math.round(p * 100)}%`))
+  .then(() => {
+    bar.style.width = '100%';
+    game.run();
+    game.showPressStart();
+    setTimeout(() => document.querySelector('#loading').classList.add('hidden'), 300);
+  })
+  .catch((err) => {
+    console.error(err);
+    document.querySelector('#loading .hint').textContent =
+      'Fehler beim Laden. Bitte über start.command öffnen (nicht direkt die HTML-Datei). ' + err.message;
+  });

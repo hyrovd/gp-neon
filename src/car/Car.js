@@ -1,0 +1,113 @@
+import * as THREE from 'three';
+import { BASE_CAR_STATS, TEAMS } from '../config.js';
+import { CarPhysics } from './CarPhysics.js';
+import { createCarModel, bakeStatic } from './CarModel.js';
+
+// Werte eines Autos aus Team-Multiplikatoren und Tuning/Bau-Boni zusammenrechnen.
+// bonus: { speed, accel, grip, aero, brake, ers, surface } als Multiplikatoren (1 = neutral)
+export function computeStats(teamId, bonus = {}) {
+  const t = TEAMS[teamId]?.stats || { speed: 1, accel: 1, grip: 1 };
+  const b = { speed: 1, accel: 1, grip: 1, aero: 1, brake: 1, ers: 1, surface: 1, ...bonus };
+  return {
+    ...BASE_CAR_STATS,
+    maxSpeed: BASE_CAR_STATS.maxSpeed * t.speed * b.speed,
+    acceleration: BASE_CAR_STATS.acceleration * t.accel * b.accel,
+    grip: BASE_CAR_STATS.grip * t.grip * b.grip,
+    aero: BASE_CAR_STATS.aero * b.aero,
+    brakeDecel: BASE_CAR_STATS.brakeDecel * b.brake,
+    ers: b.ers,
+    surface: b.surface,
+  };
+}
+
+const ERS_DRAIN = 0.16;      // pro Sekunde beim Boosten
+const ERS_HARVEST = 0.11;    // pro Sekunde Vollbremsung
+
+// Ein Auto im Spiel: 3D-Modell + Physik + Fahrer (Spieler oder KI).
+// Der `controller` muss nur update(car, dt) -> { throttle, brake, steer, drs, boost } anbieten.
+export class Car {
+  constructor({ teamId, livery, controller, track, stats, name, model: modelOpts }) {
+    this.teamId = teamId;
+    this.team = TEAMS[teamId] || { name: name || 'Team', short: 'YOU', colors: livery, number: 7 };
+    this.name = name || this.team.name;
+    this.track = track;
+    this.controller = controller;
+    this.physics = new CarPhysics(stats || computeStats(teamId));
+    const model = bakeStatic(createCarModel(livery || this.team.colors, modelOpts || { number: this.team.number, text: this.team.name }));
+    this.object = new THREE.Group();
+    this.body = model.root;
+    this.object.add(this.body);
+    this.parts = model.parts;
+    this.materials = model.materials;
+    this.wheelSpin = 0;
+    this.controls = { throttle: 0, brake: 0, steer: 0 };
+    this.proj = null;
+    this.frozen = true;
+    // DRS / ERS
+    this.ers = 1;
+    this.ersActive = false;
+    this.drsOpen = false;
+    this.drsAvailable = false;
+    this.inDrsZone = false;
+    this.flap = 0;
+  }
+
+  get color() {
+    return this.team.colors.primary;
+  }
+
+  placeAt(s, lateral = 0) {
+    const p = this.track.pointAt(s);
+    const pos = p.pos.clone().addScaledVector(p.side, lateral);
+    this.physics.reset(pos, Math.atan2(p.tangent.x, p.tangent.z));
+    this.proj = this.track.project(pos);
+    this.syncVisual(0);
+  }
+
+  resetToTrack() {
+    this.placeAt(this.proj.s, this.track.at(this.proj.index).line || 0);
+  }
+
+  update(dt) {
+    this.controls = this.controller.update(this, dt);
+    if (this.frozen) this.controls = { throttle: 0, brake: 1, steer: this.controls.steer };
+    const c = this.controls, ph = this.physics;
+
+    // DRS: nur in der Zone, wenn freigegeben; Bremsen schließt ihn
+    this.inDrsZone = this.track.inDrsZone(this.proj.s);
+    if (!this.inDrsZone || c.brake > 0.2) this.drsOpen = false;
+    else if (c.drs && this.drsAvailable) this.drsOpen = true;
+    // ERS: Energie beim Bremsen sammeln, mit Boost verbrauchen
+    this.ersActive = !!(c.boost && this.ers > 0.01 && c.throttle > 0 && !this.frozen);
+    if (this.ersActive) this.ers = Math.max(0, this.ers - ERS_DRAIN * dt / (ph.stats.ers || 1));
+    else this.ers = Math.min(1, this.ers + (c.brake * ERS_HARVEST + (c.throttle ? 0 : 0.015)) * dt * (ph.stats.ers || 1));
+
+    ph.boostFactor = 1 + (this.drsOpen ? 0.05 : 0) + (this.ersActive ? 0.035 * (ph.stats.ers || 1) : 0);
+    ph.accelBoost = this.ersActive ? 1 + 0.35 * (ph.stats.ers || 1) : 1;
+    ph.dragFactor = this.drsOpen ? 0.72 : 1;
+
+    this.physics.surface = this.track.surfaceAt(this.proj);
+    this.proj = this.physics.step(dt, c, this.track, this.proj) || this.proj;
+  }
+
+  syncVisual(dt) {
+    const ph = this.physics;
+    this.object.position.copy(ph.position);
+    this.object.rotation.y = ph.yaw;
+    const pitch = THREE.MathUtils.clamp(-ph.longAccel * 0.0012, -0.025, 0.02);
+    const roll = THREE.MathUtils.clamp(ph.yawRate * ph.speed * 0.0006, -0.03, 0.03);
+    const k = Math.min(1, dt * 8);
+    this.body.rotation.x += (pitch - this.body.rotation.x) * k;
+    this.body.rotation.z += (roll - this.body.rotation.z) * k;
+    this.body.position.y = ph.surface === 'curb' ? Math.sin(performance.now() * 0.09) * 0.012 * Math.min(1, ph.kmh / 80) : 0;
+    this.wheelSpin += (ph.speed / 0.36) * dt;
+    for (const n of ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR']) {
+      const w = this.parts[n];
+      w.rotation.x = this.wheelSpin;
+      if (n === 'Wheel_FL' || n === 'Wheel_FR') w.rotation.y = -ph.steer * 1.4;
+    }
+    // DRS-Klappe öffnet sich sichtbar
+    this.flap += ((this.drsOpen ? 0.55 : 0) - this.flap) * Math.min(1, dt * 10);
+    if (this.parts.RearWingFlap) this.parts.RearWingFlap.rotation.x = (this.parts.RearWingFlap.userData.baseRot || 0) + this.flap;
+  }
+}

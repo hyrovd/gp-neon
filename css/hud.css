@@ -1,0 +1,165 @@
+/* ===== Anzeige im Rennen ===== */
+#hud { position: fixed; inset: 0; pointer-events: none; user-select: none; }
+
+/* Runden & Zeiten (oben links) */
+#lap-panel { position: absolute; top: 22px; left: 22px; min-width: 260px; }
+#lap-panel .lap { font: italic 900 38px/1 var(--font); }
+#lap-panel .lap small { font-size: 20px; color: var(--muted); }
+#lap-panel .times { margin-top: 10px; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; align-items: baseline; }
+#lap-panel .t { font: 700 20px var(--mono); text-align: right; }
+#lap-panel .t.current { font-size: 26px; color: var(--white); }
+#lap-panel .t.best { color: var(--purple); filter: brightness(1.6); }
+#lap-panel .sectors { display: flex; gap: 4px; margin-top: 10px; }
+#lap-panel .sectors i { flex: 1; height: 5px; background: #222a40; transform: skewX(-20deg); transition: background .2s; }
+#lap-panel .sectors i.done { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+
+/* Startampel (oben Mitte) */
+#lights { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; padding: 12px 16px;
+  background: #07090f; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.6); transition: opacity .4s, transform .4s; }
+#lights.off { opacity: 0; transform: translate(-50%, -30px); }
+#lights .pod { display: grid; gap: 8px; padding: 8px; background: #141824; border-radius: 8px; }
+#lights .pod b { width: 34px; height: 34px; border-radius: 50%; background: #2a0c10; box-shadow: inset 0 0 8px #000; transition: background .08s, box-shadow .08s; }
+#lights .pod.on b { background: radial-gradient(circle at 40% 35%, #ff8a8a, #ff1020 55%, #8a0010); box-shadow: 0 0 22px #ff1020, 0 0 40px rgba(255,16,32,.6); }
+
+/* Tacho (unten rechts) */
+#speedo { position: absolute; right: 28px; bottom: 24px; width: 290px; height: 220px; }
+#speedo svg { position: absolute; inset: 0; overflow: visible; }
+#speedo .shift { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); display: flex; gap: 4px; }
+#speedo .shift i { width: 12px; height: 12px; border-radius: 50%; background: #1b2033; }
+#speedo .shift i.g { background: #22ff88; box-shadow: 0 0 10px #22ff88; }
+#speedo .shift i.r { background: #ff2040; box-shadow: 0 0 10px #ff2040; }
+#speedo .shift i.b { background: #3fa0ff; box-shadow: 0 0 12px #3fa0ff; }
+#speedo .speed { position: absolute; left: 0; right: 0; top: 78px; text-align: center; font: italic 900 74px/1 var(--font); letter-spacing: -.02em; }
+#speedo .unit { position: absolute; left: 0; right: 0; top: 152px; text-align: center; }
+#speedo .gear { position: absolute; left: 50%; top: 176px; transform: translateX(-50%) skewX(-12deg); min-width: 54px; text-align: center;
+  font: italic 900 30px/1 var(--font); padding: 6px 10px; color: var(--bg); background: var(--cyan); box-shadow: 0 0 16px var(--cyan); }
+
+/* Info unten links */
+#info { position: absolute; left: 50%; transform: translateX(-50%); text-align: center; white-space: nowrap; bottom: 12px; font-size: 14px; color: var(--muted); line-height: 2; transition: opacity 1s; }
+#info .cam { color: var(--cyan); font-weight: 700; letter-spacing: .15em; text-transform: uppercase; }
+
+/* Große Meldungen in der Mitte */
+#message { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font: italic 900 96px/1 var(--font); text-transform: uppercase;
+  letter-spacing: .04em; opacity: 0; transform: scale(.6); transition: opacity .2s, transform .35s cubic-bezier(.2,1.6,.3,1); }
+#message.show { opacity: 1; transform: scale(1); }
+#message .sub { display: block; margin-top: 10px; font-size: 28px; letter-spacing: .2em; color: var(--white); -webkit-text-fill-color: var(--white); }
+#message.go { background: linear-gradient(100deg, #22ff88, var(--cyan)); -webkit-background-clip: text; color: transparent; filter: drop-shadow(0 0 20px #22ff88); }
+#message.lap { background: linear-gradient(100deg, var(--white), var(--cyan)); -webkit-background-clip: text; color: transparent; filter: drop-shadow(0 0 18px var(--cyan)); font-size: 64px; }
+#message.best { background: linear-gradient(100deg, #c77dff, var(--pink)); -webkit-background-clip: text; color: transparent; filter: drop-shadow(0 0 18px var(--purple)); font-size: 64px; }
+
+/* Geschwindigkeits-Vignette */
+#speedlines { position: fixed; inset: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(10,14,26,.55) 100%); }
+
+/* ===== Bildschirme (Laden, Ziel) ===== */
+.screen { position: fixed; inset: 0; display: grid; place-items: center; z-index: 10; }
+.screen.overlay { background: radial-gradient(ellipse at center, rgba(10,14,26,.55), rgba(10,14,26,.92)); backdrop-filter: blur(4px); animation: fadein .5s; }
+@keyframes fadein { from { opacity: 0; } }
+
+#loading .bar { width: min(420px, 70vw); height: 6px; margin: 28px auto 0; background: #1b2033; transform: skewX(-20deg); overflow: hidden; }
+#loading .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--pink), var(--cyan)); box-shadow: 0 0 14px var(--pink); transition: width .2s; }
+#loading .hint { margin-top: 18px; text-align: center; }
+
+#finish .card { text-align: center; padding: 34px 50px 40px; min-width: 420px; }
+#finish .pos { font: italic 900 30px var(--font); letter-spacing: .3em; color: var(--gold); text-shadow: 0 0 16px var(--gold); }
+#finish .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 40px; margin: 26px 0 30px; text-align: left; }
+#finish .grid .t { font: 700 26px var(--mono); }
+#finish .grid .t.best { color: #c77dff; }
+#finish .laps { display: flex; gap: 10px; justify-content: center; margin-bottom: 30px; }
+#finish .laps div { padding: 8px 12px; background: rgba(255,255,255,.04); font: 600 14px var(--mono); }
+#finish .laps div.fast { box-shadow: inset 0 -3px 0 var(--purple); }
+#finish .new-record { display: inline-block; margin-top: 8px; padding: 6px 14px; font: italic 800 16px var(--font); letter-spacing: .2em; color: var(--bg); background: var(--gold); box-shadow: 0 0 20px var(--gold); transform: skewX(-12deg); }
+#finish .buttons { display: flex; gap: 16px; justify-content: center; }
+#pause .card { text-align: center; padding: 30px 50px 36px; }
+#pause .buttons { display: grid; gap: 14px; margin-top: 24px; justify-items: center; }
+
+/* ===== Coins (immer sichtbar, oben rechts) ===== */
+#coins { position: fixed; top: 22px; right: 22px; z-index: 20; display: flex; align-items: center; gap: 12px; padding: 10px 22px 10px 16px; min-width: 190px; pointer-events: none; }
+#coins::before { background: linear-gradient(var(--gold), #FF8A00); box-shadow: 0 0 12px var(--gold); }
+#coins .value { font: italic 900 34px/1 var(--font); color: var(--gold); text-shadow: 0 0 14px rgba(255,200,61,.6); font-variant-numeric: tabular-nums; transition: color .2s; }
+#coins.gain { animation: coin-bump .45s cubic-bezier(.2,1.8,.4,1); }
+#coins.loss { animation: coin-shake .5s; }
+#coins.loss .value { color: #ff3355; text-shadow: 0 0 16px #ff3355; }
+@keyframes coin-bump { 40% { transform: scale(1.15); } }
+@keyframes coin-shake { 15%,45%,75% { transform: translateX(-7px); } 30%,60%,90% { transform: translateX(7px); } }
+
+.coin-icon { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center;
+  font: italic 900 18px/1 var(--font); color: #7a4a00;
+  background: radial-gradient(circle at 35% 30%, #fff3c4, var(--gold) 45%, #d98a00 100%);
+  box-shadow: inset 0 0 0 3px rgba(255,255,255,.35), inset 0 -3px 0 rgba(0,0,0,.2), 0 0 14px rgba(255,200,61,.7); }
+.coin-icon::after { content: "C"; }
+.coin-icon.small { width: 22px; height: 22px; font-size: 12px; }
+
+/* Buchungs-Meldungen unter dem Zähler */
+#coin-feed { position: fixed; top: 86px; right: 22px; z-index: 20; display: grid; gap: 6px; justify-items: end; pointer-events: none; }
+#coin-feed .item { display: flex; align-items: center; gap: 10px; padding: 7px 14px; font: italic 800 18px var(--font); letter-spacing: .06em; text-transform: uppercase;
+  background: rgba(10,14,26,.85); clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  animation: feed-in .35s cubic-bezier(.2,1.4,.4,1), feed-out .5s 2.6s forwards; }
+#coin-feed .item .amt { font-size: 22px; }
+#coin-feed .item.plus .amt { color: var(--gold); text-shadow: 0 0 10px var(--gold); }
+#coin-feed .item.minus { box-shadow: inset 3px 0 0 #ff3355; }
+#coin-feed .item.minus .amt { color: #ff3355; text-shadow: 0 0 10px #ff3355; }
+@keyframes feed-in { from { transform: translateX(80px) scale(1.2); } }
+@keyframes feed-out { to { opacity: 0; transform: translateX(30px); } }
+
+/* Fliegende Münzen */
+.fly-coin { position: fixed; z-index: 30; pointer-events: none; }
+
+/* Crash-Blitz */
+#crash-flash { position: fixed; inset: 0; pointer-events: none; z-index: 5; opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 40%, rgba(255,30,60,.55) 100%); }
+#crash-flash.on { animation: crash 0.6s ease-out; }
+@keyframes crash { from { opacity: 1; } to { opacity: 0; } }
+
+/* Coin-Abrechnung auf dem Zielbildschirm */
+#finish .payout { margin: 0 auto 26px; max-width: 380px; text-align: left; }
+#finish .payout .row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.06); font: 600 16px var(--font); letter-spacing: .05em; text-transform: uppercase; }
+#finish .payout .row b { font: 700 17px var(--mono); }
+#finish .payout .row b.plus { color: var(--gold); }
+#finish .payout .row b.minus { color: #ff3355; }
+#finish .payout .row.total { border: 0; padding-top: 12px; font-size: 20px; }
+#finish .payout .row.total b { font-size: 24px; }
+#info .mute { color: var(--pink); font-weight: 700; }
+
+/* ===== Position, DRS, ERS ===== */
+#lap-panel .lap-row { display: flex; justify-content: space-between; align-items: baseline; gap: 18px; }
+#lap-panel .pos { font: italic 900 38px/1 var(--font); color: var(--gold); text-shadow: 0 0 12px rgba(255,200,61,.5); }
+#lap-panel .pos small { font-size: 18px; color: var(--muted); text-shadow: none; }
+#speedo .drs-ers { position: absolute; left: -96px; bottom: 10px; display: grid; gap: 8px; }
+#speedo .drs { padding: 6px 12px; font: italic 900 18px var(--font); letter-spacing: .1em; color: #3a425e; background: #111626; transform: skewX(-12deg); text-align: center; }
+#speedo .drs.ready { color: var(--bg); background: #2bff88; box-shadow: 0 0 14px #2bff88; }
+#speedo .drs.zone { color: #2bff88; box-shadow: inset 0 0 0 2px #2bff88; }
+#speedo .drs.open { color: var(--bg); background: #2bff88; animation: pulse 0.5s infinite; }
+#speedo .ers { display: grid; gap: 4px; font: 700 11px var(--font); letter-spacing: .2em; color: var(--muted); }
+#speedo .ers .bar { width: 84px; height: 8px; background: #111626; transform: skewX(-12deg); overflow: hidden; }
+#speedo .ers .bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #2E6BFF, #3fa0ff); transition: width .1s; }
+#speedo .ers.active .bar i { background: linear-gradient(90deg, #3fa0ff, #fff); box-shadow: 0 0 10px #3fa0ff; }
+#speedo .ers.active span { color: #3fa0ff; }
+
+/* Ergebnisliste */
+#finish .results { margin: -8px auto 22px; max-width: 520px; max-height: 34vh; overflow-y: auto; text-align: left; }
+#finish .results .r { display: grid; grid-template-columns: 34px 5px minmax(0,1fr) 96px 70px; gap: 10px; align-items: center; padding: 5px 10px; font: 600 15px var(--font); }
+#finish .results .r:nth-child(odd) { background: rgba(255,255,255,.03); }
+#finish .results .r b { font-style: italic; text-align: center; }
+#finish .results .r i { height: 18px; }
+#finish .results .r .t2 { font: 600 13px var(--mono); text-align: right; color: var(--muted); }
+#finish .results .r .c { font: 700 13px var(--mono); text-align: right; color: var(--gold); }
+#finish .results .r.me { background: linear-gradient(90deg, rgba(255,46,136,.45), transparent); }
+#finish .results .r.me .t2 { color: var(--white); }
+#finish .card { max-height: 96vh; overflow-y: auto; }
+
+/* Reifen-Anzeige */
+#speedo .tyre { display: flex; justify-content: space-between; gap: 6px; font: 700 11px var(--font); letter-spacing: .15em; color: var(--muted); text-transform: uppercase; }
+#speedo .tyre b { font: 700 12px var(--mono); color: #2bff88; letter-spacing: 0; }
+#speedo .tyre.low b { color: var(--gold); }
+#speedo .tyre.crit b { color: #ff5a7a; animation: blink .6s infinite alternate; }
+@keyframes blink { to { opacity: .35; } }
+
+/* Fotomodus: alles ausblenden außer der Foto-Leiste */
+body.photo-mode #hud, body.photo-mode #top-buttons, body.photo-mode #coins, body.photo-mode #coin-feed, body.photo-mode #minimap,
+body.photo-mode #tower, body.photo-mode #touch, body.photo-mode #finish, body.photo-mode #speedlines, body.photo-mode #fps { display: none !important; }
+#photo { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 60; }
+.photo-bar { display: flex; align-items: center; gap: 14px; padding: 10px 16px; flex-wrap: wrap; justify-content: center; max-width: 94vw; }
+.photo-bar b { font: italic 900 18px var(--font); text-transform: uppercase; }
+.photo-bar .muted { font-size: 12px; }
+

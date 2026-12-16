@@ -1,0 +1,126 @@
+import { PUBLIC } from './brand.js';
+// Zentrale Einstellungen des Spiels. Fast alles, was man anpassen möchte, steht hier.
+
+export const PALETTE = {
+  bg: '#0A0E1A',
+  pink: '#FF2E88',
+  cyan: '#00E5FF',
+  gold: '#FFC83D',
+  purple: '#8A2BE2',
+  white: '#F4F7FF',
+};
+
+// Tastenbelegung (KeyboardEvent.code). Mehrere Tasten pro Aktion möglich.
+export const CONTROLS = {
+  throttle: ['KeyW', 'ArrowUp'],
+  brake: ['KeyS', 'ArrowDown', 'Space'],
+  left: ['KeyA', 'ArrowLeft'],
+  right: ['KeyD', 'ArrowRight'],
+  reset: ['KeyR'],
+  camera: ['KeyC'],
+  pause: ['Escape'],
+  mute: ['KeyM'],
+  photo: ['KeyP'],     // ab Etappe 8
+  map: ['KeyN'],
+  drs: ['KeyE'],        // ab Etappe 3
+  boost: ['ShiftLeft', 'ShiftRight'], // ab Etappe 3
+};
+
+// Fahrwerte eines Basis-Autos. Teams und Tuning verändern diese Werte über Multiplikatoren.
+export const BASE_CAR_STATS = {
+  maxSpeed: 88,          // m/s  (~317 km/h)
+  acceleration: 13,      // m/s² bei niedrigem Tempo
+  brakeDecel: 32,        // m/s²
+  reverseSpeed: 12,      // m/s
+  wheelbase: 3.6,        // m
+  maxSteerLow: 0.36,     // rad bei Schritttempo
+  maxSteerHigh: 0.075,   // rad bei Höchsttempo
+  steerSpeed: 4.5,       // wie schnell das Lenkrad reagiert
+  grip: 13,              // seitliche Haftung (m/s²) ohne Abtrieb
+  aero: 0.00042,         // Abtrieb: grip * (1 + aero * v²)
+  lateralFriction: 9,    // wie schnell Rutschen abgebaut wird
+  drag: 0.00045,         // Luftwiderstand
+  rolling: 0.6,          // Rollwiderstand
+  gears: 8,
+};
+
+// Untergrund-Eigenschaften
+export const SURFACES = {
+  road: { grip: 1.0, drag: 0.0 },
+  curb: { grip: 0.92, drag: 0.15 },
+  grass: { grip: 0.45, drag: 1.4 },
+  gravel: { grip: 0.35, drag: 3.2 },
+};
+
+// Teams 2026. Farben: primary = Hauptfarbe, secondary = Flanken/Flügel, accent = Streifen/Details.
+// stats: Multiplikatoren auf BASE_CAR_STATS (1.0 = Basis). price: Coins zum Freischalten (ab Etappe 4).
+export const TEAMS = {
+  redbull:     { name: 'Taurus Racing', short: 'TAU', number: 1,
+                 colors: { primary: '#14213D', secondary: '#DB0A40', accent: '#FFC906', finish: 'matte' },
+                 stats: { speed: 1.06, accel: 1.05, grip: 1.05 }, price: 14000 },
+  mercedes:    { name: 'Silver Arrow GP', short: 'SAG', number: 63,
+                 colors: { primary: '#101214', secondary: '#C6CBD0', accent: '#00D7B6', finish: 'gloss' },
+                 stats: { speed: 1.06, accel: 1.04, grip: 1.04 }, price: 13000 },
+  ferrari:     { name: 'Rosso Corsa', short: 'ROS', number: 16,
+                 colors: { primary: '#DC0000', secondary: '#FFFFFF', accent: '#FFE600', finish: 'gloss' },
+                 stats: { speed: 1.05, accel: 1.05, grip: 1.04 }, price: 13000 },
+  mclaren:     { name: 'Papaya Speed', short: 'PAP', number: 4,
+                 colors: { primary: '#FF8000', secondary: '#111111', accent: '#47C7FC', finish: 'gloss' },
+                 stats: { speed: 1.05, accel: 1.06, grip: 1.06 }, price: 14000 },
+  astonmartin: { name: 'Emerald Racing', short: 'EMR', number: 14,
+                 colors: { primary: '#00594F', secondary: '#0B1B17', accent: '#CEDC00', finish: 'gloss' },
+                 stats: { speed: 1.03, accel: 1.02, grip: 1.03 }, price: 8000 },
+  alpine:      { name: 'Blue Peak GP', short: 'BPK', number: 10,
+                 colors: { primary: '#0078D7', secondary: '#FF87BC', accent: '#FFFFFF', finish: 'gloss' },
+                 stats: { speed: 1.01, accel: 1.01, grip: 1.01 }, price: 4000 },
+  williams:    { name: 'Royal Blue Racing', short: 'RBL', number: 23,
+                 colors: { primary: '#00205B', secondary: '#00A0DE', accent: '#FFFFFF', finish: 'gloss' },
+                 stats: { speed: 1.03, accel: 1.0, grip: 1.0 }, price: 5000 },
+  racingbulls: { name: 'Junior Taurus', short: 'JTR', number: 30,
+                 colors: { primary: '#F2F4F8', secondary: '#1634CB', accent: '#E60023', finish: 'gloss' },
+                 stats: { speed: 1.02, accel: 1.02, grip: 1.02 }, price: 6000 },
+  audi:        { name: 'Silver Ring GP', short: 'SRG', number: 27,
+                 colors: { primary: '#A9ADB1', secondary: '#141414', accent: '#F50537', finish: 'satin' },
+                 stats: { speed: 1.0, accel: 1.01, grip: 1.0 }, price: 2500 },
+  haas:        { name: 'Stars & Stripes', short: 'SNS', number: 31,
+                 colors: { primary: '#FFFFFF', secondary: '#1A1A1A', accent: '#E6002B', finish: 'gloss' },
+                 stats: { speed: 1.0, accel: 1.0, grip: 1.0 }, price: 0 },
+  cadillac:    { name: 'Liberty Motors', short: 'LIB', number: 11,
+                 colors: { primary: '#0D0D0D', secondary: '#F2F2F2', accent: '#B8A369', finish: 'satin' },
+                 stats: { speed: 0.99, accel: 1.0, grip: 0.99 }, price: 1500 },
+};
+
+
+// Welches Auto der Spieler fährt. Ab Etappe 4 kommt das aus dem Speicherstand.
+export const PLAYER = {
+  team: 'redbull',
+};
+
+export const TRACK = 'neonRing';
+
+export const RENDER = {
+  shadows: true,
+  pixelRatioMax: 2,
+  fogNear: 250,
+  fogFar: 1600,
+};
+
+// Coins: was man bekommt und was ein Crash kostet
+export const COINS = {
+  start: 500,              // Startguthaben für neue Spieler
+  lap: 50,                 // jede gefahrene Runde
+  cleanLap: 40,            // Runde ohne Crash und ohne Abflug
+  bestLap: 150,            // neue persönliche Bestzeit
+  raceFinish: 200,         // Zeitfahren / Rennen ohne Gegner beendet
+  positions: [500, 350, 250, 200, 160, 130, 110, 90, 75, 60, 50], // Platz 1..11 im Rennen
+  overtake: 10,            // pro gewonnenem Platz (nur neue Bestposition im Rennen)
+  fastestLap: 100,         // schnellste Runde des Rennens
+  topSpeed: { kmh: 300, coins: 10 }, // einmal pro Runde über 300 km/h
+  crash: {
+    minImpact: 6,          // ab dieser Aufprallgeschwindigkeit (m/s) zählt es als Crash
+    perImpact: 3,          // Coins pro m/s Aufprall
+    min: 10,
+    max: 120,
+    cooldown: 1.5,         // Sekunden, bevor der nächste Crash wieder zählt
+  },
+};
