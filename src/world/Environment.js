@@ -14,6 +14,7 @@ export const WEATHER = {
   clear: { name: 'Sonnig', grip: 1 },
   cloudy: { name: 'Bewölkt', grip: 1 },
   rain: { name: 'Regen', grip: 0.8 },
+  changing: { name: 'Wechselhaft', grip: 1 },   // startet bewölkt, dann kommt Regen
 };
 
 // Himmel, Sonne, Licht, Nebel, Rasen, Hügel am Horizont – je nach Strecke, Tageszeit und Wetter.
@@ -149,6 +150,28 @@ export class Environment {
   }
 
   // Regen: Tropfen fallen in einem Kasten um die Kamera
+  // Regen setzt mitten im Rennen ein ("Wechselhaft"): Tropfen langsam einblenden, Licht dunkler, Nebel dichter
+  startRain(fade = 6) {
+    if (this.rain) return;
+    this.#rain();
+    this.rain.material.opacity = 0;
+    this.rainFade = { t: 0, dur: fade, sun: this.sun.intensity, fogNear: this.scene.fog.near, fogFar: this.scene.fog.far, fogCol: this.scene.fog.color.clone() };
+    this.weather = 'rain';
+  }
+
+  #rainFadeStep(dt) {
+    const f = this.rainFade;
+    if (!f) return;
+    f.t = Math.min(f.dur, f.t + dt);
+    const k = f.t / f.dur;
+    this.rain.material.opacity = 0.35 * k;
+    this.sun.intensity = f.sun * (1 - 0.6 * k);
+    this.scene.fog.near = f.fogNear * (1 - 0.5 * k);
+    this.scene.fog.far = f.fogFar * (1 - 0.45 * k);
+    this.scene.fog.color.copy(f.fogCol).lerp(new THREE.Color('#7d8894'), this.isNight ? 0.15 * k : 0.6 * k);
+    if (k >= 1) this.rainFade = null;
+  }
+
   #rain() {
     // Jeder Tropfen zweimal (60 m versetzt), damit das Weiterschieben nahtlos ist
     const n = 3000, pos = new Float32Array(n * 12);
@@ -172,6 +195,7 @@ export class Environment {
       this.flood.position.set(target.x + 10, 55, target.z + 10);
       this.flood.target.position.copy(target);
     }
+    this.#rainFadeStep(dt);
     if (this.rain && camera) {
       this.rainT = (this.rainT + dt * 38) % 60;
       this.rain.position.set(camera.position.x, camera.position.y - 50 - this.rainT, camera.position.z);

@@ -538,6 +538,15 @@ export class Game {
       this.cars.push(car);
     }
     for (const c of this.cars) if (c.controller.others) c.controller.others = this.cars;
+    // rotes Regenlicht am Heck (blinkt bei Regen, wie in der echten F1)
+    const rlGeo = new THREE.BoxGeometry(0.16, 0.08, 0.04), rlMat = new THREE.MeshBasicMaterial({ color: '#ff2020', toneMapped: false });
+    for (const c of this.cars) {
+      const rl = new THREE.Mesh(rlGeo, rlMat);
+      rl.position.set(0, 0.42, -2.62);
+      rl.visible = false;
+      (c.body || c.object).add(rl);
+      c.rainLight = rl;
+    }
 
     // Startaufstellung: 2 Reihen versetzt, 8 m Abstand
     const n = this.cars.length;
@@ -586,6 +595,7 @@ export class Game {
     this.raceCrashes = 0;
     this.limits = { strikes: 0, wasOn: true, last: -99 };
     this.player.penalty = 0;
+    this.rainWarned = false;
     this.player.tyres = 1;
     this.player.compound = COMPOUNDS[ro.tyre] ? ro.tyre : (this.conditions.weather === 'rain' ? 'inter' : 'medium');
     this.hud.setCompound?.(COMPOUNDS[this.player.compound]);
@@ -701,6 +711,27 @@ export class Game {
       this.#showFinish(e, best);
       setTimeout(() => this.checkAchievements(this.pendingAchievements), 2600);
     }
+  }
+
+  // Wechselhaftes Wetter: bei ~40 % der Renndistanz fängt es an zu regnen (Funk warnt vorher)
+  #weatherChange() {
+    if (this.conditions.weather !== 'changing') return;
+    const total = this.race.totalLaps * this.track.length;
+    const lead = Math.max(...this.cars.map((c) => this.race.progress(c)));
+    const at = total * 0.4;
+    if (!this.rainWarned && lead > at - 1200) {
+      this.rainWarned = true;
+      this.radio?.say('Achtung: Regen kommt gleich! Box für Regenreifen ist eine Option.', { key: 'rainwarn' });
+    }
+    if (lead < at) return;
+    this.conditions.weather = 'rain';
+    this.conditions.grip = 0.8;
+    this.env.startRain(8);
+    this.track.setConditions({ wet: true, night: this.conditions.time === 'night' });
+    this.audio.raining = true;
+    for (const c of this.cars) if (c !== this.player) c.physics.gripFactor = 0.8;
+    this.hud.message('REGEN!', 'lap', 'Die Strecke wird nass', 1800);
+    this.radio?.say(this.player.compound === 'inter' ? 'Regen! Gut, dass wir Regenreifen haben.' : 'Es regnet! Vorsicht in den Kurven, komm rein für Regenreifen.', { key: 'rain' });
   }
 
   // Track Limits: Wer mit dem ganzen Auto neben der Strecke abkürzt, bekommt Verwarnungen.
@@ -821,7 +852,10 @@ export class Game {
 
   // Reifenspuren + Qualm für alle Autos in Sichtweite
   #tyreEffects(dt) {
+    const wet = this.conditions.weather === 'rain';
+    const blink = wet && Math.floor(performance.now() / 250) % 2 === 0;
     for (const car of this.cars) {
+      if (car.rainLight) car.rainLight.visible = blink;
       const ph = car.physics, c = car.controls || {};
       if (car.object.visible === false || ph.position.distanceToSquared(this.camera.position) > 250 * 250) continue;
       const onRoad = ph.surface === 'road' || ph.surface === 'curb';
@@ -838,6 +872,8 @@ export class Game {
         this.skids.add(car.id + 'fr', f2, sideF, front);
         const smoke = Math.max(spin, lock * 0.7, slideAmt * 0.8);
         if (smoke > 0.25 && Math.random() < smoke * dt * 40) this.smoke.emit(Math.random() < 0.5 ? r1 : r2, ph.velocity, smoke);
+        // Regen: Gischt hinter den Hinterrädern, je schneller desto mehr
+        if (wet && ph.speed > 18 && Math.random() < (ph.speed / 85) * dt * 30) this.smoke.emit(Math.random() < 0.5 ? r1 : r2, ph.velocity, 0.55 + ph.speed / 200);
       }
     }
     // Windschatten-Anzeige
@@ -1146,6 +1182,7 @@ export class Game {
     if (this.race.state === 'racing') {
       if (ph.surface === 'grass' || ph.surface === 'gravel') this.lapState.offTrack = true;
       this.#trackLimits(ph);
+      this.#weatherChange();
       if (ph.kmh > (this.save.stats.topSpeed || 0)) this.save.stats.topSpeed = Math.round(ph.kmh);
       if (!this.lapState.topSpeed && ph.kmh >= COINS.topSpeed.kmh) {
         this.lapState.topSpeed = true;
