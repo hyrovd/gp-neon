@@ -323,3 +323,11 @@ body.touch-mode #lic-hud span { font-size: 14px; }
 @media (max-height: 520px) { .lic-card { padding: 14px 20px; gap: 4px; } .lic-card h1 { font-size: 30px; } .lic-medal { width: 44px; height: 44px; } }
 /* Wetter-Radar sichtbar: Sektorzeit eine Zeile tiefer */
 #lap-panel:has(#radar:not(.hidden)) ~ #sector-pop { top: calc(232px * var(--hud, 1)); }
+/* Live-Delta zur besten Runde */
+#lap-panel .t.delta { font-size: 18px; color: var(--muted); }
+#lap-panel .t.delta.faster { color: #2bff88; text-shadow: 0 0 10px rgba(43,255,136,.5); }
+#lap-panel .t.delta.slower { color: #ff4d5e; }
+body.touch-mode #lap-panel .t.delta { font-size: 13px; }
+/* Handy: Sektorzeit unter der Rundenanzeige statt darüber */
+body.touch-mode #sector-pop { top: 134px; left: 10px; font-size: 13px; padding: 3px 10px; }
+body.touch-mode #lap-panel:has(#radar:not(.hidden)) ~ #sector-pop { top: 160px; }

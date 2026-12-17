@@ -664,6 +664,8 @@ export class Game {
     }
     this.gridPos = playerSlot + 1;
     this.bestPos = this.gridPos;
+    this.deltaRun = { cur: [], ref: loadDelta(this.track.id), t: 0 };
+    this.hud?.delta(null);
     this.#pickRival(order);
 
     this.race = new RaceManager({
@@ -776,6 +778,14 @@ export class Game {
     if ((e.type === 'sector' || e.type === 'lap') && e.car.isPlayer && this.race.state === 'racing') this.#sectorTime(e);
     if (e.type === 'lap' && e.car.isPlayer && this.ghost && this.ghost.lapFinished(e.time)) {
       setTimeout(() => this.hud.message('Neuer Geist', 'best', 'Fahr gegen deine Bestzeit!', 1600), 2300);
+    }
+    if (e.type === 'lap' && e.car.isPlayer && this.deltaRun) {
+      const dr = this.deltaRun;
+      if (dr.cur.length > 10 && (!dr.ref || e.time < dr.ref.time)) {
+        dr.ref = { time: e.time, d: dr.cur.map((x) => +x.toFixed(3)) };
+        saveDelta(this.track.id, dr.ref);
+      }
+      dr.cur = [];
     }
     if (e.type === 'lap' && e.car.isPlayer && this.race.state === 'racing') {
       const isRecord = best == null || e.time < best;
@@ -951,6 +961,27 @@ export class Game {
     } else {
       this.save.lastRival = this.rival.teamId;
     }
+  }
+
+  // Live-Delta: Zeit an jedem 10-m-Punkt der Runde merken und mit der besten Runde vergleichen
+  #liveDelta(dt) {
+    const dr = this.deltaRun;
+    if (!dr || this.mode === 'license') return;
+    const tr = this.race.tracker(this.player);
+    if (tr.lapStart == null) return;
+    const lt = tr.current(this.race.time), L = this.track.length;
+    let d = this.player.proj.s;
+    if (d > L - 100) d -= L;
+    if (d < 0) return;
+    const b = Math.floor(d / 10);
+    while (dr.cur.length <= b && dr.cur.length < 2000) dr.cur.push(lt);
+    dr.t -= dt;
+    if (dr.t > 0) return;
+    dr.t = 0.1;
+    const ref = dr.ref?.d;
+    if (!ref || b + 1 >= ref.length) return this.hud.delta(null);
+    const f = d / 10 - b;
+    this.hud.delta(lt - (ref[b] + (ref[b + 1] - ref[b]) * f));
   }
 
   #aiGrip(c) {
@@ -1659,6 +1690,7 @@ export class Game {
     if (this.race.state === 'racing') {
       this.save.stats.km += Math.max(0, ph.speed) * dt / 1000;
       this.#tyresAndPit(dt);
+      this.#liveDelta(dt);
       if (this.ghost) {
         const lt = this.race.tracker(this.player).current(this.race.time);
         this.ghost.record(this.player, lt);
@@ -1735,4 +1767,16 @@ export class Game {
       position, carCount,
     });
   }
+}
+
+// Beste Runde als Zeit-Profil (alle 10 m) – für das Live-Delta. Eigener Speicherplatz, nicht im Spielstand.
+function loadDelta(id) {
+  try {
+    const v = JSON.parse(localStorage.getItem(`f1spiel.delta.${id}`) || 'null');
+    if (v && typeof v.time === 'number' && Array.isArray(v.d) && v.d.length < 2000 && v.d.every((x) => typeof x === 'number')) return v;
+  } catch { /* kaputt = keins */ }
+  return null;
+}
+function saveDelta(id, v) {
+  try { localStorage.setItem(`f1spiel.delta.${id}`, JSON.stringify(v)); } catch { /* voll – egal */ }
 }

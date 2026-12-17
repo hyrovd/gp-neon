@@ -265,7 +265,7 @@ export class EditorView {
       Object.assign(t, { name: e.name, scenery: e.scenery, points: this.#snapshot() });
       // Geänderte Strecke = alte Bestzeit/Geist gilt nicht mehr
       delete this.save.bestLaps[e.id];
-      try { localStorage.removeItem(`f1spiel.ghost.${e.id}`); } catch { /* egal */ }
+      try { localStorage.removeItem(`f1spiel.ghost.${e.id}`); localStorage.removeItem(`f1spiel.delta.${e.id}`); } catch { /* egal */ }
     }
     writeSave(this.save);
     registerCustomTracks(this.save);
@@ -350,7 +350,7 @@ export class EditorView {
       if (!t || !confirm(`„${t.name}“ löschen?`)) return;
       this.save.customTracks = list.filter((x) => x.id !== d.tedel);
       delete this.save.bestLaps[d.tedel];
-      try { localStorage.removeItem(`f1spiel.ghost.${d.tedel}`); } catch { /* egal */ }
+      try { localStorage.removeItem(`f1spiel.ghost.${d.tedel}`); localStorage.removeItem(`f1spiel.delta.${d.tedel}`); } catch { /* egal */ }
       if (this.edit?.id === d.tedel) this.#newEdit();
       writeSave(this.save);
       registerCustomTracks(this.save);

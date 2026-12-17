@@ -93,6 +93,21 @@ export class Hud {
     this.secTimer = setTimeout(() => el.classList.remove('show'), 2200);
   }
 
+  // Live-Delta zur besten Runde (grün = schneller, rot = langsamer), wie auf dem F1-Lenkrad
+  delta(d) {
+    const el = (this.deltaEl ||= document.querySelector('#lap-panel .t.delta'));
+    if (!el) return;
+    if (d == null || !isFinite(d)) {
+      if (this.deltaShown !== '–') { el.textContent = '–'; el.className = 't delta'; this.deltaShown = '–'; }
+      return;
+    }
+    const txt = `${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}`;
+    if (txt === this.deltaShown) return;
+    this.deltaShown = txt;
+    el.textContent = txt;
+    el.className = `t delta ${d <= -0.005 ? 'faster' : d >= 0.005 ? 'slower' : ''}`;
+  }
+
   // Positionsliste wie im TV (links)
   updateTower(race, player) {
     // Auf kleinen Bildschirmen: Top 3 + Plätze um den Spieler herum
