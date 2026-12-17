@@ -79,20 +79,42 @@ export async function makeDriverCard(game) {
   return cv;
 }
 
-// Karte speichern: auf Handy/Tablet über das Teilen-Menü, sonst als Download
+// Karte zeigen: Vorschau mit Teilen-/Download-Knopf. Langes Drücken aufs Bild speichert es auf Handy/iPad.
 export async function shareDriverCard(game) {
   const cv = await makeDriverCard(game);
   const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
   if (!blob) return false;
+  const url = URL.createObjectURL(blob);
   const file = new File([blob], 'gp-neon-fahrerkarte.png', { type: 'image/png' });
-  try {
-    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'Meine GP NEON Fahrerkarte' }); return true; }
-  } catch { /* abgebrochen -> Download */ }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = file.name;
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  document.querySelector('#dcard')?.remove();
+  const box = document.createElement('div');
+  box.id = 'dcard';
+  box.className = 'screen overlay';
+  box.innerHTML = `
+    <div class="dc-wrap">
+      <img src="${url}" alt="Fahrerkarte">
+      <div class="dc-hint">Tipp: Lange aufs Bild drücken zum Speichern</div>
+      <div class="dc-btns">
+        <button class="btn" data-dcsave>Speichern / Teilen</button>
+        <button class="btn ghost" data-dcclose>Schließen</button>
+      </div>
+    </div>`;
+  document.body.appendChild(box);
+  const close = () => { box.remove(); URL.revokeObjectURL(url); };
+  box.addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) { if (e.target === box) close(); return; }
+    game.audio.click();
+    if ('dcclose' in b.dataset) return close();
+    try {
+      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'Meine GP NEON Fahrerkarte' }); return; }
+    } catch { /* abgebrochen -> Download */ }
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  });
   return true;
 }
