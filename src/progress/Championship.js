@@ -1,4 +1,4 @@
-// Meisterschaft: 6 Rennen auf 6 Strecken, Punkte wie in der Rennserie.
+// Meisterschaft: 7 Rennen auf 7 Strecken, Punkte wie in der Rennserie. Finale im Schnee.
 export const CALENDAR = [
   { track: 'neonRing', time: 'day', weather: 'clear' },
   { track: 'coast', time: 'sunset', weather: 'clear' },
@@ -6,6 +6,7 @@ export const CALENDAR = [
   { track: 'harbor', time: 'sunset', weather: 'clear' },
   { track: 'mountain', time: 'day', weather: 'rain' },
   { track: 'city', time: 'night', weather: 'clear' },
+  { track: 'polar', time: 'night', weather: 'clear' },
 ];
 
 export const POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
