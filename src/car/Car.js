@@ -51,6 +51,7 @@ export class Car {
     this.drsAvailable = false;
     this.inDrsZone = false;
     this.flap = 0;
+    this.#brakeDiscs();
     // Aufkleber (Nummer/Name) – aus der Ferne unsichtbar, also nicht zeichnen
     this.decals = [];
     this.body.traverse((o) => { if (o.isMesh && o.material.map && o.material.transparent) this.decals.push(o); });
@@ -108,8 +109,46 @@ export class Car {
     this.proj = this.physics.step(dt, c, this.track, this.proj) || this.proj;
   }
 
+  // Glühende Bremsscheiben: orange Ringe in den Felgen, nur sichtbar wenn heiß (kostet sonst nichts)
+  #brakeDiscs() {
+    const geo = Car.discGeo ||= new THREE.RingGeometry(0.15, 0.205, 24).rotateY(Math.PI / 2);
+    this.discMats = [0, 1].map(() => new THREE.MeshBasicMaterial({ color: '#ff5a14', transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+    this.discs = [];
+    this.heat = [0, 0];
+    for (const n of ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR']) {
+      const w = this.parts[n];
+      if (!w) continue;
+      const front = n[6] === 'F' ? 0 : 1;
+      const m = new THREE.Mesh(geo, this.discMats[front]);
+      // auf die Außenseite der Felge (Hinterreifen sind breiter)
+      const sx = Math.sign(w.position.x || 1);
+      const box = new THREE.Box3().setFromObject(w);
+      const half = sx > 0 ? box.max.x - w.getWorldPosition(new THREE.Vector3()).x : w.getWorldPosition(new THREE.Vector3()).x - box.min.x;
+      m.position.x = sx * (isFinite(half) && half > 0.05 && half < 0.4 ? half + 0.004 : 0.165);
+      m.visible = false;
+      m.renderOrder = 2;
+      w.add(m);
+      this.discs.push({ m, front });
+    }
+  }
+
+  #heatDiscs(dt) {
+    if (!this.discs?.length || !dt) return;
+    const ph = this.physics, b = this.controls.brake || 0;
+    const load = b * Math.min(1, Math.max(0, ph.speed) / 70);
+    for (let i = 0; i < 2; i++) {
+      // Vorne bremst stärker -> heißer; kühlt im Fahrtwind ab
+      this.heat[i] = Math.max(0, Math.min(1, this.heat[i] + load * dt * (i ? 0.9 : 1.4) - dt * (0.18 + Math.max(0, ph.speed) * 0.004)));
+      const h = this.heat[i];
+      this.discMats[i].opacity = Math.min(0.9, Math.max(0, h - 0.15) * 1.2);
+      this.discMats[i].color.setRGB(1, 0.18 + h * 0.22, 0.02 + h * 0.05);
+    }
+    for (const d of this.discs) d.m.visible = this.heat[d.front] > 0.17;
+  }
+
   syncVisual(dt) {
     const ph = this.physics;
+    this.#heatDiscs(dt);
     this.object.position.copy(ph.position);
     this.object.rotation.y = ph.yaw;
     const pitch = THREE.MathUtils.clamp(-ph.longAccel * 0.0012, -0.025, 0.02);
