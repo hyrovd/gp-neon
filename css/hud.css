@@ -361,3 +361,11 @@ body.in-menu #blue-flag, body.photo-mode #blue-flag, body.replay-mode #blue-flag
   #finish .laps { margin-bottom: 18px; flex-wrap: wrap; }
   #finish .buttons { position: sticky; bottom: 0; padding: 10px 0 12px; margin: 0 -22px; background: linear-gradient(transparent, rgba(10,14,26,.96) 30%); z-index: 2; }
 }
+/* Fahrer des Tages */
+.dotd { display: flex; gap: 10px; align-items: center; justify-content: center; margin: -10px auto 14px; padding: 6px 14px; max-width: 520px; background: rgba(255,200,61,.08); border: 1px solid rgba(255,200,61,.35); font: 600 15px var(--font); }
+.dotd .star { color: var(--gold, #FFC83D); font-size: 20px; text-shadow: 0 0 10px rgba(255,200,61,.8); }
+.dotd .g { font: 600 13px var(--mono); color: var(--muted, #8a93b0); }
+.dotd.me { background: linear-gradient(90deg, rgba(255,200,61,.25), rgba(255,46,136,.2)); animation: dotd-glow 1.6s ease-in-out infinite alternate; }
+.dotd.me .g { color: var(--gold, #FFC83D); }
+@keyframes dotd-glow { to { box-shadow: 0 0 22px rgba(255,200,61,.45); } }
+@media (max-height: 520px) { .dotd { margin: 0 auto 8px; font-size: 13px; padding: 4px 10px; } }

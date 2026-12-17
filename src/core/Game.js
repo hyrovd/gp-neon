@@ -666,8 +666,11 @@ export class Game {
     }
     this.gridPos = playerSlot + 1;
     this.bestPos = this.gridPos;
+    this.gridSlots = new Map(order.map((c, k) => [c, k + 1]));   // für "Fahrer des Tages"
+    if (this.mode === 'friends') this.gridSlots = null;
     this.deltaRun = { cur: [], ref: loadDelta(this.track.id), t: 0 };
     this.posTrace = [[0, playerSlot + 1]];
+    this.dotdPaid = false;
     this.hud?.delta(null);
     this.#pickRival(order);
 
@@ -1523,6 +1526,7 @@ export class Game {
     f.querySelector('.payout').innerHTML =
       sum.items.map((it) => `<div class="row"><span>${it.reason}${it.count > 1 ? ` ×${it.count}` : ''}</span>${fmt(it.amount)}</div>`).join('') +
       `<div class="row total"><span>Coins</span>${fmt(sum.total)}</div>`;
+    f.querySelector('.dotd-slot').innerHTML = multi && this.gridSlots && !e.out ? this.#driverOfTheDay(res) : '';
     const cr = this.champRound;
     f.querySelector('.champ-slot').innerHTML = cr ? `<div class="champ-line">Meisterschaft: <b>+${cr.pts} Punkte</b> · Rennen ${cr.round}/${CALENDAR.length}${cr.done ? ` · Endstand Platz ${cr.final}` : ''}</div>` : '';
     f.querySelector('[data-action="restart"]').classList.toggle('hidden', !!cr);
@@ -1533,6 +1537,25 @@ export class Game {
     const ai = new AIController('easy');
     ai.others = this.cars;
     this.player.controller = ai;
+  }
+
+  // Fahrer des Tages: wer die meisten Plätze gutgemacht hat (bei Gleichstand: wer weiter vorne ist)
+  #driverOfTheDay(res) {
+    let best = null;
+    for (const r of res) {
+      if (r.out != null) continue;
+      const gain = (this.gridSlots.get(r.car) || r.position) - r.position;
+      if (!best || gain > best.gain || (gain === best.gain && r.position < best.r.position)) best = { r, gain };
+    }
+    if (!best || best.gain < 2) return '';
+    const me = best.r.car === this.player;
+    if (me && !this.dotdPaid) {
+      this.dotdPaid = true;
+      this.wallet.add(150, 'Fahrer des Tages');
+      this.save.stats.dotd = (this.save.stats.dotd || 0) + 1;
+      writeSave(this.save);
+    }
+    return `<div class="dotd ${me ? 'me' : ''}"><span class="star">★</span><span><b>Fahrer des Tages:</b> ${me ? 'DU!' : esc(best.r.car.team.name)}</span><span class="g">+${best.gain} Plätze${me ? ' · +150 Coins' : ''}</span></div>`;
   }
 
   // Rennanalyse: Positionsverlauf (Linie) und Rundenzeiten (Balken) als kleines SVG-Diagramm
