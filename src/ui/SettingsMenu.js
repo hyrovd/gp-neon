@@ -30,7 +30,7 @@ const TABS = [
   ] },
   { id: 'graphics', name: 'Grafik', rows: [
     { type: 'toggle', path: 'graphics.auto', label: 'Automatisch flüssig (Auflösung anpassen)' },
-    { type: 'choice', path: 'graphics.quality', label: 'Qualität', options: [['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch']] },
+    { type: 'choice', path: 'graphics.quality', label: 'Qualität', options: [['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch'], ['ultra', 'Ultra']] },
     { type: 'toggle', path: 'graphics.shadows', label: 'Schatten' },
     { type: 'toggle', path: 'graphics.crowd', label: 'Zuschauer' },
     { type: 'toggle', path: 'graphics.speedEffects', label: 'Tempo-Effekte' },

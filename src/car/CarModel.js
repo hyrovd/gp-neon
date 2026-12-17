@@ -69,7 +69,7 @@ export function createCarModel(livery, opts = {}) {
       const src = o.material;
       let m;
       if (name.startsWith('Livery_') || name === 'WheelCover') {
-        m = carDetail === 'high'
+        m = carDetail === 'high' || carDetail === 'ultra'
           ? new THREE.MeshPhysicalMaterial({ color: slots[name], ...fin, clearcoatRoughness: 0.15 })
           : new THREE.MeshStandardMaterial({ color: slots[name], roughness: fin.roughness, metalness: fin.metalness });
         if (name === 'Livery_Primary' && livery.pattern && livery.pattern !== 'none') applyPattern(m, livery);

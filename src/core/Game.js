@@ -5,6 +5,8 @@ import { Track } from '../track/Track.js';
 import { Environment } from '../world/Environment.js';
 import { TrackDecor, loadProps } from '../world/TrackDecor.js';
 import { Scenery } from '../world/Scenery.js';
+import { PostFX } from './PostFX.js';
+import { UltraDetail } from '../world/UltraDetail.js';
 import { Sparks } from '../world/Sparks.js';
 import { loadCarTemplate, setCarDetail } from '../car/CarModel.js';
 import { Car } from '../car/Car.js';
@@ -94,6 +96,7 @@ export class Game {
       this.camera.updateProjectionMatrix();
       r.setSize(innerWidth, innerHeight);
       this.showroom?.resize();
+      this.postfx?.resize();
     });
   }
 
@@ -115,11 +118,12 @@ export class Game {
     if (fps < 45) { this.dynScale = Math.max(0.55, before - 0.12); a.good = 0; }
     else if (fps > 57) { if (++a.good >= 3 && before < 1) { this.dynScale = Math.min(1, before + 0.06); a.good = 0; } }
     else a.good = 0;
-    if (this.dynScale !== before) this.renderer.setPixelRatio(this.#pixelRatio());
+    if (this.dynScale !== before) { this.renderer.setPixelRatio(this.#pixelRatio()); this.postfx?.resize(); }
   }
 
   #basePixelRatio() {
     const q = this.settings.data.graphics.quality;
+    if (q === 'ultra') return Math.min(devicePixelRatio, 2.5);
     return q === 'low' ? Math.min(devicePixelRatio, 1) * 0.75 : q === 'medium' ? Math.min(devicePixelRatio, 1.25) : Math.min(devicePixelRatio, RENDER.pixelRatioMax);
   }
 
@@ -203,6 +207,7 @@ export class Game {
   buildWorld(trackId, cond = {}) {
     const layout = TRACK_LAYOUTS[trackId] || TRACK_LAYOUTS[TRACK];
     const theme = layout.theme || {};
+    this.trackTheme = theme;
     const time = cond.time || theme.time || 'day', weather = cond.weather || theme.weather || 'clear';
     const key = [trackId, time, weather].join('|');
     if (this.worldKey === key) return;
@@ -454,7 +459,22 @@ export class Game {
     this.renderer.setPixelRatio(this.#pixelRatio());
     this.env.sun.castShadow = d.graphics.shadows && d.graphics.quality !== 'low';
     // Schattenauflösung je nach Grafikstufe
-    const ms = d.graphics.quality === 'high' ? 2048 : 1024;
+    const q = d.graphics.quality;
+    const ms = q === 'ultra' ? 4096 : q === 'high' ? 2048 : 1024;
+    const st = q === 'high' || q === 'ultra' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    if (this.renderer.shadowMap.type !== st) { this.renderer.shadowMap.type = st; this.scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => (m.needsUpdate = true)); }); }
+    // Ultra: Nachbearbeitung (Bloom, Kantenglättung, Farbkorrektur)
+    if (q === 'ultra' && !this.postfx) { this.postfx = new PostFX(this.renderer, this.scene, this.camera); this.postfx.resize(); }
+    if (q !== 'ultra' && this.postfx) { this.postfx.dispose(); this.postfx = null; }
+    this.postfx?.setNight(this.env?.isNight);
+    // Ultra-Details (Gras, Asphaltstruktur, Blendenflecke) passend zur aktuellen Strecke
+    if (this.ultra && (q !== 'ultra' || this.ultra.track !== this.track)) { this.ultra.dispose(); this.ultra = null; }
+    if (q === 'ultra' && !this.ultra && this.track && this.env) {
+      this.ultra = new UltraDetail({ scene: this.scene, track: this.track, decor: this.decor, env: this.env, scenery: this.trackTheme?.scenery });
+    }
+    // Ultra: größerer, schärferer Schattenbereich
+    const sc = this.env?.sun?.shadow.camera;
+    if (sc) { const ext = q === 'ultra' ? 70 : 45; if (sc.right !== ext) { sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.updateProjectionMatrix(); } }
     if (this.env.sun.shadow.mapSize.x !== ms) {
       this.env.sun.shadow.mapSize.set(ms, ms);
       this.env.sun.shadow.map?.dispose();
@@ -845,12 +865,15 @@ export class Game {
         this.camera.position.set(p.pos.x + Math.cos(t * 0.06) * 120, 42 + Math.sin(t * 0.2) * 4, p.pos.z + Math.sin(t * 0.06) * 120);
         this.camera.lookAt(p.pos.x, 0, p.pos.z);
         this.scenery?.update(dt);
+    this.ultra?.update(dt);
       } else if (this.photo.active) {
         this.photo.update(this.camera, this.player.physics.position);
         this.audio.update(this.player, Infinity, false);
       } else if (!this.paused) this.#tick(dt);
       else this.audio.update(this.player, Infinity, false);
-      this.renderer.render(this.scene, this.camera);
+      this.ultra?.updateCamera(this.camera);
+      if (this.postfx) { this.postfx.setScene(this.scene, this.camera); this.postfx.render(dt); }
+      else this.renderer.render(this.scene, this.camera);
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
