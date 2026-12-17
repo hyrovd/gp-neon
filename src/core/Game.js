@@ -669,6 +669,8 @@ export class Game {
     this.limits = { strikes: 0, wasOn: true, last: -99 };
     this.#endVsc(true);
     this.vscUsed = false;
+    this.battle = null;
+    document.querySelector('#battle')?.classList.add('hidden');
     this.player.penalty = 0;
     this.player.damage = 0;
     this.rainWarned = false;
@@ -821,6 +823,44 @@ export class Game {
     for (const c of this.cars) if (c !== this.player) c.physics.gripFactor = 0.8;
     this.hud.message('REGEN!', 'lap', 'Die Strecke wird nass', 1800);
     this.radio?.say(this.player.compound === 'inter' ? 'Regen! Gut, dass wir Regenreifen haben.' : 'Es regnet! Vorsicht in den Kurven, komm rein für Regenreifen.', { key: 'rain' });
+  }
+
+  // TV-Grafik "Duell": zwei Autos innerhalb von 0,6 s – bevorzugt mit dem Spieler, sonst um die Führung
+  #battleGraphic(dt) {
+    const r = this.race, el = document.querySelector('#battle');
+    if (!el || r.cars.length < 2 || (this.mode !== 'race' && this.mode !== 'championship')) return;
+    this.battle = this.battle || { t: 0, cool: 8, key: '' };
+    const b = this.battle;
+    if (b.t > 0) {
+      b.t -= dt;
+      if (b.t <= 0) el.classList.add('hidden');
+      else if (b.pair) {
+        const g = r.gapTo(b.pair[1], b.pair[0]);
+        el.querySelector('.bt-gap').textContent = `${Math.max(0, g).toFixed(1)} s`;
+      }
+      return;
+    }
+    b.cool -= dt;
+    if (b.cool > 0) return;
+    const order = r.order, me = order.indexOf(this.player);
+    const pairs = [];
+    if (me > 0) pairs.push([order[me - 1], this.player]);
+    if (me >= 0 && order[me + 1]) pairs.push([this.player, order[me + 1]]);
+    if (order[1]) pairs.push([order[0], order[1]]);
+    for (const [a, c] of pairs) {
+      const gap = r.gapTo(c, a);
+      if (gap > 0 && gap < 0.6 && !r.finish.has(a) && !r.finish.has(c)) {
+        const pos = order.indexOf(a) + 1;
+        b.pair = [a, c];
+        b.t = 4.5;
+        b.cool = 25;
+        el.innerHTML = `<div class="bt-head">${pos === 1 ? 'Kampf um die Führung' : `Duell um P${pos}`}</div>
+          <div class="bt-row"><i style="background:${a.color}"></i><b>${a.team.short}</b><span class="bt-vs">VS</span><b>${c.team.short}</b><i style="background:${c.color}"></i><span class="bt-gap">${gap.toFixed(1)} s</span></div>`;
+        el.classList.remove('hidden');
+        return;
+      }
+    }
+    b.cool = 1;
   }
 
   // Gegner fahren in ihrer geplanten Runde an die Box: Spur wechseln, abbremsen, 3 s stehen, weiter
@@ -1395,6 +1435,7 @@ export class Game {
       this.#weatherChange();
       this.#vscCheck(dt);
       this.#aiPits(dt);
+      this.#battleGraphic(dt);
       if (ph.kmh > (this.save.stats.topSpeed || 0)) this.save.stats.topSpeed = Math.round(ph.kmh);
       if (ph.kmh >= 320 && !this.lapState.v320) { this.lapState.v320 = true; this.challenges.add('speed'); }
       if ((this.player.slipstream || 0) > 0.25) { this.slipAcc = (this.slipAcc || 0) + dt; if (this.slipAcc >= 1) { this.slipAcc -= 1; this.challenges.add('slip'); } }

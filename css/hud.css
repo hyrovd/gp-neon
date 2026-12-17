@@ -281,3 +281,16 @@ body.touch-mode #vsc-ind b { font-size: 15px; }
 #quali-ui .go-btn { position: static !important; font-size: 18px !important; padding: 12px 16px !important; box-shadow: none; }
 @media (max-height: 520px) { #quali-ui .go-btn { font-size: 15px !important; padding: 8px 12px !important; } }
 #tower .gap em.box { font-style: normal; font-weight: 800; color: #111; background: var(--gold); padding: 0 5px; }
+
+/* ===== TV-Grafik: Duell ===== */
+#battle { position: fixed; left: 50%; top: calc(24px * var(--hud, 1)); transform: translateX(-50%); z-index: 6; background: rgba(8,10,20,.88); border-top: 3px solid var(--pink); padding: 6px 14px 8px; animation: bt-in .35s cubic-bezier(.2,.9,.3,1.2); box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+#battle.hidden { display: none; }
+#battle .bt-head { font: 800 italic 12px var(--font); letter-spacing: .14em; text-transform: uppercase; color: var(--pink); text-align: center; }
+#battle .bt-row { display: flex; align-items: center; gap: 8px; font: 800 italic 20px var(--font); }
+#battle .bt-row i { width: 5px; height: 22px; }
+#battle .bt-vs { font-size: 13px; color: var(--muted); }
+#battle .bt-gap { margin-left: 10px; font: 700 15px var(--mono); color: var(--gold); }
+@keyframes bt-in { from { transform: translate(-50%, -30px); opacity: 0; } }
+body.touch-mode #battle { top: calc(8px * var(--hud, 1)); padding: 3px 10px 5px; }
+body.touch-mode #battle .bt-row { font-size: 15px; }
+body.replay-mode #battle, body.podium-mode #battle { display: none; }
