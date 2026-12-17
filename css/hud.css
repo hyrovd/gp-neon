@@ -349,3 +349,15 @@ body.in-menu #blue-flag, body.photo-mode #blue-flag, body.replay-mode #blue-flag
 .an-svg .ab { fill: rgba(0,229,255,.55); }
 .an-svg .ab.best { fill: #b04dff; }
 @media (max-height: 520px) { .an-box { padding: 4px 8px; } .an-svg { max-width: 300px; } }
+/* Zielbildschirm auf kurzen Bildschirmen (Handy quer): kompakter, Knöpfe bleiben unten sichtbar */
+@media (max-height: 520px) {
+  #finish .card { padding: 12px 22px 0; }
+  #finish .card h1.neon-title { font-size: 40px !important; margin: 0 0 6px; }
+  #finish .finish-pos { font-size: 18px; margin: 0; }
+  #finish .grid { margin-bottom: 8px; }
+  #finish .grid .t { font-size: 22px; }
+  #finish .results { max-height: none; margin: 0 auto 10px; }
+  #finish .results .r { padding: 2px 10px; font-size: 13px; }
+  #finish .laps { margin-bottom: 18px; flex-wrap: wrap; }
+  #finish .buttons { position: sticky; bottom: 0; padding: 10px 0 12px; margin: 0 -22px; background: linear-gradient(transparent, rgba(10,14,26,.96) 30%); z-index: 2; }
+}
