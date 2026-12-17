@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 
-// Kamera-Modi: Verfolger nah, Verfolger weit, T-Cam (über dem Fahrer). Mit C umschalten.
+// Kamera-Modi: Verfolger nah, Verfolger weit, T-Cam, Cockpit, TV (Streckenrand). Mit C umschalten.
 const MODES = [
   { name: 'Verfolger', back: 7.2, up: 2.1, look: 5, lookUp: 0.9, stiff: 9, fov: [62, 78] },
   { name: 'Weit', back: 12, up: 3.8, look: 6, lookUp: 0.6, stiff: 6, fov: [58, 72] },
   { name: 'T-Cam', back: -0.35, up: 1.25, look: 20, lookUp: 0.6, stiff: 40, fov: [70, 86], rigid: true },
   { name: 'Cockpit', back: -0.3, up: 0.94, look: 25, lookUp: 0.7, stiff: 60, fov: [72, 90], rigid: true },
+  { name: 'TV', tv: true },
 ];
 
 export class ChaseCamera {
@@ -22,12 +23,59 @@ export class ChaseCamera {
   get modeName() { return MODES[this.mode].name; }
 
   next() {
+    if (MODES[this.mode].tv) { this.camera.fov = 65; this.camera.updateProjectionMatrix(); this.tvCam = null; }
     this.mode = (this.mode + 1) % MODES.length;
     this.first = true;
   }
 
+  // TV-Kameras auf Masten neben der Strecke (wie bei einer Übertragung). Werden pro Strecke einmal gebaut.
+  #tvCams(track) {
+    if (this.tvTrack === track) return this.tvList;
+    this.tvTrack = track;
+    this.tvList = [];
+    let i = 0;
+    for (let s = 30; s < track.length - 60; s += 150, i++) {
+      const p = track.pointAt(s);
+      const side = i % 2 ? 1 : -1;
+      const pos = p.pos.clone().addScaledVector(p.side, side * (track.halfWidth + 16)).setY(6 + (i % 3) * 2);
+      this.tvList.push({ s, pos });
+    }
+    return this.tvList;
+  }
+
+  // Live-TV: die Kamera, an der das Auto gerade vorbeifährt (zoomt mit wie ein Kameramann)
+  #tv(dt, car) {
+    const tr = car.track, cams = this.#tvCams(tr);
+    if (!cams.length) return false;
+    const s = car.proj?.s ?? 0;
+    // Kamera wählen, die 0–90 m vor dem Auto steht (Auto kommt auf sie zu), sonst die letzte dahinter
+    let best = null, bd = Infinity;
+    for (const c of cams) {
+      let d = c.s - s;
+      if (d < -tr.length / 2) d += tr.length;
+      if (d > tr.length / 2) d -= tr.length;
+      const score = d >= -40 ? d + 40 : 1e6;
+      if (score < bd) { bd = score; best = c; }
+    }
+    if (best !== this.tvCam) { this.tvCam = best; this.first = true; }
+    const target = car.physics.position.clone().setY(car.physics.position.y + 0.7);
+    // Blick weich nachführen, beim Schnitt sofort
+    this.look.lerp(target, this.first ? 1 : 1 - Math.exp(-14 * dt));
+    this.pos.copy(best.pos);
+    this.first = false;
+    this.camera.position.copy(this.pos);
+    this.camera.lookAt(this.look);
+    // Zoom: Auto füllt immer ähnlich viel vom Bild
+    const dist = this.pos.distanceTo(target);
+    const fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(9 / Math.max(1, dist))), 8, 60);
+    this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 6);
+    this.camera.updateProjectionMatrix();
+    return true;
+  }
+
   update(dt, car) {
     const m = MODES[this.mode];
+    if (m.tv && car.track && this.#tv(dt, car)) return;
     const cs = this.settings?.data.camera || { distance: 1, height: 1, fov: 0, smooth: 1, shake: true };
     const ph = car.physics;
     const fwd = ph.forward;

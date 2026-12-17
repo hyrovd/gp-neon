@@ -13,7 +13,7 @@ const TABS = [
     { type: 'range', path: 'touch.opacity', label: 'Sichtbarkeit', min: 0.3, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   ] },
   { id: 'camera', name: 'Kamera', rows: [
-    { type: 'choice', path: 'camera.mode', label: 'Start-Kamera', options: [[0, 'Verfolger'], [1, 'Weit'], [2, 'T-Cam'], [3, 'Cockpit']] },
+    { type: 'choice', path: 'camera.mode', label: 'Start-Kamera', options: [[0, 'Verfolger'], [1, 'Weit'], [2, 'T-Cam'], [3, 'Cockpit'], [4, 'TV']] },
     { type: 'range', path: 'camera.distance', label: 'Abstand', min: 0.6, max: 1.6, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
     { type: 'range', path: 'camera.height', label: 'Höhe', min: 0.5, max: 1.8, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
     { type: 'range', path: 'camera.fov', label: 'Sichtfeld', min: -15, max: 20, step: 1, fmt: (v) => `${v > 0 ? '+' : ''}${v}°` },
