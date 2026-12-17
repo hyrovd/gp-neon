@@ -27,7 +27,7 @@ export class RaceSetupView {
   constructor(game, mode) {
     this.game = game;
     this.mode = mode;
-    this.sel = { track: 'neonRing', time: 'auto', weather: 'auto', tyre: 'medium', wing: 'auto' };
+    this.sel = { track: 'neonRing', time: 'auto', weather: 'auto', tyre: 'medium', wing: 'auto', medalGhost: '0' };
   }
 
   render() {
@@ -66,8 +66,9 @@ export class RaceSetupView {
           <div class="opt"><div class="label">Gegner</div>${segS('race.difficulty', DIFF, rs.difficulty)}</div>
           <div class="opt"><div class="label">Fahrerfeld</div>${segS('race.opponents', { 5: '6 Autos', 7: '8 Autos', 10: '11 Autos' }, rs.opponents)}</div>` : `<div class="opt"><div class="label">Runden</div>${segS('race.laps', { 1: '1', 3: '3', 5: '5', 10: '10' }, rs.laps)}</div>`}
           ${this.mode === 'knockout' ? '' : this.mode === 'race' ? `<div class="opt"><div class="label">Gegner</div>${segS('race.difficulty', DIFF, rs.difficulty)}</div>
-          <div class="opt"><div class="label">Startplatz</div>${segS('race.grid', { quali: 'Qualifying', back: 'Hinten', middle: 'Mitte', front: 'Pole' }, rs.grid)}</div>` : `<div class="opt muted">Im Zeitfahren fährst du gegen dein Geister-Auto (deine Bestzeit).</div>
-          ${TRACK_LAYOUTS[sel.track].medals ? `<div class="opt"><div class="label">Medaillen</div><div class="md-list">${[2, 1, 0].map((k) => `<span class="${(g.save.medals?.[sel.track] || 0) >= 3 - k ? 'got' : ''}"><i class="md md${3 - k}"></i>${['Gold', 'Silber', 'Bronze'][k]} <b>${formatTime(TRACK_LAYOUTS[sel.track].medals[k])}</b></span>`).join('')}</div></div>` : ''}`}
+          <div class="opt"><div class="label">Startplatz</div>${segS('race.grid', { quali: 'Qualifying', back: 'Hinten', middle: 'Mitte', front: 'Pole' }, rs.grid)}</div>` : `<div class="opt muted">Im Zeitfahren fährst du gegen dein Geister-Auto (deine Bestzeit) – oder gegen einen Medaillen-Geist.</div>
+          ${TRACK_LAYOUTS[sel.track].medals ? `<div class="opt"><div class="label">Medaillen</div><div class="md-list">${[2, 1, 0].map((k) => `<span class="${(g.save.medals?.[sel.track] || 0) >= 3 - k ? 'got' : ''}"><i class="md md${3 - k}"></i>${['Gold', 'Silber', 'Bronze'][k]} <b>${formatTime(TRACK_LAYOUTS[sel.track].medals[k])}</b></span>`).join('')}</div></div>
+          <div class="opt"><div class="label">Medaillen-Geist</div>${seg('medalGhost', { 0: 'Aus', 1: 'Bronze', 2: 'Silber', 3: 'Gold' })}</div>` : ''}`}
           <button class="btn go-btn" data-startrace>Los geht's</button>
         </div>
       </div>`;
@@ -90,6 +91,7 @@ export class RaceSetupView {
         weather: this.sel.weather === 'auto' ? t.weather : this.sel.weather,
         laps: null, championship: false, tyre: this.sel.tyre,
         wing: this.sel.wing === 'auto' ? TRACK_LAYOUTS[this.sel.track].wing ?? 0 : +this.sel.wing,
+        medalGhost: this.mode === 'timetrial' && TRACK_LAYOUTS[this.sel.track].medals ? +this.sel.medalGhost || 0 : 0,
       });
     }
   }

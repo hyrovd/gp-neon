@@ -12,7 +12,7 @@ import { ReplayRecorder, ReplayPlayer } from '../race/Replay.js';
 import { Podium } from '../race/Podium.js';
 import { Challenges } from '../progress/Challenges.js';
 import { PitCrew } from '../race/PitCrew.js';
-import { simulateQualifying, showQualiResults, teamInfo } from '../race/Qualifying.js';
+import { simulateQualifying, showQualiResults, teamInfo, recordLaps } from '../race/Qualifying.js';
 import { ChallengesView } from '../ui/ChallengesView.js';
 import { EditorView } from '../ui/EditorView.js';
 import { LicenseView } from '../ui/LicenseView.js';
@@ -57,7 +57,7 @@ import { Daily } from '../progress/Daily.js';
 import { ACHIEVEMENTS, checkAchievements } from '../progress/Achievements.js';
 import { addRound, standings, CHAMPION_BONUS, CALENDAR } from '../progress/Championship.js';
 import { esc } from '../ui/Menu.js';
-import { Ghost } from '../race/Ghost.js';
+import { Ghost, MedalGhost } from '../race/Ghost.js';
 import { PhotoMode } from '../ui/PhotoMode.js';
 import { RIMS, customBonus as partsBonus, customShape, DEFAULT_CUSTOM, normalizeCustom } from '../progress/Parts.js';
 import { tuningBonus, totalLevel, tierOf, TUNING_PARTS } from '../progress/Tuning.js';
@@ -331,6 +331,8 @@ export class Game {
     if (this.mode === 'friends' && this.friends.racing) this.friends.backToLobby();
     this.ghost?.dispose();
     this.ghost = null;
+    this.medalGhost?.dispose();
+    this.medalGhost = null;
     this.paused = false;
     document.querySelector('#pause').classList.add('hidden');
     document.querySelector('#finish').classList.add('hidden');
@@ -727,6 +729,10 @@ export class Game {
     this.pitUsed = false;
     this.ghost?.dispose();
     this.ghost = this.mode === 'timetrial' ? new Ghost(this.scene, this.track.id) : null;
+    this.medalGhost?.dispose();
+    this.medalGhost = null;
+    const ml = this.mode === 'timetrial' ? Math.max(0, Math.min(3, ro.medalGhost | 0)) : 0;
+    if (ml && this.track.layout.medals) this.#loadMedalGhost(ml);
     this.cheer = 0;
     this.towerTimer = 0;
     this.hud.show(true);
@@ -982,6 +988,17 @@ export class Game {
     if (!ref || b + 1 >= ref.length) return this.hud.delta(null);
     const f = d / 10 - b;
     this.hud.delta(lt - (ref[b] + (ref[b + 1] - ref[b]) * f));
+  }
+
+  // Medaillen-Geist vorbereiten: KI-Runde einmal pro Strecke aufzeichnen (dauert 1–2 s, läuft im Hintergrund)
+  async #loadMedalGhost(level) {
+    const track = this.track, key = `${track.id}|${this.conditions.grip.toFixed(2)}`;
+    this.medalRecs ||= {};
+    const rec = this.medalRecs[key] ||= await recordLaps(track, this.conditions.grip);
+    if (!rec || this.track !== track || this.mode !== 'timetrial' || this.medalGhost) return;
+    const target = track.layout.medals[3 - level];
+    this.medalGhost = new MedalGhost(this.scene, rec, target, level);
+    this.hud.message(`${['', 'Bronze', 'Silber', 'Gold'][level]}-Geist`, 'best', `Fährt ${formatTime(target)} – schaffst du das?`, 1600);
   }
 
   #aiGrip(c) {
@@ -1691,6 +1708,10 @@ export class Game {
       this.save.stats.km += Math.max(0, ph.speed) * dt / 1000;
       this.#tyresAndPit(dt);
       this.#liveDelta(dt);
+      if (this.medalGhost) {
+        const tr = this.race.tracker(this.player);
+        this.medalGhost.update(tr.lap, tr.current(this.race.time), ph.position);
+      }
       if (this.ghost) {
         const lt = this.race.tracker(this.player).current(this.race.time);
         this.ghost.record(this.player, lt);

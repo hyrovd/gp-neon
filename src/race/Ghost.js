@@ -81,3 +81,39 @@ function load(trackId) {
     return null;
   }
 }
+
+// Medaillen-Geist: eine aufgezeichnete KI-Runde, abgespielt genau im Tempo der Medaillen-Zeit.
+// Runde 1 = stehender Start, ab Runde 2 = fliegende Runde.
+export class MedalGhost {
+  constructor(scene, rec, target, level) {
+    this.scene = scene;
+    this.rec = rec;
+    this.k = rec.times[1] / target;              // > 1 = schneller abspielen als aufgenommen
+    const col = ['#cd7f32', '#c8d2e0', '#ffc83d'][level - 1];
+    const m = createCarModel({ primary: col, secondary: col, accent: '#ffffff' });
+    m.root.traverse((o) => {
+      if (!o.isMesh) return;
+      o.material = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.34, depthWrite: false });
+      o.castShadow = false;
+    });
+    this.model = m.root;
+    this.model.visible = false;
+    scene.add(this.model);
+  }
+
+  update(lap, lapTime, playerPos) {
+    const d = this.rec.data[lap < 1 ? 0 : 1], n = d.length / 3;   // lap = abgeschlossene Runden
+    const f = lapTime * 20 * this.k, i = Math.floor(f);
+    if (i >= n - 1 || i < 0) { this.model.visible = false; return; }
+    const t = f - i, a = i * 3, b = a + 3;
+    let dy = d[b + 2] - d[a + 2];
+    dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    this.model.position.set(d[a] + (d[b] - d[a]) * t, 0, d[a + 1] + (d[b + 1] - d[a + 1]) * t);
+    this.model.rotation.y = d[a + 2] + dy * t;
+    this.model.visible = this.model.position.distanceTo(playerPos) > 3;
+  }
+
+  dispose() {
+    this.scene.remove(this.model);
+  }
+}

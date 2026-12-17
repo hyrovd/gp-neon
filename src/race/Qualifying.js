@@ -46,6 +46,50 @@ export function simulate(track, teamId, difficulty, skill, grip, laps = 1) {
   });
 }
 
+// KI-Runden aufzeichnen (für den Medaillen-Geist): 2 Runden ab stehendem Start, 20 Positionen pro Sekunde.
+// Ergebnis: { times: [t1, t2], data: [[x, z, yaw, …] Runde 1, … Runde 2] }
+export function recordLaps(track, grip, laps = 2) {
+  return new Promise((resolve) => {
+    const car = new Car({ teamId: 'redbull', controller: new AIController('pro', 1), track });
+    car.controller.others = [car];
+    car.frozen = false;
+    car.physics.gripFactor = grip;
+    car.drsAvailable = true;
+    car.ers = 1;
+    car.placeAt(track.length - 14, 0);
+    const times = [], data = [[]];
+    let need = track.length + 14, dist = 0, prev = car.proj.s, steps = 0, lapStart = 0, nextSample = 0;
+    const chunk = () => {
+      for (let k = 0; k < 1500; k++) {
+        car.update(DT);
+        steps++;
+        const t = steps * DT;
+        if (t - lapStart >= nextSample) {
+          const p = car.physics;
+          data[data.length - 1].push(+p.position.x.toFixed(2), +p.position.z.toFixed(2), +p.yaw.toFixed(3));
+          nextSample += 1 / 20;
+        }
+        let d = car.proj.s - prev;
+        if (d < -track.length / 2) d += track.length;
+        if (d > track.length / 2) d -= track.length;
+        dist += d;
+        prev = car.proj.s;
+        if (dist >= need) {
+          times.push(t - lapStart);
+          lapStart = t; nextSample = 0; need += track.length;
+          if (times.length < laps) data.push([]);
+        }
+        if (times.length >= laps || steps > 240 * laps / DT) {
+          car.object.traverse((o) => o.geometry?.dispose?.());
+          return resolve(times.length >= laps ? { times, data } : null);
+        }
+      }
+      setTimeout(chunk, 0);
+    };
+    chunk();
+  });
+}
+
 // Alle Gegner simulieren. teams = [{ teamId, skill }]
 export async function simulateQualifying(track, teams, difficulty, grip) {
   const out = [];
