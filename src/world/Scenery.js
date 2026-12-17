@@ -84,6 +84,8 @@ export class Scenery {
     else if (kind === 'harbor') this.#harbor();
     else if (kind === 'polar') this.#polar(opts);
     if (track.layout.tunnel) this.#tunnel(track.layout.tunnel);
+    this.#blimp(opts);
+    this.#helicopter(opts);
   }
 
   update(dt, camera) {
@@ -567,6 +569,95 @@ export class Scenery {
         gon.position.lerpVectors(top(a, 21.5), top(bpt, 67.5), f);
       });
     }
+  }
+
+  // ------------------------------------------------------------ Luftfahrt über jeder Strecke
+
+  // Werbe-Zeppelin: kreist langsam hoch über der Strecke, Schriftzug leuchtet nachts
+  #blimp(opts) {
+    const g = new THREE.Group();
+    const hullMat = new THREE.MeshStandardMaterial({ color: '#e9edf5', roughness: 0.45, metalness: 0.1 });
+    const hull = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 16).scale(26, 7, 7), hullMat);
+    g.add(hull);
+    const gondola = new THREE.Mesh(new THREE.BoxGeometry(7, 2.2, 2.6), new THREE.MeshStandardMaterial({ color: '#1a1f2e', roughness: 0.6 }));
+    gondola.position.y = -7.2;
+    g.add(gondola);
+    const finGeo = new THREE.BoxGeometry(6, 0.4, 5).translate(-3, 0, 0);
+    const finMat = new THREE.MeshStandardMaterial({ color: '#FF2E88', roughness: 0.5 });
+    for (let k = 0; k < 4; k++) {
+      const f = new THREE.Mesh(finGeo, finMat);
+      f.position.x = -20;
+      f.rotation.x = k * Math.PI / 2;
+      g.add(f);
+    }
+    // Schriftzug auf beiden Seiten
+    const tex = canvasTex(1024, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#0A0E1A'; ctx.fillRect(0, 0, w, h);
+      ctx.font = 'italic 900 150px "Barlow Condensed", "Arial Narrow", sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.shadowColor = '#FF2E88'; ctx.shadowBlur = 30;
+      ctx.fillStyle = '#ffffff'; ctx.fillText('GP NEON', w / 2, h / 2 + 6);
+      ctx.fillStyle = '#00E5FF'; ctx.fillRect(0, h - 16, w, 16);
+    });
+    const signMat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: !opts.night });
+    for (const side of [-1, 1]) {
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(30, 7.5), signMat);
+      sign.position.z = side * 7.05;
+      sign.rotation.y = side < 0 ? Math.PI : 0;
+      sign.scale.x = side < 0 ? 1 : 1;
+      g.add(sign);
+    }
+    const c = this.center, R = Math.max(this.box.max.x - this.box.min.x, this.box.max.z - this.box.min.z) * 0.55 + 120;
+    let a = this.r() * Math.PI * 2;
+    const H = 150;
+    this.group.add(g);
+    this.animated.push((dt) => {
+      a += dt * 0.012;
+      g.position.set(c.x + Math.cos(a) * R, H + Math.sin(a * 3) * 4, c.z + Math.sin(a) * R);
+      g.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a));   // Spitze zeigt in Flugrichtung (entlang des Kreises)
+    });
+  }
+
+  // TV-Hubschrauber: fliegt dem Geschehen hinterher (folgt der Kamera mit Abstand), Rotor dreht, Blinklicht
+  #helicopter(opts) {
+    const g = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: '#2b3a55', roughness: 0.4, metalness: 0.3 });
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10).scale(2.4, 1.3, 1.3), bodyMat));
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.4, 6, 8).rotateZ(Math.PI / 2), bodyMat);
+    tail.position.x = -4.6;
+    g.add(tail);
+    const rotor = new THREE.Mesh(new THREE.BoxGeometry(11, 0.06, 0.35), new THREE.MeshStandardMaterial({ color: '#111' }));
+    const rotor2 = rotor.clone(); rotor2.rotation.y = Math.PI / 2;
+    const hub = new THREE.Group(); hub.add(rotor, rotor2); hub.position.y = 1.5;
+    g.add(hub);
+    const skidGeo = new THREE.BoxGeometry(4, 0.12, 0.12);
+    for (const z of [-0.9, 0.9]) { const sk = new THREE.Mesh(skidGeo, bodyMat); sk.position.set(0, -1.45, z); g.add(sk); }
+    const blink = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: '#ff2030', toneMapped: false }));
+    blink.position.set(-7.4, 0.3, 0);
+    g.add(blink);
+    g.scale.setScalar(1.3);
+    g.position.set(this.center.x, 60, this.center.z);
+    this.group.add(g);
+    const tgt = new THREE.Vector3(), look = new THREE.Vector3();
+    let t = 0;
+    this.animated.push((dt, cam) => {
+      t += dt;
+      hub.rotation.y += dt * 28;
+      blink.visible = (t % 1.2) < 0.15;
+      if (!cam) return;
+      // Ziel: seitlich hinter der Kamera, 45 m hoch, leicht schwankend
+      tgt.set(cam.position.x + Math.sin(t * 0.13) * 90, 45 + Math.sin(t * 0.4) * 3, cam.position.z + Math.cos(t * 0.13) * 90);
+      const k = 1 - Math.exp(-dt * 0.35);
+      const prev = g.position.clone();
+      g.position.lerp(tgt, k);
+      const v = g.position.clone().sub(prev);
+      if (v.lengthSq() > 1e-6) {
+        look.copy(g.position).add(v);
+        const yaw = Math.atan2(-(look.z - g.position.z), look.x - g.position.x);
+        g.rotation.y += Math.atan2(Math.sin(yaw - g.rotation.y), Math.cos(yaw - g.rotation.y)) * Math.min(1, dt * 2);
+        g.rotation.z = THREE.MathUtils.clamp(-v.length() / Math.max(dt, 1e-3) * 0.01, -0.25, 0);
+      }
+    });
   }
 
   // ------------------------------------------------------------ Polar-Ring (Winter)
