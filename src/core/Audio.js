@@ -329,6 +329,13 @@ export class Audio {
     this.crowd.g.gain.setTargetAtTime(0.35, t, 0.1);
   }
 
+  // Feuerwerk: dumpfer Knall
+  firework() {
+    if (!this.ctx) return;
+    this.#burst(0.5, 180 + Math.random() * 120, 0.25, 'lowpass');
+    this.#burst(0.25, 2500, 0.05, 'highpass');
+  }
+
   // Funk-Knacken: kurzes Rauschen + Piep
   radioClick() {
     if (!this.ctx) return;

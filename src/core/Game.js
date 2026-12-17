@@ -9,6 +9,7 @@ import { PostFX } from './PostFX.js';
 import { UltraDetail } from '../world/UltraDetail.js';
 import { Radio } from '../ui/Radio.js';
 import { ReplayRecorder, ReplayPlayer } from '../race/Replay.js';
+import { Podium } from '../race/Podium.js';
 import { SteeringWheel } from '../car/SteeringWheel.js';
 import { COMPOUNDS } from '../config.js';
 import { SkidMarks, Smoke, computeSlipstream, rearWheels, frontWheels } from '../race/RaceFX.js';
@@ -296,6 +297,7 @@ export class Game {
 
   openMenu(view = 'main') {
     if (this.replay) { this.replay.dispose(); this.replay = null; document.body.classList.remove('replay-mode'); }
+    if (this.podium) { this.podium.dispose(); this.podium = null; document.body.classList.remove('podium-mode'); }
     this.photo?.toggle(false);
     clearInterval(this.friendsFinishTimer);
     if (this.mode === 'friends' && this.friends.racing) this.friends.backToLobby();
@@ -560,6 +562,7 @@ export class Game {
     });
     this.race.order = order;
     this.replay?.dispose(); this.replay = null;
+    if (this.podium) { this.podium.dispose(); this.podium = null; document.body.classList.remove('podium-mode'); }
     document.body.classList.remove('replay-mode');
     this.recorder = new ReplayRecorder(this.cars);
     this.finishAt = null;
@@ -685,6 +688,16 @@ export class Game {
       this.audio.cheer();
       this.cheer = 1.5;
       this.finishAt = this.race.time;
+      // Siegerehrung für Platz 1–3 (danach erscheint die Ergebnisliste)
+      if (multi && pos <= 3 && this.mode !== 'friends') {
+        const top3 = this.race.results().slice(0, 3).map((r) => r.car);
+        setTimeout(() => {
+          if (this.race?.state !== 'finished' || this.inMenu) return;
+          this.podium = new Podium(this, top3, { night: this.conditions.time === 'night' });
+          document.body.classList.add('podium-mode');
+          if (pos === 1) this.radio?.say('Du hast gewonnen! Unglaublich, was für ein Rennen!', { key: 'win' });
+        }, 1500);
+      }
       this.#showFinish(e, best);
       setTimeout(() => this.checkAchievements(this.pendingAchievements), 2600);
     }
@@ -743,6 +756,22 @@ export class Game {
       const g = r.gapTo(this.player, ahead);
       R.say(g < 1 ? `${ahead.team.short} ist direkt vor dir, ${g.toFixed(1)} Sekunden. Nutz den Windschatten!` : `Abstand zu P${i}: ${g.toFixed(1)} Sekunden. Push!`, { key: 'gap', cooldown: 30 });
     }
+  }
+
+  // Wartet gerade eine Siegerehrung? (Platz 1–3 im Rennen mit Gegnern)
+  podiumPending() {
+    if (this.mode === 'friends' || this.race.cars.length < 2) return false;
+    const me = this.race.results().find((r) => r.car === this.player);
+    return !!me && me.position <= 3;
+  }
+
+  #endPodium() {
+    this.podium.dispose();
+    this.podium = null;
+    document.body.classList.remove('podium-mode');
+    this.camera.fov = 65;
+    this.camera.updateProjectionMatrix();
+    document.querySelector('#finish').classList.remove('hidden');
   }
 
   // Replay nach dem Rennen starten/beenden
@@ -932,7 +961,7 @@ export class Game {
     f.querySelector('[data-action="restart"]').classList.toggle('hidden', !!cr);
     f.querySelector('[data-action="restart"]').innerHTML = `${this.mode === 'friends' ? 'Zur Lobby' : 'Nochmal'} <span class="key">Enter</span>`;
     f.querySelector('[data-action="champ-next"]').classList.toggle('hidden', !cr);
-    setTimeout(() => f.classList.remove('hidden'), 1800);
+    setTimeout(() => { if (!this.podium && !this.podiumPending()) f.classList.remove('hidden'); }, 1800);
     // Spieler-Auto fährt vom Computer gesteuert weiter (Auslaufrunde)
     const ai = new AIController('easy');
     ai.others = this.cars;
@@ -1059,7 +1088,10 @@ export class Game {
       } else if (this.photo.active) {
         this.photo.update(this.camera, this.player.physics.position);
         this.audio.update(this.player, Infinity, false);
-      } else if (!this.paused) this.#tick(dt);
+      } else if (!this.paused) {
+        this.#tick(dt);
+        if (this.podium) { this.podium.update(dt, this.camera); if (this.podium.finished) this.#endPodium(); }
+      }
       else this.audio.update(this.player, Infinity, false);
       this.ultra?.updateCamera(this.camera);
       if (this.postfx) { this.postfx.setScene(this.scene, this.camera); this.postfx.render(dt); }
