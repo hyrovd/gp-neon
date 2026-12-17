@@ -47,7 +47,7 @@ const TABS = [
     { type: 'range', path: 'race.laps', label: 'Runden', min: 1, max: 10, step: 1, fmt: (v) => `${v}` },
     { type: 'range', path: 'race.opponents', label: 'Gegner', min: 0, max: 10, step: 1, fmt: (v) => `${v}` },
     { type: 'choice', path: 'race.difficulty', label: 'KI-Stärke', options: [['easy', 'Leicht'], ['normal', 'Normal'], ['hard', 'Schwer'], ['pro', 'Profi']] },
-    { type: 'choice', path: 'race.grid', label: 'Startplatz', options: [['back', 'Hinten'], ['middle', 'Mitte'], ['front', 'Pole'], ['random', 'Zufall']] },
+    { type: 'choice', path: 'race.grid', label: 'Startplatz', options: [['quali', 'Quali'], ['back', 'Hinten'], ['middle', 'Mitte'], ['front', 'Pole'], ['random', 'Zufall']] },
     { type: 'toggle', path: 'race.assistBrake', label: 'Bremshilfe' },
     { type: 'toggle', path: 'race.racingLine', label: 'Ideallinie zeigen' },
   ] },

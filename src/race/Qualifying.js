@@ -1,0 +1,94 @@
+import { Car } from '../car/Car.js';
+import { AIController } from '../car/AIController.js';
+import { TEAMS } from '../config.js';
+import { formatTime } from '../utils/format.js';
+import { esc } from '../ui/Menu.js';
+
+// Qualifying: Der Spieler fährt eine schnelle Runde allein. Die Gegner fahren ihre Runde
+// unsichtbar im Hintergrund – mit derselben Fahrphysik und KI wie im Rennen (kein Würfeln).
+// Danach bestimmt die Zeit den Startplatz.
+
+const DT = 1 / 120;
+
+// Eine Runde eines KI-Autos simulieren (stückweise, damit das Bild nicht ruckelt).
+function simulate(track, teamId, difficulty, skill, grip) {
+  return new Promise((resolve) => {
+    const car = new Car({ teamId, controller: new AIController(difficulty, skill), track });
+    car.controller.others = [car];
+    car.frozen = false;
+    car.physics.gripFactor = grip;
+    car.drsAvailable = true;
+    car.ers = 1;
+    car.placeAt(track.length - 14, 0);
+    const need = track.length + 14;
+    let dist = 0, prev = car.proj.s, steps = 0;
+    const chunk = () => {
+      for (let k = 0; k < 1500; k++) {
+        car.update(DT);
+        steps++;
+        let d = car.proj.s - prev;
+        if (d < -track.length / 2) d += track.length;
+        if (d > track.length / 2) d -= track.length;
+        dist += d;
+        prev = car.proj.s;
+        if (dist >= need || steps > 240 / DT) {
+          car.object.traverse((o) => o.geometry?.dispose?.());
+          return resolve(steps * DT);
+        }
+      }
+      setTimeout(chunk, 0);
+    };
+    chunk();
+  });
+}
+
+// Alle Gegner simulieren. teams = [{ teamId, skill }]
+export async function simulateQualifying(track, teams, difficulty, grip) {
+  const out = [];
+  for (const t of teams) {
+    const time = await simulate(track, t.teamId, difficulty, t.skill, grip);
+    out.push({ teamId: t.teamId, time });
+  }
+  return out;
+}
+
+// Ergebnis-Tafel (wie die TV-Grafik nach dem Qualifying)
+export function showQualiResults(list, { playerName, invalid, onRace, onRetry, onMenu }) {
+  document.querySelector('#quali-ui')?.remove();
+  const el = document.createElement('div');
+  el.id = 'quali-ui';
+  const pole = list.find((r) => !r.invalid)?.time || 0;
+  const rows = list.map((r, i) => `
+    <div class="q-row ${r.player ? 'me' : ''}" style="--i:${i}">
+      <span class="q-pos">${i + 1}</span>
+      <i style="background:${r.color}"></i>
+      <b>${esc(r.player ? playerName : r.name)}</b>
+      <span class="q-time">${r.invalid ? 'gestrichen' : formatTime(r.time)}</span>
+      <span class="q-gap">${r.invalid ? '' : i === 0 ? 'Pole' : '+' + (r.time - pole).toFixed(3)}</span>
+    </div>`).join('');
+  const me = list.findIndex((r) => r.player) + 1;
+  el.innerHTML = `
+    <div class="q-card panel">
+      <div class="label">Qualifying</div>
+      <h1 class="neon-title">${invalid ? 'Runde gestrichen' : me === 1 ? 'Pole Position!' : `Startplatz ${me}`}</h1>
+      ${invalid ? '<p class="q-note">Track Limits: Du warst mit allen vier Rädern neben der Strecke. Du startest von hinten.</p>' : ''}
+      <div class="q-list">${rows}</div>
+      <div class="q-btns">
+        <button class="btn go-btn" data-q="race">Zum Rennen</button>
+        <button class="btn ghost" data-q="retry">Nochmal fahren</button>
+        <button class="btn ghost" data-q="menu">Menü</button>
+      </div>
+    </div>`;
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-q]');
+    if (!b) return;
+    el.remove();
+    ({ race: onRace, retry: onRetry, menu: onMenu })[b.dataset.q]?.();
+  });
+  document.body.appendChild(el);
+}
+
+export function teamInfo(id) {
+  const t = TEAMS[id];
+  return { name: t?.name || id, color: t?.colors?.primary || '#888' };
+}

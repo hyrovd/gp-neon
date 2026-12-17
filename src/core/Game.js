@@ -11,6 +11,7 @@ import { Radio } from '../ui/Radio.js';
 import { ReplayRecorder, ReplayPlayer } from '../race/Replay.js';
 import { Podium } from '../race/Podium.js';
 import { Challenges } from '../progress/Challenges.js';
+import { simulateQualifying, showQualiResults, teamInfo } from '../race/Qualifying.js';
 import { ChallengesView } from '../ui/ChallengesView.js';
 import { SteeringWheel } from '../car/SteeringWheel.js';
 import { COMPOUNDS } from '../config.js';
@@ -300,6 +301,7 @@ export class Game {
   // ------------------------------------------------------------ Menü
 
   openMenu(view = 'main') {
+    document.querySelector('#quali-ui')?.remove();
     if (this.replay) { this.replay.dispose(); this.replay = null; document.body.classList.remove('replay-mode'); }
     if (this.podium) { this.podium.dispose(); this.podium = null; document.body.classList.remove('podium-mode'); }
     this.photo?.toggle(false);
@@ -345,7 +347,40 @@ export class Game {
     this.menu.hide();
     this.inMenu = false;
     document.body.classList.remove('in-menu');
-    this.startRace({ mode, ...extra });
+    const quali = (mode === 'race' || mode === 'championship') && this.settings.data.race.grid === 'quali' && !extra.gridOrder;
+    if (quali) return this.startQualifying(mode, extra);
+    this.startRace({ mode, gridOrder: null, ...extra });
+  }
+
+  // Qualifying: eine Runde allein, dann Startaufstellung nach Zeit
+  startQualifying(nextMode, extra = {}) {
+    this.qualiNext = { mode: nextMode, extra };
+    this.startRace({ ...extra, mode: 'quali', laps: 1, gridOrder: null });
+    this.hud.message('QUALIFYING', 'lap', 'Fahr eine schnelle Runde – sie bestimmt deinen Startplatz', 2600);
+    setTimeout(() => this.radio?.say('Qualifying! Eine Runde, gib alles. Aber bleib innerhalb der weißen Linien.', { key: 'quali' }), 1800);
+  }
+
+  async #qualiFinish(lapTime) {
+    const invalid = (this.limits?.strikes || 0) > 0;
+    const rs = this.settings.data.race;
+    const me = this.playerTeamId();
+    const nAI = Math.min(rs.opponents, Object.keys(TEAMS).length - 1);
+    const rivals = Object.keys(TEAMS).filter((t) => t !== me).sort(() => Math.random() - 0.5).slice(0, nAI);
+    this.hud.message('Auswertung …', 'lap', 'Die anderen Teams fahren ihre Runden', 4000);
+    const ai = await simulateQualifying(this.track, rivals.map((t) => ({ teamId: t, skill: 0.985 + Math.random() * 0.03 })), rs.difficulty, this.conditions.grip);
+    if (this.mode !== 'quali' || this.inMenu) return;
+    const list = ai.map((r) => ({ ...r, ...teamInfo(r.teamId) }));
+    list.push({ teamId: me, time: lapTime, player: true, invalid, ...teamInfo(me), color: this.playerCarInfo().colors.primary });
+    list.sort((a, b) => (a.invalid - b.invalid) || a.time - b.time);
+    const pos = list.findIndex((r) => r.player) + 1;
+    if (pos === 1 && !invalid) { this.wallet.add(150, 'Pole Position'); this.audio.fanfare(); }
+    const { mode, extra } = this.qualiNext;
+    showQualiResults(list, {
+      playerName: this.playerCarInfo().name, invalid,
+      onRace: () => this.startRace({ mode, ...extra, laps: extra.laps, gridOrder: list.map((r) => (r.player ? 'player' : r.teamId)) }),
+      onRetry: () => this.startQualifying(mode, extra),
+      onMenu: () => this.openMenu('main'),
+    });
   }
 
   // Name, Farben und Werte des aktuell gewählten Autos
@@ -512,6 +547,7 @@ export class Game {
 
   // Neues Rennen. options.mode: 'race' (gegen KI) | 'timetrial' (allein)
   startRace(options = {}) {
+    document.querySelector('#quali-ui')?.remove();
     for (const c of this.cars || []) this.scene.remove(c.object);
     document.querySelector('#finish').classList.add('hidden');
     this.togglePause(false);
@@ -534,8 +570,10 @@ export class Game {
     (this.player.body || this.player.object).add(this.wheel.group);
 
     // Gegner: alle anderen Teams (zufällige Reihenfolge)
-    const nAI = this.mode === 'timetrial' || this.mode === 'friends' ? 0 : Math.min(rs.opponents, Object.keys(TEAMS).length - 1);
-    const rivals = Object.keys(TEAMS).filter((t) => t !== teamId).sort(() => Math.random() - 0.5).slice(0, nAI);
+    const solo = this.mode === 'timetrial' || this.mode === 'friends' || this.mode === 'quali';
+    const nAI = solo ? 0 : Math.min(rs.opponents, Object.keys(TEAMS).length - 1);
+    let rivals = Object.keys(TEAMS).filter((t) => t !== teamId).sort(() => Math.random() - 0.5).slice(0, nAI);
+    if (ro.gridOrder && !solo) rivals = ro.gridOrder.filter((t) => t !== 'player' && TEAMS[t] && t !== teamId);
     for (const t of rivals) {
       const ai = new AIController(rs.difficulty, 0.985 + Math.random() * 0.03);
       const car = new Car({ teamId: t, controller: ai, track: this.track });
@@ -555,6 +593,7 @@ export class Game {
     // Startaufstellung: 2 Reihen versetzt, 8 m Abstand
     const n = this.cars.length;
     let playerSlot = { back: n - 1, middle: Math.floor(n / 2), front: 0, random: Math.floor(Math.random() * n) }[rs.grid] ?? 0;
+    if (ro.gridOrder && this.mode !== 'quali') playerSlot = Math.max(0, ro.gridOrder.indexOf('player'));
     const order = this.cars.slice(1);
     order.splice(playerSlot, 0, this.player);
     order.forEach((car, k) => {
@@ -580,7 +619,7 @@ export class Game {
     this.recorder = new ReplayRecorder(this.cars);
     this.finishAt = null;
     for (const c of this.cars) {
-      c.drsAvailable = this.mode === 'timetrial' || n === 1;
+      c.drsAvailable = this.mode === 'timetrial' || this.mode === 'quali' || n === 1;
       c.ers = 1;
       c.physics.gripFactor = this.conditions.grip;
     }
@@ -684,6 +723,11 @@ export class Game {
       this.radio?.say('DRS ist frei. Klappe auf!', { key: 'drs', cooldown: 45 });
     }
     if (e.type === 'finish' && this.mode === 'friends') return this.#friendsFinish(e, best);
+    if (e.type === 'finish' && this.mode === 'quali') {
+      this.finishAt = this.race.time;
+      this.audio.cheer();
+      return this.#qualiFinish(e.total ?? this.race.time);
+    }
     if (e.type === 'finish') {
       const multi = this.race.cars.length > 1;
       const pos = multi ? (this.race.results().find((r) => r.car === this.player)?.position ?? this.race.positionOf(this.player)) : 1;

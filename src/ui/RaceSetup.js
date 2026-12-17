@@ -37,7 +37,8 @@ export class RaceSetupView {
           <div class="opt"><div class="label">Reifen</div><div class="seg tyre-seg">${Object.entries(COMPOUNDS).map(([k, c]) => `<button class="${sel.tyre === k ? 'on' : ''}" data-set="tyre" data-val="${k}" title="${c.name}"><i class="tyre-dot" style="--tc:${c.color}">${c.letter}</i>${k === 'inter' ? 'Regen' : c.name}</button>`).join('')}</div>
             <div class="tyre-hint">${{ soft: 'Am schnellsten, aber nach wenigen Runden abgefahren.', medium: 'Der Allrounder.', hard: 'Etwas langsamer, hält dafür fast ewig.', inter: 'Für nasse Strecken. Im Trockenen rutschig.' }[sel.tyre]}</div></div>
           <div class="opt"><div class="label">Runden</div>${segS('race.laps', { 1: '1', 3: '3', 5: '5', 10: '10' }, rs.laps)}</div>
-          ${this.mode === 'race' ? `<div class="opt"><div class="label">Gegner</div>${segS('race.difficulty', DIFF, rs.difficulty)}</div>` : '<div class="opt muted">Im Zeitfahren fährst du gegen dein Geister-Auto (deine Bestzeit).</div>'}
+          ${this.mode === 'race' ? `<div class="opt"><div class="label">Gegner</div>${segS('race.difficulty', DIFF, rs.difficulty)}</div>
+          <div class="opt"><div class="label">Startplatz</div>${segS('race.grid', { quali: 'Qualifying', back: 'Hinten', middle: 'Mitte', front: 'Pole' }, rs.grid)}</div>` : '<div class="opt muted">Im Zeitfahren fährst du gegen dein Geister-Auto (deine Bestzeit).</div>'}
           <button class="btn go-btn" data-startrace>Los geht's</button>
         </div>
       </div>`;
