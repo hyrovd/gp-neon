@@ -185,8 +185,8 @@ body.touch-mode .panel { backdrop-filter: none; }
 @keyframes go-pulse { 50% { filter: brightness(1.2) drop-shadow(0 0 22px rgba(255,46,136,.8)); } }
 @media (max-height: 520px) { #press-start .neon-title { font-size: 64px; } .ps-tags span { font-size: 11px; padding: 3px 8px; } #press-start .go { margin-top: 14px; } }
 
-/* Rennanzeige passt sich der Fenstergröße an (--hud wird in Hud.js berechnet) */
-@media (min-height: 521px) {
+/* Rennanzeige passt sich der Fenstergröße an (--hud wird in Hud.js berechnet) – auch in sehr flachen Fenstern ohne Touch */
+@media (min-height: 1px) {
   body:not(.touch-mode) #lap-panel { transform: scale(var(--hud, 1)); transform-origin: top left; }
   body:not(.touch-mode) #speedo { transform: scale(var(--hud, 1)); transform-origin: bottom right; }
   body:not(.touch-mode) #lights { transform: translateX(-50%) scale(var(--hud, 1)); transform-origin: top center; }

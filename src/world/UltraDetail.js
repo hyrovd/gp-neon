@@ -102,7 +102,7 @@ export class UltraDetail {
     this.env = env;
     this.uni = { uTime: { value: 0 } };
     this.#road();
-    if (scenery !== 'desert' && scenery !== 'city') this.#grass(decor, scenery);
+    if (scenery !== 'desert' && scenery !== 'city' && scenery !== 'polar' && scenery !== 'harbor') this.#grass(decor, scenery);
     if (!env.isNight) this.#flare();
     scene.add(this.group);
     this.scene = scene;

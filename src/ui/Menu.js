@@ -111,7 +111,7 @@ export class Menu {
       <div class="m-main">
         <h1 class="neon-title m-logo">GP Neon</h1>
         ${g.daily?.bannerHtml?.() || ''}
-        <button class="m-race" data-go="race"><span>Rennen</span><small>6 Strecken · 10 Gegner · Tag & Nacht</small><b>${icon('play')}</b></button>
+        <button class="m-race" data-go="race"><span>Rennen</span><small>7 Strecken · 10 Gegner · Tag & Nacht</small><b>${icon('play')}</b></button>
         <nav class="m-grid">
           ${tiles.map(([id, ic, name, sub, badge], i) => `
             <button class="m-tile" data-go="${id}" style="--i:${i}">

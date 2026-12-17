@@ -9,7 +9,7 @@ const ARC_LEN = 0.75; // Tacho-Bogen: 270°
 export class Hud {
   constructor() {
     // Anzeige mit der Fenstergröße skalieren (Basis: 1400 x 820)
-    const fit = () => document.documentElement.style.setProperty('--hud', Math.max(0.62, Math.min(1.15, innerWidth / 1400, innerHeight / 820)).toFixed(3));
+    const fit = () => document.documentElement.style.setProperty('--hud', Math.max(0.42, Math.min(1.15, innerWidth / 1400, innerHeight / 820)).toFixed(3));
     addEventListener('resize', fit);
     fit();
     this.root = $('#hud');

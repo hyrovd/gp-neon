@@ -2,16 +2,16 @@ import { icon } from './icons.js';
 import { writeSave } from '../utils/storage.js';
 
 // "Was ist neu?" – erscheint einmal nach einem Update, damit man neue Sachen findet.
-const NEWS_VERSION = 4;
+const NEWS_VERSION = 5;
 const ITEMS = [
   { ic: 'crown', title: 'Rivalen', text: 'Jedes Rennen ein Erzfeind (⚔). Schlag ihn für Bonus-Coins – oder er will Revanche.', go: 'race' },
-  { ic: 'globe', title: 'TV-Kamera', text: 'Taste C: filmt wie im Fernsehen vom Streckenrand.', go: null },
+  { ic: 'eye', title: 'TV-Kamera', text: 'Taste C: filmt wie im Fernsehen vom Streckenrand.', go: null },
   { ic: 'fire', title: 'Knockout', text: 'Jede Runde fliegt der Letzte raus – wer bleibt übrig?', go: 'knockout' },
   { ic: 'build', title: 'Strecken-Editor', text: 'Zeichne deine eigene Strecke – und teile sie per Code mit Freunden!', go: 'editor' },
   { ic: 'flag', title: 'Fahrschule', text: 'Bremstest, Kurven, Überholen, Regen – hol dir Gold!', go: 'license' },
-  { ic: 'timer', title: 'Medaillen', text: 'Bronze, Silber und Gold im Zeitfahren auf jeder Strecke.', go: 'timetrial' },
+  { ic: 'globe', title: 'Polar-Ring', text: 'Neue Winterstrecke mit Schneefall, Nordlichtern und glattem Asphalt.', go: 'race' },
   { ic: 'tyres', title: 'Wetter-Taktik', text: 'Wetter-Radar, Regen hört auf, Strecke trocknet – die Gegner wechseln Reifen.', go: 'race' },
-  { ic: 'eye', title: 'Ultra-Grafik', text: 'Sonnenstrahlen, Hitzeflimmern, nasser Asphalt – unter Einstellungen → Grafik.', go: null },
+  { ic: 'settings', title: 'Ultra-Grafik', text: 'Sonnenstrahlen, Hitzeflimmern, nasser Asphalt – unter Einstellungen → Grafik.', go: null },
 ];
 
 export class News {

@@ -153,3 +153,20 @@ export function concreteTexture() {
     }
   });
 }
+
+// Schnee (Polar-Ring): fast weiß, leicht bläuliche Mulden und Glitzerpunkte
+export function snowTexture() {
+  return canvasTexture(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#eef3fa';
+    ctx.fillRect(0, 0, w, h);
+    noise(ctx, w, h, 22000, 3, ['#e3eaf5', '#f7faff', '#dde6f2', '#ffffff', '#e8eef8']);
+    for (let i = 0; i < 90; i++) {
+      const x = Math.random() * w, y = Math.random() * h, r = 10 + Math.random() * 40;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, 'rgba(170,190,225,0.22)');
+      g.addColorStop(1, 'rgba(170,190,225,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+  });
+}

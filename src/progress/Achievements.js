@@ -13,7 +13,7 @@ export const ACHIEVEMENTS = [
   { id: 'proWin', name: 'Profi', desc: 'Gewinne auf Schwierigkeit „Profi“', coins: 3000, check: (s, c) => c?.finished && c.position === 1 && c.difficulty === 'pro' && c.cars > 5 },
   { id: 'rainWin', name: 'Regengott', desc: 'Gewinne ein Regenrennen', coins: 1200, check: (s, c) => c?.finished && c.position === 1 && c.weather === 'rain' && c.cars > 5 },
   { id: 'nightWin', name: 'Nachtschicht', desc: 'Gewinne ein Nachtrennen', coins: 1200, check: (s, c) => c?.finished && c.position === 1 && c.time === 'night' && c.cars > 5 },
-  { id: 'allTracks', name: 'Weltenbummler', desc: 'Fahre auf allen 6 Strecken', coins: 1000, check: (s) => Object.keys(s.bestLaps).filter((k) => !/^(my|frc)/.test(k)).length >= 6 },
+  { id: 'allTracks', name: 'Weltenbummler', desc: 'Fahre auf allen 7 Strecken', coins: 1000, check: (s) => Object.keys(s.bestLaps).filter((k) => !/^(my|frc)/.test(k)).length >= 7 },
   { id: 'cars3', name: 'Sammler', desc: 'Besitze 3 Teams', coins: 800, check: (s) => s.ownedCars.filter((c) => c !== 'custom').length >= 3 },
   { id: 'carsAll', name: 'Fuhrpark-König', desc: 'Besitze alle 11 Teams', coins: 10000, check: (s) => s.ownedCars.filter((c) => c !== 'custom').length >= 11 },
   { id: 'tune10', name: 'Schrauber', desc: 'Ein Teil auf Stufe 10', coins: 300, check: (s) => maxTune(s) >= 10 },
@@ -33,7 +33,7 @@ export const ACHIEVEMENTS = [
   { id: 'architect', name: 'Architekt', desc: 'Baue deine erste eigene Strecke', coins: 500, check: (s) => (s.customTracks || []).length >= 1 },
   { id: 'koWin', name: 'Last Man Standing', desc: 'Gewinne ein Knockout-Rennen', coins: 1500, check: (s, c) => c?.finished && c.position === 1 && c.knockout },
   { id: 'gold1', name: 'Goldrausch', desc: 'Hol eine Gold-Medaille im Zeitfahren', coins: 600, check: (s) => Object.values(s.medals || {}).some((m) => m >= 3) },
-  { id: 'goldAll', name: 'Zeitjäger', desc: 'Gold auf allen 6 Strecken', coins: 5000, check: (s) => Object.values(s.medals || {}).filter((m) => m >= 3).length >= 6 },
+  { id: 'goldAll', name: 'Zeitjäger', desc: 'Gold auf allen 7 Strecken', coins: 5000, check: (s) => Object.values(s.medals || {}).filter((m) => m >= 3).length >= 7 },
   { id: 'nemesis', name: 'Erzfeind besiegt', desc: 'Schlag 10-mal deinen Rivalen', coins: 1000, check: (s) => (s.stats.rivalWins || 0) >= 10 },
   { id: 'pitRepair', name: 'Boxencrew', desc: 'Lass einen kaputten Flügel in der Box reparieren', coins: 400, check: (s) => (s.stats.repairs || 0) >= 1 },
 ];

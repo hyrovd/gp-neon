@@ -91,4 +91,19 @@ export const TRACK_LAYOUTS = {
       [-105, -375], [-165, -300], [-120, -220], [-170, -155], [-300, -170], [-405, -125], [-430, -45], [-380, 5],
     ], // end-points
   },
+  polar: {
+    medals: [62.2, 64.6, 67.8],   // Zeitfahren: Gold, Silber, Bronze (Sekunden, aus KI-Runden berechnet)
+    wing: 1,          // empfohlenes Flügel-Setup (-2 = wenig Abtrieb … +2 = viel)
+    name: 'Polar-Ring',
+    short: 'Polar',
+    grip: 0.92,       // kalter Asphalt: etwas weniger Haftung
+    theme: { time: 'sunset', weather: 'clear', scenery: 'polar', snow: true, grass: '#eef3fb', hillNear: '#c9d6e8', hillFar: '#8fa3c4', hillHeight: 2.2 },
+    width: 14,
+    wallDistance: 22,
+    laps: 3,
+    points: [
+      [-250, 0], [100, 0], [300, 0], [420, 40], [470, 140], [430, 240], [330, 270], [240, 240], [160, 270], [130, 360], [190, 450], [300, 480], [380, 560],
+      [340, 650], [220, 680], [60, 640], [-60, 560], [-120, 460], [-230, 420], [-360, 440], [-460, 380], [-490, 270], [-445, 170], [-480, 80], [-400, 15],
+    ], // end-points
+  },
 };

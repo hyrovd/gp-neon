@@ -33,14 +33,14 @@ export class RaceSetupView {
   render() {
     const g = this.game, rs = g.settings.data.race, sel = this.sel;
     const best = g.save.bestLaps;
-    const SCENE = { park: 'Park', coast: 'Küste', desert: 'Wüste', mountain: 'Berge', city: 'Stadt', harbor: 'Hafen' };
+    const SCENE = { park: 'Park', coast: 'Küste', desert: 'Wüste', mountain: 'Berge', city: 'Stadt', harbor: 'Hafen', polar: 'Winter' };
     if (!TRACK_LAYOUTS[this.sel.track]) this.sel.track = 'neonRing';
     const cards = Object.entries(TRACK_LAYOUTS).map(([id, t], i) => {
       const th = t.theme || {};
       const tags = [t.custom && 'Eigene', SCENE[th.scenery], t.tunnel && 'Tunnel', th.snow && 'Schnee', th.time === 'night' && 'Nacht'].filter(Boolean);
       return `
       <button class="trk ${id === sel.track ? 'on' : ''}" data-track="${id}" style="--i:${i}">
-        ${id === 'harbor' && !best[id] ? '<em class="trk-new">NEU</em>' : ''}
+        ${id === 'polar' && !best[id] ? '<em class="trk-new">NEU</em>' : ''}
         ${trackSvg(id)}
         <b>${t.name}</b>
         <span class="trk-tags">${tags.map((x) => `<i>${x}</i>`).join('')}<i class="len">${(layoutLength(t) / 1000).toFixed(1).replace('.', ',')} km</i></span>

@@ -13,6 +13,7 @@ export const SCENERIES = {
   desert: { name: 'Wüste', from: 'desert' },
   mountain: { name: 'Berge', from: 'mountain' },
   city: { name: 'Stadt', from: 'city' },
+  polar: { name: 'Winter', from: 'polar' },
 };
 
 const RULES = { minLen: 1100, maxLen: 5200, minRadius: 18, minGap: 56, straight: 340 };

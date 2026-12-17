@@ -256,10 +256,10 @@ export class Game {
     const q = this.settings.data.graphics.quality;
     this.env = new Environment(this.scene, this.renderer, center, { ...theme, time, weather, cloudOctaves: q === 'low' ? 2 : q === 'medium' ? 3 : 5 });
     // Eigene Landschaft je Strecke (Stadt, Küste, Wüste, Berge, Park)
-    this.scenery = theme.scenery ? new Scenery(this.track, this.decor, theme.scenery, { night: time === 'night' }) : null;
+    this.scenery = theme.scenery ? new Scenery(this.track, this.decor, theme.scenery, { night: time === 'night', dark: time !== 'day' }) : null;
     if (this.scenery) this.scene.add(this.scenery.group);
     this.exposure = this.renderer.toneMappingExposure;
-    this.conditions = { time, weather, grip: weather === 'rain' ? 0.8 : 1, wet: weather === 'rain' ? 1 : 0 };
+    this.conditions = { time, weather, base: this.track.layout.grip || 1, grip: (weather === 'rain' ? 0.8 : 1) * (this.track.layout.grip || 1), wet: weather === 'rain' ? 1 : 0 };
     this.weatherDirty = false;
     this.track.setConditions({ wet: weather === 'rain', night: time === 'night' });
     this.sparks = new Sparks(this.scene);
@@ -955,7 +955,7 @@ export class Game {
 
   #aiGrip(c) {
     const cp = COMPOUNDS[c.compound] || COMPOUNDS.medium, k = this.conditions.wet || 0;
-    return cp.grip + (0.8 * cp.wet - cp.grip) * k;
+    return (cp.grip + (0.8 * cp.wet - cp.grip) * k) * (this.conditions.base || 1);
   }
 
   // Gegner-Reifentaktik bei wechselndem Wetter (jede Sekunde geprüft):
@@ -996,7 +996,7 @@ export class Game {
   #setWet(k) {
     if (Math.abs(k - this.conditions.wet) < 1e-4) return;
     this.conditions.wet = k;
-    this.conditions.grip = 1 - 0.2 * k;
+    this.conditions.grip = (1 - 0.2 * k) * (this.conditions.base || 1);
     if (Math.round(k * 50) !== this.lastWetStep) { this.lastWetStep = Math.round(k * 50); this.track.setWetness(k); }
     for (const c of this.cars) if (c !== this.player) c.physics.gripFactor = this.#aiGrip(c);
   }
@@ -1465,7 +1465,7 @@ export class Game {
     // Soft baut stärker ab, wenn er alt ist ("Cliff")
     const age = cp.wear > 1.5 ? Math.pow(car.tyres, 1.6) : car.tyres;
     // Nässe 0..1 mischt Trocken- und Nass-Grip (Abtrocknen = Übergang)
-    ph.gripFactor = (cp.grip + (0.8 * cp.wet - cp.grip) * wetK) * (0.84 + 0.16 * age) * (1 - (car.damage || 0) * 0.12);
+    ph.gripFactor = (cp.grip + (0.8 * cp.wet - cp.grip) * wetK) * (0.84 + 0.16 * age) * (1 - (car.damage || 0) * 0.12) * (this.conditions.base || 1);
     if (car.tyres < 0.45 && this.race.totalLaps - this.race.tracker(car).lap > 1) this.radio?.say('Die Reifen sind am Ende. Komm rein zur Box, gelbes Feld auf der Geraden.', { key: 'tyres', cooldown: 60 });
     const proj = car.proj;
     if (!proj) return;
@@ -1585,12 +1585,12 @@ export class Game {
         const t = now / 1000, p = this.track.pointAt(this.track.length - 40);
         this.camera.position.set(p.pos.x + Math.cos(t * 0.06) * 120, 42 + Math.sin(t * 0.2) * 4, p.pos.z + Math.sin(t * 0.06) * 120);
         this.camera.lookAt(p.pos.x, 0, p.pos.z);
-        this.scenery?.update(dt);
+        this.scenery?.update(dt, this.camera);
     this.ultra?.update(dt);
       } else if (this.replay) {
         this.replay.update(dt);
         this.decor.update(dt, this.replay.focus.physics.position, 0);
-        this.scenery?.update(dt);
+        this.scenery?.update(dt, this.camera);
         this.ultra?.update(dt);
         this.sparks.update(dt);
         this.smoke.update(dt, this.renderer.domElement.height);
@@ -1695,7 +1695,7 @@ export class Game {
     this.smoke.update(dt, this.renderer.domElement.height);
     this.cheer = Math.max(0, this.cheer - dt * 0.4);
     this.decor.update(dt, ph.position, this.cheer);
-    this.scenery?.update(dt);
+    this.scenery?.update(dt, this.camera);
     this.chase.update(dt, this.player);
     // Tunnel: Bild wird dunkler (Augen gewöhnen sich), Motor hallt
     const tun = this.track.layout.tunnel;

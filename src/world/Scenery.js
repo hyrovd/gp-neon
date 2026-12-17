@@ -82,11 +82,12 @@ export class Scenery {
     else if (kind === 'mountain') this.#mountain();
     else if (kind === 'park') this.#park();
     else if (kind === 'harbor') this.#harbor();
+    else if (kind === 'polar') this.#polar(opts);
     if (track.layout.tunnel) this.#tunnel(track.layout.tunnel);
   }
 
-  update(dt) {
-    for (const fn of this.animated) fn(dt);
+  update(dt, camera) {
+    for (const fn of this.animated) fn(dt, camera);
   }
 
   // ------------------------------------------------------------ Hilfen
@@ -566,6 +567,189 @@ export class Scenery {
         gon.position.lerpVectors(top(a, 21.5), top(bpt, 67.5), f);
       });
     }
+  }
+
+  // ------------------------------------------------------------ Polar-Ring (Winter)
+
+  #polar(opts) {
+    const r = this.r;
+    const snowMat = new THREE.MeshStandardMaterial({ color: '#f4f8ff', roughness: 0.75 });
+    // Verschneite Tannen: dunkelgrüner Baum + Schneekappen auf den Ästen
+    const tree = mergeGeometries([
+      new THREE.CylinderGeometry(0.25, 0.35, 2.5, 5).translate(0, 1.25, 0).toNonIndexed(),
+      new THREE.ConeGeometry(2.4, 5, 7).translate(0, 4.5, 0).toNonIndexed(),
+      new THREE.ConeGeometry(1.8, 4, 7).translate(0, 7, 0).toNonIndexed(),
+      new THREE.ConeGeometry(1.1, 3, 7).translate(0, 9.2, 0).toNonIndexed(),
+    ]);
+    const caps = mergeGeometries([
+      new THREE.ConeGeometry(2.0, 2.2, 7).translate(0, 5.9, 0).toNonIndexed(),
+      new THREE.ConeGeometry(1.5, 1.8, 7).translate(0, 8.1, 0).toNonIndexed(),
+      new THREE.ConeGeometry(0.95, 1.5, 7).translate(0, 10.1, 0).toNonIndexed(),
+    ]);
+    const pines = [], colors = [];
+    const c = new THREE.Color();
+    for (let k = 0; k < 380; k++) {
+      const p = this.spot(5, 420, 2.5, 12);
+      if (!p) continue;
+      const sc = 0.7 + r() * 0.9;
+      pines.push(mtx(p.x, 0, p.z, r() * 6, sc, sc * (0.9 + r() * 0.4), sc));
+      colors.push(c.setHSL(0.38 + r() * 0.05, 0.35, 0.13 + r() * 0.07).clone());
+    }
+    this.instanced(tree, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9 }), pines, { colors });
+    this.instanced(caps, snowMat, pines, { shadow: false });
+    // Schneehügel (weiche Haufen)
+    const heap = new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+    const heaps = [];
+    for (let k = 0; k < 70; k++) {
+      const p = this.spot(3, 260, 4);
+      if (p) { const sc = 3 + r() * 7; heaps.push(mtx(p.x, 0, p.z, r() * 6, sc, sc * 0.35, sc * (0.7 + r() * 0.5))); }
+    }
+    this.instanced(heap, snowMat, heaps, { shadow: false });
+    // Zugefrorener See (glatt und glänzend)
+    const lp = this.spot(40, 220, 45);
+    if (lp) {
+      const lake = new THREE.Mesh(new THREE.CircleGeometry(42, 40), new THREE.MeshStandardMaterial({ color: '#a9d4ef', roughness: 0.08, metalness: 0.25 }));
+      lake.rotation.x = -Math.PI / 2;
+      lake.scale.set(1, 0.65, 1);
+      lake.position.set(lp.x, 0.04, lp.z);
+      lake.receiveShadow = true;
+      this.group.add(lake);
+    }
+    // Schneemänner mit Karottennase und Schal (Teamfarben der Fans)
+    const snowman = new THREE.Group();
+    const ball = (rad, y) => { const m = new THREE.Mesh(new THREE.SphereGeometry(rad, 14, 10), snowMat); m.position.y = y; return m; };
+    snowman.add(ball(1.1, 1.0), ball(0.8, 2.5), ball(0.55, 3.6));
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.5, 6).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#ff7a1a' }));
+    nose.position.set(0, 3.6, 0.6);
+    const eyeGeo = new THREE.SphereGeometry(0.06, 6, 4), eyeMat = new THREE.MeshStandardMaterial({ color: '#111' });
+    for (const x of [-0.18, 0.18]) { const e = new THREE.Mesh(eyeGeo, eyeMat); e.position.set(x, 3.78, 0.5); snowman.add(e); }
+    const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.4, 0.55, 12), new THREE.MeshStandardMaterial({ color: '#1a1d26' }));
+    hat.position.y = 4.25;
+    snowman.add(nose, hat);
+    const scarfCols = ['#e10600', '#00d2be', '#ff8000', '#3671c6', '#FF2E88'];
+    for (let k = 0; k < 9; k++) {
+      const p = this.spot(4, 70, 2);
+      if (!p) continue;
+      const m = snowman.clone();
+      const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.14, 6, 14).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: scarfCols[k % scarfCols.length] }));
+      scarf.position.y = 3.15;
+      m.add(scarf);
+      m.position.copy(p);
+      const tp = this.track.project(p).sample.pos;   // Schneemann schaut zur Strecke
+      m.lookAt(tp.x, 0, tp.z);
+      m.scale.setScalar(0.9 + r() * 0.4);
+      m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      this.group.add(m);
+    }
+    // Iglu-Dorf
+    for (let k = 0; k < 4; k++) {
+      const p = this.spot(25, 160, 7);
+      if (!p) continue;
+      const ig = new THREE.Mesh(new THREE.SphereGeometry(5, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), snowMat);
+      ig.position.copy(p);
+      const door = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 3, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), snowMat);
+      door.position.set(p.x + 4.6, 0, p.z);
+      ig.castShadow = true;
+      this.group.add(ig, door);
+    }
+    this.#aurora(opts);
+    this.#snowfall();
+  }
+
+  // Nordlichter: grün-türkise Lichtvorhänge, die langsam wabern (nur abends/nachts sichtbar)
+  #aurora(opts) {
+    if (!opts.dark) return;
+    const geo = new THREE.PlaneGeometry(2600, 420, 120, 1);
+    const uni = { uTime: { value: 0 } };
+    const mat = new THREE.ShaderMaterial({
+      uniforms: uni,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      fog: false,
+      vertexShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          vec3 p = position;
+          p.z += sin(p.x * 0.004 + uTime * 0.15) * 160.0 + sin(p.x * 0.011 - uTime * 0.23) * 50.0;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }`,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          float band = smoothstep(0.0, 0.25, vUv.y) * (1.0 - smoothstep(0.35, 1.0, vUv.y));
+          float rays = 0.55 + 0.45 * sin(vUv.x * 160.0 + sin(vUv.x * 23.0 + uTime * 0.6) * 3.0);
+          float fade = smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x);
+          vec3 col = mix(vec3(0.15, 1.0, 0.55), vec3(0.35, 0.55, 1.0), vUv.y);
+          col = mix(col, vec3(0.9, 0.3, 0.8), smoothstep(0.75, 1.0, vUv.y) * 0.6);
+          gl_FragColor = vec4(col * band * rays * fade * 0.55, 1.0);
+        }`,
+    });
+    for (let k = 0; k < 2; k++) {
+      const a = new THREE.Mesh(geo, mat);
+      a.position.set(this.center.x + (k ? 400 : -300), 520 + k * 90, this.center.z - 1700 - k * 300);
+      a.rotation.y = k ? 0.35 : -0.2;
+      a.frustumCulled = false;
+      a.renderOrder = -1;
+      this.group.add(a);
+    }
+    this.animated.push((dt) => { uni.uTime.value += dt; });
+  }
+
+  // Schneefall: Flocken in einer Box, die mit der Kamera mitwandert (kostet fast nichts)
+  #snowfall() {
+    const N = 3500, BOX = 120;
+    const pos = new Float32Array(N * 3), seed = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      pos[i * 3] = this.r() * BOX; pos[i * 3 + 1] = this.r() * 60; pos[i * 3 + 2] = this.r() * BOX;
+      seed[i] = this.r();
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('seed', new THREE.BufferAttribute(seed, 1));
+    const uni = { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uScale: { value: 300 } };
+    const mat = new THREE.ShaderMaterial({
+      uniforms: uni,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        uniform float uTime, uScale;
+        uniform vec3 uCam;
+        attribute float seed;
+        varying float vA;
+        void main() {
+          vec3 p = position;
+          p.y -= uTime * (1.6 + seed * 1.4);
+          p.x += sin(uTime * 0.7 + seed * 30.0) * 1.5 + uTime * 0.8;
+          p.z += cos(uTime * 0.5 + seed * 17.0) * 1.2;
+          // in die Box um die Kamera falten
+          p.xz = mod(p.xz - uCam.xz + ${(BOX / 2).toFixed(1)}, ${BOX.toFixed(1)}) + uCam.xz - ${(BOX / 2).toFixed(1)};
+          p.y = mod(p.y - uCam.y + 20.0, 60.0) + uCam.y - 20.0;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = clamp(uScale * (0.06 + seed * 0.05) / -mv.z, 1.0, 9.0);
+          vA = smoothstep(${(BOX / 2).toFixed(1)}, 15.0, length(mv.xyz));
+        }`,
+      fragmentShader: `
+        varying float vA;
+        void main() {
+          float d = length(gl_PointCoord - 0.5);
+          if (d > 0.5) discard;
+          gl_FragColor = vec4(1.0, 1.0, 1.0, (1.0 - d * 2.0) * 0.85 * vA);
+        }`,
+    });
+    const pts = new THREE.Points(g, mat);
+    pts.frustumCulled = false;
+    this.group.add(pts);
+    this.animated.push((dt, cam) => {
+      uni.uTime.value += dt;
+      if (cam) uni.uCam.value.copy(cam.position);
+      uni.uScale.value = innerHeight * 0.6;
+    });
   }
 
   // ------------------------------------------------------------ Park (Neon Ring)

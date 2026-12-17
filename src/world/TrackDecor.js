@@ -378,7 +378,7 @@ export class TrackDecor {
     box.expandByScalar(280);
     const pine = [], round = [];
     // Wüste: keine Bäume (dort gibt es Kakteen), Stadt: wenige, Küste: nicht im Meer
-    const want = this.scenery === 'desert' ? 0 : this.scenery === 'city' ? 90 : this.scenery === 'harbor' ? 70 : 420;
+    const want = this.scenery === 'desert' || this.scenery === 'polar' ? 0 : this.scenery === 'city' ? 90 : this.scenery === 'harbor' ? 70 : 420;
     const shoreZ = box.max.z - 280 + 70 - 8;
     let tries = 0;
     while (pine.length + round.length < want && tries++ < 6000) {
