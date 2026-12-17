@@ -263,7 +263,7 @@ export class Scenery {
     const r = this.r, b = this.box;
     // Meer im Süden der Strecke: großer Wasserspiegel mit Wellen (Shader)
     const shoreZ = b.max.z + 70;
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(6000, 3000, 1, 1), new THREE.MeshStandardMaterial({ color: '#1d6f95', roughness: 0.12, metalness: 0.15 }));
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(6000, 3000, 60, 30), new THREE.MeshStandardMaterial({ color: "#1d6f95", roughness: 0.12, metalness: 0.15 }));
     water.rotation.x = -Math.PI / 2;
     water.position.set(this.center.x, 0.06, shoreZ + 1500);
     const uni = { uTime: { value: 0 } };
@@ -285,7 +285,7 @@ export class Scenery {
     this.group.add(water);
     this.animated.push((dt) => { uni.uTime.value += dt; });
     // Strand
-    const sand = new THREE.Mesh(new THREE.PlaneGeometry(6000, 80), new THREE.MeshStandardMaterial({ color: '#e6d3a3', roughness: 1 }));
+    const sand = new THREE.Mesh(new THREE.PlaneGeometry(6000, 80, 60, 1), new THREE.MeshStandardMaterial({ color: '#e6d3a3', roughness: 1 }));
     sand.rotation.x = -Math.PI / 2;
     sand.position.set(this.center.x, 0.03, shoreZ - 20);
     sand.receiveShadow = true;
