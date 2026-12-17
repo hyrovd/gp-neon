@@ -1,5 +1,6 @@
 import { icon } from './icons.js';
 import { TEAMS } from '../config.js';
+import { PUBLIC } from '../brand.js';
 import { levelInfo, writeSave } from '../utils/storage.js';
 import { formatTime } from '../utils/format.js';
 import { CALENDAR } from '../progress/Championship.js';
@@ -234,7 +235,9 @@ export class Menu {
     const data = await this.game.online.summary(this.game.track.id);
     if (!box.isConnected) return;
     if (!data) {
-      box.innerHTML = '<div class="muted">Online-Zähler und Bestenliste gibt es nur in der Online-Version auf claude.ai.</div>';
+      box.innerHTML = PUBLIC
+        ? '<div class="muted">Deine Zeiten werden auf diesem Gerät gespeichert. Fordere deine Freunde im <b>Freunde-Modus</b> heraus!</div>'
+        : '<div class="muted">Online-Zähler und Bestenliste gibt es nur in der Online-Version auf claude.ai.</div>';
       return;
     }
     const board = data.board.map((r, i) => `<div class="row ${r.me ? 'me' : ''}"><b>${i + 1}</b><span class="helmet tiny" style="--h:${safeColor(r.helmet)};--h2:#0A0E1A"></span><span>${esc(r.name)}</span><b>${formatTime(r.time)}</b></div>`).join('') || '<div class="muted">Noch keine Zeiten.</div>';

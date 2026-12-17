@@ -206,3 +206,4 @@ body.slipstream #slip-lines { opacity: 1; }
   color: #fff; background: #111; border: .2em solid var(--tc); box-shadow: 0 0 6px var(--tc); vertical-align: middle; font-style: normal; }
 .tyre-seg button { display: inline-flex; align-items: center; gap: 2px; }
 .tyre-hint { margin-top: 6px; font-size: 13px; opacity: .7; }
+@media (max-height: 520px) { #slip-ind { bottom: auto; top: 58%; font-size: 12px; } }
