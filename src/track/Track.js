@@ -113,11 +113,12 @@ export class Track {
       const denom = k - st.grip * st.aero;
       v[i] = denom <= 0 ? st.maxSpeed * 1.3 : Math.min(st.maxSpeed * 1.3, Math.sqrt(st.grip / denom));
     }
-    const decel = st.brakeDecel * 0.8;
+    // Bremsweg: Bremse wird mit Abtrieb stärker (wie in CarPhysics), mit Sicherheitsreserve
+    const decelAt = (sp) => (st.brakeDecel * 0.6 * Math.sqrt(1 + st.aero * sp * sp) + st.drag * sp * sp + st.rolling) * 0.85;
     for (let pass = 0; pass < 2; pass++) {
       for (let i = n - 1; i >= 0; i--) {
         const nx = v[(i + 1) % n];
-        v[i] = Math.min(v[i], Math.sqrt(nx * nx + 2 * decel * this.ds));
+        v[i] = Math.min(v[i], Math.sqrt(nx * nx + 2 * decelAt(nx) * this.ds));
       }
     }
     this.speedProfile = v;

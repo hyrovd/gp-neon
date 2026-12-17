@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { SURFACES } from '../config.js';
 
-// Arcade-Fahrphysik im Stil eines F1-Autos: viel Abtrieb, harte Bremsen, wenig Rutschen.
+// Fahrphysik im Stil eines F1-Autos (zugänglich, aber mit echten Effekten):
+// Traktion/Leistung, 8 Gänge mit Schaltpausen, Abtrieb, Bremsen mit Abtrieb, Reibungskreis, Übersteuern am Kurvenausgang.
 // Koordinaten: Auto schaut entlang +Z, wenn yaw = 0. Lenkung positiv = nach rechts.
 export class CarPhysics {
   constructor(stats) {
@@ -20,6 +21,15 @@ export class CarPhysics {
     this.accelBoost = 1;       // Beschleunigungs-Faktor (ERS)
     this.dragFactor = 1;       // Luftwiderstand (DRS offen = weniger)
     this.gripFactor = 1;       // Reifenabnutzung/Regen
+    this.gearN = 1;            // eingelegter Gang (1..8)
+    this.shiftT = 0;           // > 0 während eines Schaltvorgangs
+    this.wheelspin = 0;        // 0..1 (für Sound/Rauch)
+    this.slide = 0;            // 0..1 Heck bricht aus
+  }
+
+  // Höchsttempo je Gang (lange Gänge oben, wie im echten Getriebe)
+  gearTop(g) {
+    return this.stats.maxSpeed * 1.04 * (g / this.stats.gears) ** 0.72;
   }
 
   get forward() { return new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
@@ -29,16 +39,22 @@ export class CarPhysics {
   get gear() {
     if (this.speed < -0.5) return 'R';
     if (Math.abs(this.speed) < 0.5) return 'N';
-    const g = Math.ceil((Math.abs(this.speed) / this.stats.maxSpeed) ** 0.8 * this.stats.gears);
-    return Math.min(this.stats.gears, Math.max(1, g));
+    return this.gearN;
   }
 
-  // Drehzahl 0..1 innerhalb des aktuellen Gangs (für Schaltlichter)
+  // Drehzahl 0..1 (für Schaltlichter und Motorsound)
   get rpm() {
-    const g = this.gear;
-    if (typeof g !== 'number') return 0.15;
-    const f = (Math.abs(this.speed) / this.stats.maxSpeed) ** 0.8 * this.stats.gears;
-    return Math.min(1, 0.35 + 0.65 * (f - (g - 1)));
+    if (typeof this.gear !== 'number') return 0.15;
+    const r = Math.abs(this.speed) / this.gearTop(this.gearN);
+    return Math.min(1, Math.max(0.3, r) + this.wheelspin * 0.15);
+  }
+
+  #shift(dt, v) {
+    if (this.shiftT > 0) this.shiftT -= dt;
+    const g = this.gearN, n = this.stats.gears;
+    const r = v / this.gearTop(g);
+    if (r > 0.985 && g < n) { this.gearN++; this.shiftT = 0.05; }
+    else if (g > 1 && v / this.gearTop(g - 1) < 0.86) { this.gearN--; this.shiftT = 0.03; }
   }
 
   reset(position, yaw) {
@@ -66,34 +82,55 @@ export class CarPhysics {
     const maxSteer = THREE.MathUtils.lerp(st.maxSteerLow, st.maxSteerHigh, speedFrac ** 0.7);
     this.steer += (controls.steer * maxSteer - this.steer) * Math.min(1, st.steerSpeed * dt);
 
-    // --- Antrieb und Bremse
+    // --- Antrieb: Traktion (unten) oder Motorleistung (oben) begrenzt – wie beim echten Auto
     const top = st.maxSpeed * this.boostFactor;
-    let accel = 0;
+    const dragC = st.drag * this.dragFactor;
+    const power = top * (st.drag * top * top + st.rolling);    // so viel Leistung, dass top erreicht wird (DRS = weniger Luftwiderstand = schneller)
+    const v = Math.abs(vLong);
+    const df = 1 + st.aero * v * v;                             // Abtrieb (1 = kein)
+    this.#shift(dt, v);
+    let accel = 0, drive = 0;
+    this.wheelspin = 0;
     if (controls.throttle > 0 && vLong >= -0.5) {
-      accel += controls.throttle * st.acceleration * this.accelBoost * Math.max(0, 1 - (vLong / top) ** 2) * (0.75 + 0.25 * surf.grip);
+      const traction = st.acceleration * Math.sqrt(df) * (0.6 + 0.4 * surf.grip);
+      const engine = power / Math.max(v, 3);
+      drive = controls.throttle * Math.min(traction, engine) * this.accelBoost;
+      if (engine > traction * 1.15) this.wheelspin = Math.min(1, controls.throttle * (engine / traction - 1.15) * 0.8);
+      if (this.shiftT > 0) drive *= 0.25;                        // Zugkraft-Unterbrechung beim Schalten
+      accel += drive;
     }
+    // --- Bremse: mit Abtrieb stärker (bei 300 km/h ~5 g, bei 100 km/h ~2,3 g)
+    let braking = 0;
     if (controls.brake > 0) {
-      if (vLong > 0.5) accel -= controls.brake * st.brakeDecel * (0.7 + 0.3 * surf.grip);
+      if (vLong > 0.5) braking = controls.brake * st.brakeDecel * 0.6 * Math.sqrt(df) * (0.7 + 0.3 * surf.grip);
       else if (vLong > -st.reverseSpeed) accel -= controls.brake * st.acceleration * 0.5; // rückwärts
+      accel -= braking;
     }
     if (controls.throttle > 0 && vLong < -0.5) accel += st.brakeDecel; // aus dem Rückwärtsgang bremsen
     // Widerstände
-    accel -= Math.sign(vLong) * (st.drag * this.dragFactor * vLong * vLong + st.rolling + surf.drag * Math.abs(vLong) * 0.25);
+    accel -= Math.sign(vLong) * (dragC * vLong * vLong + st.rolling + surf.drag * Math.abs(vLong) * 0.25);
     const newLong = vLong + accel * dt;
     vLong = Math.sign(vLong) !== Math.sign(newLong) && controls.throttle === 0 && Math.abs(vLong) < 1 ? 0 : newLong;
     this.longAccel = accel;
 
-    // --- Drehung: Einspurmodell, begrenzt durch Haftung (Abtrieb steigt mit Tempo)
-    const maxLat = st.grip * surf.grip * (1 + st.aero * vLong * vLong);
+    // --- Drehung: Einspurmodell, begrenzt durch Haftung (Abtrieb steigt mit Tempo).
+    // Reibungskreis: wer hart bremst oder beschleunigt, hat weniger Haftung für die Kurve.
+    const maxLatBase = st.grip * surf.grip * df;
+    const longUse = Math.min(0.9, (braking + drive * 0.6) / Math.max(1, maxLatBase * 1.15));
+    const maxLat = maxLatBase * Math.sqrt(1 - longUse * longUse);
     let desired = (vLong / st.wheelbase) * Math.tan(this.steer);
     const limit = maxLat / Math.max(Math.abs(vLong), 1);
     const understeer = Math.abs(desired) > limit;
     desired = THREE.MathUtils.clamp(desired, -limit, limit);
-    this.yawRate += (-desired - this.yawRate) * Math.min(1, 12 * dt); // rechts lenken = negatives yaw
+    // Übersteuern: viel Gas bei wenig Tempo und eingeschlagener Lenkung -> Heck kommt
+    const steerFrac = Math.abs(this.steer) / Math.max(0.01, st.maxSteerLow);
+    this.slide = THREE.MathUtils.clamp(this.wheelspin * steerFrac * 1.4, 0, 1);
+    const kick = this.slide * 0.55 * Math.sign(this.steer) * Math.min(1, v / 8);
+    this.yawRate += (-desired - kick - this.yawRate) * Math.min(1, 12 * dt); // rechts lenken = negatives yaw
     this.yaw += this.yawRate * dt;
 
     // --- Seitliches Rutschen abbauen
-    const latFric = st.lateralFriction * surf.grip * (understeer ? 0.6 : 1);
+    const latFric = st.lateralFriction * surf.grip * (understeer ? 0.6 : 1) * (1 - this.slide * 0.55);
     vLat *= Math.exp(-latFric * dt);
 
     // neue Geschwindigkeit in der neuen Fahrtrichtung

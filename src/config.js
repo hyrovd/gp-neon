@@ -39,7 +39,7 @@ export const BASE_CAR_STATS = {
   grip: 13,              // seitliche Haftung (m/s²) ohne Abtrieb
   aero: 0.00042,         // Abtrieb: grip * (1 + aero * v²)
   lateralFriction: 9,    // wie schnell Rutschen abgebaut wird
-  drag: 0.00045,         // Luftwiderstand
+  drag: 0.00068,         // Luftwiderstand (hoch wie beim F1: starkes Verzögern beim Gaswegnehmen)
   rolling: 0.6,          // Rollwiderstand
   gears: 8,
 };
