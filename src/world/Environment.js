@@ -150,7 +150,9 @@ export class Environment {
     const tex = kind === 'desert' ? sandTexture() : kind === 'city' || kind === 'harbor' ? concreteTexture() : grassTexture();
     const rep = kind === 'city' || kind === 'harbor' ? 400 : 160;
     tex.repeat.set(rep, rep);
-    const g = new THREE.PlaneGeometry(6000, 6000);
+    // In 100-m-Kacheln geteilt: riesige Dreiecke führen auf manchen Grafikchips (v. a. Handys)
+    // zu ungenauer Tiefe – dann schimmert der Boden durch die Straße.
+    const g = new THREE.PlaneGeometry(6000, 6000, 60, 60);
     g.rotateX(-Math.PI / 2);
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 1 });
     if (this.opts.grass && kind !== 'desert' && kind !== 'city' && kind !== 'harbor') mat.color.set(this.opts.grass);

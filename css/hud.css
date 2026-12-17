@@ -307,12 +307,12 @@ body.replay-mode #battle, body.podium-mode #battle { display: none; }
 body.touch-mode #radar { margin-top: 4px; padding: 3px 6px; font-size: 10px; }
 /* ===== Fahrschule im Rennen ===== */
 body.license-mode #lap-panel, body.license-mode #tower, body.license-mode #radar { display: none !important; }
-#lic-hud { position: fixed; top: 24px; left: 50%; transform: translateX(-50%); z-index: 6; display: grid; justify-items: center; gap: 2px; padding: 10px 22px; background: rgba(10,14,26,.78); border-bottom: 2px solid var(--gold, #FFC83D); clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); pointer-events: none; text-align: center; }
+#lic-hud { position: fixed; top: 134px; left: 50%; transform: translateX(-50%); z-index: 6; display: grid; justify-items: center; gap: 2px; padding: 10px 22px; background: rgba(10,14,26,.78); border-bottom: 2px solid var(--gold, #FFC83D); clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); pointer-events: none; text-align: center; }
 #lic-hud b { font: 700 italic 13px var(--font); letter-spacing: .14em; text-transform: uppercase; color: var(--gold, #FFC83D); }
 #lic-hud span { font: 600 18px var(--font); color: #fff; }
 #lic-hud span b { font: 700 22px var(--mono); letter-spacing: 0; color: #fff; }
 #lic-hud em { font: 600 normal 13px var(--mono); color: var(--muted); }
-body.touch-mode #lic-hud { top: 8px; padding: 6px 14px; }
+body.touch-mode #lic-hud { top: 84px; padding: 6px 14px; }
 body.touch-mode #lic-hud span { font-size: 14px; }
 #lic-ui { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(5,8,16,.55); animation: fade-in .3s both; }
 .lic-card { display: grid; justify-items: center; gap: 8px; padding: 26px 34px; min-width: min(420px, 92vw); text-align: center; }
