@@ -117,6 +117,12 @@ export class Hud {
     drs.className = 'drs' + (car.drsOpen ? ' open' : car.drsAvailable && car.inDrsZone ? ' ready' : car.drsAvailable ? ' zone' : '');
     this.el.ersBar.style.width = `${Math.round(car.ers * 100)}%`;
     this.el.ers.classList.toggle('active', car.ersActive);
+    const dm = Math.round((car.damage || 0) * 100);
+    if (dm !== this.lastDmg) {
+      this.lastDmg = dm;
+      const el = document.querySelector('#speedo .dmg');
+      if (el) { el.classList.toggle('hidden', dm === 0); el.querySelector('b').textContent = `-${dm}%`; }
+    }
     const ty = Math.round((car.tyres ?? 1) * 100);
     if (ty !== this.lastTyre) {
       this.lastTyre = ty;

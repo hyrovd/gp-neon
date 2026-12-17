@@ -240,3 +240,8 @@ body.podium-mode #hud, body.podium-mode #minimap, body.podium-mode #tower, body.
 #podium-ui .pd-r:nth-child(2) { animation-delay: .2s; } #podium-ui .pd-r:nth-child(3) { animation-delay: .4s; }
 #podium-ui .pd-skip { margin-top: 12px; font-size: 13px; opacity: .6; letter-spacing: .1em; }
 @keyframes pd-in { from { opacity: 0; transform: translateY(20px) scale(.9); } }
+
+/* Schadensanzeige (Frontflügel) */
+#speedo .dmg { display: flex; justify-content: space-between; gap: 6px; font: 700 11px var(--font); letter-spacing: .15em; color: var(--muted); text-transform: uppercase; }
+#speedo .dmg b { font: 700 12px var(--mono); color: #ff5a7a; letter-spacing: 0; }
+#speedo .dmg.hidden { display: none; }

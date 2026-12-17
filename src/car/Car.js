@@ -101,6 +101,8 @@ export class Car {
     ph.boostFactor = 1 + (this.drsOpen ? 0.05 : 0) + (this.ersActive ? 0.035 * (ph.stats.ers || 1) : 0) + slip * 0.035;
     ph.accelBoost = (this.ersActive ? 1 + 0.35 * (ph.stats.ers || 1) : 1) * (this.launchBoost > 0 ? 1.3 : 1);
     ph.dragFactor = (this.drsOpen ? 0.72 : 1) * (1 - slip * 0.3);
+    // Schaden am Frontflügel: weniger Höchsttempo (Luftwiderstand) – Haftung wird in Game abgezogen
+    if (this.damage) ph.boostFactor -= this.damage * 0.035;
 
     this.physics.surface = this.track.surfaceAt(this.proj);
     this.proj = this.physics.step(dt, c, this.track, this.proj) || this.proj;

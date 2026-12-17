@@ -595,6 +595,7 @@ export class Game {
     this.raceCrashes = 0;
     this.limits = { strikes: 0, wasOn: true, last: -99 };
     this.player.penalty = 0;
+    this.player.damage = 0;
     this.rainWarned = false;
     this.player.tyres = 1;
     this.player.compound = COMPOUNDS[ro.tyre] ? ro.tyre : (this.conditions.weather === 'rain' ? 'inter' : 'medium');
@@ -1013,7 +1014,7 @@ export class Game {
     car.tyres = Math.max(0.2, car.tyres - Math.max(0, ph.speed) * dt * TYRE_WEAR * cp.wear * dryInter * (1 + slip));
     // Soft baut stärker ab, wenn er alt ist ("Cliff")
     const age = cp.wear > 1.5 ? Math.pow(car.tyres, 1.6) : car.tyres;
-    ph.gripFactor = (wet ? this.conditions.grip * cp.wet : cp.grip) * (0.84 + 0.16 * age);
+    ph.gripFactor = (wet ? this.conditions.grip * cp.wet : cp.grip) * (0.84 + 0.16 * age) * (1 - (car.damage || 0) * 0.12);
     if (car.tyres < 0.45 && this.race.totalLaps - this.race.tracker(car).lap > 1) this.radio?.say('Die Reifen sind am Ende. Komm rein zur Box, gelbes Feld auf der Geraden.', { key: 'tyres', cooldown: 60 });
     const proj = car.proj;
     if (!proj) return;
@@ -1025,6 +1026,7 @@ export class Game {
         car.frozen = false;
         car.tyres = 1;
         car.ers = 1;
+        if (car.damage) { car.damage = 0; this.hud.message('Repariert!', 'go', 'Neuer Frontflügel', 1200); }
         // Strategie des Teams: Regen -> Intermediate, viele Runden übrig -> Hard, sonst Soft
         const left = this.race.totalLaps - this.race.tracker(car).lap;
         car.compound = this.conditions.weather === 'rain' ? 'inter' : left >= 4 ? 'hard' : 'soft';
@@ -1038,7 +1040,7 @@ export class Game {
       return;
     }
     if (inBox && !this.pitUsed && ph.speed < PIT.maxSpeed && this.race.time > 5) {
-      this.pit = { t: PIT.time };
+      this.pit = { t: PIT.time + (car.damage ? 2.5 : 0) };   // Flügelwechsel dauert länger
       car.frozen = true;
       this.audio.pitStop();
       this.hud.message('Boxenstopp', 'lap', 'Reifenwechsel …', PIT.time * 1000);
@@ -1070,6 +1072,19 @@ export class Game {
     const loss = Math.round(Math.min(cfg.max, Math.max(cfg.min, impact * cfg.perImpact)));
     this.wallet.add(-loss, 'Crash!');
     this.audio.crash(impact);
+    // Harter Einschlag: Frontflügel beschädigt (Teile fliegen weg)
+    if (impact > 13) {
+      const before = this.player.damage || 0;
+      this.player.damage = Math.min(1, before + impact / 45);
+      const dir = ph.velocity.clone().setY(0).normalize();
+      this.sparks.emit(ph.position.clone().addScaledVector(dir, 2.4), dir.negate(), 25, 0.9, '#1a1c22');
+      this.sparks.emit(ph.position.clone().addScaledVector(dir, 2.4), dir, 15, 0.8, this.player.color);
+      if (before < 0.3 && this.player.damage >= 0.3) {
+        this.radio?.say('Der Frontflügel ist beschädigt! Komm rein zur Box, wir reparieren das.', { key: 'dmg', cooldown: 30 });
+        this.hud.message('SCHADEN', 'lap', 'Frontflügel – Box zum Reparieren', 1600);
+        return;
+      }
+    }
     if (impact > 10) this.radio?.say(['Alles okay? Weiterfahren, das Auto ist noch heil.', 'Uff, das war hart. Konzentrier dich!', 'Vorsicht mit den Mauern!'][Math.floor(Math.random() * 3)], { key: 'crash', cooldown: 25 });
     const flash = document.querySelector('#crash-flash');
     flash.classList.remove('on');
