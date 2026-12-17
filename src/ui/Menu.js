@@ -84,7 +84,7 @@ export class Menu {
     const g = this.game, save = this.save, team = g.playerCarInfo();
     const lv = levelInfo(save.profile.xp);
     const ch = save.championship;
-    const chTxt = !ch ? '5 Rennen um den Titel' : ch.done ? 'Saison fertig – neue starten' : `Rennen ${ch.round + 1} von ${CALENDAR.length}`;
+    const chTxt = !ch ? `${CALENDAR.length} Rennen um den Titel` : ch.done ? 'Saison fertig – neue starten' : `Rennen ${ch.round + 1} von ${CALENDAR.length}`;
     const tun = totalLevel(save, save.selectedCar), tunMax = TUNING_PARTS.length * MAX_LEVEL;
     const canTune = TUNING_PARTS.some((p) => { const l = tuningOf(save, save.selectedCar)[p.id] || 0; return l < MAX_LEVEL && save.coins >= upgradeCost(l); });
     const miss = missingSlots(save.custom || DEFAULT_CUSTOM).length;
@@ -107,7 +107,7 @@ export class Menu {
       <div class="m-main">
         <h1 class="neon-title m-logo">GP Neon</h1>
         ${g.daily?.bannerHtml?.() || ''}
-        <button class="m-race" data-go="race"><span>Rennen</span><small>5 Strecken · 10 Gegner · Tag & Nacht</small><b>${icon('play')}</b></button>
+        <button class="m-race" data-go="race"><span>Rennen</span><small>6 Strecken · 10 Gegner · Tag & Nacht</small><b>${icon('play')}</b></button>
         <nav class="m-grid">
           ${tiles.map(([id, ic, name, sub, badge], i) => `
             <button class="m-tile" data-go="${id}" style="--i:${i}">

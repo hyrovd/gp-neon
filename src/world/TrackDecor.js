@@ -51,6 +51,13 @@ export class TrackDecor {
     this.startLights = [];
     this.time = 0;
 
+    // Tunnel freihalten (dort kommen keine Tribünen, Bäume oder Schilder hin)
+    const tun = track.layout.tunnel;
+    if (tun) {
+      for (let s = tun[0] * track.length - 20; s < tun[1] * track.length + 20; s += 8) {
+        for (const sign of [1, -1]) this.occupy(this.besideTrack(s, sign, 6).pos, 14);
+      }
+    }
     this.#gantry();
     this.#pitBuilding();
     this.#grandstands();
@@ -371,15 +378,15 @@ export class TrackDecor {
     box.expandByScalar(280);
     const pine = [], round = [];
     // Wüste: keine Bäume (dort gibt es Kakteen), Stadt: wenige, Küste: nicht im Meer
-    const want = this.scenery === 'desert' ? 0 : this.scenery === 'city' ? 90 : 420;
+    const want = this.scenery === 'desert' ? 0 : this.scenery === 'city' ? 90 : this.scenery === 'harbor' ? 70 : 420;
     const shoreZ = box.max.z - 280 + 70 - 8;
     let tries = 0;
     while (pine.length + round.length < want && tries++ < 6000) {
       const pos = new THREE.Vector3(THREE.MathUtils.lerp(box.min.x, box.max.x, Math.random()), 0, THREE.MathUtils.lerp(box.min.z, box.max.z, Math.random()));
-      if (this.scenery === 'coast' && pos.z > shoreZ - 40) continue;
+      if ((this.scenery === 'coast' || this.scenery === 'harbor') && pos.z > shoreZ - 40) continue;
       if (!this.isFree([pos], 14)) continue;
       const t = { pos, yaw: Math.random() * Math.PI * 2, scale: 0.8 + Math.random() * 0.7 };
-      (Math.random() < (this.scenery === 'coast' ? 0.25 : this.scenery === 'mountain' ? 0.85 : 0.6) ? pine : round).push(t);
+      (Math.random() < (this.scenery === 'coast' || this.scenery === 'harbor' ? 0.25 : this.scenery === 'mountain' ? 0.85 : 0.6) ? pine : round).push(t);
       this.occupy(pos, 3);
     }
     if (pine.length) this.instance('TreePine', pine);

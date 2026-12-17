@@ -66,4 +66,17 @@ export const TRACK_LAYOUTS = {
       [-60, 290], [-120, 355], [-230, 380], [-345, 320], [-385, 210], [-370, 110], [-320, 30],
     ], // end-points
   },
+  harbor: {
+    name: 'Hafen-Stadtkurs',
+    short: 'Hafen',
+    theme: { time: 'sunset', weather: 'clear', scenery: 'harbor', grass: '#9aa4a8', hillNear: '#5f7f8f', hillFar: '#3b5a7a', hillHeight: 1.1 },
+    width: 13,
+    wallDistance: 20,
+    laps: 3,
+    tunnel: [0.1, 0.2],   // Teil der Runde (0..1), der im Tunnel liegt
+    points: [
+      [-300, 0], [70, 0], [240, 0], [345, -55], [380, -170], [320, -260], [205, -285], [125, -340], [20, -390],
+      [-105, -375], [-165, -300], [-120, -220], [-170, -155], [-300, -170], [-405, -125], [-430, -45], [-380, 5],
+    ], // end-points
+  },
 };

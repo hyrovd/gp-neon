@@ -103,12 +103,13 @@ export class Environment {
   #ground() {
     // Boden passend zur Landschaft: Sand (Wüste), Beton (Stadt), sonst Rasen
     const kind = this.opts.scenery;
-    const tex = kind === 'desert' ? sandTexture() : kind === 'city' ? concreteTexture() : grassTexture();
-    tex.repeat.set(kind === 'city' ? 400 : 160, kind === 'city' ? 400 : 160);
+    const tex = kind === 'desert' ? sandTexture() : kind === 'city' || kind === 'harbor' ? concreteTexture() : grassTexture();
+    const rep = kind === 'city' || kind === 'harbor' ? 400 : 160;
+    tex.repeat.set(rep, rep);
     const g = new THREE.PlaneGeometry(6000, 6000);
     g.rotateX(-Math.PI / 2);
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 1 });
-    if (this.opts.grass && kind !== 'desert' && kind !== 'city') mat.color.set(this.opts.grass);
+    if (this.opts.grass && kind !== 'desert' && kind !== 'city' && kind !== 'harbor') mat.color.set(this.opts.grass);
     const ground = new THREE.Mesh(g, mat);
     ground.position.copy(this.center).setY(-0.02);
     ground.receiveShadow = true;

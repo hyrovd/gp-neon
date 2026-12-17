@@ -1,8 +1,9 @@
-// Meisterschaft: 5 Rennen auf 5 Strecken, Punkte wie in der Rennserie.
+// Meisterschaft: 6 Rennen auf 6 Strecken, Punkte wie in der Rennserie.
 export const CALENDAR = [
   { track: 'neonRing', time: 'day', weather: 'clear' },
   { track: 'coast', time: 'sunset', weather: 'clear' },
   { track: 'desert', time: 'day', weather: 'clear' },
+  { track: 'harbor', time: 'sunset', weather: 'clear' },
   { track: 'mountain', time: 'day', weather: 'rain' },
   { track: 'city', time: 'night', weather: 'clear' },
 ];

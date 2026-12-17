@@ -81,6 +81,8 @@ export class Scenery {
     else if (kind === 'desert') this.#desert();
     else if (kind === 'mountain') this.#mountain();
     else if (kind === 'park') this.#park();
+    else if (kind === 'harbor') this.#harbor();
+    if (track.layout.tunnel) this.#tunnel(track.layout.tunnel);
   }
 
   update(dt) {
@@ -359,6 +361,95 @@ export class Scenery {
     lh.position.copy(lp);
     this.group.add(lh);
     this.animated.push((dt) => { pivot.rotation.y += dt * 0.8; });
+  }
+
+  // ------------------------------------------------------------ Hafen (Stadtkurs am Meer)
+
+  #harbor() {
+    this.#coast();
+    const r = this.r;
+    // Häuser in warmen Mittelmeer-Farben mit Fensterreihen (Abendlicht)
+    const colors = ['#e8c9a0', '#f0dcc0', '#d9a88a', '#e6e0d0', '#c98f6f', '#f2e6b8'];
+    const lit = ['#ffd88a', '#ffe9b8', '#ffc870'];
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    geo.translate(0, 0.5, 0);
+    const tex = facadeTexture(r, '#bfa58a', lit);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 2);
+    const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: 0.18, roughness: 0.8 });
+    const list = [], cols = [];
+    const c = new THREE.Color();
+    for (let k = 0; k < 110; k++) {
+      const p = this.spot(6, 260, 9, 30);
+      if (!p || p.z > this.box.max.z + 10) continue;   // nicht ins Wasser
+      const w = 12 + r() * 14, h = 10 + r() * 30, d = 12 + r() * 12;
+      list.push(mtx(p.x, 0, p.z, Math.round(r() * 4) * Math.PI / 2, w, h, d));
+      cols.push(c.set(colors[(r() * colors.length) | 0]).clone());
+    }
+    this.instanced(geo, mat, list, { colors: cols });
+    // rote Ziegeldächer
+    const roof = new THREE.ConeGeometry(0.75, 0.35, 4, 1);
+    roof.rotateY(Math.PI / 4);
+    roof.translate(0, 0.175, 0);
+    const roofs = list.map((m) => {
+      const pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+      m.decompose(pos, q, sc);
+      return new THREE.Matrix4().compose(pos.setY(sc.y), q, new THREE.Vector3(sc.x * 1.02, 4 + sc.x * 0.12, sc.z * 1.02));
+    });
+    this.instanced(roof, new THREE.MeshStandardMaterial({ color: '#b5523a', roughness: 0.85 }), roofs);
+    // Yachthafen: viele Boote dicht am Ufer, Stege
+    const shoreZ = this.box.max.z + 70;
+    const jetty = new THREE.BoxGeometry(3, 0.5, 40);
+    jetty.translate(0, 0.25, 20);
+    const jl = [];
+    for (let x = this.box.min.x; x < this.box.max.x; x += 38) jl.push(mtx(x, 0, shoreZ + 2, 0));
+    this.instanced(jetty, new THREE.MeshStandardMaterial({ color: '#8a6a4a', roughness: 0.9 }), jl, { shadow: false });
+    const hull = mergeGeometries([
+      new THREE.BoxGeometry(3, 1.2, 10).translate(0, 0.3, 0),
+      new THREE.BoxGeometry(2.2, 1.2, 4).translate(0, 1.4, -1),
+    ]);
+    const boats = [];
+    for (let x = this.box.min.x + 8; x < this.box.max.x; x += 9.5) {
+      if (r() < 0.25) continue;
+      boats.push(mtx(x + (r() - 0.5) * 2, 0, shoreZ + 14 + r() * 22, (r() - 0.5) * 0.15, 0.8 + r() * 0.6, 1, 0.8 + r() * 0.6));
+    }
+    this.instanced(hull, new THREE.MeshStandardMaterial({ color: '#f4f6fa', roughness: 0.3 }), boats, { shadow: false });
+    // Masten der Segelboote
+    const mast = new THREE.CylinderGeometry(0.08, 0.08, 14, 5).translate(0, 7, 0);
+    this.instanced(mast, new THREE.MeshStandardMaterial({ color: '#d8dde6' }), boats.filter((_, i) => i % 2 === 0), { shadow: false });
+  }
+
+  // Tunnel über einem Teil der Strecke: Wände, Decke und Leuchtbänder (innen wird es dunkel durch den Schatten)
+  #tunnel([a, b]) {
+    const tr = this.track, list = [], lights = [];
+    const W = tr.layout.wallDistance;
+    const from = a * tr.length, to = b * tr.length, step = 5;
+    for (let s = from; s < to; s += step) {
+      const p = tr.pointAt(s), q = tr.pointAt(s + step);
+      const mid = p.pos.clone().add(q.pos).multiplyScalar(0.5);
+      const yaw = Math.atan2(q.pos.x - p.pos.x, q.pos.z - p.pos.z);
+      const len = p.pos.distanceTo(q.pos) + 0.6;
+      // Decke
+      list.push(mtx(mid.x, 8, mid.z, yaw, 2 * W + 3, 1, len));
+      // Wände links/rechts
+      for (const sgn of [1, -1]) {
+        const w = mid.clone().addScaledVector(p.side, sgn * (W + 1));
+        list.push(mtx(w.x, 4, w.z, yaw, 1.5, 8, len));
+      }
+      if (Math.round(s / step) % 3 === 0) for (const sgn of [0.5, -0.5]) {
+        const l = mid.clone().addScaledVector(p.side, sgn * tr.halfWidth);
+        lights.push(mtx(l.x, 7.4, l.z, yaw, 0.5, 0.1, 2.4));
+      }
+    }
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    this.instanced(geo, new THREE.MeshStandardMaterial({ color: '#9a9488', roughness: 0.9 }), list);
+    this.instanced(geo, new THREE.MeshBasicMaterial({ color: '#ffe2a8', toneMapped: false }), lights, { shadow: false });
+    // Portal-Schild am Eingang
+    const p0 = tr.pointAt(from - 2);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2 * W, 3), new THREE.MeshBasicMaterial({ map: signTexture('TUNNEL', '#00E5FF'), side: THREE.DoubleSide, toneMapped: false }));
+    sign.position.set(p0.pos.x, 9.5, p0.pos.z);
+    sign.rotation.y = Math.atan2(p0.tangent.x, p0.tangent.z) + Math.PI;   // Schrift zeigt zu den ankommenden Autos
+    this.group.add(sign);
   }
 
   // ------------------------------------------------------------ Wüste

@@ -46,7 +46,7 @@ import { RaceSetupView } from '../ui/RaceSetup.js';
 import { ChampionshipView } from '../ui/ChampionshipView.js';
 import { Daily } from '../progress/Daily.js';
 import { ACHIEVEMENTS, checkAchievements } from '../progress/Achievements.js';
-import { addRound, standings, CHAMPION_BONUS } from '../progress/Championship.js';
+import { addRound, standings, CHAMPION_BONUS, CALENDAR } from '../progress/Championship.js';
 import { esc } from '../ui/Menu.js';
 import { Ghost } from '../race/Ghost.js';
 import { PhotoMode } from '../ui/PhotoMode.js';
@@ -994,7 +994,7 @@ export class Game {
       sum.items.map((it) => `<div class="row"><span>${it.reason}${it.count > 1 ? ` ×${it.count}` : ''}</span>${fmt(it.amount)}</div>`).join('') +
       `<div class="row total"><span>Coins</span>${fmt(sum.total)}</div>`;
     const cr = this.champRound;
-    f.querySelector('.champ-slot').innerHTML = cr ? `<div class="champ-line">Meisterschaft: <b>+${cr.pts} Punkte</b> · Rennen ${cr.round}/5${cr.done ? ` · Endstand Platz ${cr.final}` : ''}</div>` : '';
+    f.querySelector('.champ-slot').innerHTML = cr ? `<div class="champ-line">Meisterschaft: <b>+${cr.pts} Punkte</b> · Rennen ${cr.round}/${CALENDAR.length}${cr.done ? ` · Endstand Platz ${cr.final}` : ''}</div>` : '';
     f.querySelector('[data-action="restart"]').classList.toggle('hidden', !!cr);
     f.querySelector('[data-action="restart"]').innerHTML = `${this.mode === 'friends' ? 'Zur Lobby' : 'Nochmal'} <span class="key">Enter</span>`;
     f.querySelector('[data-action="champ-next"]').classList.toggle('hidden', !cr);
@@ -1217,6 +1217,12 @@ export class Game {
     this.decor.update(dt, ph.position, this.cheer);
     this.scenery?.update(dt);
     this.chase.update(dt, this.player);
+    // Tunnel: Bild wird dunkler (Augen gewöhnen sich), Motor hallt
+    const tun = this.track.layout.tunnel;
+    const inTun = !!tun && this.player.proj && this.player.proj.s > tun[0] * this.track.length && this.player.proj.s < tun[1] * this.track.length;
+    this.tunnelK = (this.tunnelK || 0) + ((inTun ? 1 : 0) - (this.tunnelK || 0)) * Math.min(1, dt * 2.5);
+    this.renderer.toneMappingExposure = this.exposure * (1 - 0.35 * this.tunnelK);
+    this.audio.tunnel = this.tunnelK;
     if (this.wheel) {
       this.wheel.group.visible = this.chase.modeName === 'Cockpit';
       if (this.wheel.group.visible) this.wheel.update(dt, this.player, this.settings.data.hud.units === 'mph');

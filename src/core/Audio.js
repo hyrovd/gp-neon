@@ -148,6 +148,16 @@ export class Audio {
     this.flyGain = c.createGain();
     this.flyGain.gain.value = 0;
     this.flyOsc.connect(this.flyFilter).connect(this.flyGain).connect(this.engineBus);
+    // Hall im Tunnel: Motor-Signal mit kurzer Verzögerung und Rückkopplung
+    this.echo = c.createDelay(0.5);
+    this.echo.delayTime.value = 0.07;
+    const fb = c.createGain();
+    fb.gain.value = 0.38;
+    this.echoGain = c.createGain();
+    this.echoGain.gain.value = 0;
+    this.engGain.connect(this.echo);
+    this.echo.connect(fb).connect(this.echo);
+    this.echo.connect(this.echoGain).connect(this.engineBus);
     [this.engOsc1, this.engOsc2, this.engOsc3, this.turbo, this.fireLfo, this.flyOsc].forEach((o) => o.start());
     this.lastGear = 1;
   }
@@ -211,7 +221,8 @@ export class Audio {
     this.engOsc2.frequency.setTargetAtTime(base * 0.5, t, 0.03);
     this.engOsc3.frequency.setTargetAtTime(base * 2.01, t, 0.03);
     this.engFilter.frequency.setTargetAtTime(600 + thr * 2600 + rpm * 1500, t, 0.05);
-    this.engGain.gain.setTargetAtTime(active ? 0.1 + thr * 0.12 : 0, t, 0.08);
+    this.engGain.gain.setTargetAtTime(active ? (0.1 + thr * 0.12) * (1 + (this.tunnel || 0) * 0.3) : 0, t, 0.08);
+    this.echoGain.gain.setTargetAtTime(active ? (this.tunnel || 0) * 0.7 : 0, t, 0.1);
     this.turbo.frequency.setTargetAtTime(2400 + rpm * 2800, t, 0.05);
     this.turboGain.gain.setTargetAtTime(active ? thr * rpm * 0.012 : 0, t, 0.1);
     this.fireLfo.frequency.setTargetAtTime(engineRpm / 60 * 3 / 2, t, 0.03);   // 6 Zylinder, 4-Takt
