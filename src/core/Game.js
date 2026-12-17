@@ -11,6 +11,7 @@ import { Radio } from '../ui/Radio.js';
 import { ReplayRecorder, ReplayPlayer } from '../race/Replay.js';
 import { Podium } from '../race/Podium.js';
 import { Challenges } from '../progress/Challenges.js';
+import { PitCrew } from '../race/PitCrew.js';
 import { simulateQualifying, showQualiResults, teamInfo } from '../race/Qualifying.js';
 import { ChallengesView } from '../ui/ChallengesView.js';
 import { SteeringWheel } from '../car/SteeringWheel.js';
@@ -603,6 +604,14 @@ export class Game {
       c.rainLight = rl;
     }
 
+    // Boxencrew in Teamfarbe am PIT-Feld
+    this.pitCrew?.dispose();
+    this.pitCrew = null;
+    if (this.mode !== 'quali' && this.mode !== 'friends') {
+      const pp = this.track.pointAt(PIT.s);
+      this.pitCrew = new PitCrew(this.scene, pp.pos.clone().addScaledVector(pp.side, this.pitOffset), pp.tangent, pp.side, this.playerCarInfo().colors.primary || '#FF2E88');
+    }
+
     // Startaufstellung: 2 Reihen versetzt, 8 m Abstand
     const n = this.cars.length;
     let playerSlot = { back: n - 1, middle: Math.floor(n / 2), front: 0, random: Math.floor(Math.random() * n) }[rs.grid] ?? 0;
@@ -1142,6 +1151,7 @@ export class Game {
     const proj = car.proj;
     if (!proj) return;
     const inBox = Math.abs(proj.s - PIT.s) < PIT.len / 2 && Math.abs(proj.offset - this.pitOffset) < 2.6;
+    this.pitCrew?.update(dt, !!this.pit, this.pit?.t ?? 0, this.race.time);
     if (this.pit) {
       this.pit.t -= dt;
       ph.velocity.multiplyScalar(0.9);
