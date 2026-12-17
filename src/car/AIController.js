@@ -34,7 +34,9 @@ export class AIController {
       if (ds < -tr.length / 2) ds += tr.length;
       if (ds > tr.length / 2) ds -= tr.length;
       const lat = o.proj.offset - myOff;
-      if (ds > 0 && ds < 30 && Math.abs(lat) < 2.4 && ds < blockDist) {
+      // Sichtweite wächst mit der Annäherungsgeschwindigkeit (schnell auf langsames Auto -> früher planen)
+      const reach = 30 + Math.max(0, v - o.physics.speed) * 1.8;
+      if (ds > 0 && ds < reach && Math.abs(lat) < 2.4 && ds < blockDist) {
         blocked = o;
         blockDist = ds;
       }
@@ -45,13 +47,35 @@ export class AIController {
       }
     }
     const line = tr.at(car.proj.index).line;
-    if (blocked && blocked.physics.speed < v + 2) {
-      // Auf die Seite mit mehr Platz ausweichen
-      if (this.laneTarget === 0) {
-        const room = blocked.proj.offset > line ? -1 : 1;
-        this.laneTarget = room * (3.2 + this.aggression * 1.5);
+    // --- Überholplan: Ziel festhalten, bis man vorbei ist (statt nach dem Ausscheren zurückzuschwenken)
+    const rel = (o) => { let d = o.proj.s - s; if (d < -tr.length / 2) d += tr.length; if (d > tr.length / 2) d -= tr.length; return d; };
+    if (this.attack) {
+      const d = rel(this.attack);
+      this.attackT += dt;
+      // vorbei (8 m vorne), zu weit zurückgefallen oder zu lange erfolglos -> Plan beenden
+      if (d < -8 || d > 45 || this.attackT > 9 || car.pitTarget) { this.attack = null; this.passCooldown = d < -8 ? 0.5 : 2.5; }
+    }
+    this.passCooldown = (this.passCooldown || 0) - dt;
+    if (!this.attack && !this.noAttack && blocked && this.passCooldown <= 0 && blocked.physics.speed < v + 2 + this.aggression * 2) {
+      // Innenseite der nächsten Kurve wählen (dort wird in der Rennserie überholt), sonst die Seite mit mehr Platz
+      const ahead = tr.at(Math.round((s + 80) / tr.ds) % tr.samples.length).line;
+      let side = Math.abs(ahead) > 1.5 ? -Math.sign(ahead) : (blocked.proj.offset > line ? -1 : 1);
+      const off = blocked.proj.offset + side * 3.4;
+      if (Math.abs(off) > tr.halfWidth - 1.4) side = -side;     // kein Platz -> andere Seite
+      this.attack = blocked; this.attackSide = side; this.attackT = 0;
+    }
+    if (this.attack) {
+      // neben das Ziel setzen (3.4 m seitlich), egal wo es fährt
+      this.laneTarget = this.attack.proj.offset + this.attackSide * 3.8 - line;
+      // Ziel drückt mich gegen den Rand (zu wenig Platz)? Noch hinter ihm -> Seite wechseln oder abbrechen
+      const mo = tr.halfWidth - 1.4;
+      const want = Math.max(-mo, Math.min(mo, this.laneTarget + line));
+      if (Math.abs(want - this.attack.proj.offset) < 3 && rel(this.attack) > 2) {
+        const other = this.attack.proj.offset - this.attackSide * 3.8;
+        if (Math.abs(other) <= mo && this.attackT < 4) { this.attackSide = -this.attackSide; this.laneTarget = other - line; }
+        else { this.attack = null; this.passCooldown = 2; this.laneTarget = 0; }
       }
-    } else if (!blocked) this.laneTarget *= 0.995;
+    } else if (!blocked) this.laneTarget *= Math.pow(0.6, dt);
     // Nie neben die Strecke planen
     // Nicht in ein Auto daneben hineinziehen
     if (sideLeft && this.laneTarget > this.lane) this.laneTarget = this.lane;
@@ -72,7 +96,12 @@ export class AIController {
     // --- Lenken: auf einen Punkt vor dem Auto zielen (Pure Pursuit)
     const look = 7 + v * 0.38;
     const p = tr.pointAt(s + look);
-    const target = p.pos.clone().addScaledVector(p.side, tr.at(Math.round((s + look) / tr.ds)).line + this.lane);
+    // Zielpunkt seitlich begrenzen: Ideallinie dort vorne + Versatz darf nie über den Streckenrand gehen
+    const mo = tr.halfWidth - 1.3;
+    // Beim Überholen: feste Spur neben dem Gegner (absolut), nicht relativ zur Ideallinie – sonst zieht die Kurve ins Auto
+    const lineAhead = tr.at(Math.round((s + look) / tr.ds) % tr.samples.length).line;
+    const tOff = Math.max(-mo, Math.min(mo, this.attack ? line + this.lane : lineAhead + this.lane));
+    const target = p.pos.clone().addScaledVector(p.side, tOff);
     const dx = target.x - ph.position.x, dz = target.z - ph.position.z;
     let ang = Math.atan2(dx, dz) - ph.yaw;
     ang = Math.atan2(Math.sin(ang), Math.cos(ang));
@@ -83,12 +112,17 @@ export class AIController {
     let vmax = tr.targetSpeed(s, v, grip) * this.pace;
     if (car.speedCap) vmax = Math.min(vmax, car.speedCap);   // Virtuelles Safety Car
     if (car.blueFlag > 0) vmax *= 0.93;
+    // abseits der Ideallinie ist die Kurve enger/schmutziger -> etwas früher bremsen
+    vmax *= 1 - Math.min(0.1, Math.abs(this.lane) * 0.025);
     // Box: 80 km/h Tempolimit in der Boxengasse, dann sanft bis zum Stillstand im Feld
     if (pitDist < 320) vmax = Math.min(vmax, 22, Math.sqrt(2 * 5 * Math.max(0, pitDist - 0.5)));
-    // Abstand halten: kein Auffahren auf den Vordermann
-    if (blocked) {
-      const follow = blocked.physics.speed + (blockDist - 9) * 0.6;
-      if (blockDist < 22) vmax = Math.min(vmax, Math.max(0, follow));
+    // Abstand halten: kein Auffahren auf den Vordermann (beim Überholen nur, solange man noch dahinter ist)
+    if (blocked && !(this.attack === blocked && Math.abs(blocked.proj.offset - myOff) > 2.7)) {
+      // Bremsweg-gerecht folgen: so schnell, dass man bis 9 m dahinter auf sein Tempo kommt
+      const follow = blocked.physics.speed + (blockDist - 10) * 0.6;
+      if (blockDist < 26) vmax = Math.min(vmax, Math.max(0, follow));
+      // weit hinten, aber viel schneller: rechtzeitig vom Gas, falls kein Platz zum Vorbeifahren
+      else if (!this.attack) vmax = Math.min(vmax, Math.sqrt(blocked.physics.speed ** 2 + 2 * 12 * (blockDist - 10)));
     }
     // Verteidigen: Auto dicht hinter mir? Einmal auf die Innenseite ziehen (kein Schlangenfahren)
     if (!blocked && this.defendCooldown <= 0) {
@@ -130,7 +164,8 @@ export class AIController {
 
     // --- DRS auf Geraden, ERS beim Herausbeschleunigen
     const drs = car.drsAvailable && car.inDrsZone;
-    const boost = car.ers > 0.35 && throttle === 1 && v > 30 && v < vmax * 0.95 && (blocked || Math.random() < 0.5);
+    // ERS gezielt zum Überholen (und zum Verteidigen) einsetzen
+    const boost = car.ers > 0.25 && throttle === 1 && v > 30 && v < vmax * 0.97 && (!!this.attack || !!blocked || (car.ers > 0.7 && Math.random() < 0.3));
     return { throttle, brake, steer, drs, boost };
   }
 }

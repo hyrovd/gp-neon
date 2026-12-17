@@ -65,6 +65,7 @@ export class LicenseTest {
       ai.forEach((c, i) => {
         c.placeAt(t.start + 45 + i * 32, i % 2 ? 2.8 : -2.8);
         c.speedCap = 50 - i * 1.5;   // ca. 180 km/h: langsamer als du, aber nicht zu langsam
+        if (c.controller) c.controller.noAttack = true;   // Übungsautos fahren brav hintereinander
       });
       this.ai = ai;
     }
