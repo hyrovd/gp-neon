@@ -2,8 +2,12 @@ import { icon } from './icons.js';
 import { writeSave } from '../utils/storage.js';
 
 // "Was ist neu?" – erscheint einmal nach einem Update, damit man neue Sachen findet.
-const NEWS_VERSION = 5;
+const NEWS_VERSION = 6;
 const ITEMS = [
+  { ic: 'timer', title: 'Rennanalyse', text: 'Nach dem Rennen: dein Positionsverlauf und alle Rundenzeiten als Grafik.', go: 'race' },
+  { ic: 'flag', title: 'Blaue Flaggen', text: 'Wer überrundet wird, muss Platz machen – die Gegner auch!', go: 'race' },
+  { ic: 'fire', title: 'Glühende Bremsen', text: 'Hart bremsen und die Scheiben glühen orange – nachts besonders schön.', go: null },
+  { ic: 'globe', title: 'Luftshow', text: 'Ein Werbe-Zeppelin kreist über jeder Strecke, der TV-Hubschrauber fliegt mit.', go: null },
   { ic: 'crown', title: 'Rivalen', text: 'Jedes Rennen ein Erzfeind (⚔). Schlag ihn für Bonus-Coins – oder er will Revanche.', go: 'race' },
   { ic: 'eye', title: 'TV-Kamera', text: 'Taste C: filmt wie im Fernsehen vom Streckenrand.', go: null },
   { ic: 'fire', title: 'Knockout', text: 'Jede Runde fliegt der Letzte raus – wer bleibt übrig?', go: 'knockout' },
@@ -45,7 +49,7 @@ export class News {
       <div class="card panel news-card">
         <div class="label">Update</div>
         <h1 class="neon-title">Was ist neu?</h1>
-        <div class="news-list">${ITEMS.map((it, i) => `
+        <div class="news-list">${ITEMS.slice(0, 8).map((it, i) => `
           <button class="news-item" style="--i:${i}" ${it.go ? `data-newsgo="${it.go}"` : 'data-newsclose'}>
             <span class="news-ic">${icon(it.ic)}</span>
             <span><b>${it.title}</b><small>${it.text}</small></span>
