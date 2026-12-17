@@ -634,3 +634,4 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
   .view-editor .te { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
   .te-side { max-height: 46vh; }
 }
+.fr-own { position: absolute; top: 6px; right: 6px; font: 700 normal 9px var(--font); text-transform: uppercase; letter-spacing: .08em; padding: 2px 5px; background: rgba(255,46,136,.2); color: var(--pink, #FF2E88); }

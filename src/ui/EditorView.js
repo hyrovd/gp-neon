@@ -110,6 +110,7 @@ export class EditorView {
       if (i >= 0) {
         drag = { i, moved: false, start: w, before: this.#snapshot() };
       } else {
+        if (this.edit.points.length >= 60) return this.#flash('Maximal 60 Punkte.');
         this.#push();
         this.#insert(w);
         this.changed();

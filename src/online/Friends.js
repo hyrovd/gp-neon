@@ -3,14 +3,20 @@ import { createCarModel, bakeStatic } from '../car/CarModel.js';
 import { lanRoomService } from './LanRoom.js';
 import { p2pRoomService } from './P2PRoom.js';
 import { TRACK_LAYOUTS } from '../track/TrackLayouts.js';
+import { registerSharedTrack } from '../track/CustomTracks.js';
 import { TIMES, WEATHER } from '../world/Environment.js';
 
 // Einstellungen vom Host nie blind übernehmen: nur bekannte Werte, sonst Standard
 function cleanLobby(l) {
   const o = l && typeof l === 'object' ? l : {};
   const own = (obj, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(obj, k);
+  // Eigene Strecke des Hosts: Punkte streng prüfen und unter Inhalts-ID anmelden
+  let shared = null;
+  if (o.custom && typeof o.track === 'string' && o.track.startsWith('frc')) shared = registerSharedTrack(o.custom);
+  const builtIn = own(TRACK_LAYOUTS, o.track) && !TRACK_LAYOUTS[o.track].custom;
   return {
-    track: own(TRACK_LAYOUTS, o.track) ? o.track : 'neonRing',
+    track: shared ? shared.id : builtIn ? o.track : 'neonRing',
+    ...(shared ? { custom: shared.custom } : {}),
     laps: Math.max(1, Math.min(10, Math.round(Number(o.laps) || 3))),
     time: own(TIMES, o.time) ? o.time : 'day',
     weather: own(WEATHER, o.weather) ? o.weather : 'clear',
@@ -148,7 +154,9 @@ export class Friends {
   // Host ändert Strecke/Runden
   setLobby(patch) {
     if (!this.isHost || !this.r) return;
-    this.lobby = { ...this.lobby, ...patch };
+    const next = { ...this.lobby, ...patch };
+    if (!('custom' in patch) && patch.track) delete next.custom;
+    this.lobby = cleanLobby(next);
     this.r.presence({ host: true, lobby: this.lobby }).catch(() => {});
     this.#changed();
   }

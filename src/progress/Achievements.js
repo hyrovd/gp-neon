@@ -13,7 +13,7 @@ export const ACHIEVEMENTS = [
   { id: 'proWin', name: 'Profi', desc: 'Gewinne auf Schwierigkeit „Profi“', coins: 3000, check: (s, c) => c?.finished && c.position === 1 && c.difficulty === 'pro' && c.cars > 5 },
   { id: 'rainWin', name: 'Regengott', desc: 'Gewinne ein Regenrennen', coins: 1200, check: (s, c) => c?.finished && c.position === 1 && c.weather === 'rain' && c.cars > 5 },
   { id: 'nightWin', name: 'Nachtschicht', desc: 'Gewinne ein Nachtrennen', coins: 1200, check: (s, c) => c?.finished && c.position === 1 && c.time === 'night' && c.cars > 5 },
-  { id: 'allTracks', name: 'Weltenbummler', desc: 'Fahre auf allen 6 Strecken', coins: 1000, check: (s) => Object.keys(s.bestLaps).filter((k) => !k.startsWith('my')).length >= 6 },
+  { id: 'allTracks', name: 'Weltenbummler', desc: 'Fahre auf allen 6 Strecken', coins: 1000, check: (s) => Object.keys(s.bestLaps).filter((k) => !/^(my|frc)/.test(k)).length >= 6 },
   { id: 'cars3', name: 'Sammler', desc: 'Besitze 3 Teams', coins: 800, check: (s) => s.ownedCars.filter((c) => c !== 'custom').length >= 3 },
   { id: 'carsAll', name: 'Fuhrpark-König', desc: 'Besitze alle 11 Teams', coins: 10000, check: (s) => s.ownedCars.filter((c) => c !== 'custom').length >= 11 },
   { id: 'tune10', name: 'Schrauber', desc: 'Ein Teil auf Stufe 10', coins: 300, check: (s) => maxTune(s) >= 10 },

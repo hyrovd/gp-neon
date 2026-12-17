@@ -687,8 +687,10 @@ export class Game {
     // Wetterplan für wechselhaftes Wetter: Regen bei 30–50 %, manchmal trocknet es wieder ab
     this.weatherPlan = null;
     if (this.conditions.weather === 'changing') {
-      const rainAt = 0.3 + Math.random() * 0.2;
-      const dryAt = Math.random() < 0.55 ? rainAt + 0.22 + Math.random() * 0.12 : null;
+      // Im Freunde-Modus für alle gleich (fester Plan), sonst zufällig
+      const fr = this.mode === 'friends';
+      const rainAt = fr ? 0.4 : 0.3 + Math.random() * 0.2;
+      const dryAt = fr ? null : Math.random() < 0.55 ? rainAt + 0.22 + Math.random() * 0.12 : null;
       this.weatherPlan = { rainAt, dryAt: dryAt && dryAt < 0.9 ? dryAt : null, state: 'dry' };
     }
     this.#radar();

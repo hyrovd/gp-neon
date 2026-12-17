@@ -77,7 +77,12 @@ export class FriendsView {
       </div>`;
     }).join('') || '<div class="muted">Verbinde …</div>';
     const tracks = Object.entries(TRACK_LAYOUTS).filter(([, t]) => !t.custom).map(([id, t]) => `
-      <button class="trk small ${id === lob.track ? 'on' : ''}" data-frtrack="${id}" ${isHost ? '' : 'disabled'}>${trackSvg(id)}<b>${t.name}</b></button>`).join('');
+      <button class="trk small ${id === lob.track ? 'on' : ''}" data-frtrack="${id}" ${isHost ? '' : 'disabled'}>${trackSvg(id)}<b>${t.name}</b></button>`).join('')
+      // Eigene Strecken (nur der Host kann sie wählen; die anderen bekommen sie automatisch)
+      + (isHost ? (this.game.save.customTracks || []).filter((t) => TRACK_LAYOUTS[t.id]).map((t) => `
+      <button class="trk small ${lob.custom && this.sharedFrom === t.id && TRACK_LAYOUTS[lob.track] ? 'on' : ''}" data-frmytrack="${t.id}">${trackSvg(t.id)}<b>${esc(TRACK_LAYOUTS[t.id].name)}</b><i class="fr-own">Eigene</i></button>`).join('')
+      : lob.custom && TRACK_LAYOUTS[lob.track] ? `
+      <button class="trk small on" disabled>${trackSvg(lob.track)}<b>${esc(TRACK_LAYOUTS[lob.track].name)}</b><i class="fr-own">Vom Host</i></button>` : '');
     const seg = (key, opts) => `<div class="seg">${Object.entries(opts).map(([v, n]) => `<button class="${String(lob[key]) === v ? 'on' : ''}" data-frset="${key}" data-val="${v}" ${isHost ? '' : 'disabled'}>${n}</button>`).join('')}</div>`;
     const tName = TRACK_LAYOUTS[lob.track]?.name || '';
     return `
@@ -120,6 +125,13 @@ export class FriendsView {
     if (d.frtrack) {
       const t = TRACK_LAYOUTS[d.frtrack].theme || {};
       return f.setLobby({ track: d.frtrack, time: t.time || 'day', weather: t.weather || 'clear' });
+    }
+    if (d.frmytrack) {
+      const t = (this.game.save.customTracks || []).find((x) => x.id === d.frmytrack);
+      const L = TRACK_LAYOUTS[d.frmytrack];
+      if (!t || !L) return;
+      this.sharedFrom = t.id;
+      return f.setLobby({ track: 'frc', custom: { name: L.name, scenery: t.scenery, points: t.points }, time: L.theme?.time || 'day', weather: L.theme?.weather || 'clear' });
     }
     if (d.frset) return f.setLobby({ [d.frset]: d.frset === 'laps' ? +d.val : d.val });
     if ('frstart' in d) return f.start();

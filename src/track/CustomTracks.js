@@ -106,7 +106,7 @@ export function buildLayout(track) {
 
 // Alle gespeicherten eigenen Strecken als 'my1'… anmelden (alte Anmeldungen entfernen)
 export function registerCustomTracks(save) {
-  for (const id of Object.keys(TRACK_LAYOUTS)) if (TRACK_LAYOUTS[id].custom) delete TRACK_LAYOUTS[id];
+  for (const id of Object.keys(TRACK_LAYOUTS)) if (TRACK_LAYOUTS[id].custom && id.startsWith('my')) delete TRACK_LAYOUTS[id];
   if (!Array.isArray(save.customTracks)) save.customTracks = [];
   save.customTracks = save.customTracks.filter((t) => t && typeof t.id === 'string' && /^my[a-z0-9]{1,20}$/.test(t.id)).slice(0, MAX_CUSTOM);
   for (const t of save.customTracks) {
@@ -135,4 +135,20 @@ export function randomTrack(seed = Math.random()) {
     if (analyze(pts).ok) return pts;
   }
   return [[-250, 0], [0, 0], [250, 0], [420, 120], [380, 330], [0, 420], [-380, 330], [-420, 120]];
+}
+
+// Freunde-Modus: Strecke des Hosts bei allen anmelden. Die ID hängt vom Inhalt ab,
+// damit eine geänderte Strecke nie mit einer alten verwechselt wird.
+export function registerSharedTrack(data) {
+  if (!data || typeof data !== 'object') return null;
+  const scenery = Object.prototype.hasOwnProperty.call(SCENERIES, data.scenery) ? data.scenery : 'park';
+  const clean = { name: data.name, scenery, points: data.points };
+  const layout = buildLayout(clean);
+  if (!layout) return null;
+  let h = 5381;
+  for (const [x, z] of clean.points) h = ((h * 33) ^ Math.round(x * 7 + z * 13)) >>> 0;
+  const id = 'frc' + h.toString(36);
+  layout.shared = true;
+  TRACK_LAYOUTS[id] = layout;
+  return { id, custom: { name: layout.name, scenery, points: clean.points } };
 }
