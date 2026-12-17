@@ -32,7 +32,50 @@ export class Environment {
     this.#lights();
     this.#ground();
     this.#hills();
+    this.#clouds();
     if (this.weather === 'rain') this.#rain();
+  }
+
+  // Wolkendecke: eine große Fläche hoch oben mit Rausch-Shader (wandert langsam mit dem Wind).
+  // Dichte je nach Wetter; Farbe je nach Tageszeit; Unterseite dunkler, zur Sonne hin heller.
+  #clouds() {
+    const T = this.time, w = this.weather;
+    const cover = { clear: 0.32, cloudy: 0.68, rain: 0.92, changing: 0.55 }[w] ?? 0.32;
+    const lit = new THREE.Color(T.night ? '#28304a' : T === TIMES.sunset ? '#ffd6a8' : '#ffffff');
+    const shade = new THREE.Color(T.night ? '#0c1020' : T === TIMES.sunset ? '#b88aa8' : w === 'rain' ? '#6f7780' : '#b5bfcc');
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
+      uniforms: {
+        uTime: { value: 0 }, uCover: { value: cover }, uLit: { value: lit }, uShade: { value: shade },
+        uSun: { value: this.sunDir.clone() }, uCenter: { value: new THREE.Vector3() }, uAlpha: { value: T.night ? 0.55 : 0.95 },
+      },
+      vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `
+        uniform float uTime, uCover, uAlpha; uniform vec3 uLit, uShade, uSun, uCenter; varying vec3 vW;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+        float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * n(p); p = p * 2.03 + 17.1; a *= 0.5; } return v; }
+        void main(){
+          vec2 p = vW.xz / 1400.0 + vec2(uTime * 0.004, uTime * 0.0015);
+          float d = fbm(p);
+          float th = 0.72 - uCover * 0.45;
+          float c = smoothstep(th, th + 0.2, d);
+          float toSun = fbm(p + uSun.xz * 0.06);
+          float light = clamp(0.55 + (d - toSun) * 3.0, 0.0, 1.0);
+          vec3 col = mix(uShade, uLit, light * (1.0 - c * 0.35));
+          float dist = length(vW.xz - uCenter.xz);
+          float fade = 1.0 - smoothstep(2600.0, 5200.0, dist);
+          gl_FragColor = vec4(col, c * fade * uAlpha);
+        }`,
+    });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(11000, 11000), mat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(this.center.x, 650, this.center.z);
+    m.renderOrder = -1;
+    m.frustumCulled = false;
+    this.clouds = m;
+    this.scene.add(m);
   }
 
   get isNight() {
@@ -156,6 +199,7 @@ export class Environment {
     if (this.rain) return;
     this.#rain();
     this.rain.material.opacity = 0;
+    this.cloudTarget = 0.92;
     this.rainFade = { t: 0, dur: fade, sun: this.sun.intensity, fogNear: this.scene.fog.near, fogFar: this.scene.fog.far, fogCol: this.scene.fog.color.clone() };
     this.weather = 'rain';
   }
@@ -197,6 +241,13 @@ export class Environment {
       this.flood.target.position.copy(target);
     }
     this.#rainFadeStep(dt);
+    if (this.clouds) {
+      const u = this.clouds.material.uniforms;
+      u.uTime.value += dt;
+      this.clouds.position.x = target.x; this.clouds.position.z = target.z;
+      u.uCenter.value.copy(target);
+      if (this.cloudTarget != null) u.uCover.value += (this.cloudTarget - u.uCover.value) * Math.min(1, dt * 0.3);
+    }
     if (this.rain && camera) {
       this.rainT = (this.rainT + dt * 38) % 60;
       this.rain.position.set(camera.position.x, camera.position.y - 50 - this.rainT, camera.position.z);
