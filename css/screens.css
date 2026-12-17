@@ -635,3 +635,23 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
   .te-side { max-height: 46vh; }
 }
 .fr-own { position: absolute; top: 6px; right: 6px; font: 700 normal 9px var(--font); text-transform: uppercase; letter-spacing: .08em; padding: 2px 5px; background: rgba(255,46,136,.2); color: var(--pink, #FF2E88); }
+/* ===== Fahrschule ===== */
+.lic { position: fixed; top: 90px; left: 50%; transform: translateX(-50%); width: min(760px, calc(100vw - 32px)); bottom: 16px; overflow-y: auto; display: grid; gap: 10px; align-content: start; z-index: 2; }
+.lic-info { margin: 0 0 4px; }
+.lic-test { display: grid; grid-template-columns: 56px 1fr auto; gap: 14px; align-items: center; padding: 14px 16px; animation: m-in .4s calc(var(--i) * 60ms) both; }
+.lic-ic { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 12px; background: rgba(0,229,255,.1); color: var(--cyan); }
+.lic-ic svg { width: 30px; height: 30px; }
+.lic-body b { font: 700 italic 20px var(--font); text-transform: uppercase; }
+.lic-body p { margin: 2px 0 4px; color: var(--muted); font-size: 14px; }
+.lic-body small { color: var(--muted); font-size: 12px; }
+.lic-goals { display: flex; gap: 12px; margin-top: 6px; font: 600 12px var(--mono); color: var(--muted); flex-wrap: wrap; }
+.lic-goals span { display: flex; align-items: center; gap: 5px; }
+.lic-goals span.got { color: var(--white); }
+.lic-side { display: grid; gap: 8px; justify-items: center; }
+.lic-medal { width: 64px; height: 64px; border-radius: 50%; box-shadow: inset 0 0 0 4px rgba(0,0,0,.2), 0 0 24px rgba(255,200,61,.35); }
+.lic-medal.small { width: 40px; height: 40px; }
+.lic-medal.md1 { background: radial-gradient(circle at 35% 30%, #f6c79f, #9c5a2e); }
+.lic-medal.md2 { background: radial-gradient(circle at 35% 30%, #ffffff, #8a93a3); }
+.lic-medal.md3 { background: radial-gradient(circle at 35% 30%, #fff3b0, #d49a12); }
+.lic-medal.none { background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 2px rgba(255,255,255,.12); }
+@media (max-height: 520px) { .lic { top: 60px; } .lic-test { padding: 8px 12px; grid-template-columns: 40px 1fr auto; } .lic-ic { width: 38px; height: 38px; } .lic-body p { font-size: 12px; } }

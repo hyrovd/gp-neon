@@ -15,6 +15,8 @@ import { PitCrew } from '../race/PitCrew.js';
 import { simulateQualifying, showQualiResults, teamInfo } from '../race/Qualifying.js';
 import { ChallengesView } from '../ui/ChallengesView.js';
 import { EditorView } from '../ui/EditorView.js';
+import { LicenseView } from '../ui/LicenseView.js';
+import { LicenseTest, testById } from '../race/License.js';
 import { registerCustomTracks } from '../track/CustomTracks.js';
 import { SteeringWheel } from '../car/SteeringWheel.js';
 import { COMPOUNDS } from '../config.js';
@@ -181,6 +183,7 @@ export class Game {
     this.menu.registerView('championship', new ChampionshipView(this));
     this.menu.registerView('challenges', new ChallengesView(this));
     this.menu.registerView('editor', new EditorView(this));
+    this.menu.registerView('license', new LicenseView(this));
     this.menu.registerView('knockout', new RaceSetupView(this, 'knockout'));
     this.daily = new Daily(this);
     this.challenges = new Challenges(this);
@@ -203,6 +206,7 @@ export class Game {
     addEventListener('keydown', (e) => {
       if (e.code !== 'Enter' || e.target?.tagName === 'INPUT') return;
       if (!this.started) this.#pressStart();
+      else if (this.license?.state === 'done' && !this.inMenu) this.startLicense(this.license.test.id);
       else if (this.race?.state === 'finished' && !this.inMenu && !document.querySelector('#finish').classList.contains('hidden')) {
         if (this.mode === 'friends') this.openMenu('friends');
         else if (this.raceOptions?.championship) this.openMenu('championship');
@@ -316,6 +320,7 @@ export class Game {
 
   openMenu(view = 'main') {
     document.querySelector('#quali-ui')?.remove();
+    this.license?.dispose(); this.license = null;
     if (this.replay) { this.replay.dispose(); this.replay = null; document.body.classList.remove('replay-mode'); }
     if (this.podium) { this.podium.dispose(); this.podium = null; document.body.classList.remove('podium-mode'); }
     this.photo?.toggle(false);
@@ -354,6 +359,14 @@ export class Game {
     document.body.classList.remove('in-menu');
     this.startRace({ mode: 'friends', track: o.track, laps: o.laps, time: o.time || 'day', weather: o.weather || 'clear', championship: null, friendsSlot: o.slot, friendsCount: o.count });
     this.friends.raceStarted();
+  }
+
+  // Fahrschule: eine Prüfung starten
+  startLicense(id) {
+    const t = testById(id);
+    if (!t) return;
+    this.licenseId = id;
+    this.startFromMenu('license', { track: t.track, time: t.time, weather: t.weather, laps: t.laps || 99, tyre: t.weather === 'rain' ? 'inter' : 'medium', wing: 0, championship: null, gridOrder: null });
   }
 
   startFromMenu(mode, extra = {}) {
@@ -568,6 +581,7 @@ export class Game {
   // Neues Rennen. options.mode: 'race' (gegen KI) | 'timetrial' (allein)
   startRace(options = {}) {
     document.querySelector('#quali-ui')?.remove();
+    this.license?.dispose(); this.license = null;
     for (const c of this.cars || []) this.scene.remove(c.object);
     document.querySelector('#finish').classList.add('hidden');
     this.togglePause(false);
@@ -591,8 +605,9 @@ export class Game {
     (this.player.body || this.player.object).add(this.wheel.group);
 
     // Gegner: alle anderen Teams (zufällige Reihenfolge)
-    const solo = this.mode === 'timetrial' || this.mode === 'friends' || this.mode === 'quali';
-    const nAI = solo ? 0 : Math.min(rs.opponents, Object.keys(TEAMS).length - 1);
+    const lic = this.mode === 'license' ? testById(this.licenseId) : null;
+    const solo = this.mode === 'timetrial' || this.mode === 'friends' || this.mode === 'quali' || (lic && !lic.ai);
+    const nAI = solo ? 0 : lic ? lic.ai : Math.min(rs.opponents, Object.keys(TEAMS).length - 1);
     let rivals = Object.keys(TEAMS).filter((t) => t !== teamId).sort(() => Math.random() - 0.5).slice(0, nAI);
     if (ro.gridOrder && !solo) rivals = ro.gridOrder.filter((t) => t !== 'player' && TEAMS[t] && t !== teamId);
     for (const t of rivals) {
@@ -711,6 +726,8 @@ export class Game {
     this.decor.setStartLights(0);
     this.chase.first = true;
     this.accumulator = 0;
+    // Fahrschule: Prüfung ganz am Ende aufbauen (setzt Startpunkt und Tempo-Limits)
+    if (lic) { this.license = new LicenseTest(this, lic); this.license.setup(); }
   }
 
   // Welches Team fährt der Spieler? (ab Etappe 4 aus dem Speicherstand)
@@ -745,6 +762,7 @@ export class Game {
       this.audio.cheer();
       this.cheer = 1;
     }
+    if (this.mode === 'license') { this.license?.onEvent(e); return; }
     if ((e.type === 'sector' || e.type === 'lap') && e.car.isPlayer && this.race.state === 'racing') this.#sectorTime(e);
     if (e.type === 'lap' && e.car.isPlayer && this.ghost && this.ghost.lapFinished(e.time)) {
       setTimeout(() => this.hud.message('Neuer Geist', 'best', 'Fahr gegen deine Bestzeit!', 1600), 2300);
@@ -1178,7 +1196,7 @@ export class Game {
       if (since <= 0.25 && c.throttle > 0.5) {
         this.player.launchBoost = 1.6;
         this.hud.message('RAKETENSTART!', 'best', `Reaktion ${(since * 1000) | 0} ms`, 1400);
-        this.wallet.add(25, 'Perfekter Start');
+        if (this.mode !== 'license') this.wallet.add(25, 'Perfekter Start');
         this.challenges.add('rocket');
         this.radio?.say('Perfekter Start! Weiter so.');
       } else if (L.pressedBefore && since < 0.05) {
@@ -1400,6 +1418,7 @@ export class Game {
   // Crash: Coins abziehen, Funken, Geräusch, Bildschirm-Blitz
   #handleImpact(impact, wallImpact = impact) {
     const ph = this.player.physics;
+    this.license?.impact(impact, wallImpact);
     const cfg = COINS.crash;
     if (impact > 2) {
       const dir = ph.velocity.clone().setY(0).normalize();
@@ -1415,7 +1434,7 @@ export class Game {
     this.lapState.crashed = true;
     this.save.stats.crashes++;
     const loss = Math.round(Math.min(cfg.max, Math.max(cfg.min, impact * cfg.perImpact)));
-    this.wallet.add(-loss, 'Crash!');
+    if (this.mode !== 'license') this.wallet.add(-loss, 'Crash!');
     this.audio.crash(impact);
     // Harter Einschlag: Frontflügel beschädigt (Teile fliegen weg)
     // Flügelschaden: harter Mauer-Einschlag oder heftiger Zusammenstoß (leichtes Anstupsen nicht)
@@ -1533,7 +1552,7 @@ export class Game {
     // Überholen: Coins für jede neue Bestposition im Rennen
     if (this.race.state === 'racing' && this.cars.length > 1) {
       const pos = this.race.positionOf(this.player);
-      if (pos < this.bestPos && this.race.time > 2) {
+      if (pos < this.bestPos && this.race.time > 2 && this.mode !== 'license') {
         this.wallet.add((this.bestPos - pos) * COINS.overtake, pos === 1 ? 'Führung!' : 'Überholt');
         if (pos === 1) this.radio?.say('Du führst das Rennen an! Fantastisch!', { key: 'lead', cooldown: 40 });
         else if (Math.random() < 0.35) this.radio?.say(`Stark! Du bist jetzt P${pos}.`, { key: 'ovt', cooldown: 25 });
@@ -1557,6 +1576,7 @@ export class Game {
       if (ph.surface === 'grass' || ph.surface === 'gravel') this.lapState.offTrack = true;
       this.#trackLimits(ph);
       this.#weatherChange(dt);
+      this.license?.update(dt);
       this.radarT = (this.radarT || 0) + dt;
       if (this.radarT > 0.5) { this.radarT = 0; this.#radar(); }
       this.#vscCheck(dt);
@@ -1565,7 +1585,7 @@ export class Game {
       if (ph.kmh > (this.save.stats.topSpeed || 0)) this.save.stats.topSpeed = Math.round(ph.kmh);
       if (ph.kmh >= 320 && !this.lapState.v320) { this.lapState.v320 = true; this.challenges.add('speed'); }
       if ((this.player.slipstream || 0) > 0.25) { this.slipAcc = (this.slipAcc || 0) + dt; if (this.slipAcc >= 1) { this.slipAcc -= 1; this.challenges.add('slip'); } }
-      if (!this.lapState.topSpeed && ph.kmh >= COINS.topSpeed.kmh) {
+      if (!this.lapState.topSpeed && ph.kmh >= COINS.topSpeed.kmh && this.mode !== 'license') {
         this.lapState.topSpeed = true;
         this.wallet.add(COINS.topSpeed.coins, `Über ${COINS.topSpeed.kmh} km/h`);
       }

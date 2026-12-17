@@ -97,6 +97,7 @@ export class Menu {
       ['friends', icon('friends'), 'Freunde', fr?.inRoom ? `Im Raum ${fr.code} · ${fr.players().length} Fahrer` : 'Race mit Code'],
       ['timetrial', icon('timer'), 'Zeitfahren', 'Gegen dein Geister-Auto'],
       ...(this.views.knockout ? [['knockout', icon('fire'), 'Knockout', 'Der Letzte fliegt raus']] : []),
+      ...(this.views.license ? [['license', icon('flag'), 'Fahrschule', (() => { const l = save.license || {}; const g = Object.values(l).filter((x) => x.level >= 3).length; return g ? `${g}/4 Gold` : 'Lerne wie ein Profi'; })()]] : []),
       ...(this.views.editor ? [['editor', icon('build'), 'Strecken-Editor', (save.customTracks || []).length ? `${save.customTracks.length} eigene Strecken` : 'Bau deine eigene Strecke']] : []),
       ...(this.views.championship ? [['championship', icon('trophy'), 'Meisterschaft', chTxt]] : []),
       ...(this.views.garage ? [['garage', icon('wrench'), 'Garage', `Tuning ${tun} / ${tunMax}`, canTune && 'Upgrade möglich']] : []),

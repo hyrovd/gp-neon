@@ -28,6 +28,8 @@ export const ACHIEVEMENTS = [
   { id: 'harbor', name: 'Tunnelblick', desc: 'Gewinne auf dem Hafen-Stadtkurs', coins: 1000, check: (s, c) => c?.finished && c.position === 1 && c.track === 'harbor' && c.cars > 5 },
   { id: 'vscSurvivor', name: 'Gelbe Phase', desc: 'Beende ein Rennen mit Safety Car ohne Strafe', coins: 500, check: (s, c) => c?.finished && c.vsc && !c.penalty },
   { id: 'challenges10', name: 'Fleißig', desc: 'Schaffe 10 Tagesaufgaben', coins: 1500, check: (s) => (s.stats.challenges || 0) >= 10 },
+  { id: 'license1', name: 'Fahrschüler', desc: 'Besteh eine Prüfung in der Fahrschule', coins: 300, check: (s) => Object.values(s.license || {}).some((x) => x.level >= 1) },
+  { id: 'licenseGold', name: 'Super-Lizenz', desc: 'Gold in allen 4 Fahrschul-Prüfungen', coins: 3000, check: (s) => Object.values(s.license || {}).filter((x) => x.level >= 3).length >= 4 },
   { id: 'architect', name: 'Architekt', desc: 'Baue deine erste eigene Strecke', coins: 500, check: (s) => (s.customTracks || []).length >= 1 },
   { id: 'koWin', name: 'Last Man Standing', desc: 'Gewinne ein Knockout-Rennen', coins: 1500, check: (s, c) => c?.finished && c.position === 1 && c.knockout },
   { id: 'gold1', name: 'Goldrausch', desc: 'Hol eine Gold-Medaille im Zeitfahren', coins: 600, check: (s) => Object.values(s.medals || {}).some((m) => m >= 3) },
