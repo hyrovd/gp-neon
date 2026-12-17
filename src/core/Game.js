@@ -58,6 +58,12 @@ import { tuningBonus, totalLevel, tierOf, TUNING_PARTS } from '../progress/Tunin
 import { computeStats } from '../car/Car.js';
 
 const FIXED_DT = 1 / 120;
+
+// Flügel-Setup: mehr Flügel = mehr Abtrieb/Grip, aber mehr Luftwiderstand (weniger Höchsttempo)
+function applyWing(st, w) {
+  if (!w) return st;
+  return { ...st, aero: st.aero * (1 + 0.14 * w), grip: st.grip * (1 + 0.035 * w), maxSpeed: st.maxSpeed * (1 - 0.02 * w) };
+}
 const PIT = { s: 150, len: 12, time: 2.6, maxSpeed: 24 };   // Boxen-Feld: Position, Länge, Dauer, max. Einfahrt-Tempo (m/s)
 const TYRE_WEAR = 1.6e-5;                                     // Verschleiß pro Meter (≈ 4 % pro Runde)
 
@@ -224,7 +230,7 @@ export class Game {
     const theme = layout.theme || {};
     this.trackTheme = theme;
     const time = cond.time || theme.time || 'day', weather = cond.weather || theme.weather || 'clear';
-    const key = [trackId, time, weather].join('|');
+    const key = [trackId, time, weather, this.settings.data.graphics.quality].join('|');
     if (this.worldKey === key) return;
     if (this.scene) this.scene.traverse((o) => o.geometry?.dispose?.());
     this.worldKey = key;
@@ -236,7 +242,8 @@ export class Game {
     const center = new THREE.Vector3();
     layout.points.forEach(([x, z]) => center.add(new THREE.Vector3(x, 0, z)));
     center.divideScalar(layout.points.length);
-    this.env = new Environment(this.scene, this.renderer, center, { ...theme, time, weather });
+    const q = this.settings.data.graphics.quality;
+    this.env = new Environment(this.scene, this.renderer, center, { ...theme, time, weather, cloudOctaves: q === 'low' ? 2 : q === 'medium' ? 3 : 5 });
     // Eigene Landschaft je Strecke (Stadt, Küste, Wüste, Berge, Park)
     this.scenery = theme.scenery ? new Scenery(this.track, this.decor, theme.scenery, { night: time === 'night' }) : null;
     if (this.scenery) this.scene.add(this.scenery.group);
@@ -678,7 +685,7 @@ export class Game {
     return new Car({
       teamId, track: this.track, controller: new PlayerController(this.input, this.settings),
       livery: { ...(info.livery || info.colors), helmet: this.save.profile.helmet, ...this.#glow() },
-      stats: this.playerStats(teamId), name: teamId === 'custom' ? info.name : this.save.profile.name,
+      stats: applyWing(this.playerStats(teamId), this.raceOptions?.wing || 0), name: teamId === 'custom' ? info.name : this.save.profile.name,
       model: info.model || { number: this.save.profile.number, text: info.name },
     });
   }

@@ -2,6 +2,7 @@
 // Neue Strecken einfach hier hinzufügen und mit `python3 tools/check_track.py src/track/TrackLayouts.js` prüfen.
 export const TRACK_LAYOUTS = {
   neonRing: {
+    wing: 0,          // empfohlenes Flügel-Setup (-2 = wenig Abtrieb … +2 = viel)
     name: 'Neon Ring Grand Prix',
     short: 'Neon Ring',
     theme: { time: 'day', weather: 'clear', scenery: 'park' },
@@ -20,6 +21,7 @@ export const TRACK_LAYOUTS = {
     ], // end-points
   },
   coast: {
+    wing: 0,          // empfohlenes Flügel-Setup (-2 = wenig Abtrieb … +2 = viel)
     name: 'Küsten-Grand-Prix',
     short: 'Küste',
     theme: { time: 'sunset', weather: 'clear', scenery: 'coast', grass: '#b8d6a0', hillNear: '#4f8f8a', hillFar: '#2c5f8a', hillHeight: 0.7 },
@@ -32,6 +34,7 @@ export const TRACK_LAYOUTS = {
     ], // end-points
   },
   desert: {
+    wing: -2,          // empfohlenes Flügel-Setup (-2 = wenig Abtrieb … +2 = viel)
     name: 'Wüsten-Speedway',
     short: 'Wüste',
     theme: { time: 'day', weather: 'clear', scenery: 'desert', grass: '#e8c890', hillNear: '#c98c55', hillFar: '#e6b98a', hillHeight: 1.3 },
@@ -43,6 +46,7 @@ export const TRACK_LAYOUTS = {
     ], // end-points
   },
   mountain: {
+    wing: 1,          // empfohlenes Flügel-Setup (-2 = wenig Abtrieb … +2 = viel)
     name: 'Bergpass-Ring',
     short: 'Bergpass',
     theme: { time: 'day', weather: 'cloudy', scenery: 'mountain', snow: true, grass: '#8fb878', hillNear: '#4d6b4a', hillFar: '#8d9db3', hillHeight: 3 },
@@ -55,6 +59,7 @@ export const TRACK_LAYOUTS = {
     ], // end-points
   },
   city: {
+    wing: 1,          // empfohlenes Flügel-Setup (-2 = wenig Abtrieb … +2 = viel)
     name: 'Neon-City Nachtrennen',
     short: 'Neon-City',
     theme: { time: 'night', weather: 'clear', scenery: 'city', grass: '#7c8a80', hillNear: '#1d2340', hillFar: '#2a1d48', hillHeight: 1.6 },
@@ -67,6 +72,7 @@ export const TRACK_LAYOUTS = {
     ], // end-points
   },
   harbor: {
+    wing: 2,          // empfohlenes Flügel-Setup (-2 = wenig Abtrieb … +2 = viel)
     name: 'Hafen-Stadtkurs',
     short: 'Hafen',
     theme: { time: 'sunset', weather: 'clear', scenery: 'harbor', grass: '#9aa4a8', hillNear: '#5f7f8f', hillFar: '#3b5a7a', hillHeight: 1.1 },

@@ -45,6 +45,7 @@ export class Environment {
     const shade = new THREE.Color(T.night ? '#0c1020' : T === TIMES.sunset ? '#b88aa8' : w === 'rain' ? '#6f7780' : '#b5bfcc');
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
+      defines: { OCT: this.opts.cloudOctaves || 5 },
       uniforms: {
         uTime: { value: 0 }, uCover: { value: cover }, uLit: { value: lit }, uShade: { value: shade },
         uSun: { value: this.sunDir.clone() }, uCenter: { value: new THREE.Vector3() }, uAlpha: { value: T.night ? 0.55 : 0.95 },
@@ -55,7 +56,7 @@ export class Environment {
         float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-        float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * n(p); p = p * 2.03 + 17.1; a *= 0.5; } return v; }
+        float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < OCT; i++) { v += a * n(p); p = p * 2.03 + 17.1; a *= 0.5; } return v; }
         void main(){
           vec2 p = vW.xz / 1400.0 + vec2(uTime * 0.004, uTime * 0.0015);
           float d = fbm(p);

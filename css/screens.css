@@ -578,3 +578,9 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 .trk-best { color: #c084ff; }
 .trk-new { position: absolute; top: 8px; right: 8px; font: 900 italic 12px var(--font); padding: 2px 8px; background: var(--gold); color: #111; transform: skewX(-10deg); animation: pulse-gold 1.6s infinite; z-index: 1; }
 @media (max-height: 520px) { .trk-tags { display: none; } }
+/* Start-Knopf bleibt im Rennmenü immer sichtbar (auch wenn die Optionen scrollen) */
+.setup-opts [data-startrace] { position: sticky; bottom: -16px; z-index: 2; box-shadow: 0 -14px 20px rgba(10,14,26,.9); }
+.setup-opts { gap: 10px; }
+.setup-opts .opt .label { margin-bottom: 4px; }
+.setup-opts .seg button { padding: 7px 4px; }
+.setup-opts .tyre-hint { font-size: 12px; margin-top: 4px; line-height: 1.3; }

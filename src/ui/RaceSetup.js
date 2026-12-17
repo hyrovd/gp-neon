@@ -4,6 +4,13 @@ import { formatTime } from '../utils/format.js';
 import { trackSvg } from './trackSvg.js';
 import { COMPOUNDS } from '../config.js';
 
+// Erklärung zum Flügel-Setup (wie beim echten Renningenieur)
+function wingHint(w, rec, auto) {
+  const txt = { '-2': 'Kaum Abtrieb: sehr schnell auf Geraden, rutschig in Kurven.', '-1': 'Wenig Abtrieb: schnell auf Geraden.', 0: 'Ausgewogen.', 1: 'Mehr Abtrieb: mehr Grip in Kurven, etwas langsamer auf Geraden.', 2: 'Maximaler Abtrieb: klebt in Kurven, aber langsam auf Geraden.' }[w];
+  const r = { '-2': 'Min', '-1': 'Wenig', 0: 'Mittel', 1: 'Viel', 2: 'Max' }[rec];
+  return auto ? `${txt} (Empfehlung für diese Strecke: ${r})` : w === rec ? `${txt} Passt perfekt zu dieser Strecke.` : `${txt} Empfehlung hier: ${r}.`;
+}
+
 // ungefähre Streckenlänge aus den Kontrollpunkten (Kurve ist etwas länger als die Verbindungslinien)
 function layoutLength(t) {
   const p = t.points;
@@ -20,7 +27,7 @@ export class RaceSetupView {
   constructor(game, mode) {
     this.game = game;
     this.mode = mode;
-    this.sel = { track: 'neonRing', time: 'auto', weather: 'auto', tyre: 'medium' };
+    this.sel = { track: 'neonRing', time: 'auto', weather: 'auto', tyre: 'medium', wing: 'auto' };
   }
 
   render() {
@@ -51,6 +58,8 @@ export class RaceSetupView {
           <div class="opt"><div class="label">Wetter</div>${seg('weather', { auto: 'Strecke', clear: 'Sonne', cloudy: 'Wolken', rain: 'Regen', changing: 'Wechsel' })}</div>
           <div class="opt"><div class="label">Reifen</div><div class="seg tyre-seg">${Object.entries(COMPOUNDS).map(([k, c]) => `<button class="${sel.tyre === k ? 'on' : ''}" data-set="tyre" data-val="${k}" title="${c.name}"><i class="tyre-dot" style="--tc:${c.color}">${c.letter}</i>${k === 'inter' ? 'Regen' : c.name}</button>`).join('')}</div>
             <div class="tyre-hint">${{ soft: 'Am schnellsten, aber nach wenigen Runden abgefahren.', medium: 'Der Allrounder.', hard: 'Etwas langsamer, hält dafür fast ewig.', inter: 'Für nasse Strecken. Im Trockenen rutschig.' }[sel.tyre]}</div></div>
+          <div class="opt"><div class="label">Flügel-Setup</div><div class="seg">${[['auto', 'Auto'], ['-2', 'Min'], ['-1', 'Wenig'], ['0', 'Mittel'], ['1', 'Viel'], ['2', 'Max']].map(([v, n]) => `<button class="${String(sel.wing) === v ? 'on' : ''}" data-set="wing" data-val="${v}">${n}</button>`).join('')}</div>
+            <div class="tyre-hint">${wingHint(sel.wing === 'auto' ? TRACK_LAYOUTS[sel.track].wing ?? 0 : +sel.wing, TRACK_LAYOUTS[sel.track].wing ?? 0, sel.wing === 'auto')}</div></div>
           <div class="opt"><div class="label">Runden</div>${segS('race.laps', { 1: '1', 3: '3', 5: '5', 10: '10' }, rs.laps)}</div>
           ${this.mode === 'race' ? `<div class="opt"><div class="label">Gegner</div>${segS('race.difficulty', DIFF, rs.difficulty)}</div>
           <div class="opt"><div class="label">Startplatz</div>${segS('race.grid', { quali: 'Qualifying', back: 'Hinten', middle: 'Mitte', front: 'Pole' }, rs.grid)}</div>` : '<div class="opt muted">Im Zeitfahren fährst du gegen dein Geister-Auto (deine Bestzeit).</div>'}
@@ -75,6 +84,7 @@ export class RaceSetupView {
         time: this.sel.time === 'auto' ? t.time : this.sel.time,
         weather: this.sel.weather === 'auto' ? t.weather : this.sel.weather,
         laps: null, championship: false, tyre: this.sel.tyre,
+        wing: this.sel.wing === 'auto' ? TRACK_LAYOUTS[this.sel.track].wing ?? 0 : +this.sel.wing,
       });
     }
   }
