@@ -93,6 +93,7 @@ export class Menu {
     const song = findTrack(save.music?.selected);
     const fr = g.friends;
     const tiles = [
+      ...(g.challenges ? [['challenges', icon('flag'), 'Tagesaufgaben', `${g.challenges.doneCount} / 3 geschafft`]] : []),
       ['friends', icon('friends'), 'Freunde', fr?.inRoom ? `Im Raum ${fr.code} · ${fr.players().length} Fahrer` : 'Race mit Code'],
       ['timetrial', icon('timer'), 'Zeitfahren', 'Gegen dein Geister-Auto'],
       ...(this.views.championship ? [['championship', icon('trophy'), 'Meisterschaft', chTxt]] : []),

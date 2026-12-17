@@ -10,6 +10,8 @@ import { UltraDetail } from '../world/UltraDetail.js';
 import { Radio } from '../ui/Radio.js';
 import { ReplayRecorder, ReplayPlayer } from '../race/Replay.js';
 import { Podium } from '../race/Podium.js';
+import { Challenges } from '../progress/Challenges.js';
+import { ChallengesView } from '../ui/ChallengesView.js';
 import { SteeringWheel } from '../car/SteeringWheel.js';
 import { COMPOUNDS } from '../config.js';
 import { SkidMarks, Smoke, computeSlipstream, rearWheels, frontWheels } from '../race/RaceFX.js';
@@ -166,7 +168,9 @@ export class Game {
     this.menu.registerView('race', new RaceSetupView(this, 'race'));
     this.menu.registerView('timetrial', new RaceSetupView(this, 'timetrial'));
     this.menu.registerView('championship', new ChampionshipView(this));
+    this.menu.registerView('challenges', new ChallengesView(this));
     this.daily = new Daily(this);
+    this.challenges = new Challenges(this);
     this.photo = new PhotoMode(this);
     this.input.onPress('photo', () => this.photo.toggle());
 
@@ -655,6 +659,8 @@ export class Game {
     if (e.type === 'lap' && e.car.isPlayer && this.race.state === 'racing') {
       const isRecord = best == null || e.time < best;
       this.save.stats.laps++;
+      this.challenges.add('laps');
+      if (!this.lapState.crashed && !this.lapState.offTrack) this.challenges.add('cleanLaps');
       this.wallet.add(COINS.lap, 'Runde');
       if (!this.lapState.crashed && !this.lapState.offTrack) this.wallet.add(COINS.cleanLap, 'Saubere Runde');
       if (isRecord) {
@@ -690,6 +696,11 @@ export class Game {
       if (this.mode === 'timetrial') this.save.stats.timeTrials++;
       this.addXp(this.race.totalLaps * 30 + (multi ? Math.max(0, 12 - pos) * 20 : 60));
       this.save.stats.races++;
+      if (multi && pos <= 3) this.challenges.add('podium');
+      if (multi && pos === 1) this.challenges.add('win');
+      if (this.conditions.weather === 'rain') this.challenges.add('rain');
+      if (!this.raceCrashes) this.challenges.add('noCrash');
+      this.challenges.add('track', 1, { track: this.track.id });
       this.#championshipRound(multi);
       this.pendingAchievements = { finished: true, position: pos, grid: this.gridPos, cars: this.race.cars.length, crashes: this.raceCrashes,
         difficulty: this.settings.data.race.difficulty, weather: this.conditions.weather, time: this.conditions.time };
@@ -842,6 +853,7 @@ export class Game {
         this.player.launchBoost = 1.6;
         this.hud.message('RAKETENSTART!', 'best', `Reaktion ${(since * 1000) | 0} ms`, 1400);
         this.wallet.add(25, 'Perfekter Start');
+        this.challenges.add('rocket');
         this.radio?.say('Perfekter Start! Weiter so.');
       } else if (L.pressedBefore && since < 0.05) {
         this.player.launchBoost = 0;
@@ -1034,6 +1046,7 @@ export class Game {
         this.hud.setCompound(cp);
         this.pit = null;
         this.pitUsed = true;
+        this.challenges.add('pit');
         this.hud.message('Neue Reifen!', 'go', `${cp.name} – gib Gas!`, 1400);
         this.radio?.say(`Boxenstopp erledigt, ${cp.name}-Reifen sind drauf. Push!`, { key: 'pit' });
       }
@@ -1180,6 +1193,7 @@ export class Game {
         if (pos === 1) this.radio?.say('Du führst das Rennen an! Fantastisch!', { key: 'lead', cooldown: 40 });
         else if (Math.random() < 0.35) this.radio?.say(`Stark! Du bist jetzt P${pos}.`, { key: 'ovt', cooldown: 25 });
         this.save.stats.overtakes += this.bestPos - pos;
+        this.challenges.add('overtakes', this.bestPos - pos);
         this.bestPos = pos;
       }
     }
@@ -1199,6 +1213,8 @@ export class Game {
       this.#trackLimits(ph);
       this.#weatherChange();
       if (ph.kmh > (this.save.stats.topSpeed || 0)) this.save.stats.topSpeed = Math.round(ph.kmh);
+      if (ph.kmh >= 320 && !this.lapState.v320) { this.lapState.v320 = true; this.challenges.add('speed'); }
+      if ((this.player.slipstream || 0) > 0.25) { this.slipAcc = (this.slipAcc || 0) + dt; if (this.slipAcc >= 1) { this.slipAcc -= 1; this.challenges.add('slip'); } }
       if (!this.lapState.topSpeed && ph.kmh >= COINS.topSpeed.kmh) {
         this.lapState.topSpeed = true;
         this.wallet.add(COINS.topSpeed.coins, `Über ${COINS.topSpeed.kmh} km/h`);
