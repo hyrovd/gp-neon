@@ -16,10 +16,11 @@
 
 /* ===== Positionsliste (TV-Stil) ===== */
 #tower { position: fixed; left: 22px; top: 448px; z-index: 4; display: grid; gap: 2px; pointer-events: none; font: 700 14px var(--font); }
-#tower .r { display: grid; grid-template-columns: 26px 4px 44px 70px; gap: 7px; align-items: center; padding: 2px 8px 2px 6px; height: 23px;
+#tower .r { display: grid; grid-template-columns: 26px 4px 40px 14px 62px; gap: 7px; align-items: center; padding: 2px 8px 2px 6px; height: 23px;
   background: rgba(10,14,26,.78); transition: transform .3s; }
 #tower .r b { text-align: center; color: var(--muted); font-style: italic; }
 #tower .r i { height: 16px; }
+#tower .r u { text-decoration: none; width: 14px; height: 14px; border-radius: 50%; display: grid; place-items: center; font: 800 normal 8px var(--font); color: var(--ty); box-shadow: inset 0 0 0 2px var(--ty); }
 #tower .r .gap { text-align: right; font: 600 12px var(--mono); color: var(--muted); }
 #tower .r.me { background: linear-gradient(90deg, rgba(255,46,136,.55), rgba(10,14,26,.8)); }
 #tower .r.me b, #tower .r.me .gap { color: var(--white); }

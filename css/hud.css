@@ -321,3 +321,5 @@ body.touch-mode #lic-hud span { font-size: 14px; }
 .lic-coins { margin: 0; color: var(--gold, #FFC83D); font-weight: 700; }
 .lic-btns { display: flex; gap: 10px; margin-top: 8px; }
 @media (max-height: 520px) { .lic-card { padding: 14px 20px; gap: 4px; } .lic-card h1 { font-size: 30px; } .lic-medal { width: 44px; height: 44px; } }
+/* Wetter-Radar sichtbar: Sektorzeit eine Zeile tiefer */
+#lap-panel:has(#radar:not(.hidden)) ~ #sector-pop { top: calc(232px * var(--hud, 1)); }

@@ -1,3 +1,4 @@
+import { COMPOUNDS } from '../config.js';
 import { formatTime } from '../utils/format.js';
 
 // Anzeige im Rennen: Runden/Zeiten, Startampel, Tacho mit Schaltlichtern, Meldungen.
@@ -105,7 +106,9 @@ export class Hud {
       let gap = i === 0 ? 'Führt' : race.finish.has(c) ? 'Ziel' : `+${race.gapTo(c, lead).toFixed(1)}`;
       if (i > 0 && race.gapTo(c, lead) > 60) gap = '+1 Rd';
       if (c.pitStop > 0 || c.pitTarget?.near) gap = '<em class="box">BOX</em>';
-      return `<div class="r ${c === player ? 'me' : ''}"><b>${i + 1}</b><i style="background:${c.color}"></i><span>${c.team.short}</span><span class="gap">${gap}</span></div>`;
+      const cp = COMPOUNDS[c.compound];
+      const tyre = cp ? `<u class="ty" style="--ty:${cp.color}">${cp.letter}</u>` : '<u></u>';
+      return `<div class="r ${c === player ? 'me' : ''}"><b>${i + 1}</b><i style="background:${c.color}"></i><span>${c.team.short}</span>${tyre}<span class="gap">${gap}</span></div>`;
     });
     this.el.tower.innerHTML = rows.join('');
   }

@@ -674,7 +674,9 @@ export class Game {
     for (const c of this.cars) {
       c.drsAvailable = this.mode === 'timetrial' || this.mode === 'quali' || n === 1;
       c.ers = 1;
-      c.physics.gripFactor = this.conditions.grip;
+      // Gegner starten im Regen mit Regenreifen, sonst Medium
+      if (c !== this.player) c.compound = this.conditions.weather === 'rain' ? 'inter' : 'medium';
+      c.physics.gripFactor = c === this.player ? this.conditions.grip : this.#aiGrip(c);
     }
     this.wallet.resetSession();
     this.skids.dispose(this.scene); this.skids = new SkidMarks(this.scene);
@@ -860,6 +862,7 @@ export class Game {
   #weatherChange(dt = 0) {
     const plan = this.weatherPlan;
     if (!plan || !this.race) return;
+    if (this.mode !== 'friends') this.#aiTyreStrategy(dt);
     const total = this.race.totalLaps * this.track.length;
     const leader = this.race.order[0] || this.player;
     const lead = this.race.progress(leader);
@@ -884,6 +887,7 @@ export class Game {
     } else if (plan.state === 'rain') {
       // Strecke wird in ~10 s richtig nass
       this.#setWet(Math.min(1, this.conditions.wet + dt / 10));
+
       if (plan.dryAt) {
         const at = total * plan.dryAt;
         plan.eta = (at - lead) / speed;
@@ -903,7 +907,48 @@ export class Game {
     } else if (plan.state === 'drying') {
       // Trockene Linie: in ~70 s wieder voller Grip
       this.#setWet(Math.max(0, this.conditions.wet - dt / 70));
+
       if (this.conditions.wet <= 0) plan.state = 'done';
+    }
+  }
+
+  #aiGrip(c) {
+    const cp = COMPOUNDS[c.compound] || COMPOUNDS.medium, k = this.conditions.wet || 0;
+    return cp.grip + (0.8 * cp.wet - cp.grip) * k;
+  }
+
+  // Gegner-Reifentaktik bei wechselndem Wetter (jede Sekunde geprüft):
+  // nass -> Regenreifen, beim Abtrocknen (Nässe < 45 %) zurück auf Slicks. Manche pokern und bleiben draußen.
+  #aiTyreStrategy(dt) {
+    this.aiTyreT = (this.aiTyreT || 0) + dt;
+    if (this.aiTyreT < 1) return;
+    this.aiTyreT = 0;
+    const plan = this.weatherPlan, wet = this.conditions.wet || 0;
+    const want = plan.state === 'rain' && wet > 0.3 ? 'inter' : plan.state !== 'rain' && wet < 0.45 && plan.state !== 'dry' ? 'slick' : null;
+    if (!want) return;
+    let n = 0;
+    for (const c of this.cars) {
+      if (c === this.player || c.pitStop > 0) continue;
+      const onInter = c.compound === 'inter';
+      if ((want === 'inter') === onInter) {
+        // schon richtig bereift: einen veralteten Plan streichen
+        if (c.pitPlan && !c.pitPlan.done && c.pitPlan.compound) { c.pitPlan.done = true; c.pitTarget = null; }
+        continue;
+      }
+      const pending = c.pitPlan && !c.pitPlan.done && c.pitPlan.compound;
+      if (pending && (c.pitPlan.compound === 'inter') === (want === 'inter')) continue;
+      const lap = this.race.tracker(c).lap;
+      if (lap >= this.race.totalLaps - 1 && want !== 'inter') continue;   // kurz vor Schluss lohnt es nicht
+      if (lap >= this.race.totalLaps) continue;
+      c.tyreMood ??= Math.random();
+      if (c.tyreMood < 0.12) continue;                                    // Poker: bleibt draußen
+      c.pitPlan = { lap, done: false, compound: want === 'inter' ? 'inter' : c.tyreMood > 0.55 ? 'soft' : 'medium' };
+      c.pitTarget = null;
+      n++;
+    }
+    if (n && !plan['said' + want]) {
+      plan['said' + want] = true;
+      this.radio?.say(want === 'inter' ? 'Die anderen holen Regenreifen!' : 'Die ersten Gegner wechseln auf Slicks!', { key: 'aityre' + want, cooldown: 30 });
     }
   }
 
@@ -912,7 +957,7 @@ export class Game {
     this.conditions.wet = k;
     this.conditions.grip = 1 - 0.2 * k;
     if (Math.round(k * 50) !== this.lastWetStep) { this.lastWetStep = Math.round(k * 50); this.track.setWetness(k); }
-    for (const c of this.cars) if (c !== this.player) c.physics.gripFactor = this.conditions.grip;
+    for (const c of this.cars) if (c !== this.player) c.physics.gripFactor = this.#aiGrip(c);
   }
 
   // Wo steht die Sonne auf dem Bild? (für Sonnenstrahlen in Ultra) – k = Stärke 0..1
@@ -1011,7 +1056,10 @@ export class Game {
       if (c.pitStop > 0) {
         c.pitStop -= dt;
         c.physics.velocity.multiplyScalar(0.8);
-        if (c.pitStop <= 0) { c.frozen = false; c.pitTarget = null; plan.done = true; }
+        if (c.pitStop <= 0) {
+          c.frozen = false; c.pitTarget = null; plan.done = true;
+          if (plan.compound) { c.compound = plan.compound; c.physics.gripFactor = this.#aiGrip(c); }
+        }
         continue;
       }
       const lap = this.race.tracker(c).lap;
