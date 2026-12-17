@@ -637,6 +637,8 @@ export class Game {
     this.lastCrash = -99;
     this.raceCrashes = 0;
     this.limits = { strikes: 0, wasOn: true, last: -99 };
+    this.#endVsc(true);
+    this.vscUsed = false;
     this.player.penalty = 0;
     this.player.damage = 0;
     this.rainWarned = false;
@@ -788,6 +790,57 @@ export class Game {
     for (const c of this.cars) if (c !== this.player) c.physics.gripFactor = 0.8;
     this.hud.message('REGEN!', 'lap', 'Die Strecke wird nass', 1800);
     this.radio?.say(this.player.compound === 'inter' ? 'Regen! Gut, dass wir Regenreifen haben.' : 'Es regnet! Vorsicht in den Kurven, komm rein für Regenreifen.', { key: 'rain' });
+  }
+
+  // Virtuelles Safety Car: nach einem schweren Unfall müssen alle langsam fahren (wie in der echten F1).
+  // Gelbe Anzeige, Gegner halten sich an 120 km/h. Wer zu schnell fährt, bekommt 5 Sekunden Strafe.
+  #vscCheck(dt) {
+    const r = this.race;
+    if (!r || r.state !== 'racing' || this.cars.length < 3 || (this.mode !== 'race' && this.mode !== 'championship')) return;
+    if (!this.vsc) {
+      if (this.vscUsed || r.totalLaps < 2) return;
+      const lead = Math.max(...this.cars.map((c) => r.progress(c)));
+      if (lead > (r.totalLaps - 0.6) * this.track.length || lead < 400) return;
+      const hit = this.cars.find((c) => (c.maxHit || 0) > 17);
+      for (const c of this.cars) c.maxHit = 0;
+      if (!hit || Math.random() > 0.6) return;
+      this.vscUsed = true;
+      this.vsc = { t: 22 + Math.random() * 12, over: 0, warned: false, who: hit };
+      for (const c of this.cars) { c.speedCap = 33.3; c.drsOpen = false; }
+      document.querySelector('#vsc-ind').classList.remove('hidden');
+      document.body.classList.add('vsc');
+      this.hud.message('VIRTUAL SAFETY CAR', 'lap', 'Unfall! Langsam fahren: max 120 km/h', 2400);
+      this.radio?.say(hit === this.player ? 'Das war heftig! VSC ist draußen. Bleib unter 120 km/h.' : `Unfall bei ${hit.team.name}! Virtual Safety Car – runter auf 120 km/h.`, { key: 'vsc' });
+      this.track.setFlag?.('yellow');
+      this.audio.radioClick?.();
+      return;
+    }
+    const v = this.vsc;
+    v.t -= dt;
+    if (v.t < 4 && !v.warned) { v.warned = true; this.radio?.say('VSC endet gleich – mach dich bereit!', { key: 'vscend' }); }
+    // zu schnell?
+    if (this.player.physics.kmh > 132) {
+      v.over += dt;
+      if (v.over > 2.5) {
+        v.over = -4;
+        this.player.penalty += 5;
+        this.hud.message('+5 SEKUNDEN', 'lap', 'Zu schnell unter VSC', 1800);
+        this.radio?.say('Strafe! Du warst unter VSC zu schnell.', { key: 'vscpen', cooldown: 8 });
+      }
+    } else v.over = Math.max(0, v.over - dt);
+    if (v.t <= 0) {
+      this.#endVsc();
+      this.hud.message('GRÜN!', 'go', 'Rennen wieder frei', 1600);
+      this.radio?.say('Grün, grün, grün! Vollgas!', { key: 'green' });
+    }
+  }
+
+  #endVsc(silent = false) {
+    this.vsc = null;
+    for (const c of this.cars || []) c.speedCap = 0;
+    document.querySelector('#vsc-ind')?.classList.add('hidden');
+    document.body.classList.remove('vsc');
+    if (!silent || this.track) this.track?.setFlag?.(null);
   }
 
   // Track Limits: Wer mit dem ganzen Auto neben der Strecke abkürzt, bekommt Verwarnungen.
@@ -1224,7 +1277,10 @@ export class Game {
       this.race.update(FIXED_DT);
       if (this.race.state === 'racing' && this.cars.length > 1) computeSlipstream(this.cars);
       this.#launchCheck();
-      for (const car of this.cars) car.update(FIXED_DT);
+      for (const car of this.cars) {
+        car.update(FIXED_DT);
+        if (car.physics.wallHit > (car.maxHit || 0)) car.maxHit = car.physics.wallHit;
+      }
       if (this.cars.length > 1) {
         const hits = resolveCollisions(this.cars);
         const h = hits.get(this.player);
@@ -1265,6 +1321,7 @@ export class Game {
       if (ph.surface === 'grass' || ph.surface === 'gravel') this.lapState.offTrack = true;
       this.#trackLimits(ph);
       this.#weatherChange();
+      this.#vscCheck(dt);
       if (ph.kmh > (this.save.stats.topSpeed || 0)) this.save.stats.topSpeed = Math.round(ph.kmh);
       if (ph.kmh >= 320 && !this.lapState.v320) { this.lapState.v320 = true; this.challenges.add('speed'); }
       if ((this.player.slipstream || 0) > 0.25) { this.slipAcc = (this.slipAcc || 0) + dt; if (this.slipAcc >= 1) { this.slipAcc -= 1; this.challenges.add('slip'); } }

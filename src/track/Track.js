@@ -154,6 +154,24 @@ export class Track {
     return this.speedProfile[((i % this.samples.length) + this.samples.length) % this.samples.length] * Math.sqrt(gripFactor);
   }
 
+  // Flaggen: gelbe Leuchtstreifen an den Leitplanken (VSC), null = normal
+  setFlag(flag) {
+    const m = this.barrierMat;
+    if (!m || (!flag && !this.flagBase)) return;
+    if (!this.flagBase) this.flagBase = { e: m.emissive.clone(), i: m.emissiveIntensity, map: m.emissiveMap };
+    if (flag === 'yellow') {
+      m.emissive.set('#ffcc00');
+      m.emissiveMap = m.map;
+      m.emissiveIntensity = 0.9;
+    } else {
+      m.emissive.copy(this.flagBase.e);
+      m.emissiveIntensity = this.flagBase.i;
+      m.emissiveMap = this.flagBase.map;
+      this.flagBase = null;
+    }
+    m.needsUpdate = true;
+  }
+
   // Nasse Straße glänzt, nachts leuchten die Neon-Streifen der Leitplanken
   setConditions({ wet = false, night = false } = {}) {
     if (this.roadMat) {

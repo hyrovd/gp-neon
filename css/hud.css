@@ -264,3 +264,13 @@ body.podium-mode #hud, body.podium-mode #minimap, body.podium-mode #tower, body.
 @media (max-height: 520px) { #quali-ui .q-card { padding: 10px 14px; gap: 6px; } #quali-ui .q-row { padding: 3px 8px; font-size: 13px; } #quali-ui .q-btns .btn { padding: 8px 14px; font-size: 14px; } }
 @keyframes fade-in { from { opacity: 0; } }
 #quali-ui .q-btns .btn { flex: 1 1 auto; }
+
+/* ===== Virtuelles Safety Car ===== */
+#vsc-ind { position: fixed; top: calc(178px * var(--hud, 1)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 18px 8px 8px; background: rgba(20,16,0,.82); border: 1px solid #ffcc00; box-shadow: 0 0 24px rgba(255,204,0,.35); font: 700 14px var(--font); color: #ffe680; letter-spacing: .06em; text-transform: uppercase; z-index: 6; animation: vsc-blink 1s infinite alternate; }
+#vsc-ind b { background: #ffcc00; color: #111; padding: 4px 10px; font: 900 italic 20px var(--font); }
+#vsc-ind em { font-style: normal; color: #fff; }
+#vsc-ind.hidden { display: none; }
+@keyframes vsc-blink { to { box-shadow: 0 0 6px rgba(255,204,0,.15); } }
+body.vsc #speedo .speed { color: #ffcc00; }
+body.touch-mode #vsc-ind { top: calc(150px * var(--hud, 1)); font-size: 11px; padding: 4px 10px 4px 4px; }
+body.touch-mode #vsc-ind b { font-size: 15px; }

@@ -72,6 +72,7 @@ export class AIController {
     // --- Tempo: Profil der Strecke, angepasst an Auto und Können
     const grip = (ph.stats.grip / 13) * ph.gripFactor;
     let vmax = tr.targetSpeed(s, v, grip) * this.pace;
+    if (car.speedCap) vmax = Math.min(vmax, car.speedCap);   // Virtuelles Safety Car
     // Abstand halten: kein Auffahren auf den Vordermann
     if (blocked) {
       const follow = blocked.physics.speed + (blockDist - 9) * 0.6;
