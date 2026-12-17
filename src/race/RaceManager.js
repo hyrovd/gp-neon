@@ -17,11 +17,32 @@ export class RaceManager {
     this.order = [...cars];
     this.fastest = { time: Infinity, car: null };
     this.lastDetect = new Map();      // für DRS-Erkennungspunkte
+    this.out = [];                    // Knockout: ausgeschiedene Autos (Reihenfolge des Ausscheidens)
+  }
+
+  // Knockout: Auto scheidet aus (wird aus dem Rennen genommen)
+  eliminate(car) {
+    const i = this.cars.indexOf(car);
+    if (i < 0) return;
+    this.cars.splice(i, 1);
+    this.out.push({ car, lap: this.tracker(car).lap, time: this.time });
+    this.order = this.order.filter((c) => c !== car);
+    this.onEvent({ type: 'out', car, left: this.cars.length });
+    if (car.isPlayer && this.state === 'racing') {
+      this.state = 'finished';
+      const t = this.tracker(car);
+      this.onEvent({ type: 'finish', car, total: this.time, best: t.best, laps: t.laps, out: true });
+    }
   }
 
   get lightsOn() {
     if (this.state !== 'countdown') return 0;
     return Math.min(5, Math.floor(this.countdown));
+  }
+
+  // Anzahl aller Starter (inklusive ausgeschiedener Autos im Knockout)
+  get field() {
+    return this.cars.length + this.out.length;
   }
 
   tracker(car) {
@@ -62,7 +83,8 @@ export class RaceManager {
       return;
     }
     this.time += dt;
-    for (const car of this.cars) {
+    for (const car of [...this.cars]) {
+      if (!this.cars.includes(car)) continue;
       const t = this.tracker(car);
       const before = t.lastS;
       t.update(car.proj.s, this.time);
@@ -72,6 +94,11 @@ export class RaceManager {
           this.onEvent({ type: 'fastest', car, time: ev.time });
         }
         this.onEvent({ ...ev, car });
+        // Knockout: Wenn der Führende eine Runde beendet, fliegt der Letzte raus
+        if (this.mode === 'knockout' && ev.type === 'lap' && car === this.order[0] && t.lap < this.totalLaps && this.cars.length > 1) {
+          const last = this.order[this.order.length - 1];
+          if (last !== car) { this.eliminate(last); if (this.state === 'finished') return; }
+        }
         if (ev.type === 'lap' && t.lap >= this.totalLaps && !this.finish.has(car)) {
           this.finish.set(car, this.time);
           this.onEvent({ type: 'carFinished', car, position: this.finish.size, time: this.time });
@@ -122,6 +149,9 @@ export class RaceManager {
         time = this.time + missing / Math.max(30, car.physics.speed * 0.9) + (car.penalty || 0);
       }
       return { car, position: i + 1, time, gap: time - (isFinite(leaderTime) ? leaderTime : time), best: t.best, finished: fin != null };
-    }).sort((a, b) => a.time - b.time).map((r, i) => ({ ...r, position: i + 1 }));
+    }).sort((a, b) => a.time - b.time)
+      // Knockout: Ausgeschiedene hinten, wer später rausflog, ist weiter vorne
+      .concat(this.out.slice().reverse().map((o) => ({ car: o.car, time: Infinity, gap: Infinity, best: this.tracker(o.car).best, finished: false, out: o.lap })))
+      .map((r, i) => ({ ...r, position: i + 1 }));
   }
 }

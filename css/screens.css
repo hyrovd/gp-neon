@@ -595,3 +595,4 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 .md-list span { display: flex; align-items: center; gap: 8px; }
 .md-list span.got { color: var(--white); }
 .md-list b { font: 700 13px var(--mono); margin-left: auto; color: inherit; }
+.ko-info { font-size: 14px; color: var(--muted); line-height: 1.4; } .ko-info b { color: var(--white); display: block; }

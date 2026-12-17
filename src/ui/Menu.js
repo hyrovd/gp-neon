@@ -96,6 +96,7 @@ export class Menu {
       ...(g.challenges ? [['challenges', icon('flag'), 'Tagesaufgaben', `${g.challenges.doneCount} / 3 geschafft`]] : []),
       ['friends', icon('friends'), 'Freunde', fr?.inRoom ? `Im Raum ${fr.code} · ${fr.players().length} Fahrer` : 'Race mit Code'],
       ['timetrial', icon('timer'), 'Zeitfahren', 'Gegen dein Geister-Auto'],
+      ...(this.views.knockout ? [['knockout', icon('fire'), 'Knockout', 'Der Letzte fliegt raus']] : []),
       ...(this.views.championship ? [['championship', icon('trophy'), 'Meisterschaft', chTxt]] : []),
       ...(this.views.garage ? [['garage', icon('wrench'), 'Garage', `Tuning ${tun} / ${tunMax}`, canTune && 'Upgrade möglich']] : []),
       ...(this.views.builder ? [['builder', icon('build'), 'Eigenes Auto', miss ? `Bauplan ${7 - miss} / 7 Teile` : 'Fahrbereit ✓']] : []),

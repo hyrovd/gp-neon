@@ -177,6 +177,7 @@ export class Game {
     this.menu.registerView('timetrial', new RaceSetupView(this, 'timetrial'));
     this.menu.registerView('championship', new ChampionshipView(this));
     this.menu.registerView('challenges', new ChallengesView(this));
+    this.menu.registerView('knockout', new RaceSetupView(this, 'knockout'));
     this.daily = new Daily(this);
     this.challenges = new Challenges(this);
     this.photo = new PhotoMode(this);
@@ -605,10 +606,11 @@ export class Game {
     }
 
     // Gegner-Boxenstopps: in Rennen ab 4 Runden fährt jeder Gegner einmal zur Box
-    const totalLaps = ro.laps || rs.laps;
+    const knockout = this.mode === 'knockout';
+    const totalLaps = knockout ? Math.max(2, this.cars.length - 1) : ro.laps || rs.laps;
     for (const c of this.cars) {
       c.pitTarget = null; c.pitStop = 0;
-      c.pitPlan = c !== this.player && totalLaps >= 4 && !solo
+      c.pitPlan = c !== this.player && totalLaps >= 4 && !solo && !knockout
         ? { lap: Math.max(1, Math.round(totalLaps * (0.35 + Math.random() * 0.3))), done: false } : null;
     }
 
@@ -639,14 +641,14 @@ export class Game {
     this.bestPos = this.gridPos;
 
     this.race = new RaceManager({
-      track: this.track, cars: this.cars, laps: ro.laps || rs.laps, mode: this.mode,
+      track: this.track, cars: this.cars, laps: totalLaps, mode: this.mode,
       onEvent: (e) => this.#onRaceEvent(e),
     });
     this.race.order = order;
     this.replay?.dispose(); this.replay = null;
     if (this.podium) { this.podium.dispose(); this.podium = null; document.body.classList.remove('podium-mode'); }
     document.body.classList.remove('replay-mode');
-    this.recorder = new ReplayRecorder(this.cars);
+    this.recorder = new ReplayRecorder([...this.cars]);
     this.finishAt = null;
     for (const c of this.cars) {
       c.drsAvailable = this.mode === 'timetrial' || this.mode === 'quali' || n === 1;
@@ -661,7 +663,8 @@ export class Game {
     this.sectorSplit = 0;
     this.sessionSectors = [];
     this.hud.sectorCols = [];
-    if (this.conditions.weather === 'rain') setTimeout(() => this.radio?.say('Achtung, die Strecke ist nass. Früher bremsen!'), 2500);
+    if (knockout) setTimeout(() => this.radio?.say('Knockout! Am Ende jeder Runde fliegt der Letzte raus. Bloß nicht Letzter sein!'), 2500);
+    else if (this.conditions.weather === 'rain') setTimeout(() => this.radio?.say('Achtung, die Strecke ist nass. Früher bremsen!'), 2500);
     else if (this.conditions.time === 'night') setTimeout(() => this.radio?.say('Nachtrennen. Die Bremspunkte sind schwer zu sehen, pass auf.'), 2500);
     this.lapState = { crashed: false, offTrack: false, topSpeed: false };
     this.lastCrash = -99;
@@ -750,12 +753,25 @@ export class Game {
       }
       this.cheer = 1;
     }
-    if (e.type === 'fastest' && this.race.cars.length > 1 && this.race.state === 'racing') {
+    if (e.type === 'fastest' && this.race.field > 1 && this.race.state === 'racing') {
       if (e.car.isPlayer) this.hud.message('Schnellste Runde', 'best', formatTime(e.time), 1800);
     }
     if (e.type === 'drs' && e.available) {
       this.hud.message('DRS frei', 'go', 'Taste E / DRS-Knopf', 1200);
       this.radio?.say('DRS ist frei. Klappe auf!', { key: 'drs', cooldown: 45 });
+    }
+    if (e.type === 'out') {
+      const c = e.car;
+      if (c.isPlayer) {
+        this.hud.message('RAUS!', 'lap', 'Du warst Letzter', 2200);
+        this.radio?.say('Das war knapp … leider raus. Nächstes Mal!', { key: 'out' });
+      } else {
+        this.hud.message(`${c.team.short} IST RAUS`, 'lap', `Noch ${e.left} im Rennen`, 1800);
+        this.sparks.emit(c.physics.position.clone().setY(0.6), new THREE.Vector3(0, 1, 0), 30, 0.8, c.color);
+        setTimeout(() => this.scene.remove(c.object), 1200);
+        if (e.left === 2) this.radio?.say('Nur noch zwei! Letzte Runde – alles oder nichts!', { key: 'ko2' });
+        else if (this.race.positionOf(this.player) === this.race.cars.length) this.radio?.say('Achtung, du bist Letzter! Du musst überholen!', { key: 'kolast', cooldown: 15 });
+      }
     }
     if (e.type === 'finish' && this.mode === 'friends') return this.#friendsFinish(e, best);
     if (e.type === 'finish' && this.mode === 'quali') {
@@ -764,7 +780,7 @@ export class Game {
       return this.#qualiFinish(e.total ?? this.race.time);
     }
     if (e.type === 'finish') {
-      const multi = this.race.cars.length > 1;
+      const multi = this.race.field > 1;
       const pos = multi ? (this.race.results().find((r) => r.car === this.player)?.position ?? this.race.positionOf(this.player)) : 1;
       if (multi) {
         this.wallet.add(COINS.positions[pos - 1] ?? 30, `Platz ${pos}`);
@@ -781,8 +797,8 @@ export class Game {
       if (!this.raceCrashes) this.challenges.add('noCrash');
       this.challenges.add('track', 1, { track: this.track.id });
       this.#championshipRound(multi);
-      this.pendingAchievements = { finished: true, position: pos, grid: this.gridPos, cars: this.race.cars.length, crashes: this.raceCrashes,
-        quali: !!this.raceOptions.gridOrder, track: this.track.id, vsc: this.vscUsed, penalty: this.player.penalty,
+      this.pendingAchievements = { finished: true, position: pos, grid: this.gridPos, cars: this.race.field, crashes: this.raceCrashes,
+        quali: !!this.raceOptions.gridOrder, knockout: this.mode === 'knockout', track: this.track.id, vsc: this.vscUsed, penalty: this.player.penalty,
         difficulty: this.settings.data.race.difficulty, weather: this.conditions.weather, time: this.conditions.time };
       writeSave(this.save);
       this.online.push(this.save);
@@ -850,7 +866,7 @@ export class Game {
   // TV-Grafik "Duell": zwei Autos innerhalb von 0,6 s – bevorzugt mit dem Spieler, sonst um die Führung
   #battleGraphic(dt) {
     const r = this.race, el = document.querySelector('#battle');
-    if (!el || r.cars.length < 2 || (this.mode !== 'race' && this.mode !== 'championship')) return;
+    if (!el || r.cars.length < 2 || (this.mode !== 'race' && this.mode !== 'knockout')) return;
     this.battle = this.battle || { t: 0, cool: 8, key: '' };
     const b = this.battle;
     if (b.t > 0) {
@@ -925,7 +941,7 @@ export class Game {
   // Gelbe Anzeige, Gegner halten sich an 120 km/h. Wer zu schnell fährt, bekommt 5 Sekunden Strafe.
   #vscCheck(dt) {
     const r = this.race;
-    if (!r || r.state !== 'racing' || this.cars.length < 3 || (this.mode !== 'race' && this.mode !== 'championship')) return;
+    if (!r || r.state !== 'racing' || this.cars.length < 3 || (this.mode !== 'race' && this.mode !== 'knockout')) return;
     if (!this.vsc) {
       if (this.vscUsed || r.totalLaps < 2) return;
       const lead = Math.max(...this.cars.map((c) => r.progress(c)));
@@ -1029,7 +1045,7 @@ export class Game {
 
   // Wartet gerade eine Siegerehrung? (Platz 1–3 im Rennen mit Gegnern)
   podiumPending() {
-    if (this.mode === 'friends' || this.race.cars.length < 2) return false;
+    if (this.mode === 'friends' || this.race.field < 2) return false;
     const me = this.race.results().find((r) => r.car === this.player);
     return !!me && me.position <= 3;
   }
@@ -1216,13 +1232,13 @@ export class Game {
     f.querySelector('.best').textContent = formatTime(e.best);
     f.querySelector('.laps').innerHTML = e.laps
       .map((t, i) => `<div class="${t === e.best ? 'fast' : ''}">R${i + 1} &nbsp;${formatTime(t)}</div>`).join('');
-    f.querySelector('.record-slot').innerHTML = previousBest == null || e.best < previousBest ? '<div class="new-record">Neuer Streckenrekord</div>' : '';
-    const multi = this.race.cars.length > 1;
+    f.querySelector('.record-slot').innerHTML = e.best != null && isFinite(e.best) && (previousBest == null || e.best < previousBest) ? '<div class="new-record">Neuer Streckenrekord</div>' : '';
+    const multi = this.race.field > 1;
     const res = multi ? this.race.results() : [];
     const me = res.find((r) => r.car === this.player);
-    f.querySelector('.finish-pos').textContent = multi ? (me.position === 1 ? 'SIEG!' : `PLATZ ${me.position}`) : 'ZIEL';
+    f.querySelector('.finish-pos').textContent = multi ? (me.position === 1 ? 'SIEG!' : e.out ? `RAUS · PLATZ ${me.position}` : `PLATZ ${me.position}`) : 'ZIEL';
     f.querySelector('.results').innerHTML = res.map((r, i) => {
-      const gap = i === 0 ? formatTime(r.time) : `+${(r.time - res[0].time).toFixed(3)}`;
+      const gap = r.out != null ? `Raus in R${r.out + 1}` : i === 0 ? formatTime(r.time) : `+${(r.time - res[0].time).toFixed(3)}`;
       const coins = COINS.positions[r.position - 1] ?? 30;
       return `<div class="r ${r.car === this.player ? 'me' : ''}"><b>${r.position}</b><i style="background:${r.car.color}"></i><span>${esc(r.car.team.name)}</span><span class="t2">${gap}</span><span class="c">${r.car === this.player ? '+' + coins : ''}</span></div>`;
     }).join('');
