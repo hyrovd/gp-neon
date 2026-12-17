@@ -11,11 +11,11 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null }, uVignette: { value: 0.28 }, uSat: { value: 1.08 },
-    uSpeed: { value: 0 }, uRain: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1.7 },
+    uSpeed: { value: 0 }, uRain: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1.7 }, uHaze: { value: 0 },
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float uVignette, uSat, uSpeed, uRain, uTime, uAspect; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float uVignette, uSat, uSpeed, uRain, uTime, uAspect, uHaze; varying vec2 vUv;
     float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
     // Regentropfen auf der Kameralinse: Raster aus Zellen, in jeder ein Tropfen, der langsam herunterläuft
     vec2 drops(vec2 uv, float t, float scale){
@@ -40,6 +40,12 @@ const GradeShader = {
       if (uRain > 0.01) {
         vec2 o = drops(uv, uTime, 9.0) + drops(uv * 1.7 + 3.1, uTime * 1.3, 9.0) * 0.6;
         uv -= o * 0.035 * uRain;
+      }
+      // Hitzeflimmern über heißem Asphalt (Wüste): nur im Streifen um den Horizont
+      if (uHaze > 0.01) {
+        float band = smoothstep(0.36, 0.5, uv.y) * smoothstep(0.66, 0.52, uv.y);
+        uv.x += sin(uv.y * 260.0 + uTime * 7.0) * 0.0013 * band * uHaze;
+        uv.y += cos(uv.x * 190.0 + uTime * 5.0) * 0.0007 * band * uHaze;
       }
       vec2 dc = uv - 0.5;
       // Bewegungsunschärfe bei hohem Tempo: Bildränder werden zur Mitte hin verwischt
@@ -98,8 +104,9 @@ export class PostFX {
   }
 
   // speed: 0..1 (Tempo), rain: 0..1 (Tropfen auf der Linse)
-  render(dt, speed = 0, rain = 0) {
+  render(dt, speed = 0, rain = 0, haze = 0) {
     const u = this.grade.uniforms;
+    u.uHaze.value = haze;
     u.uTime.value += dt;
     u.uSpeed.value += (speed - u.uSpeed.value) * Math.min(1, dt * 4);
     u.uRain.value += (rain - u.uRain.value) * Math.min(1, dt * 0.8);
