@@ -14,6 +14,8 @@ import { Challenges } from '../progress/Challenges.js';
 import { PitCrew } from '../race/PitCrew.js';
 import { simulateQualifying, showQualiResults, teamInfo } from '../race/Qualifying.js';
 import { ChallengesView } from '../ui/ChallengesView.js';
+import { EditorView } from '../ui/EditorView.js';
+import { registerCustomTracks } from '../track/CustomTracks.js';
 import { SteeringWheel } from '../car/SteeringWheel.js';
 import { COMPOUNDS } from '../config.js';
 import { SkidMarks, Smoke, computeSlipstream, rearWheels, frontWheels } from '../race/RaceFX.js';
@@ -78,6 +80,7 @@ export class Game {
     this.music = new Music(this.audio);
     this.audio.setVolumes(this.settings.data.audio);
     this.save = loadSave();
+    registerCustomTracks(this.save);
     if (normalizeCustom(this.save)) writeSave(this.save);
     this.save.stats.visits++;
     writeSave(this.save);
@@ -177,6 +180,7 @@ export class Game {
     this.menu.registerView('timetrial', new RaceSetupView(this, 'timetrial'));
     this.menu.registerView('championship', new ChampionshipView(this));
     this.menu.registerView('challenges', new ChallengesView(this));
+    this.menu.registerView('editor', new EditorView(this));
     this.menu.registerView('knockout', new RaceSetupView(this, 'knockout'));
     this.daily = new Daily(this);
     this.challenges = new Challenges(this);

@@ -76,7 +76,7 @@ export class FriendsView {
         <em>${p === host ? `${icon('crown', 'inl')} Host` : ''}${p.sameTab ? ' · Du' : ''}${racing ? ' · fährt' : ''}</em>
       </div>`;
     }).join('') || '<div class="muted">Verbinde …</div>';
-    const tracks = Object.entries(TRACK_LAYOUTS).map(([id, t]) => `
+    const tracks = Object.entries(TRACK_LAYOUTS).filter(([, t]) => !t.custom).map(([id, t]) => `
       <button class="trk small ${id === lob.track ? 'on' : ''}" data-frtrack="${id}" ${isHost ? '' : 'disabled'}>${trackSvg(id)}<b>${t.name}</b></button>`).join('');
     const seg = (key, opts) => `<div class="seg">${Object.entries(opts).map(([v, n]) => `<button class="${String(lob[key]) === v ? 'on' : ''}" data-frset="${key}" data-val="${v}" ${isHost ? '' : 'disabled'}>${n}</button>`).join('')}</div>`;
     const tName = TRACK_LAYOUTS[lob.track]?.name || '';

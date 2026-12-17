@@ -34,7 +34,7 @@ function pickFor(date) {
   while (out.length < 3) {
     const t = pool.splice(Math.floor(r() * pool.length), 1)[0];
     const gi = Math.floor(r() * t.goals.length);
-    const tracks = Object.keys(TRACK_LAYOUTS);
+    const tracks = Object.keys(TRACK_LAYOUTS).filter((k) => !TRACK_LAYOUTS[k].custom);
     const param = t.param ? tracks[Math.floor(r() * tracks.length)] : null;
     out.push({ id: t.id, goal: t.goals[gi], param, progress: 0, done: false, reward: Math.round(t.reward * (1 + gi * 0.5)) });
   }

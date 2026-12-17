@@ -28,6 +28,7 @@ export class Daily {
 
   show() {
     const box = document.querySelector('#daily');
+    if (!box) return;
     const streak = this.nextStreak;
     const days = DAILY_REWARDS.map((c, i) => {
       const day = i + 1, cur = ((streak - 1) % 7) + 1;

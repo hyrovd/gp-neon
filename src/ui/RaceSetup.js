@@ -34,9 +34,10 @@ export class RaceSetupView {
     const g = this.game, rs = g.settings.data.race, sel = this.sel;
     const best = g.save.bestLaps;
     const SCENE = { park: 'Park', coast: 'Küste', desert: 'Wüste', mountain: 'Berge', city: 'Stadt', harbor: 'Hafen' };
+    if (!TRACK_LAYOUTS[this.sel.track]) this.sel.track = 'neonRing';
     const cards = Object.entries(TRACK_LAYOUTS).map(([id, t], i) => {
       const th = t.theme || {};
-      const tags = [SCENE[th.scenery], t.tunnel && 'Tunnel', th.snow && 'Schnee', th.time === 'night' && 'Nacht'].filter(Boolean);
+      const tags = [t.custom && 'Eigene', SCENE[th.scenery], t.tunnel && 'Tunnel', th.snow && 'Schnee', th.time === 'night' && 'Nacht'].filter(Boolean);
       return `
       <button class="trk ${id === sel.track ? 'on' : ''}" data-track="${id}" style="--i:${i}">
         ${id === 'harbor' && !best[id] ? '<em class="trk-new">NEU</em>' : ''}
