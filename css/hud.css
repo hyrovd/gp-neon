@@ -207,3 +207,19 @@ body.slipstream #slip-lines { opacity: 1; }
 .tyre-seg button { display: inline-flex; align-items: center; gap: 2px; }
 .tyre-hint { margin-top: 6px; font-size: 13px; opacity: .7; }
 @media (max-height: 520px) { #slip-ind { bottom: auto; top: 58%; font-size: 12px; } }
+
+/* ===== Replay ===== */
+body.replay-mode #hud, body.replay-mode #minimap, body.replay-mode #tower, body.replay-mode #coin-feed, body.replay-mode #radio, body.replay-mode #touch, body.replay-mode #slip-lines { display: none !important; }
+#replay-ui { position: fixed; inset: 0; pointer-events: none; z-index: 40; }
+#replay-ui .rp-badge { position: absolute; left: 24px; top: 22px; display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: rgba(10,14,26,.85);
+  font: 800 italic 22px var(--font); letter-spacing: .12em; color: #fff; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+#replay-ui .rp-badge i { width: 12px; height: 12px; border-radius: 50%; background: #ff2b3b; box-shadow: 0 0 10px #ff2b3b; animation: rd-blink 1s infinite; }
+#replay-ui .rp-cam { font-size: 13px; color: var(--cyan); letter-spacing: .2em; margin-left: 6px; }
+#replay-ui .rp-bar { position: absolute; left: 24px; right: 24px; bottom: 74px; height: 4px; background: rgba(255,255,255,.15); }
+#replay-ui .rp-bar b { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--pink, #FF2E88), var(--cyan)); box-shadow: 0 0 8px var(--cyan); }
+#replay-ui .rp-btns { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 8px; pointer-events: auto; }
+#replay-ui .rp-btns button { border: 0; cursor: pointer; min-width: 52px; padding: 10px 14px; background: rgba(10,14,26,.85); color: #fff; font: 700 15px var(--font);
+  letter-spacing: .05em; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+#replay-ui .rp-btns button:hover { background: rgba(0,229,255,.25); }
+#replay-ui .rp-btns .rp-exit { background: linear-gradient(90deg, #FF2E88, #8A2BE2); }
+@media (max-height: 520px) { #replay-ui .rp-btns button { padding: 8px 9px; min-width: 40px; font-size: 13px; } #replay-ui .rp-bar { bottom: 58px; } }

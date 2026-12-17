@@ -8,6 +8,7 @@ import { Scenery } from '../world/Scenery.js';
 import { PostFX } from './PostFX.js';
 import { UltraDetail } from '../world/UltraDetail.js';
 import { Radio } from '../ui/Radio.js';
+import { ReplayRecorder, ReplayPlayer } from '../race/Replay.js';
 import { SteeringWheel } from '../car/SteeringWheel.js';
 import { COMPOUNDS } from '../config.js';
 import { SkidMarks, Smoke, computeSlipstream, rearWheels, frontWheels } from '../race/RaceFX.js';
@@ -169,12 +170,14 @@ export class Game {
     this.input.onPress('photo', () => this.photo.toggle());
 
     this.input.onPress('camera', () => {
+      if (this.replay) return;
       this.chase.next();
       this.hud.setCamera(this.chase.modeName);
     });
     this.input.onPress('reset', () => this.player && !this.paused && this.player.resetToTrack());
     this.input.onPress('pause', () => {
       if (this.inMenu) { if (this.menu.view !== 'main' && !this.settingsMenu.isOpen) { this.menu.show('main'); this.showPlayerCar(); } }
+      else if (this.replay) this.stopReplay();
       else this.togglePause();
     });
     this.input.onPress('mute', () => this.#toggleMute());
@@ -196,6 +199,7 @@ export class Game {
         if (a === 'start') this.#pressStart();
         if (a === 'restart') { if (this.mode === 'friends') this.openMenu('friends'); else this.startRace(); }
         if (a === 'resume') this.togglePause(false);
+        if (a === 'replay') this.startReplay();
         if (a === 'pause') this.togglePause();
         if (a === 'mute') this.#toggleMute();
         if (a === 'settings') this.openSettings();
@@ -291,6 +295,7 @@ export class Game {
   // ------------------------------------------------------------ Menü
 
   openMenu(view = 'main') {
+    if (this.replay) { this.replay.dispose(); this.replay = null; document.body.classList.remove('replay-mode'); }
     this.photo?.toggle(false);
     clearInterval(this.friendsFinishTimer);
     if (this.mode === 'friends' && this.friends.racing) this.friends.backToLobby();
@@ -554,6 +559,10 @@ export class Game {
       onEvent: (e) => this.#onRaceEvent(e),
     });
     this.race.order = order;
+    this.replay?.dispose(); this.replay = null;
+    document.body.classList.remove('replay-mode');
+    this.recorder = new ReplayRecorder(this.cars);
+    this.finishAt = null;
     for (const c of this.cars) {
       c.drsAvailable = this.mode === 'timetrial' || n === 1;
       c.ers = 1;
@@ -675,6 +684,7 @@ export class Game {
       this.audio.fanfare();
       this.audio.cheer();
       this.cheer = 1.5;
+      this.finishAt = this.race.time;
       this.#showFinish(e, best);
       setTimeout(() => this.checkAchievements(this.pendingAchievements), 2600);
     }
@@ -733,6 +743,26 @@ export class Game {
       const g = r.gapTo(this.player, ahead);
       R.say(g < 1 ? `${ahead.team.short} ist direkt vor dir, ${g.toFixed(1)} Sekunden. Nutz den Windschatten!` : `Abstand zu P${i}: ${g.toFixed(1)} Sekunden. Push!`, { key: 'gap', cooldown: 30 });
     }
+  }
+
+  // Replay nach dem Rennen starten/beenden
+  startReplay() {
+    if (!this.recorder || this.recorder.duration < 2) return;
+    document.querySelector('#finish').classList.add('hidden');
+    document.body.classList.add('replay-mode');
+    this.wheel && (this.wheel.group.visible = false);
+    this.replay = new ReplayPlayer(this, this.recorder);
+  }
+
+  stopReplay() {
+    if (!this.replay) return;
+    this.replay.dispose();
+    this.replay = null;
+    document.body.classList.remove('replay-mode');
+    this.camera.fov = 65;
+    this.camera.updateProjectionMatrix();
+    this.chase.first = true;
+    document.querySelector('#finish').classList.remove('hidden');
   }
 
   // Raketenstart: Gas genau beim Erlöschen der Ampel = Extra-Schub. Zu früh = durchdrehende Räder.
@@ -1018,6 +1048,14 @@ export class Game {
         this.camera.lookAt(p.pos.x, 0, p.pos.z);
         this.scenery?.update(dt);
     this.ultra?.update(dt);
+      } else if (this.replay) {
+        this.replay.update(dt);
+        this.decor.update(dt, this.replay.focus.physics.position, 0);
+        this.scenery?.update(dt);
+        this.ultra?.update(dt);
+        this.sparks.update(dt);
+        this.smoke.update(dt, this.renderer.domElement.height);
+        this.audio.update(this.player, Infinity, false);
       } else if (this.photo.active) {
         this.photo.update(this.camera, this.player.physics.position);
         this.audio.update(this.player, Infinity, false);
@@ -1049,6 +1087,8 @@ export class Game {
       this.accumulator -= FIXED_DT;
     }
     for (const car of this.cars) car.lod(this.camera.position);
+    // Aufnahme für das Replay (bis 4 s nach dem Zieleinlauf)
+    if (this.race.state !== 'countdown' && this.recorder && (this.finishAt == null || this.race.time - this.finishAt < 4)) this.recorder.update(dt);
     // Überholen: Coins für jede neue Bestposition im Rennen
     if (this.race.state === 'racing' && this.cars.length > 1) {
       const pos = this.race.positionOf(this.player);
