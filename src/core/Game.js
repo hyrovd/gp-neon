@@ -664,6 +664,7 @@ export class Game {
     }
     this.gridPos = playerSlot + 1;
     this.bestPos = this.gridPos;
+    this.#pickRival(order);
 
     this.race = new RaceManager({
       track: this.track, cars: this.cars, laps: totalLaps, mode: this.mode,
@@ -764,6 +765,9 @@ export class Game {
       this.hud.lightsOut();
       this.decor.setStartLights(0);
       this.hud.message('LOS!', 'go', '', 1100);
+      if (this.rival) setTimeout(() => this.radio?.say(this.rivalRevenge
+        ? `Revanche! ${this.rival.team.name} hat dich letztes Mal geschlagen.`
+        : `Dein Rivale heute: ${this.rival.team.name}. Lass ihn hinter dir!`, { key: 'rival' }), 2500);
       this.audio.go();
       this.audio.cheer();
       this.cheer = 1;
@@ -826,6 +830,7 @@ export class Game {
       if (multi) {
         this.wallet.add(COINS.positions[pos - 1] ?? 30, `Platz ${pos}`);
         if (this.race.fastest.car === this.player) this.wallet.add(COINS.fastestLap, 'Schnellste Runde');
+        this.#rivalResult(this.race.results());
         this.save.stats.wins = (this.save.stats.wins || 0) + (pos === 1 ? 1 : 0);
         this.save.stats.podiums = (this.save.stats.podiums || 0) + (pos <= 3 ? 1 : 0);
       } else this.wallet.add(COINS.raceFinish, 'Rennen beendet');
@@ -913,6 +918,38 @@ export class Game {
       this.#setWet(Math.max(0, this.conditions.wet - dt / 70));
 
       if (this.conditions.wet <= 0) plan.state = 'done';
+    }
+  }
+
+  // Rivale: ein Gegner pro Rennen, den man schlagen soll. Wer dich letztes Mal geschlagen hat,
+  // bekommt die Revanche – sonst ein Auto, das knapp vor dir startet.
+  #pickRival(order) {
+    for (const c of this.cars) c.isRival = false;
+    this.rival = null;
+    if (!['race', 'knockout'].includes(this.mode) || order.length < 4) return;
+    const me = order.indexOf(this.player);
+    const ai = order.filter((c) => c !== this.player);
+    let r = ai.find((c) => c.teamId === this.save.lastRival);
+    this.rivalRevenge = !!r;
+    if (!r) {
+      const near = order.slice(Math.max(0, me - 3), me).filter((c) => c !== this.player);
+      r = near.length ? near[Math.floor(Math.random() * near.length)] : ai[Math.floor(Math.random() * Math.min(3, ai.length))];
+    }
+    r.isRival = true;
+    this.rival = r;
+  }
+
+  // Ergebnis gegen den Rivalen auszahlen
+  #rivalResult(results) {
+    if (!this.rival) return;
+    const mine = results.find((x) => x.car === this.player)?.position ?? 99;
+    const his = results.find((x) => x.car === this.rival)?.position ?? 99;
+    if (mine < his) {
+      this.wallet.add(this.rivalRevenge ? 300 : 200, this.rivalRevenge ? 'Revanche geglückt!' : 'Rivale geschlagen!');
+      this.save.stats.rivalWins = (this.save.stats.rivalWins || 0) + 1;
+      this.save.lastRival = null;
+    } else {
+      this.save.lastRival = this.rival.teamId;
     }
   }
 
@@ -1188,6 +1225,11 @@ export class Game {
     if (isRecord && Math.random() < 0.7) return R.say('Lila! Das ist eine neue Bestzeit.', { key: 'rec' });
     if (last) return R.say(r.cars.length > 1 ? 'Letzte Runde. Gib alles!' : 'Letzte Runde, bring sie nach Hause.', { key: 'last' });
     if (r.cars.length < 2) return;
+    if (this.rival && r.order.includes(this.rival) && Math.random() < 0.45) {
+      const ahead = r.order.indexOf(this.rival) < r.order.indexOf(this.player);
+      const g = ahead ? r.gapTo(this.player, this.rival) : r.gapTo(this.rival, this.player);
+      if (g < 20) return R.say(ahead ? `Dein Rivale ${this.rival.team.short} ist ${g.toFixed(1)} Sekunden vor dir. Hol ihn dir!` : `Du bist vor deinem Rivalen, ${g.toFixed(1)} Sekunden. Halt ihn hinter dir!`, { key: 'gap', cooldown: 30 });
+    }
     const i = r.order.indexOf(this.player);
     const ahead = r.order[i - 1], behind = r.order[i + 1];
     if (i === 0 && behind) R.say(`Du führst. Vorsprung ${r.gapTo(behind, this.player).toFixed(1)} Sekunden.`, { key: 'gap', cooldown: 30 });

@@ -34,6 +34,7 @@ export const ACHIEVEMENTS = [
   { id: 'koWin', name: 'Last Man Standing', desc: 'Gewinne ein Knockout-Rennen', coins: 1500, check: (s, c) => c?.finished && c.position === 1 && c.knockout },
   { id: 'gold1', name: 'Goldrausch', desc: 'Hol eine Gold-Medaille im Zeitfahren', coins: 600, check: (s) => Object.values(s.medals || {}).some((m) => m >= 3) },
   { id: 'goldAll', name: 'Zeitjäger', desc: 'Gold auf allen 6 Strecken', coins: 5000, check: (s) => Object.values(s.medals || {}).filter((m) => m >= 3).length >= 6 },
+  { id: 'nemesis', name: 'Erzfeind besiegt', desc: 'Schlag 10-mal deinen Rivalen', coins: 1000, check: (s) => (s.stats.rivalWins || 0) >= 10 },
   { id: 'pitRepair', name: 'Boxencrew', desc: 'Lass einen kaputten Flügel in der Box reparieren', coins: 400, check: (s) => (s.stats.repairs || 0) >= 1 },
 ];
 

@@ -108,7 +108,7 @@ export class Hud {
       if (c.pitStop > 0 || c.pitTarget?.near) gap = '<em class="box">BOX</em>';
       const cp = COMPOUNDS[c.compound];
       const tyre = cp ? `<u class="ty" style="--ty:${cp.color}">${cp.letter}</u>` : '<u></u>';
-      return `<div class="r ${c === player ? 'me' : ''}"><b>${i + 1}</b><i style="background:${c.color}"></i><span>${c.team.short}</span>${tyre}<span class="gap">${gap}</span></div>`;
+      return `<div class="r ${c === player ? 'me' : ''}${c.isRival ? ' rival' : ''}"><b>${i + 1}</b><i style="background:${c.color}"></i><span>${c.team.short}</span>${tyre}<span class="gap">${gap}</span></div>`;
     });
     this.el.tower.innerHTML = rows.join('');
   }
