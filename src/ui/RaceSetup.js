@@ -44,6 +44,7 @@ export class RaceSetupView {
         <b>${t.name}</b>
         <span class="trk-tags">${tags.map((x) => `<i>${x}</i>`).join('')}<i class="len">${(layoutLength(t) / 1000).toFixed(1).replace('.', ',')} km</i></span>
         <small>${TIMES[th.time || 'day'].name} · ${WEATHER[th.weather || 'clear'].name}${best[id] ? ` · <span class="trk-best">Beste ${formatTime(best[id])}</span>` : ''}</small>
+        ${this.mode === 'timetrial' && t.medals ? `<span class="trk-medals">${[2, 1, 0].map((k) => `<i class="md md${3 - k} ${(g.save.medals?.[id] || 0) >= 3 - k ? 'got' : ''}" title="${['Gold', 'Silber', 'Bronze'][k]}: ${formatTime(t.medals[k])}"></i>`).join('')}</span>` : ''}
       </button>`;
     }).join('');
     const seg = (key, opts) => `<div class="seg">${Object.entries(opts).map(([v, n]) => `<button class="${sel[key] === v ? 'on' : ''}" data-set="${key}" data-val="${v}">${n}</button>`).join('')}</div>`;
@@ -62,7 +63,8 @@ export class RaceSetupView {
             <div class="tyre-hint">${wingHint(sel.wing === 'auto' ? TRACK_LAYOUTS[sel.track].wing ?? 0 : +sel.wing, TRACK_LAYOUTS[sel.track].wing ?? 0, sel.wing === 'auto')}</div></div>
           <div class="opt"><div class="label">Runden</div>${segS('race.laps', { 1: '1', 3: '3', 5: '5', 10: '10' }, rs.laps)}</div>
           ${this.mode === 'race' ? `<div class="opt"><div class="label">Gegner</div>${segS('race.difficulty', DIFF, rs.difficulty)}</div>
-          <div class="opt"><div class="label">Startplatz</div>${segS('race.grid', { quali: 'Qualifying', back: 'Hinten', middle: 'Mitte', front: 'Pole' }, rs.grid)}</div>` : '<div class="opt muted">Im Zeitfahren fährst du gegen dein Geister-Auto (deine Bestzeit).</div>'}
+          <div class="opt"><div class="label">Startplatz</div>${segS('race.grid', { quali: 'Qualifying', back: 'Hinten', middle: 'Mitte', front: 'Pole' }, rs.grid)}</div>` : `<div class="opt muted">Im Zeitfahren fährst du gegen dein Geister-Auto (deine Bestzeit).</div>
+          ${TRACK_LAYOUTS[sel.track].medals ? `<div class="opt"><div class="label">Medaillen</div><div class="md-list">${[2, 1, 0].map((k) => `<span class="${(g.save.medals?.[sel.track] || 0) >= 3 - k ? 'got' : ''}"><i class="md md${3 - k}"></i>${['Gold', 'Silber', 'Bronze'][k]} <b>${formatTime(TRACK_LAYOUTS[sel.track].medals[k])}</b></span>`).join('')}</div></div>` : ''}`}
           <button class="btn go-btn" data-startrace>Los geht's</button>
         </div>
       </div>`;

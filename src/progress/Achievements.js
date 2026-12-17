@@ -28,6 +28,8 @@ export const ACHIEVEMENTS = [
   { id: 'harbor', name: 'Tunnelblick', desc: 'Gewinne auf dem Hafen-Stadtkurs', coins: 1000, check: (s, c) => c?.finished && c.position === 1 && c.track === 'harbor' && c.cars > 5 },
   { id: 'vscSurvivor', name: 'Gelbe Phase', desc: 'Beende ein Rennen mit Safety Car ohne Strafe', coins: 500, check: (s, c) => c?.finished && c.vsc && !c.penalty },
   { id: 'challenges10', name: 'Fleißig', desc: 'Schaffe 10 Tagesaufgaben', coins: 1500, check: (s) => (s.stats.challenges || 0) >= 10 },
+  { id: 'gold1', name: 'Goldrausch', desc: 'Hol eine Gold-Medaille im Zeitfahren', coins: 600, check: (s) => Object.values(s.medals || {}).some((m) => m >= 3) },
+  { id: 'goldAll', name: 'Zeitjäger', desc: 'Gold auf allen 6 Strecken', coins: 5000, check: (s) => Object.values(s.medals || {}).filter((m) => m >= 3).length >= 6 },
   { id: 'pitRepair', name: 'Boxencrew', desc: 'Lass einen kaputten Flügel in der Box reparieren', coins: 400, check: (s) => (s.stats.repairs || 0) >= 1 },
 ];
 

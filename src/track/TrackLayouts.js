@@ -2,6 +2,7 @@
 // Neue Strecken einfach hier hinzufügen und mit `python3 tools/check_track.py src/track/TrackLayouts.js` prüfen.
 export const TRACK_LAYOUTS = {
   neonRing: {
+    medals: [57.9, 60.3, 63.2],   // Zeitfahren: Gold, Silber, Bronze (Sekunden, aus KI-Runden berechnet)
     wing: 0,          // empfohlenes Flügel-Setup (-2 = wenig Abtrieb … +2 = viel)
     name: 'Neon Ring Grand Prix',
     short: 'Neon Ring',
@@ -21,6 +22,7 @@ export const TRACK_LAYOUTS = {
     ], // end-points
   },
   coast: {
+    medals: [39.5, 41.1, 43.0],   // Zeitfahren: Gold, Silber, Bronze (Sekunden, aus KI-Runden berechnet)
     wing: 0,          // empfohlenes Flügel-Setup (-2 = wenig Abtrieb … +2 = viel)
     name: 'Küsten-Grand-Prix',
     short: 'Küste',
@@ -34,6 +36,7 @@ export const TRACK_LAYOUTS = {
     ], // end-points
   },
   desert: {
+    medals: [31.8, 33.0, 34.6],   // Zeitfahren: Gold, Silber, Bronze (Sekunden, aus KI-Runden berechnet)
     wing: -2,          // empfohlenes Flügel-Setup (-2 = wenig Abtrieb … +2 = viel)
     name: 'Wüsten-Speedway',
     short: 'Wüste',
@@ -46,6 +49,7 @@ export const TRACK_LAYOUTS = {
     ], // end-points
   },
   mountain: {
+    medals: [51.6, 53.7, 56.3],   // Zeitfahren: Gold, Silber, Bronze (Sekunden, aus KI-Runden berechnet)
     wing: 1,          // empfohlenes Flügel-Setup (-2 = wenig Abtrieb … +2 = viel)
     name: 'Bergpass-Ring',
     short: 'Bergpass',
@@ -59,6 +63,7 @@ export const TRACK_LAYOUTS = {
     ], // end-points
   },
   city: {
+    medals: [44.5, 46.2, 48.5],   // Zeitfahren: Gold, Silber, Bronze (Sekunden, aus KI-Runden berechnet)
     wing: 1,          // empfohlenes Flügel-Setup (-2 = wenig Abtrieb … +2 = viel)
     name: 'Neon-City Nachtrennen',
     short: 'Neon-City',
@@ -72,6 +77,7 @@ export const TRACK_LAYOUTS = {
     ], // end-points
   },
   harbor: {
+    medals: [41.1, 42.7, 44.8],   // Zeitfahren: Gold, Silber, Bronze (Sekunden, aus KI-Runden berechnet)
     wing: 2,          // empfohlenes Flügel-Setup (-2 = wenig Abtrieb … +2 = viel)
     name: 'Hafen-Stadtkurs',
     short: 'Hafen',

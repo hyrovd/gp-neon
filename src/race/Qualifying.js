@@ -10,8 +10,9 @@ import { esc } from '../ui/Menu.js';
 
 const DT = 1 / 120;
 
-// Eine Runde eines KI-Autos simulieren (stückweise, damit das Bild nicht ruckelt).
-function simulate(track, teamId, difficulty, skill, grip) {
+// Runden eines KI-Autos simulieren (stückweise, damit das Bild nicht ruckelt).
+// Ergebnis: Zeit der 1. Runde (stehender Start); mit laps = 2 zusätzlich die fliegende 2. Runde.
+export function simulate(track, teamId, difficulty, skill, grip, laps = 1) {
   return new Promise((resolve) => {
     const car = new Car({ teamId, controller: new AIController(difficulty, skill), track });
     car.controller.others = [car];
@@ -20,7 +21,8 @@ function simulate(track, teamId, difficulty, skill, grip) {
     car.drsAvailable = true;
     car.ers = 1;
     car.placeAt(track.length - 14, 0);
-    const need = track.length + 14;
+    const marks = [];
+    let need = track.length + 14;
     let dist = 0, prev = car.proj.s, steps = 0;
     const chunk = () => {
       for (let k = 0; k < 1500; k++) {
@@ -31,9 +33,11 @@ function simulate(track, teamId, difficulty, skill, grip) {
         if (d > track.length / 2) d -= track.length;
         dist += d;
         prev = car.proj.s;
-        if (dist >= need || steps > 240 / DT) {
+        if (dist >= need) { marks.push(steps * DT); need += track.length; }
+        if (marks.length >= laps || steps > 240 * laps / DT) {
           car.object.traverse((o) => o.geometry?.dispose?.());
-          return resolve(steps * DT);
+          if (laps === 1) return resolve(marks[0] ?? steps * DT);
+          return resolve(marks.map((m, i) => m - (marks[i - 1] || 0)));
         }
       }
       setTimeout(chunk, 0);

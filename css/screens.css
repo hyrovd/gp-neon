@@ -584,3 +584,14 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 .setup-opts .opt .label { margin-bottom: 4px; }
 .setup-opts .seg button { padding: 7px 4px; }
 .setup-opts .tyre-hint { font-size: 12px; margin-top: 4px; line-height: 1.3; }
+/* Zeitfahren-Medaillen */
+.md { display: inline-block; width: 14px; height: 14px; border-radius: 50%; opacity: .25; box-shadow: inset 0 0 0 2px rgba(0,0,0,.25); }
+.md1 { background: linear-gradient(135deg, #e3a06b, #9c5a2e); }
+.md2 { background: linear-gradient(135deg, #f2f4f8, #9aa3b2); }
+.md3 { background: linear-gradient(135deg, #ffe58a, #d49a12); }
+.got .md, .md.got { opacity: 1; box-shadow: 0 0 8px rgba(255,200,61,.5); }
+.trk-medals { position: absolute; bottom: 12px; right: 12px; display: flex; gap: 3px; }
+.md-list { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.md-list span { display: flex; align-items: center; gap: 8px; }
+.md-list span.got { color: var(--white); }
+.md-list b { font: 700 13px var(--mono); margin-left: auto; color: inherit; }

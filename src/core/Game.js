@@ -740,6 +740,7 @@ export class Game {
         this.save.bestLaps[this.track.id] = e.time;
         this.wallet.add(COINS.bestLap, 'Bestzeit');
       }
+      if (this.mode === 'timetrial') this.#medalCheck(e.time);
       writeSave(this.save);
       this.lapState = { crashed: false, offTrack: false, topSpeed: false };
       if (e.lap < this.race.totalLaps) {
@@ -823,6 +824,27 @@ export class Game {
     for (const c of this.cars) if (c !== this.player) c.physics.gripFactor = 0.8;
     this.hud.message('REGEN!', 'lap', 'Die Strecke wird nass', 1800);
     this.radio?.say(this.player.compound === 'inter' ? 'Regen! Gut, dass wir Regenreifen haben.' : 'Es regnet! Vorsicht in den Kurven, komm rein für Regenreifen.', { key: 'rain' });
+  }
+
+  // Zeitfahren-Medaillen: Bronze/Silber/Gold pro Strecke (einmalige Coin-Belohnung)
+  #medalCheck(time) {
+    const m = this.track.layout.medals;
+    if (!m) return;
+    const level = time <= m[0] ? 3 : time <= m[1] ? 2 : time <= m[2] ? 1 : 0;
+    const medals = (this.save.medals ||= {});
+    const had = medals[this.track.id] || 0;
+    if (level <= had) {
+      const next = m[2 - had];
+      if (next && had < 3) setTimeout(() => this.hud.message(`Noch ${(time - next).toFixed(2)} s`, 'lap', `bis ${['Bronze', 'Silber', 'Gold'][had]}`, 1500), 2400);
+      return;
+    }
+    medals[this.track.id] = level;
+    const reward = [0, 150, 450, 1050];
+    this.wallet.add(reward[level] - reward[had], `${['', 'Bronze', 'Silber', 'Gold'][level]}-Medaille`);
+    this.audio.fanfare();
+    setTimeout(() => this.hud.message(`${['', 'Bronze', 'Silber', 'Gold'][level].toUpperCase()}-MEDAILLE!`, 'best', level < 3 ? `Nächstes Ziel: ${formatTime(m[2 - level])}` : 'Perfekt – schneller geht es kaum', 2600), 2300);
+    writeSave(this.save);
+    setTimeout(() => this.checkAchievements({}), 3000);
   }
 
   // TV-Grafik "Duell": zwei Autos innerhalb von 0,6 s – bevorzugt mit dem Spieler, sonst um die Führung
