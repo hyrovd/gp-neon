@@ -35,6 +35,7 @@ export const ACHIEVEMENTS = [
   { id: 'gold1', name: 'Goldrausch', desc: 'Hol eine Gold-Medaille im Zeitfahren', coins: 600, check: (s) => Object.values(s.medals || {}).some((m) => m >= 3) },
   { id: 'goldAll', name: 'Zeitjäger', desc: 'Gold auf allen 7 Strecken', coins: 5000, check: (s) => Object.values(s.medals || {}).filter((m) => m >= 3).length >= 7 },
   { id: 'nemesis', name: 'Erzfeind besiegt', desc: 'Schlag 10-mal deinen Rivalen', coins: 1000, check: (s) => (s.stats.rivalWins || 0) >= 10 },
+  { id: 'dotd', name: 'Publikumsliebling', desc: 'Werde 3-mal Fahrer des Tages', coins: 600, check: (s) => (s.stats.dotd || 0) >= 3 },
   { id: 'pitRepair', name: 'Boxencrew', desc: 'Lass einen kaputten Flügel in der Box reparieren', coins: 400, check: (s) => (s.stats.repairs || 0) >= 1 },
 ];
 
