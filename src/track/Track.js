@@ -173,12 +173,16 @@ export class Track {
   }
 
   // Nasse Straße glänzt, nachts leuchten die Neon-Streifen der Leitplanken
+  // Nässe 0..1 (Strecke trocknet langsam ab)
+  setWetness(k) {
+    if (!this.roadMat) return;
+    this.roadMat.roughness = 0.92 - 0.42 * k;
+    this.roadMat.metalness = 0.08 * k;
+    this.roadMat.color.setRGB(1 - 0.584 * k, 1 - 0.565 * k, 1 - 0.529 * k);
+  }
+
   setConditions({ wet = false, night = false } = {}) {
-    if (this.roadMat) {
-      this.roadMat.roughness = wet ? 0.5 : 0.92;
-      this.roadMat.metalness = wet ? 0.08 : 0;
-      this.roadMat.color.set(wet ? '#6a6f78' : '#ffffff');
-    }
+    this.setWetness(wet ? 1 : 0);
     if (this.barrierMat) {
       this.barrierMat.emissive.set(night ? '#ffffff' : '#000000');
       this.barrierMat.emissiveMap = night ? this.barrierMat.map : null;

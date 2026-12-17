@@ -198,6 +198,7 @@ export class Environment {
   // Regen setzt mitten im Rennen ein ("Wechselhaft"): Tropfen langsam einblenden, Licht dunkler, Nebel dichter
   startRain(fade = 6) {
     if (this.rain) return;
+    this.dryState = { sun: this.sun.intensity, fogNear: this.scene.fog.near, fogFar: this.scene.fog.far, fogCol: this.scene.fog.color.clone(), cover: this.cloudTarget };
     this.#rain();
     this.rain.material.opacity = 0;
     this.cloudTarget = 0.92;
@@ -205,7 +206,35 @@ export class Environment {
     this.weather = 'rain';
   }
 
+  // Regen hört auf: Licht und Sicht kommen langsam zurück
+  stopRain(fade = 10) {
+    if (!this.rain || !this.dryState) return;
+    this.dryFade = { t: 0, dur: fade, from: { sun: this.sun.intensity, fogNear: this.scene.fog.near, fogFar: this.scene.fog.far, fogCol: this.scene.fog.color.clone(), op: this.rain.material.opacity } };
+    this.rainFade = null;
+    this.cloudTarget = 0.5;
+    this.weather = 'cloudy';
+  }
+
+  #dryFadeStep(dt) {
+    const f = this.dryFade;
+    if (!f) return;
+    f.t = Math.min(f.dur, f.t + dt);
+    const k = f.t / f.dur, d = this.dryState, a = f.from;
+    this.rain.material.opacity = a.op * (1 - k);
+    this.sun.intensity = a.sun + (d.sun - a.sun) * k;
+    this.scene.fog.near = a.fogNear + (d.fogNear - a.fogNear) * k;
+    this.scene.fog.far = a.fogFar + (d.fogFar - a.fogFar) * k;
+    this.scene.fog.color.copy(a.fogCol).lerp(d.fogCol, k);
+    if (k >= 1) {
+      this.dryFade = null;
+      this.rain.parent?.remove(this.rain);
+      this.rain.geometry?.dispose();
+      this.rain = null;
+    }
+  }
+
   #rainFadeStep(dt) {
+    this.#dryFadeStep(dt);
     const f = this.rainFade;
     if (!f) return;
     f.t = Math.min(f.dur, f.t + dt);

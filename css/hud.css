@@ -294,3 +294,14 @@ body.touch-mode #vsc-ind b { font-size: 15px; }
 body.touch-mode #battle { top: calc(8px * var(--hud, 1)); padding: 3px 10px 5px; }
 body.touch-mode #battle .bt-row { font-size: 15px; }
 body.replay-mode #battle, body.podium-mode #battle { display: none; }
+/* Wetter-Radar in der Rundenanzeige */
+#radar { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 5px 8px; border-radius: 6px; font: 700 12px var(--font); letter-spacing: .04em; background: rgba(120,170,255,.12); color: #bcd6ff; }
+#radar i { width: 16px; height: 12px; flex: none; border-radius: 8px 8px 4px 4px; background: currentColor; position: relative; }
+#radar i::after { content: ''; position: absolute; left: 3px; right: 3px; bottom: -5px; height: 4px; background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 5px); }
+#radar.rain-soon { animation: radar-pulse 1.6s ease-in-out infinite; }
+#radar.raining { background: rgba(80,140,255,.22); color: #8fc0ff; }
+#radar.drying { background: rgba(255,200,61,.14); color: #ffd97a; }
+#radar.drying i { border-radius: 50%; width: 12px; height: 12px; }
+#radar.drying i::after { display: none; }
+@keyframes radar-pulse { 50% { box-shadow: 0 0 0 1px rgba(140,190,255,.6); } }
+body.touch-mode #radar { margin-top: 4px; padding: 3px 6px; font-size: 10px; }

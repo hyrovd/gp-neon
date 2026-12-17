@@ -254,7 +254,8 @@ export class Game {
     this.scenery = theme.scenery ? new Scenery(this.track, this.decor, theme.scenery, { night: time === 'night' }) : null;
     if (this.scenery) this.scene.add(this.scenery.group);
     this.exposure = this.renderer.toneMappingExposure;
-    this.conditions = { time, weather, grip: weather === 'rain' ? 0.8 : 1 };
+    this.conditions = { time, weather, grip: weather === 'rain' ? 0.8 : 1, wet: weather === 'rain' ? 1 : 0 };
+    this.weatherDirty = false;
     this.track.setConditions({ wet: weather === 'rain', night: time === 'night' });
     this.sparks = new Sparks(this.scene);
     this.skids = new SkidMarks(this.scene);
@@ -573,6 +574,7 @@ export class Game {
     this.mode = options.mode || this.mode || 'race';
     this.raceOptions = { ...(this.raceOptions || {}), ...options };
     const ro = this.raceOptions;
+    if (this.weatherDirty) this.worldKey = null;   // Regen aus dem letzten Rennen zurücksetzen
     this.buildWorld(ro.track || TRACK, { time: ro.time, weather: ro.weather });
     const rs = this.settings.data.race;
 
@@ -681,6 +683,15 @@ export class Game {
     this.player.penalty = 0;
     this.player.damage = 0;
     this.rainWarned = false;
+    this.dryWarned = false;
+    // Wetterplan für wechselhaftes Wetter: Regen bei 30–50 %, manchmal trocknet es wieder ab
+    this.weatherPlan = null;
+    if (this.conditions.weather === 'changing') {
+      const rainAt = 0.3 + Math.random() * 0.2;
+      const dryAt = Math.random() < 0.55 ? rainAt + 0.22 + Math.random() * 0.12 : null;
+      this.weatherPlan = { rainAt, dryAt: dryAt && dryAt < 0.9 ? dryAt : null, state: 'dry' };
+    }
+    this.#radar();
     this.player.tyres = 1;
     this.player.compound = COMPOUNDS[ro.tyre] ? ro.tyre : (this.conditions.weather === 'rain' ? 'inter' : 'medium');
     this.hud.setCompound?.(COMPOUNDS[this.player.compound]);
@@ -825,25 +836,80 @@ export class Game {
     }
   }
 
-  // Wechselhaftes Wetter: bei ~40 % der Renndistanz fängt es an zu regnen (Funk warnt vorher)
-  #weatherChange() {
-    if (this.conditions.weather !== 'changing') return;
+  // Wechselhaftes Wetter: Regen kommt (Funk warnt vorher), manchmal hört er wieder auf und die Strecke trocknet ab
+  #weatherChange(dt = 0) {
+    const plan = this.weatherPlan;
+    if (!plan || !this.race) return;
     const total = this.race.totalLaps * this.track.length;
-    const lead = Math.max(...this.cars.map((c) => this.race.progress(c)));
-    const at = total * 0.4;
-    if (!this.rainWarned && lead > at - 1200) {
-      this.rainWarned = true;
-      this.radio?.say('Achtung: Regen kommt gleich! Box für Regenreifen ist eine Option.', { key: 'rainwarn' });
+    const leader = this.race.order[0] || this.player;
+    const lead = this.race.progress(leader);
+    const speed = Math.max(35, leader.physics.speed);
+    plan.eta = null;
+    if (plan.state === 'dry') {
+      const at = total * plan.rainAt;
+      plan.eta = (at - lead) / speed;
+      if (!this.rainWarned && lead > at - 1200) {
+        this.rainWarned = true;
+        this.radio?.say('Achtung: Regen kommt gleich! Box für Regenreifen ist eine Option.', { key: 'rainwarn' });
+      }
+      if (lead >= at) {
+        plan.state = 'rain';
+        this.weatherDirty = true;
+        this.conditions.weather = 'rain';
+        this.env.startRain(8);
+        this.audio.raining = true;
+        this.hud.message('REGEN!', 'lap', 'Die Strecke wird nass', 1800);
+        this.radio?.say(this.player.compound === 'inter' ? 'Regen! Gut, dass wir Regenreifen haben.' : 'Es regnet! Vorsicht in den Kurven, komm rein für Regenreifen.', { key: 'rain' });
+      }
+    } else if (plan.state === 'rain') {
+      // Strecke wird in ~10 s richtig nass
+      this.#setWet(Math.min(1, this.conditions.wet + dt / 10));
+      if (plan.dryAt) {
+        const at = total * plan.dryAt;
+        plan.eta = (at - lead) / speed;
+        if (!this.dryWarned && lead > at - 1000) {
+          this.dryWarned = true;
+          this.radio?.say('Der Regen hört bald auf. Die Strecke wird trocken – denk an Slicks!', { key: 'drywarn' });
+        }
+        if (lead >= at) {
+          plan.state = 'drying';
+          this.conditions.weather = 'cloudy';
+          this.env.stopRain(12);
+          this.audio.raining = false;
+          this.hud.message('REGEN VORBEI', 'lap', 'Die Strecke trocknet ab', 1800);
+          if (this.player.compound === 'inter') this.radio?.say('Es trocknet ab! Regenreifen werden gleich zu heiß – Box für Slicks?', { key: 'dry' });
+        }
+      }
+    } else if (plan.state === 'drying') {
+      // Trockene Linie: in ~70 s wieder voller Grip
+      this.#setWet(Math.max(0, this.conditions.wet - dt / 70));
+      if (this.conditions.wet <= 0) plan.state = 'done';
     }
-    if (lead < at) return;
-    this.conditions.weather = 'rain';
-    this.conditions.grip = 0.8;
-    this.env.startRain(8);
-    this.track.setConditions({ wet: true, night: this.conditions.time === 'night' });
-    this.audio.raining = true;
-    for (const c of this.cars) if (c !== this.player) c.physics.gripFactor = 0.8;
-    this.hud.message('REGEN!', 'lap', 'Die Strecke wird nass', 1800);
-    this.radio?.say(this.player.compound === 'inter' ? 'Regen! Gut, dass wir Regenreifen haben.' : 'Es regnet! Vorsicht in den Kurven, komm rein für Regenreifen.', { key: 'rain' });
+  }
+
+  #setWet(k) {
+    if (Math.abs(k - this.conditions.wet) < 1e-4) return;
+    this.conditions.wet = k;
+    this.conditions.grip = 1 - 0.2 * k;
+    if (Math.round(k * 50) !== this.lastWetStep) { this.lastWetStep = Math.round(k * 50); this.track.setWetness(k); }
+    for (const c of this.cars) if (c !== this.player) c.physics.gripFactor = this.conditions.grip;
+  }
+
+  // Wetter-Radar in der Rundenanzeige (nur bei wechselhaftem Wetter)
+  #radar() {
+    const el = document.querySelector('#radar');
+    if (!el) return;
+    const plan = this.weatherPlan;
+    if (!plan || plan.state === 'done' || this.mode === 'friends') { el.classList.add('hidden'); return; }
+    el.classList.remove('hidden');
+    const t = plan.eta, fmt = (x) => x == null || x > 600 ? '' : x < 15 ? 'gleich' : `in ~${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, '0')}`;
+    let cls, txt;
+    if (plan.state === 'dry') { cls = 'rain-soon'; txt = `Regen ${fmt(t) || 'kommt'}`; }
+    else if (plan.state === 'rain') { cls = 'raining'; txt = plan.dryAt ? `Regen · trocken ${fmt(t) || 'bald'}` : 'Regen hält an'; }
+    else { cls = 'drying'; txt = `Strecke trocknet · ${Math.round((1 - this.conditions.wet) * 100)} %`; }
+    if (el.dataset.cls !== cls) { el.className = cls; el.dataset.cls = cls; }
+    const sp = el.querySelector('span');
+    if (sp.textContent !== txt) sp.textContent = txt;
   }
 
   // Zeitfahren-Medaillen: Bronze/Silber/Gold pro Strecke (einmalige Coin-Belohnung)
@@ -1111,8 +1177,8 @@ export class Game {
 
   // Reifenspuren + Qualm für alle Autos in Sichtweite
   #tyreEffects(dt) {
-    const wet = this.conditions.weather === 'rain';
-    const blink = wet && Math.floor(performance.now() / 250) % 2 === 0;
+    const wet = (this.conditions.wet || 0) > 0.35;   // Gischt, solange die Strecke nass ist
+    const blink = this.conditions.weather === 'rain' && Math.floor(performance.now() / 250) % 2 === 0;
     for (const car of this.cars) {
       if (car.rainLight) car.rainLight.visible = blink;
       const ph = car.physics, c = car.controls || {};
@@ -1267,12 +1333,13 @@ export class Game {
   #tyresAndPit(dt) {
     const car = this.player, ph = car.physics;
     const slip = Math.min(3, Math.abs(ph.lateral) / 4);
-    const cp = COMPOUNDS[car.compound] || COMPOUNDS.medium, wet = this.conditions.weather === 'rain';
-    const dryInter = !wet && car.compound === 'inter' ? 2.2 : 1;   // Regenreifen überhitzen im Trockenen
+    const cp = COMPOUNDS[car.compound] || COMPOUNDS.medium, wetK = this.conditions.wet || 0;
+    const dryInter = car.compound === 'inter' ? 1 + 1.2 * Math.max(0, 1 - wetK * 2.5) : 1;   // Regenreifen überhitzen im Trockenen
     car.tyres = Math.max(0.2, car.tyres - Math.max(0, ph.speed) * dt * TYRE_WEAR * cp.wear * dryInter * (1 + slip));
     // Soft baut stärker ab, wenn er alt ist ("Cliff")
     const age = cp.wear > 1.5 ? Math.pow(car.tyres, 1.6) : car.tyres;
-    ph.gripFactor = (wet ? this.conditions.grip * cp.wet : cp.grip) * (0.84 + 0.16 * age) * (1 - (car.damage || 0) * 0.12);
+    // Nässe 0..1 mischt Trocken- und Nass-Grip (Abtrocknen = Übergang)
+    ph.gripFactor = (cp.grip + (0.8 * cp.wet - cp.grip) * wetK) * (0.84 + 0.16 * age) * (1 - (car.damage || 0) * 0.12);
     if (car.tyres < 0.45 && this.race.totalLaps - this.race.tracker(car).lap > 1) this.radio?.say('Die Reifen sind am Ende. Komm rein zur Box, gelbes Feld auf der Geraden.', { key: 'tyres', cooldown: 60 });
     const proj = car.proj;
     if (!proj) return;
@@ -1475,7 +1542,9 @@ export class Game {
     if (this.race.state === 'racing') {
       if (ph.surface === 'grass' || ph.surface === 'gravel') this.lapState.offTrack = true;
       this.#trackLimits(ph);
-      this.#weatherChange();
+      this.#weatherChange(dt);
+      this.radarT = (this.radarT || 0) + dt;
+      if (this.radarT > 0.5) { this.radarT = 0; this.#radar(); }
       this.#vscCheck(dt);
       this.#aiPits(dt);
       this.#battleGraphic(dt);
