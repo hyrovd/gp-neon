@@ -56,6 +56,8 @@ export class AIController {
     // Nicht in ein Auto daneben hineinziehen
     if (sideLeft && this.laneTarget > this.lane) this.laneTarget = this.lane;
     if (sideRight && this.laneTarget < this.lane) this.laneTarget = this.lane;
+    // Blaue Flagge: zur Seite fahren und etwas Gas wegnehmen, damit der Schnellere vorbeikommt
+    if (car.blueFlag > 0) this.laneTarget = car.blueSide * (tr.halfWidth - 2) - (tr.at(car.proj.index).line || 0);
     const maxOff = tr.halfWidth - 1.4;
     this.laneTarget = Math.max(-maxOff - line, Math.min(maxOff - line, this.laneTarget));
     // Boxenstopp geplant: rechtzeitig auf die Box-Seite wechseln
@@ -80,6 +82,7 @@ export class AIController {
     const grip = (ph.stats.grip / 13) * ph.gripFactor;
     let vmax = tr.targetSpeed(s, v, grip) * this.pace;
     if (car.speedCap) vmax = Math.min(vmax, car.speedCap);   // Virtuelles Safety Car
+    if (car.blueFlag > 0) vmax *= 0.93;
     // Box: 80 km/h Tempolimit in der Boxengasse, dann sanft bis zum Stillstand im Feld
     if (pitDist < 320) vmax = Math.min(vmax, 22, Math.sqrt(2 * 5 * Math.max(0, pitDist - 0.5)));
     // Abstand halten: kein Auffahren auf den Vordermann

@@ -1001,6 +1001,36 @@ export class Game {
     this.hud.message(`${['', 'Bronze', 'Silber', 'Gold'][level]}-Geist`, 'best', `Fährt ${formatTime(target)} – schaffst du das?`, 1600);
   }
 
+  // Blaue Flaggen: Wer gleich überrundet wird, muss Platz machen (Gegner weichen aus, der Spieler bekommt eine Anzeige)
+  #blueFlags(dt) {
+    this.blueT = (this.blueT || 0) - dt;
+    for (const c of this.cars) if (c.blueFlag > 0) c.blueFlag -= dt;
+    if (this.blueT > 0) return;
+    this.blueT = 0.25;
+    const r = this.race, L = this.track.length;
+    if (!['race', 'knockout'].includes(this.mode) || this.cars.length < 2) return;
+    let playerBlue = null;
+    const out = new Set((r.out || []).map((o) => o.car));
+    for (const slow of this.cars) {
+      if (r.finish.has(slow) || out.has(slow)) continue;
+      const ps = r.progress(slow);
+      for (const fast of this.cars) {
+        if (fast === slow || out.has(fast)) continue;
+        const pf = r.progress(fast);
+        if (pf - ps < L * 0.6) continue;                 // nicht fast eine Runde voraus
+        let gap = slow.proj.s - fast.proj.s;              // wie weit fährt der Schnelle hinter mir?
+        if (gap < 0) gap += L;
+        if (gap > 70) continue;
+        slow.blueFlag = 3;
+        slow.blueSide = Math.sign(slow.proj.offset - fast.proj.offset) || 1;
+        if (slow === this.player) playerBlue = fast;
+      }
+    }
+    const el = document.querySelector('#blue-flag');
+    if (el) el.classList.toggle('hidden', !playerBlue);
+    if (playerBlue) this.radio?.say(`Blaue Flagge! ${playerBlue.team.short} überrundet dich – lass ihn vorbei.`, { key: 'blue', cooldown: 25 });
+  }
+
   #aiGrip(c) {
     const cp = COMPOUNDS[c.compound] || COMPOUNDS.medium, k = this.conditions.wet || 0;
     return (cp.grip + (0.8 * cp.wet - cp.grip) * k) * (this.conditions.base || 1);
@@ -1727,6 +1757,7 @@ export class Game {
       this.radarT = (this.radarT || 0) + dt;
       if (this.radarT > 0.5) { this.radarT = 0; this.#radar(); }
       this.#vscCheck(dt);
+      this.#blueFlags(dt);
       this.#aiPits(dt);
       this.#battleGraphic(dt);
       if (ph.kmh > (this.save.stats.topSpeed || 0)) this.save.stats.topSpeed = Math.round(ph.kmh);
