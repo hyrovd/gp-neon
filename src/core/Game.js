@@ -1066,7 +1066,7 @@ export class Game {
   }
 
   // Crash: Coins abziehen, Funken, Geräusch, Bildschirm-Blitz
-  #handleImpact(impact) {
+  #handleImpact(impact, wallImpact = impact) {
     const ph = this.player.physics;
     const cfg = COINS.crash;
     if (impact > 2) {
@@ -1086,7 +1086,8 @@ export class Game {
     this.wallet.add(-loss, 'Crash!');
     this.audio.crash(impact);
     // Harter Einschlag: Frontflügel beschädigt (Teile fliegen weg)
-    if (impact > 13) {
+    // Flügelschaden: harter Mauer-Einschlag oder heftiger Zusammenstoß (leichtes Anstupsen nicht)
+    if (wallImpact > 13 || impact > 22) {
       const before = this.player.damage || 0;
       this.player.damage = Math.min(1, before + impact / 45);
       const dir = ph.velocity.clone().setY(0).normalize();
@@ -1158,7 +1159,14 @@ export class Game {
       }
       else this.audio.update(this.player, Infinity, false);
       this.ultra?.updateCamera(this.camera);
-      if (this.postfx) { this.postfx.setScene(this.scene, this.camera); this.postfx.render(dt); }
+      if (this.postfx) {
+        this.postfx.setScene(this.scene, this.camera);
+        // Bewegungsunschärfe ab ~180 km/h, Tropfen auf der Linse bei Regen (nicht im Fotomodus, Replay, Podium)
+        const live = this.player && this.race && !this.paused && !this.photo.active && !this.replay && !this.podium && !this.inMenu;
+        const fast = live ? Math.max(0, Math.min(1, (this.player.physics.kmh - 180) / 150)) : 0;
+        const wet = live && this.conditions?.weather === 'rain' && this.chase.modeName !== 'Cockpit' ? 1 - (this.tunnelK || 0) : 0;
+        this.postfx.render(dt, fast * (this.settings.data.graphics.speedEffects ? 1 : 0), wet);
+      }
       else this.renderer.render(this.scene, this.camera);
       requestAnimationFrame(frame);
     };
@@ -1167,7 +1175,7 @@ export class Game {
 
   #tick(dt) {
     this.accumulator += dt;
-    let impact = 0;
+    let impact = 0, wallImpact = 0;
     while (this.accumulator >= FIXED_DT) {
       this.race.update(FIXED_DT);
       if (this.race.state === 'racing' && this.cars.length > 1) computeSlipstream(this.cars);
@@ -1180,6 +1188,7 @@ export class Game {
         for (const [car, v] of hits) if (v > 3) this.sparks.emit(car.physics.position, car.physics.forward.negate(), 6, 0.4);
       }
       impact = Math.max(impact, this.player.physics.wallHit);
+      wallImpact = Math.max(wallImpact, this.player.physics.wallHit);
       this.accumulator -= FIXED_DT;
     }
     for (const car of this.cars) car.lod(this.camera.position);
@@ -1207,7 +1216,7 @@ export class Game {
         this.ghost.update(lt, ph.position);
       }
     }
-    if (impact > 0) this.#handleImpact(impact);
+    if (impact > 0) this.#handleImpact(impact, wallImpact);
     if (this.race.state === 'racing') {
       if (ph.surface === 'grass' || ph.surface === 'gravel') this.lapState.offTrack = true;
       this.#trackLimits(ph);
