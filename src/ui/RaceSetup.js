@@ -4,6 +4,14 @@ import { formatTime } from '../utils/format.js';
 import { trackSvg } from './trackSvg.js';
 import { COMPOUNDS } from '../config.js';
 
+// ungefähre Streckenlänge aus den Kontrollpunkten (Kurve ist etwas länger als die Verbindungslinien)
+function layoutLength(t) {
+  const p = t.points;
+  let L = 0;
+  for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; L += Math.hypot(b[0] - a[0], b[1] - a[1]); }
+  return L * 1.03;
+}
+
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const DIFF = { easy: 'Leicht', normal: 'Normal', hard: 'Schwer', pro: 'Profi' };
 
@@ -18,12 +26,19 @@ export class RaceSetupView {
   render() {
     const g = this.game, rs = g.settings.data.race, sel = this.sel;
     const best = g.save.bestLaps;
-    const cards = Object.entries(TRACK_LAYOUTS).map(([id, t], i) => `
+    const SCENE = { park: 'Park', coast: 'Küste', desert: 'Wüste', mountain: 'Berge', city: 'Stadt', harbor: 'Hafen' };
+    const cards = Object.entries(TRACK_LAYOUTS).map(([id, t], i) => {
+      const th = t.theme || {};
+      const tags = [SCENE[th.scenery], t.tunnel && 'Tunnel', th.snow && 'Schnee', th.time === 'night' && 'Nacht'].filter(Boolean);
+      return `
       <button class="trk ${id === sel.track ? 'on' : ''}" data-track="${id}" style="--i:${i}">
+        ${id === 'harbor' && !best[id] ? '<em class="trk-new">NEU</em>' : ''}
         ${trackSvg(id)}
         <b>${t.name}</b>
-        <small>${TIMES[t.theme?.time || 'day'].name} · ${WEATHER[t.theme?.weather || 'clear'].name}${best[id] ? ` · Beste ${formatTime(best[id])}` : ''}</small>
-      </button>`).join('');
+        <span class="trk-tags">${tags.map((x) => `<i>${x}</i>`).join('')}<i class="len">${(layoutLength(t) / 1000).toFixed(1).replace('.', ',')} km</i></span>
+        <small>${TIMES[th.time || 'day'].name} · ${WEATHER[th.weather || 'clear'].name}${best[id] ? ` · <span class="trk-best">Beste ${formatTime(best[id])}</span>` : ''}</small>
+      </button>`;
+    }).join('');
     const seg = (key, opts) => `<div class="seg">${Object.entries(opts).map(([v, n]) => `<button class="${sel[key] === v ? 'on' : ''}" data-set="${key}" data-val="${v}">${n}</button>`).join('')}</div>`;
     const segS = (path, opts, cur) => `<div class="seg">${Object.entries(opts).map(([v, n]) => `<button class="${String(cur) === v ? 'on' : ''}" data-setting="${path}" data-val="${v}">${n}</button>`).join('')}</div>`;
     const title = this.mode === 'timetrial' ? 'Zeitfahren' : 'Rennen';

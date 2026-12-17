@@ -571,3 +571,10 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 .chl-card.done .chl-reward { opacity: .45; text-decoration: line-through; }
 .chl .go-btn { align-self: flex-start; margin-top: 6px; }
 @media (max-height: 520px) { .chl { top: 56px; bottom: 6px; } .chl-card { padding: 8px 12px; } .chl-body b { font-size: 15px; } }
+.trk { position: relative; }
+.trk-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
+.trk-tags i { font: 700 normal 10px var(--font); letter-spacing: .08em; text-transform: uppercase; padding: 2px 6px; background: rgba(0,229,255,.12); color: var(--cyan); }
+.trk-tags i.len { background: rgba(255,255,255,.07); color: var(--muted); }
+.trk-best { color: #c084ff; }
+.trk-new { position: absolute; top: 8px; right: 8px; font: 900 italic 12px var(--font); padding: 2px 8px; background: var(--gold); color: #111; transform: skewX(-10deg); animation: pulse-gold 1.6s infinite; z-index: 1; }
+@media (max-height: 520px) { .trk-tags { display: none; } }
