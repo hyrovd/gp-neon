@@ -8,6 +8,7 @@ import { Scenery } from '../world/Scenery.js';
 import { PostFX } from './PostFX.js';
 import { UltraDetail } from '../world/UltraDetail.js';
 import { Radio } from '../ui/Radio.js';
+import { SteeringWheel } from '../car/SteeringWheel.js';
 import { SkidMarks, Smoke, computeSlipstream, rearWheels, frontWheels } from '../race/RaceFX.js';
 import { Sparks } from '../world/Sparks.js';
 import { loadCarTemplate, setCarDetail } from '../car/CarModel.js';
@@ -513,6 +514,12 @@ export class Game {
     this.player = this.createPlayerCar(teamId);
     this.player.isPlayer = true;
     this.cars = [this.player];
+    // Lenkrad für die Cockpit-Kamera
+    this.wheel = new SteeringWheel(this.playerCarInfo().colors.primary || '#FF2E88');
+    this.wheel.group.position.set(0, 0.79, 0.8);
+    this.wheel.group.rotation.set(-0.32, Math.PI, 0);
+    this.wheel.group.visible = false;
+    (this.player.body || this.player.object).add(this.wheel.group);
 
     // Gegner: alle anderen Teams (zufällige Reihenfolge)
     const nAI = this.mode === 'timetrial' || this.mode === 'friends' ? 0 : Math.min(rs.opponents, Object.keys(TEAMS).length - 1);
@@ -1046,8 +1053,12 @@ export class Game {
     this.decor.update(dt, ph.position, this.cheer);
     this.scenery?.update(dt);
     this.chase.update(dt, this.player);
+    if (this.wheel) {
+      this.wheel.group.visible = this.chase.modeName === 'Cockpit';
+      if (this.wheel.group.visible) this.wheel.update(dt, this.player, this.settings.data.hud.units === 'mph');
+    }
     this.env.follow(ph.position, this.camera, dt);
-    this.audio.update(this.player, this.decor.nearestGrandstand(ph.position), true);
+    this.audio.update(this.player, this.decor.nearestGrandstand(ph.position), true, this.cars);
     if (this.settings.data.hud.minimap) {
       const dots = this.cars.map((c) => ({ x: c.physics.position.x, z: c.physics.position.z, yaw: c.physics.yaw, color: c.color, player: !!c.isPlayer }));
       if (this.mode === 'friends') dots.push(...this.friends.minimapCars());

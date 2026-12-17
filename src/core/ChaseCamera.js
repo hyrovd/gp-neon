@@ -5,7 +5,7 @@ const MODES = [
   { name: 'Verfolger', back: 7.2, up: 2.1, look: 5, lookUp: 0.9, stiff: 9, fov: [62, 78] },
   { name: 'Weit', back: 12, up: 3.8, look: 6, lookUp: 0.6, stiff: 6, fov: [58, 72] },
   { name: 'T-Cam', back: -0.35, up: 1.25, look: 20, lookUp: 0.6, stiff: 40, fov: [70, 86], rigid: true },
-  { name: 'Cockpit', back: -0.05, up: 0.99, look: 25, lookUp: 0.75, stiff: 60, fov: [72, 90], rigid: true },
+  { name: 'Cockpit', back: -0.3, up: 0.94, look: 25, lookUp: 0.7, stiff: 60, fov: [72, 90], rigid: true },
 ];
 
 export class ChaseCamera {

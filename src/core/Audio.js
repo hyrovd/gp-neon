@@ -129,7 +129,39 @@ export class Audio {
     this.turboGain = c.createGain();
     this.turboGain.gain.value = 0;
     this.turbo.connect(this.turboGain).connect(this.engineBus);
-    [this.engOsc1, this.engOsc2, this.engOsc3, this.turbo].forEach((o) => o.start());
+    // Rauheit: Lautstärke pulsiert mit der Zündfolge (klingt nach echtem V6 statt Summer)
+    this.fireLfo = c.createOscillator();
+    this.fireLfo.type = 'triangle';
+    this.fireDepth = c.createGain();
+    this.fireDepth.gain.value = 0.35;
+    const fireAm = c.createGain();
+    fireAm.gain.value = 0.65;
+    this.fireLfo.connect(this.fireDepth).connect(fireAm.gain);
+    this.engFilter.disconnect();
+    this.engFilter.connect(fireAm).connect(this.engGain);
+    // Vorbeifahrende Gegner (mit Doppler-Effekt)
+    this.flyOsc = c.createOscillator();
+    this.flyOsc.type = 'sawtooth';
+    this.flyFilter = c.createBiquadFilter();
+    this.flyFilter.type = 'lowpass';
+    this.flyFilter.frequency.value = 1800;
+    this.flyGain = c.createGain();
+    this.flyGain.gain.value = 0;
+    this.flyOsc.connect(this.flyFilter).connect(this.flyGain).connect(this.engineBus);
+    [this.engOsc1, this.engOsc2, this.engOsc3, this.turbo, this.fireLfo, this.flyOsc].forEach((o) => o.start());
+    this.lastGear = 1;
+  }
+
+  // Hochschalten: kurzer Zündaussetzer + Knall. Runterschalten: Zwischengas.
+  #shift(up, t) {
+    this.engGain.gain.cancelScheduledValues(t);
+    this.engGain.gain.setValueAtTime(this.engGain.gain.value, t);
+    if (up) {
+      this.engGain.gain.linearRampToValueAtTime(0.03, t + 0.03);
+      this.#burst(0.05, 1500, 0.09, 'bandpass');
+    } else {
+      this.#tone(180, 0.12, { type: 'sawtooth', vol: 0.05, slide: 320, bus: this.engineBus });
+    }
   }
 
   // Dauergeräusche: Reifenquietschen, Rasen/Kies-Rumpeln, Curbs, Fahrtwind, Publikum
@@ -161,12 +193,12 @@ export class Audio {
   }
 
   // Jedes Bild aufrufen: Motor- und Umgebungsgeräusche an das Auto anpassen
-  update(car, crowdDistance = Infinity, active = true) {
+  update(car, crowdDistance = Infinity, active = true, others = null) {
     if (!this.ctx) return;
     if (!car) {
       // Menü: alle Fahrgeräusche aus, leises Garagen-Summen über das Publikum
       const t = this.ctx.currentTime;
-      for (const g of [this.engGain, this.turboGain, this.squeal.g, this.rumble.g, this.wind.g, this.curbGain, this.rain.g]) g.gain.setTargetAtTime(0, t, 0.1);
+      for (const g of [this.flyGain, this.engGain, this.turboGain, this.squeal.g, this.rumble.g, this.wind.g, this.curbGain, this.rain.g]) g.gain.setTargetAtTime(0, t, 0.1);
       this.crowd.g.gain.setTargetAtTime(0.012, t, 0.5);
       return;
     }
@@ -182,6 +214,28 @@ export class Audio {
     this.engGain.gain.setTargetAtTime(active ? 0.1 + thr * 0.12 : 0, t, 0.08);
     this.turbo.frequency.setTargetAtTime(2400 + rpm * 2800, t, 0.05);
     this.turboGain.gain.setTargetAtTime(active ? thr * rpm * 0.012 : 0, t, 0.1);
+    this.fireLfo.frequency.setTargetAtTime(engineRpm / 60 * 3 / 2, t, 0.03);   // 6 Zylinder, 4-Takt
+    this.fireDepth.gain.setTargetAtTime(0.15 + thr * 0.3, t, 0.05);
+    const gear = ph.gear | 0;
+    if (active && gear !== this.lastGear && gear > 0 && this.lastGear > 0) this.#shift(gear > this.lastGear, t);
+    this.lastGear = gear;
+    // Gas weg bei hoher Drehzahl: Knallen und Knistern aus dem Auspuff
+    if (active && thr < 0.1 && rpm > 0.55 && ph.kmh > 60 && Math.random() < 0.12) this.#burst(0.025, 600 + Math.random() * 900, 0.05 + Math.random() * 0.04, 'bandpass');
+    // Nächster Gegner: Lautstärke nach Abstand, Tonhöhe mit Doppler
+    let near = null, nd = 70;
+    if (active && others) for (const o of others) {
+      if (o === car) continue;
+      const d = o.physics.position.distanceTo(ph.position);
+      if (d < nd) { nd = d; near = o; }
+    }
+    if (near) {
+      const dir = near.physics.position.clone().sub(ph.position).normalize();
+      const rel = near.physics.velocity.dot(dir) - ph.velocity.dot(dir);   // >0: entfernt sich
+      const dop = 343 / (343 + rel);
+      const oRpm = 4000 + (near.physics.rpm || 0.6) * 8500;
+      this.flyOsc.frequency.setTargetAtTime((oRpm / 60) * 1.5 * dop, t, 0.05);
+      this.flyGain.gain.setTargetAtTime(0.06 * Math.pow(1 - nd / 70, 2), t, 0.05);
+    } else this.flyGain.gain.setTargetAtTime(0, t, 0.2);
 
     const spd = Math.min(1, ph.kmh / 300);
     const slip = Math.max(0, Math.abs(ph.lateral) - 1.2) / 6;
