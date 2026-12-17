@@ -23,6 +23,12 @@ export const ACHIEVEMENTS = [
   { id: 'streak7', name: 'Treue Seele', desc: '7 Tage hintereinander gespielt', coins: 1500, check: (s) => s.daily.streak >= 7 },
   { id: 'rich', name: 'Coin-Millionär', desc: 'Verdiene insgesamt 100.000 Coins', coins: 5000, check: (s) => s.stats.coinsEarned >= 100000 },
   { id: 'speed330', name: 'Lichtgeschwindigkeit', desc: 'Fahre über 330 km/h', coins: 600, check: (s) => (s.stats.topSpeed || 0) >= 330 },
+  { id: 'pole', name: 'Pole Position', desc: 'Hol dir im Qualifying Startplatz 1', coins: 800, check: (s) => (s.stats.poles || 0) >= 1 },
+  { id: 'poleWin', name: 'Start-Ziel-Sieg', desc: 'Von der Pole aus gewinnen', coins: 1200, check: (s, c) => c?.finished && c.position === 1 && c.grid === 1 && c.quali && c.cars > 5 },
+  { id: 'harbor', name: 'Tunnelblick', desc: 'Gewinne auf dem Hafen-Stadtkurs', coins: 1000, check: (s, c) => c?.finished && c.position === 1 && c.track === 'harbor' && c.cars > 5 },
+  { id: 'vscSurvivor', name: 'Gelbe Phase', desc: 'Beende ein Rennen mit Safety Car ohne Strafe', coins: 500, check: (s, c) => c?.finished && c.vsc && !c.penalty },
+  { id: 'challenges10', name: 'Fleißig', desc: 'Schaffe 10 Tagesaufgaben', coins: 1500, check: (s) => (s.stats.challenges || 0) >= 10 },
+  { id: 'pitRepair', name: 'Boxencrew', desc: 'Lass einen kaputten Flügel in der Box reparieren', coins: 400, check: (s) => (s.stats.repairs || 0) >= 1 },
 ];
 
 function maxTune(s) {

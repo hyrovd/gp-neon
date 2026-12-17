@@ -74,6 +74,8 @@ export class Challenges {
       changed = true;
       if (c.progress >= c.goal) {
         c.done = true;
+        this.game.save.stats.challenges = (this.game.save.stats.challenges || 0) + 1;
+        setTimeout(() => this.game.checkAchievements?.({}), 1500);
         this.game.wallet.add(c.reward, 'Tagesaufgabe');
         this.game.toast?.('Tagesaufgabe geschafft!', `${this.text(c)} · +${c.reward} Coins`);
       }

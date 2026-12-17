@@ -159,7 +159,8 @@ function mergeGroup(meshes, space, keepColors, coarse = false) {
 export function bakeStatic(model) {
   const { root, parts } = model;
   root.updateMatrixWorld(true);
-  const movingRoots = ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR', 'RearWingFlap'].map((n) => parts[n]).filter(Boolean);
+  // FrontWing bleibt beweglich: bei Schaden hängt er sichtbar herunter
+  const movingRoots = ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR', 'RearWingFlap', 'FrontWing'].map((n) => parts[n]).filter(Boolean);
   const moving = new Set();
   for (const r of movingRoots) r.traverse((o) => moving.add(o));
   const skip = (o) => !o.isMesh || o.userData.holo || o.material.map || o.material.transparent;

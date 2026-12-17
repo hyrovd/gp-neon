@@ -373,7 +373,13 @@ export class Game {
     list.push({ teamId: me, time: lapTime, player: true, invalid, ...teamInfo(me), color: this.playerCarInfo().colors.primary });
     list.sort((a, b) => (a.invalid - b.invalid) || a.time - b.time);
     const pos = list.findIndex((r) => r.player) + 1;
-    if (pos === 1 && !invalid) { this.wallet.add(150, 'Pole Position'); this.audio.fanfare(); }
+    if (pos === 1 && !invalid) {
+      this.wallet.add(150, 'Pole Position');
+      this.audio.fanfare();
+      this.save.stats.poles = (this.save.stats.poles || 0) + 1;
+      writeSave(this.save);
+      setTimeout(() => this.checkAchievements({}), 1200);
+    }
     const { mode, extra } = this.qualiNext;
     showQualiResults(list, {
       playerName: this.playerCarInfo().name, invalid,
@@ -749,6 +755,7 @@ export class Game {
       this.challenges.add('track', 1, { track: this.track.id });
       this.#championshipRound(multi);
       this.pendingAchievements = { finished: true, position: pos, grid: this.gridPos, cars: this.race.cars.length, crashes: this.raceCrashes,
+        quali: !!this.raceOptions.gridOrder, track: this.track.id, vsc: this.vscUsed, penalty: this.player.penalty,
         difficulty: this.settings.data.race.difficulty, weather: this.conditions.weather, time: this.conditions.time };
       writeSave(this.save);
       this.online.push(this.save);
@@ -1135,7 +1142,11 @@ export class Game {
         car.frozen = false;
         car.tyres = 1;
         car.ers = 1;
-        if (car.damage) { car.damage = 0; this.hud.message('Repariert!', 'go', 'Neuer Frontflügel', 1200); }
+        if (car.damage) {
+          car.damage = 0;
+          this.hud.message('Repariert!', 'go', 'Neuer Frontflügel', 1200);
+          this.save.stats.repairs = (this.save.stats.repairs || 0) + 1;
+        }
         // Strategie des Teams: Regen -> Intermediate, viele Runden übrig -> Hard, sonst Soft
         const left = this.race.totalLaps - this.race.tracker(car).lap;
         car.compound = this.conditions.weather === 'rain' ? 'inter' : left >= 4 ? 'hard' : 'soft';

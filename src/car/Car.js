@@ -124,6 +124,16 @@ export class Car {
       w.rotation.x = this.wheelSpin;
       if (n === 'Wheel_FL' || n === 'Wheel_FR') w.rotation.y = -ph.steer * 1.4;
     }
+    // Kaputter Frontflügel: hängt schief nach unten und flattert bei Tempo
+    const fw = this.parts.FrontWing;
+    if (fw) {
+      if (!fw.userData.base) fw.userData.base = { rx: fw.rotation.x, rz: fw.rotation.z, y: fw.position.y };
+      const b = fw.userData.base, d = this.damage || 0;
+      const flutter = d ? Math.sin(performance.now() * 0.045) * 0.012 * d * Math.min(1, ph.kmh / 150) : 0;
+      fw.rotation.x = b.rx + d * 0.22 + flutter;
+      fw.rotation.z = b.rz + d * 0.16;
+      fw.position.y = b.y - d * 0.07;
+    }
     // DRS-Klappe öffnet sich sichtbar
     this.flap += ((this.drsOpen ? 0.55 : 0) - this.flap) * Math.min(1, dt * 10);
     if (this.parts.RearWingFlap) this.parts.RearWingFlap.rotation.x = (this.parts.RearWingFlap.userData.baseRot || 0) + this.flap;
