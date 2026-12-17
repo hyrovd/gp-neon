@@ -77,12 +77,32 @@ export class AIController {
       const follow = blocked.physics.speed + (blockDist - 9) * 0.6;
       if (blockDist < 22) vmax = Math.min(vmax, Math.max(0, follow));
     }
-    // Fehler: ab und zu kurz zu spät bremsen oder verlenken
+    // Verteidigen: Auto dicht hinter mir? Einmal auf die Innenseite ziehen (kein Schlangenfahren)
+    if (!blocked && this.defendCooldown <= 0) {
+      for (const o of this.others) {
+        if (o === car) continue;
+        let ds = s - o.proj.s;
+        if (ds < -tr.length / 2) ds += tr.length;
+        if (ds > 2 && ds < 14 && o.physics.speed > v + 1 && Math.random() < this.aggression * 0.04) {
+          const curve = tr.at(Math.round((s + 60) / tr.ds) % tr.samples.length).line;   // Ideallinie in der nächsten Kurve
+          this.laneTarget = -Math.sign(curve || 1) * 2.2;
+          this.defendCooldown = 6;
+          break;
+        }
+      }
+    }
+    this.defendCooldown = (this.defendCooldown || 0) - dt;
+
+    // Fehler: zu spät bremsen, blockierende Räder oder weit rausgetragen werden
     if (this.mistakeTimer > 0) {
       this.mistakeTimer -= dt;
-      vmax *= 1.08;
-      steer *= 0.85;
-    } else if (Math.random() < this.mistakes * dt * 0.05) this.mistakeTimer = 0.6 + Math.random();
+      if (this.mistakeType === 'late') { vmax *= 1.08; steer *= 0.85; }
+      else if (this.mistakeType === 'lock') { vmax *= 0.8; }
+      else if (this.mistakeType === 'wide') { steer *= 0.7; vmax *= 1.04; }
+    } else if (Math.random() < this.mistakes * dt * 0.05) {
+      this.mistakeTimer = 0.5 + Math.random() * 0.8;
+      this.mistakeType = ['late', 'lock', 'wide'][Math.floor(Math.random() * 3)];
+    }
     // kleines menschliches Zittern
     steer += Math.sin(this.wobble * 2.3) * 0.02;
 
@@ -90,6 +110,7 @@ export class AIController {
     if (v < vmax - 1) throttle = 1;
     else if (v > vmax + 1.5) brake = Math.min(1, (v - vmax) / 6);
     else throttle = 0.5;
+    if (this.mistakeTimer > 0 && this.mistakeType === 'lock' && v > 25) { brake = 1; throttle = 0; }   // Räder blockieren (Qualm)
 
     // --- Ins Kiesbett geraten? Zurück zur Strecke
     if (Math.abs(car.proj.offset) > tr.halfWidth + 2) throttle = Math.min(throttle, 0.6);

@@ -116,10 +116,10 @@ export class RaceManager {
     return this.order.map((car, i) => {
       const fin = this.finish.get(car);
       const t = this.tracker(car);
-      let time = fin;
+      let time = fin != null ? fin + (car.penalty || 0) : fin;
       if (time == null) {
         const missing = this.totalLaps * this.track.length - this.progress(car);
-        time = this.time + missing / Math.max(30, car.physics.speed * 0.9);
+        time = this.time + missing / Math.max(30, car.physics.speed * 0.9) + (car.penalty || 0);
       }
       return { car, position: i + 1, time, gap: time - (isFinite(leaderTime) ? leaderTime : time), best: t.best, finished: fin != null };
     }).sort((a, b) => a.time - b.time).map((r, i) => ({ ...r, position: i + 1 }));

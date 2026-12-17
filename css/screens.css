@@ -245,7 +245,7 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 }
 
 /* ===== Strecken-Auswahl ===== */
-.setup { position: absolute; left: clamp(16px, 4vw, 50px); right: clamp(16px, 4vw, 50px); top: 86px; bottom: 18px; display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; }
+.setup { position: absolute; left: clamp(16px, 4vw, 50px); right: clamp(16px, 4vw, 50px); top: 86px; bottom: 18px; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; }
 .trk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; overflow-y: auto; align-content: start; }
 .trk { padding: 10px 12px 12px; border: 0; cursor: pointer; color: var(--white); text-align: left; background: rgba(10,14,26,.85);
   clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); animation: m-in .4s backwards; animation-delay: calc(var(--i) * 50ms);
@@ -261,7 +261,9 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 .ts-start { fill: var(--gold); }
 .setup-opts { padding: 16px 18px; align-self: start; display: grid; gap: 12px; }
 .setup-opts .seg { display: flex; }
-.setup-opts .seg button { flex: 1; }
+.setup-opts .seg button { flex: 1 1 0; min-width: 0; padding: 9px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.setup-opts { min-width: 0; max-height: 100%; overflow-y: auto; }
+.setup-opts .tyre-seg button { font-size: 13px; }
 .go-btn { font-size: 24px !important; padding: 16px 26px !important; justify-content: center; }
 
 /* ===== Meisterschaft ===== */

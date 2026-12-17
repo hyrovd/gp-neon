@@ -200,3 +200,9 @@ body.slipstream #slip-ind { opacity: 1; }
   animation: slip-move .25s linear infinite; }
 body.slipstream #slip-lines { opacity: 1; }
 @keyframes slip-move { to { background-position: 48px 0; } }
+
+/* Reifen-Symbol: farbiger Ring mit Buchstabe (S/M/H/I) */
+.tyre-dot { display: inline-grid; place-items: center; width: 1.45em; height: 1.45em; margin-right: .35em; border-radius: 50%; font: 800 normal .78em var(--font);
+  color: #fff; background: #111; border: .2em solid var(--tc); box-shadow: 0 0 6px var(--tc); vertical-align: middle; font-style: normal; }
+.tyre-seg button { display: inline-flex; align-items: center; gap: 2px; }
+.tyre-hint { margin-top: 6px; font-size: 13px; opacity: .7; }

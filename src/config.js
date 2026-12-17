@@ -124,3 +124,11 @@ export const COINS = {
     cooldown: 1.5,         // Sekunden, bevor der nächste Crash wieder zählt
   },
 };
+
+// Reifenmischungen: Haftung und Verschleiß. Intermediate = für Regen (im Trockenen schlecht).
+export const COMPOUNDS = {
+  soft:   { name: 'Soft',   letter: 'S', color: '#ff3b3b', grip: 1.06, wear: 1.8, wet: 0.92 },
+  medium: { name: 'Medium', letter: 'M', color: '#FFC83D', grip: 1.0,  wear: 1.0, wet: 0.92 },
+  hard:   { name: 'Hard',   letter: 'H', color: '#f2f4f8', grip: 0.95, wear: 0.55, wet: 0.9 },
+  inter:  { name: 'Intermediate', letter: 'I', color: '#2bff88', grip: 0.9, wear: 1.2, wet: 1.16 },
+};

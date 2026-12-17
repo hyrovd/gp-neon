@@ -2,6 +2,7 @@ import { TRACK_LAYOUTS } from '../track/TrackLayouts.js';
 import { TIMES, WEATHER } from '../world/Environment.js';
 import { formatTime } from '../utils/format.js';
 import { trackSvg } from './trackSvg.js';
+import { COMPOUNDS } from '../config.js';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const DIFF = { easy: 'Leicht', normal: 'Normal', hard: 'Schwer', pro: 'Profi' };
@@ -11,7 +12,7 @@ export class RaceSetupView {
   constructor(game, mode) {
     this.game = game;
     this.mode = mode;
-    this.sel = { track: 'neonRing', time: 'auto', weather: 'auto' };
+    this.sel = { track: 'neonRing', time: 'auto', weather: 'auto', tyre: 'medium' };
   }
 
   render() {
@@ -33,6 +34,8 @@ export class RaceSetupView {
         <div class="setup-opts panel">
           <div class="opt"><div class="label">Tageszeit</div>${seg('time', { auto: 'Strecke', day: 'Tag', sunset: 'Abend', night: 'Nacht' })}</div>
           <div class="opt"><div class="label">Wetter</div>${seg('weather', { auto: 'Strecke', clear: 'Sonne', cloudy: 'Wolken', rain: 'Regen' })}</div>
+          <div class="opt"><div class="label">Reifen</div><div class="seg tyre-seg">${Object.entries(COMPOUNDS).map(([k, c]) => `<button class="${sel.tyre === k ? 'on' : ''}" data-set="tyre" data-val="${k}" title="${c.name}"><i class="tyre-dot" style="--tc:${c.color}">${c.letter}</i>${k === 'inter' ? 'Regen' : c.name}</button>`).join('')}</div>
+            <div class="tyre-hint">${{ soft: 'Am schnellsten, aber nach wenigen Runden abgefahren.', medium: 'Der Allrounder.', hard: 'Etwas langsamer, hält dafür fast ewig.', inter: 'Für nasse Strecken. Im Trockenen rutschig.' }[sel.tyre]}</div></div>
           <div class="opt"><div class="label">Runden</div>${segS('race.laps', { 1: '1', 3: '3', 5: '5', 10: '10' }, rs.laps)}</div>
           ${this.mode === 'race' ? `<div class="opt"><div class="label">Gegner</div>${segS('race.difficulty', DIFF, rs.difficulty)}</div>` : '<div class="opt muted">Im Zeitfahren fährst du gegen dein Geister-Auto (deine Bestzeit).</div>'}
           <button class="btn go-btn" data-startrace>Los geht's</button>
@@ -55,7 +58,7 @@ export class RaceSetupView {
         track: this.sel.track,
         time: this.sel.time === 'auto' ? t.time : this.sel.time,
         weather: this.sel.weather === 'auto' ? t.weather : this.sel.weather,
-        laps: null, championship: false,
+        laps: null, championship: false, tyre: this.sel.tyre,
       });
     }
   }

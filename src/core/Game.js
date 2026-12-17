@@ -9,6 +9,7 @@ import { PostFX } from './PostFX.js';
 import { UltraDetail } from '../world/UltraDetail.js';
 import { Radio } from '../ui/Radio.js';
 import { SteeringWheel } from '../car/SteeringWheel.js';
+import { COMPOUNDS } from '../config.js';
 import { SkidMarks, Smoke, computeSlipstream, rearWheels, frontWheels } from '../race/RaceFX.js';
 import { Sparks } from '../world/Sparks.js';
 import { loadCarTemplate, setCarDetail } from '../car/CarModel.js';
@@ -571,7 +572,13 @@ export class Game {
     this.lapState = { crashed: false, offTrack: false, topSpeed: false };
     this.lastCrash = -99;
     this.raceCrashes = 0;
+    this.limits = { strikes: 0, wasOn: true, last: -99 };
+    this.player.penalty = 0;
     this.player.tyres = 1;
+    this.player.compound = COMPOUNDS[ro.tyre] ? ro.tyre : (this.conditions.weather === 'rain' ? 'inter' : 'medium');
+    this.hud.setCompound?.(COMPOUNDS[this.player.compound]);
+    if (this.conditions.weather === 'rain' && this.player.compound !== 'inter') setTimeout(() => this.radio?.say('Slicks im Regen? Mutig! Pass in den Kurven auf.'), 6000);
+    if (this.conditions.weather !== 'rain' && this.player.compound === 'inter') setTimeout(() => this.radio?.say('Regenreifen auf trockener Strecke, die werden schnell heiß.'), 6000);
     this.pit = null;
     this.pitUsed = false;
     this.ghost?.dispose();
@@ -649,7 +656,8 @@ export class Game {
     }
     if (e.type === 'finish' && this.mode === 'friends') return this.#friendsFinish(e, best);
     if (e.type === 'finish') {
-      const pos = this.race.positionOf(this.player), multi = this.race.cars.length > 1;
+      const multi = this.race.cars.length > 1;
+      const pos = multi ? (this.race.results().find((r) => r.car === this.player)?.position ?? this.race.positionOf(this.player)) : 1;
       if (multi) {
         this.wallet.add(COINS.positions[pos - 1] ?? 30, `Platz ${pos}`);
         if (this.race.fastest.car === this.player) this.wallet.add(COINS.fastestLap, 'Schnellste Runde');
@@ -669,6 +677,27 @@ export class Game {
       this.cheer = 1.5;
       this.#showFinish(e, best);
       setTimeout(() => this.checkAchievements(this.pendingAchievements), 2600);
+    }
+  }
+
+  // Track Limits: Wer mit dem ganzen Auto neben der Strecke abkürzt, bekommt Verwarnungen.
+  // Nach der 3. Verwarnung gibt es jedes Mal 5 Sekunden Strafe (wie in echt).
+  #trackLimits(ph) {
+    const L = this.limits;
+    if (!L || this.mode === 'friends') return;
+    const off = ph.surface === 'grass' || ph.surface === 'gravel';
+    if (!off) { L.wasOn = true; return; }
+    if (!L.wasOn || ph.kmh < 60 || this.race.time - L.last < 3) return;
+    L.wasOn = false;
+    L.last = this.race.time;
+    L.strikes++;
+    if (L.strikes <= 3) {
+      this.hud.message('TRACK LIMITS', 'lap', `Verwarnung ${L.strikes}/3`, 1500);
+      if (L.strikes === 3) this.radio?.say('Letzte Verwarnung für Track Limits! Bleib auf der Strecke.', { key: 'tl' });
+    } else {
+      this.player.penalty += 5;
+      this.hud.message('+5 SEKUNDEN', 'lap', 'Strafe: Track Limits', 1800);
+      this.radio?.say('5 Sekunden Strafe. Jetzt musst du pushen!', { key: 'tlp', cooldown: 10 });
     }
   }
 
@@ -849,7 +878,7 @@ export class Game {
 
   #showFinish(e, previousBest) {
     const f = document.querySelector('#finish');
-    f.querySelector('.total').textContent = formatTime(e.total);
+    f.querySelector('.total').textContent = formatTime(e.total + (this.player.penalty || 0)) + (this.player.penalty ? ` (+${this.player.penalty}s Strafe)` : '');
     f.querySelector('.best').textContent = formatTime(e.best);
     f.querySelector('.laps').innerHTML = e.laps
       .map((t, i) => `<div class="${t === e.best ? 'fast' : ''}">R${i + 1} &nbsp;${formatTime(t)}</div>`).join('');
@@ -884,8 +913,12 @@ export class Game {
   #tyresAndPit(dt) {
     const car = this.player, ph = car.physics;
     const slip = Math.min(3, Math.abs(ph.lateral) / 4);
-    car.tyres = Math.max(0.25, car.tyres - Math.max(0, ph.speed) * dt * TYRE_WEAR * (1 + slip));
-    ph.gripFactor = this.conditions.grip * (0.86 + 0.14 * car.tyres);
+    const cp = COMPOUNDS[car.compound] || COMPOUNDS.medium, wet = this.conditions.weather === 'rain';
+    const dryInter = !wet && car.compound === 'inter' ? 2.2 : 1;   // Regenreifen überhitzen im Trockenen
+    car.tyres = Math.max(0.2, car.tyres - Math.max(0, ph.speed) * dt * TYRE_WEAR * cp.wear * dryInter * (1 + slip));
+    // Soft baut stärker ab, wenn er alt ist ("Cliff")
+    const age = cp.wear > 1.5 ? Math.pow(car.tyres, 1.6) : car.tyres;
+    ph.gripFactor = (wet ? this.conditions.grip * cp.wet : cp.grip) * (0.84 + 0.16 * age);
     if (car.tyres < 0.45 && this.race.totalLaps - this.race.tracker(car).lap > 1) this.radio?.say('Die Reifen sind am Ende. Komm rein zur Box, gelbes Feld auf der Geraden.', { key: 'tyres', cooldown: 60 });
     const proj = car.proj;
     if (!proj) return;
@@ -897,9 +930,15 @@ export class Game {
         car.frozen = false;
         car.tyres = 1;
         car.ers = 1;
+        // Strategie des Teams: Regen -> Intermediate, viele Runden übrig -> Hard, sonst Soft
+        const left = this.race.totalLaps - this.race.tracker(car).lap;
+        car.compound = this.conditions.weather === 'rain' ? 'inter' : left >= 4 ? 'hard' : 'soft';
+        const cp = COMPOUNDS[car.compound];
+        this.hud.setCompound(cp);
         this.pit = null;
         this.pitUsed = true;
-        this.hud.message('Neue Reifen!', 'go', 'Gib Gas!', 1200);
+        this.hud.message('Neue Reifen!', 'go', `${cp.name} – gib Gas!`, 1400);
+        this.radio?.say(`Boxenstopp erledigt, ${cp.name}-Reifen sind drauf. Push!`, { key: 'pit' });
       }
       return;
     }
@@ -1034,6 +1073,7 @@ export class Game {
     if (impact > 0) this.#handleImpact(impact);
     if (this.race.state === 'racing') {
       if (ph.surface === 'grass' || ph.surface === 'gravel') this.lapState.offTrack = true;
+      this.#trackLimits(ph);
       if (ph.kmh > (this.save.stats.topSpeed || 0)) this.save.stats.topSpeed = Math.round(ph.kmh);
       if (!this.lapState.topSpeed && ph.kmh >= COINS.topSpeed.kmh) {
         this.lapState.topSpeed = true;

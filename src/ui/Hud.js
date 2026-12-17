@@ -74,6 +74,12 @@ export class Hud {
     this.msgTimer = setTimeout(() => m.classList.remove('show'), duration);
   }
 
+  // Reifenmischung anzeigen (farbiger Buchstabe wie in der TV-Grafik)
+  setCompound(c) {
+    const sp = this.el.tyre?.querySelector('span');
+    if (sp && c) sp.innerHTML = `<i class="tyre-dot" style="--tc:${c.color}">${c.letter}</i>Reifen`;
+  }
+
   // Sektorzeit einblenden (Farbe wie im TV)
   sector(index, time, cls, delta) {
     const el = document.querySelector('#sector-pop');
