@@ -218,6 +218,7 @@ export class Menu {
           <div class="label">Helm-Zweitfarbe</div>
           <div class="swatches">${HELMET_COLORS.map((c) => `<button class="sw ${c === p.helmet2 ? 'on' : ''}" style="background:${c}" data-helmet2="${c}" aria-label="Zweitfarbe ${c}"></button>`).join('')}</div>
           <button class="btn cyan small pf-transfer" data-go="transfer">${icon('phone', 'inl')} Spielstand auf anderes Gerät übertragen</button>
+          <button class="btn small pf-transfer" data-drivercard>${icon('download', 'inl')} Fahrerkarte speichern</button>
           <div class="pf-level"><b>Level ${lv.level}</b><div class="xp big"><i style="width:${Math.round(lv.progress * 100)}%"></i></div><small>noch ${lv.next} XP bis Level ${lv.level + 1}</small></div>
         </section>
         <section class="panel">
@@ -307,6 +308,11 @@ export class Menu {
       return this.render();
     }
     if ('daily' in d) return g.daily.show();
+    if ('drivercard' in d) {
+      b.disabled = true;
+      import('./DriverCard.js').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
+      return;
+    }
     if (d.helmet || d.helmet2) {
       if (d.helmet) this.save.profile.helmet = d.helmet;
       else this.save.profile.helmet2 = d.helmet2;
