@@ -280,3 +280,4 @@ body.touch-mode #vsc-ind b { font-size: 15px; }
 @media (max-height: 520px) { #quali-ui .q-list { max-height: 46vh; } #quali-ui h1 { font-size: 26px; } }
 #quali-ui .go-btn { position: static !important; font-size: 18px !important; padding: 12px 16px !important; box-shadow: none; }
 @media (max-height: 520px) { #quali-ui .go-btn { font-size: 15px !important; padding: 8px 12px !important; } }
+#tower .gap em.box { font-style: normal; font-weight: 800; color: #111; background: var(--gold); padding: 0 5px; }

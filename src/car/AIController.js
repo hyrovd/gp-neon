@@ -58,7 +58,14 @@ export class AIController {
     if (sideRight && this.laneTarget < this.lane) this.laneTarget = this.lane;
     const maxOff = tr.halfWidth - 1.4;
     this.laneTarget = Math.max(-maxOff - line, Math.min(maxOff - line, this.laneTarget));
-    this.lane += (this.laneTarget - this.lane) * Math.min(1, dt * 1.6);
+    // Boxenstopp geplant: rechtzeitig auf die Box-Seite wechseln
+    let pitDist = Infinity;
+    if (car.pitTarget) {
+      pitDist = car.pitTarget.s - s;
+      if (pitDist < -5) pitDist += tr.length;
+      if (pitDist < 320) this.laneTarget = car.pitTarget.offset - line;
+    }
+    this.lane += (this.laneTarget - this.lane) * Math.min(1, dt * (pitDist < 320 ? 1.2 : 1.6));
 
     // --- Lenken: auf einen Punkt vor dem Auto zielen (Pure Pursuit)
     const look = 7 + v * 0.38;
@@ -73,6 +80,8 @@ export class AIController {
     const grip = (ph.stats.grip / 13) * ph.gripFactor;
     let vmax = tr.targetSpeed(s, v, grip) * this.pace;
     if (car.speedCap) vmax = Math.min(vmax, car.speedCap);   // Virtuelles Safety Car
+    // Box: 80 km/h Tempolimit in der Boxengasse, dann sanft bis zum Stillstand im Feld
+    if (pitDist < 320) vmax = Math.min(vmax, 22, Math.sqrt(2 * 5 * Math.max(0, pitDist - 0.5)));
     // Abstand halten: kein Auffahren auf den Vordermann
     if (blocked) {
       const follow = blocked.physics.speed + (blockDist - 9) * 0.6;

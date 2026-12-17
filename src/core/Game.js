@@ -604,6 +604,14 @@ export class Game {
       c.rainLight = rl;
     }
 
+    // Gegner-Boxenstopps: in Rennen ab 4 Runden fährt jeder Gegner einmal zur Box
+    const totalLaps = ro.laps || rs.laps;
+    for (const c of this.cars) {
+      c.pitTarget = null; c.pitStop = 0;
+      c.pitPlan = c !== this.player && totalLaps >= 4 && !solo
+        ? { lap: Math.max(1, Math.round(totalLaps * (0.35 + Math.random() * 0.3))), done: false } : null;
+    }
+
     // Boxencrew in Teamfarbe am PIT-Feld
     this.pitCrew?.dispose();
     this.pitCrew = null;
@@ -813,6 +821,42 @@ export class Game {
     for (const c of this.cars) if (c !== this.player) c.physics.gripFactor = 0.8;
     this.hud.message('REGEN!', 'lap', 'Die Strecke wird nass', 1800);
     this.radio?.say(this.player.compound === 'inter' ? 'Regen! Gut, dass wir Regenreifen haben.' : 'Es regnet! Vorsicht in den Kurven, komm rein für Regenreifen.', { key: 'rain' });
+  }
+
+  // Gegner fahren in ihrer geplanten Runde an die Box: Spur wechseln, abbremsen, 3 s stehen, weiter
+  #aiPits(dt) {
+    for (const c of this.cars) {
+      const plan = c.pitPlan;
+      if (!plan || plan.done) continue;
+      if (c.pitStop > 0) {
+        c.pitStop -= dt;
+        c.physics.velocity.multiplyScalar(0.8);
+        if (c.pitStop <= 0) { c.frozen = false; c.pitTarget = null; plan.done = true; }
+        continue;
+      }
+      const lap = this.race.tracker(c).lap;
+      if (!c.pitTarget && lap >= plan.lap && lap < this.race.totalLaps) {
+        let d = PIT.s - c.proj.s;
+        if (d < 0) d += this.track.length;
+        if (d > 330 && d < 900) {
+          c.pitTarget = { s: PIT.s, offset: this.pitOffset };
+          if (this.race.positionOf(c) < this.race.positionOf(this.player)) this.radio?.say(`${c.team.name} kommt an die Box!`, { key: 'aipit', cooldown: 20 });
+        }
+      }
+      if (!c.pitTarget) continue;
+      let d = PIT.s - c.proj.s;
+      if (d < -8) d += this.track.length;
+      if (d < 80) c.pitTarget.near = true;
+      if (Math.abs(d) < 2.5 && c.physics.speed < 3) {
+        c.pitStop = 2.8 + Math.random() * 1.2;
+        c.frozen = true;
+      } else if (c.pitTarget.near && d > 340 && d < this.track.length - 20) {
+        // Box verpasst (z. B. blockiert): nächste Runde nochmal versuchen
+        c.pitTarget = null;
+        plan.lap = this.race.tracker(c).lap + 1;
+        if (plan.lap >= this.race.totalLaps) plan.done = true;
+      }
+    }
   }
 
   // Virtuelles Safety Car: nach einem schweren Unfall müssen alle langsam fahren (wie in der echten F1).
@@ -1350,6 +1394,7 @@ export class Game {
       this.#trackLimits(ph);
       this.#weatherChange();
       this.#vscCheck(dt);
+      this.#aiPits(dt);
       if (ph.kmh > (this.save.stats.topSpeed || 0)) this.save.stats.topSpeed = Math.round(ph.kmh);
       if (ph.kmh >= 320 && !this.lapState.v320) { this.lapState.v320 = true; this.challenges.add('speed'); }
       if ((this.player.slipstream || 0) > 0.25) { this.slipAcc = (this.slipAcc || 0) + dt; if (this.slipAcc >= 1) { this.slipAcc -= 1; this.challenges.add('slip'); } }
