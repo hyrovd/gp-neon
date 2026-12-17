@@ -74,6 +74,18 @@ export class Hud {
     this.msgTimer = setTimeout(() => m.classList.remove('show'), duration);
   }
 
+  // Sektorzeit einblenden (Farbe wie im TV)
+  sector(index, time, cls, delta) {
+    const el = document.querySelector('#sector-pop');
+    if (!el) return;
+    el.className = cls;
+    el.innerHTML = `S${index + 1} ${time.toFixed(3)}${delta != null ? `<small>${delta <= 0 ? '−' : '+'}${Math.abs(delta).toFixed(3)}</small>` : ''}`;
+    void el.offsetWidth;
+    el.classList.add('show');
+    clearTimeout(this.secTimer);
+    this.secTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
   // Positionsliste wie im TV (links)
   updateTower(race, player) {
     // Auf kleinen Bildschirmen: Top 3 + Plätze um den Spieler herum
@@ -111,7 +123,11 @@ export class Hud {
     this.el.current.textContent = formatTime(tracker.current(raceTime));
     this.el.last.textContent = formatTime(tracker.laps.at(-1));
     this.el.best.textContent = formatTime(best);
-    this.el.sectors.forEach((s, i) => s.classList.toggle('done', i < tracker.nextSector));
+    const cols = this.sectorCols || [];
+    this.el.sectors.forEach((s, i) => {
+      const cls = i < tracker.nextSector ? (cols[i] || 'done') : '';
+      if (s.dataset.c !== cls) { s.dataset.c = cls; s.className = cls; }
+    });
 
     const kmh = Math.round(ph.kmh);
     this.el.speed.textContent = this.units === 'mph' ? Math.round(kmh * 0.6214) : kmh;

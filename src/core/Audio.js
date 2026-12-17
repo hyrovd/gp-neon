@@ -275,5 +275,11 @@ export class Audio {
     this.crowd.g.gain.setTargetAtTime(0.35, t, 0.1);
   }
 
+  // Funk-Knacken: kurzes Rauschen + Piep
+  radioClick() {
+    if (!this.ctx) return;
+    this.#burst(0.06, 2400, 0.12, 'bandpass');
+    this.#tone(1650, 0.07, { vol: 0.06, type: 'square', delay: 0.04 });
+  }
   click() { this.#tone(1800, 0.05, { vol: 0.08, type: 'square' }); }
 }

@@ -37,6 +37,7 @@ const TABS = [
     { type: 'toggle', path: 'graphics.fps', label: 'FPS anzeigen' },
   ] },
   { id: 'hud', name: 'Anzeige', rows: [
+    { type: 'toggle', path: 'hud.radio', label: 'Team-Funk' },
     { type: 'toggle', path: 'hud.minimap', label: 'Streckenkarte' },
     { type: 'toggle', path: 'hud.minimapRotate', label: 'Karte dreht mit' },
     { type: 'toggle', path: 'hud.positionTower', label: 'Positionsliste' },

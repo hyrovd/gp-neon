@@ -163,3 +163,40 @@ body.photo-mode #tower, body.photo-mode #touch, body.photo-mode #finish, body.ph
 .photo-bar b { font: italic 900 18px var(--font); text-transform: uppercase; }
 .photo-bar .muted { font-size: 12px; }
 
+
+/* ===== Team-Funk ===== */
+#radio { position: fixed; left: 50%; top: calc(110px * var(--hud, 1)); transform: translate(-50%, -12px); opacity: 0; pointer-events: none; z-index: 30;
+  min-width: 260px; max-width: min(520px, 80vw); padding: 10px 16px 12px; background: linear-gradient(135deg, rgba(10,14,26,.92), rgba(20,26,48,.92));
+  border-left: 4px solid var(--team, #FF2E88); clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); transition: opacity .25s, transform .25s; }
+#radio.show { opacity: 1; transform: translate(-50%, 0); }
+#radio .rd-head { display: flex; align-items: center; gap: 8px; font: 800 italic 13px var(--font); letter-spacing: .12em; color: var(--team, #FF2E88); }
+#radio .rd-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 8px #ff3b3b; animation: rd-blink 1s infinite; }
+#radio .rd-wave { display: flex; gap: 2px; align-items: center; height: 14px; margin-left: auto; }
+#radio .rd-wave i { width: 3px; background: currentColor; border-radius: 2px; animation: rd-wave .6s infinite ease-in-out alternate; }
+#radio .rd-wave i:nth-child(odd) { animation-duration: .45s; }
+#radio .rd-wave i:nth-child(3n) { animation-duration: .7s; }
+#radio .rd-text { margin-top: 4px; font: 600 18px var(--font); color: #fff; line-height: 1.2; }
+@keyframes rd-wave { from { height: 3px; } to { height: 14px; } }
+@keyframes rd-blink { 50% { opacity: .3; } }
+@media (max-height: 520px) { #radio { top: 54px; min-width: 200px; padding: 6px 12px 8px; } #radio .rd-text { font-size: 14px; } }
+
+/* ===== Sektorfarben wie im TV: lila = Rekord, grün = persönliche Bestzeit, gelb = langsamer ===== */
+#lap-panel .sectors i.purple { background: #b04dff; box-shadow: 0 0 8px #b04dff; }
+#lap-panel .sectors i.green { background: #2bff88; box-shadow: 0 0 8px #2bff88; }
+#lap-panel .sectors i.yellow { background: #FFC83D; box-shadow: 0 0 8px #FFC83D; }
+#sector-pop { position: fixed; left: calc(24px * var(--hud, 1)); top: calc(196px * var(--hud, 1)); z-index: 25; opacity: 0; pointer-events: none;
+  font: 800 italic 17px var(--font); padding: 4px 12px; color: #0a0e1a; clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); transition: opacity .2s; }
+#sector-pop.show { opacity: 1; }
+#sector-pop.purple { background: #b04dff; color: #fff; } #sector-pop.green { background: #2bff88; } #sector-pop.yellow { background: #FFC83D; }
+#sector-pop small { font-weight: 600; margin-left: 8px; opacity: .85; }
+
+/* ===== Windschatten: Anzeige + Luftlinien am Rand ===== */
+#slip-ind { position: fixed; left: 50%; bottom: calc(150px * var(--hud, 1)); transform: translateX(-50%); z-index: 20; opacity: 0; pointer-events: none;
+  font: 800 italic 14px var(--font); letter-spacing: .2em; color: #9fe8ff; text-shadow: 0 0 10px #00E5FF; transition: opacity .3s; }
+body.slipstream #slip-ind { opacity: 1; }
+#slip-lines { position: fixed; inset: 0; pointer-events: none; z-index: 5; opacity: 0; transition: opacity .4s;
+  background: repeating-linear-gradient(90deg, transparent 0 46px, rgba(160,230,255,.08) 46px 48px);
+  -webkit-mask: radial-gradient(ellipse at center, transparent 45%, #000 80%); mask: radial-gradient(ellipse at center, transparent 45%, #000 80%);
+  animation: slip-move .25s linear infinite; }
+body.slipstream #slip-lines { opacity: 1; }
+@keyframes slip-move { to { background-position: 48px 0; } }

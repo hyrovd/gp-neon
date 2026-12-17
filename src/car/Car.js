@@ -27,6 +27,7 @@ const ERS_HARVEST = 0.11;    // pro Sekunde Vollbremsung
 // Der `controller` muss nur update(car, dt) -> { throttle, brake, steer, drs, boost } anbieten.
 export class Car {
   constructor({ teamId, livery, controller, track, stats, name, model: modelOpts }) {
+    this.id = (Car.nextId = (Car.nextId || 0) + 1);
     this.teamId = teamId;
     this.team = TEAMS[teamId] || { name: name || 'Team', short: 'YOU', colors: livery, number: 7 };
     this.name = name || this.team.name;
@@ -94,9 +95,12 @@ export class Car {
     if (this.ersActive) this.ers = Math.max(0, this.ers - ERS_DRAIN * dt / (ph.stats.ers || 1));
     else this.ers = Math.min(1, this.ers + (c.brake * ERS_HARVEST + (c.throttle ? 0 : 0.015)) * dt * (ph.stats.ers || 1));
 
-    ph.boostFactor = 1 + (this.drsOpen ? 0.05 : 0) + (this.ersActive ? 0.035 * (ph.stats.ers || 1) : 0);
-    ph.accelBoost = this.ersActive ? 1 + 0.35 * (ph.stats.ers || 1) : 1;
-    ph.dragFactor = this.drsOpen ? 0.72 : 1;
+    // Windschatten (slipstream 0..1, von außen berechnet) und Raketenstart (launchBoost = Sekunden)
+    const slip = this.slipstream || 0;
+    if (this.launchBoost > 0) this.launchBoost -= dt;
+    ph.boostFactor = 1 + (this.drsOpen ? 0.05 : 0) + (this.ersActive ? 0.035 * (ph.stats.ers || 1) : 0) + slip * 0.035;
+    ph.accelBoost = (this.ersActive ? 1 + 0.35 * (ph.stats.ers || 1) : 1) * (this.launchBoost > 0 ? 1.3 : 1);
+    ph.dragFactor = (this.drsOpen ? 0.72 : 1) * (1 - slip * 0.3);
 
     this.physics.surface = this.track.surfaceAt(this.proj);
     this.proj = this.physics.step(dt, c, this.track, this.proj) || this.proj;

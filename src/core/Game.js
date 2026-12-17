@@ -7,6 +7,8 @@ import { TrackDecor, loadProps } from '../world/TrackDecor.js';
 import { Scenery } from '../world/Scenery.js';
 import { PostFX } from './PostFX.js';
 import { UltraDetail } from '../world/UltraDetail.js';
+import { Radio } from '../ui/Radio.js';
+import { SkidMarks, Smoke, computeSlipstream, rearWheels, frontWheels } from '../race/RaceFX.js';
 import { Sparks } from '../world/Sparks.js';
 import { loadCarTemplate, setCarDetail } from '../car/CarModel.js';
 import { Car } from '../car/Car.js';
@@ -131,6 +133,7 @@ export class Game {
     await Promise.all([loadCarTemplate((p) => onProgress?.(p * 0.8)), loadProps()]);
     this.chase = new ChaseCamera(this.camera, this.settings);
     this.hud = new Hud();
+    this.radio = new Radio(this.audio);
     this.hud.setCamera(this.chase.modeName);
     this.buildWorld(TRACK);
     this.touch = new TouchControls(this.input, this.settings);
@@ -229,6 +232,8 @@ export class Game {
     this.conditions = { time, weather, grip: weather === 'rain' ? 0.8 : 1 };
     this.track.setConditions({ wet: weather === 'rain', night: time === 'night' });
     this.sparks = new Sparks(this.scene);
+    this.skids = new SkidMarks(this.scene);
+    this.smoke = new Smoke(this.scene);
     this.minimap = new Minimap(this.track, document.querySelector('#minimap canvas'));
     this.racingLine = this.track.buildRacingLineMesh();
     this.scene.add(this.racingLine);
@@ -547,6 +552,15 @@ export class Game {
       c.physics.gripFactor = this.conditions.grip;
     }
     this.wallet.resetSession();
+    this.skids.dispose(this.scene); this.skids = new SkidMarks(this.scene);
+    this.launch = { pressedBefore: false, goAt: null, judged: false };
+    this.radio?.clear();
+    if (this.radio) this.radio.enabled = this.settings.data.hud.radio !== false;
+    this.sectorSplit = 0;
+    this.sessionSectors = [];
+    this.hud.sectorCols = [];
+    if (this.conditions.weather === 'rain') setTimeout(() => this.radio?.say('Achtung, die Strecke ist nass. Früher bremsen!'), 2500);
+    else if (this.conditions.time === 'night') setTimeout(() => this.radio?.say('Nachtrennen. Die Bremspunkte sind schwer zu sehen, pass auf.'), 2500);
     this.lapState = { crashed: false, offTrack: false, topSpeed: false };
     this.lastCrash = -99;
     this.raceCrashes = 0;
@@ -597,6 +611,7 @@ export class Game {
       this.audio.cheer();
       this.cheer = 1;
     }
+    if ((e.type === 'sector' || e.type === 'lap') && e.car.isPlayer && this.race.state === 'racing') this.#sectorTime(e);
     if (e.type === 'lap' && e.car.isPlayer && this.ghost && this.ghost.lapFinished(e.time)) {
       setTimeout(() => this.hud.message('Neuer Geist', 'best', 'Fahr gegen deine Bestzeit!', 1600), 2300);
     }
@@ -613,6 +628,7 @@ export class Game {
       this.lapState = { crashed: false, offTrack: false, topSpeed: false };
       if (e.lap < this.race.totalLaps) {
         const last = e.lap === this.race.totalLaps - 1;
+        this.#radioLap(e, last, isRecord);
         this.hud.message(isRecord ? 'Bestzeit!' : last ? 'Letzte Runde' : `Runde ${e.lap + 1}`, isRecord ? 'best' : 'lap', formatTime(e.time), 2200);
       }
       this.cheer = 1;
@@ -620,7 +636,10 @@ export class Game {
     if (e.type === 'fastest' && this.race.cars.length > 1 && this.race.state === 'racing') {
       if (e.car.isPlayer) this.hud.message('Schnellste Runde', 'best', formatTime(e.time), 1800);
     }
-    if (e.type === 'drs' && e.available) this.hud.message('DRS frei', 'go', 'Taste E / DRS-Knopf', 1200);
+    if (e.type === 'drs' && e.available) {
+      this.hud.message('DRS frei', 'go', 'Taste E / DRS-Knopf', 1200);
+      this.radio?.say('DRS ist frei. Klappe auf!', { key: 'drs', cooldown: 45 });
+    }
     if (e.type === 'finish' && this.mode === 'friends') return this.#friendsFinish(e, best);
     if (e.type === 'finish') {
       const pos = this.race.positionOf(this.player), multi = this.race.cars.length > 1;
@@ -644,6 +663,91 @@ export class Game {
       this.#showFinish(e, best);
       setTimeout(() => this.checkAchievements(this.pendingAchievements), 2600);
     }
+  }
+
+  // Sektorzeiten: lila = Allzeit-Rekord dieser Strecke, grün = beste in diesem Rennen, gelb = langsamer
+  #sectorTime(e) {
+    const idx = e.type === 'lap' ? 2 : e.index - 1;
+    const dur = e.time - (e.type === 'lap' ? this.sectorSplit : idx === 0 ? 0 : this.sectorSplit);
+    this.sectorSplit = e.type === 'lap' ? 0 : e.time;
+    if (dur <= 0 || !isFinite(dur)) return;
+    const rec = (this.save.bestSectors ||= {})[this.track.id] ||= [];
+    const prevRec = rec[idx], prevSes = this.sessionSectors[idx];
+    let cls = 'yellow';
+    if (prevRec == null || dur < prevRec) { cls = 'purple'; rec[idx] = dur; }
+    else if (prevSes == null || dur < prevSes) cls = 'green';
+    if (prevSes == null || dur < prevSes) this.sessionSectors[idx] = dur;
+    this.hud.sectorCols[idx] = cls;
+    const ref = prevRec ?? prevSes;
+    this.hud.sector(idx, dur, cls, ref != null ? dur - ref : null);
+    if (e.type === 'lap') setTimeout(() => (this.hud.sectorCols = []), 1500);
+  }
+
+  // Funk nach jeder Runde: Abstand nach vorne/hinten, letzte Runde, Bestzeit
+  #radioLap(e, last, isRecord) {
+    const r = this.race, R = this.radio;
+    if (!R) return;
+    if (isRecord && Math.random() < 0.7) return R.say('Lila! Das ist eine neue Bestzeit.', { key: 'rec' });
+    if (last) return R.say(r.cars.length > 1 ? 'Letzte Runde. Gib alles!' : 'Letzte Runde, bring sie nach Hause.', { key: 'last' });
+    if (r.cars.length < 2) return;
+    const i = r.order.indexOf(this.player);
+    const ahead = r.order[i - 1], behind = r.order[i + 1];
+    if (i === 0 && behind) R.say(`Du führst. Vorsprung ${r.gapTo(behind, this.player).toFixed(1)} Sekunden.`, { key: 'gap', cooldown: 30 });
+    else if (ahead) {
+      const g = r.gapTo(this.player, ahead);
+      R.say(g < 1 ? `${ahead.team.short} ist direkt vor dir, ${g.toFixed(1)} Sekunden. Nutz den Windschatten!` : `Abstand zu P${i}: ${g.toFixed(1)} Sekunden. Push!`, { key: 'gap', cooldown: 30 });
+    }
+  }
+
+  // Raketenstart: Gas genau beim Erlöschen der Ampel = Extra-Schub. Zu früh = durchdrehende Räder.
+  #launchCheck() {
+    const L = this.launch, c = this.player?.controls;
+    if (!L || L.judged || !c) return;
+    if (this.race.state === 'countdown') {
+      if (c.throttle > 0.5 && this.race.lightsOn >= 5) L.pressedBefore = true;
+      return;
+    }
+    if (L.goAt == null) L.goAt = this.race.time;
+    const since = this.race.time - L.goAt;
+    if (c.throttle > 0.5 || since > 0.6) {
+      L.judged = true;
+      if (since <= 0.25 && c.throttle > 0.5) {
+        this.player.launchBoost = 1.6;
+        this.hud.message('RAKETENSTART!', 'best', `Reaktion ${(since * 1000) | 0} ms`, 1400);
+        this.wallet.add(25, 'Perfekter Start');
+        this.radio?.say('Perfekter Start! Weiter so.');
+      } else if (L.pressedBefore && since < 0.05) {
+        this.player.launchBoost = 0;
+        this.player.physics.wheelspin = 1;
+        this.radio?.say('Zu viel Gas am Start, die Räder drehen durch.');
+      }
+    }
+  }
+
+  // Reifenspuren + Qualm für alle Autos in Sichtweite
+  #tyreEffects(dt) {
+    for (const car of this.cars) {
+      const ph = car.physics, c = car.controls || {};
+      if (car.object.visible === false || ph.position.distanceToSquared(this.camera.position) > 250 * 250) continue;
+      const onRoad = ph.surface === 'road' || ph.surface === 'curb';
+      const spin = ph.wheelspin || 0;
+      const lock = c.brake > 0.75 && ph.speed > 22 ? (c.brake - 0.75) * 2.4 : 0;
+      const slideAmt = Math.min(1, Math.abs(ph.lateral || 0) / 7) * (ph.speed > 12 ? 1 : 0);
+      const rear = Math.max(spin, slideAmt), front = Math.max(lock, slideAmt * 0.6);
+      if (onRoad) {
+        const [r1, r2, sideR] = rearWheels(ph);
+        this.skids.add(car.id + 'rl', r1, sideR, rear);
+        this.skids.add(car.id + 'rr', r2, sideR, rear);
+        const [f1, f2, sideF] = frontWheels(ph);
+        this.skids.add(car.id + 'fl', f1, sideF, front);
+        this.skids.add(car.id + 'fr', f2, sideF, front);
+        const smoke = Math.max(spin, lock * 0.7, slideAmt * 0.8);
+        if (smoke > 0.25 && Math.random() < smoke * dt * 40) this.smoke.emit(Math.random() < 0.5 ? r1 : r2, ph.velocity, smoke);
+      }
+    }
+    // Windschatten-Anzeige
+    const slip = this.player.slipstream || 0;
+    document.body.classList.toggle('slipstream', slip > 0.25 && this.race.state === 'racing');
   }
 
   // Meisterschafts-Punkte eintragen
@@ -775,6 +879,7 @@ export class Game {
     const slip = Math.min(3, Math.abs(ph.lateral) / 4);
     car.tyres = Math.max(0.25, car.tyres - Math.max(0, ph.speed) * dt * TYRE_WEAR * (1 + slip));
     ph.gripFactor = this.conditions.grip * (0.86 + 0.14 * car.tyres);
+    if (car.tyres < 0.45 && this.race.totalLaps - this.race.tracker(car).lap > 1) this.radio?.say('Die Reifen sind am Ende. Komm rein zur Box, gelbes Feld auf der Geraden.', { key: 'tyres', cooldown: 60 });
     const proj = car.proj;
     if (!proj) return;
     const inBox = Math.abs(proj.s - PIT.s) < PIT.len / 2 && Math.abs(proj.offset - this.pitOffset) < 2.6;
@@ -824,6 +929,7 @@ export class Game {
     const loss = Math.round(Math.min(cfg.max, Math.max(cfg.min, impact * cfg.perImpact)));
     this.wallet.add(-loss, 'Crash!');
     this.audio.crash(impact);
+    if (impact > 10) this.radio?.say(['Alles okay? Weiterfahren, das Auto ist noch heil.', 'Uff, das war hart. Konzentrier dich!', 'Vorsicht mit den Mauern!'][Math.floor(Math.random() * 3)], { key: 'crash', cooldown: 25 });
     const flash = document.querySelector('#crash-flash');
     flash.classList.remove('on');
     void flash.offsetWidth;
@@ -884,6 +990,8 @@ export class Game {
     let impact = 0;
     while (this.accumulator >= FIXED_DT) {
       this.race.update(FIXED_DT);
+      if (this.race.state === 'racing' && this.cars.length > 1) computeSlipstream(this.cars);
+      this.#launchCheck();
       for (const car of this.cars) car.update(FIXED_DT);
       if (this.cars.length > 1) {
         const hits = resolveCollisions(this.cars);
@@ -900,6 +1008,8 @@ export class Game {
       const pos = this.race.positionOf(this.player);
       if (pos < this.bestPos && this.race.time > 2) {
         this.wallet.add((this.bestPos - pos) * COINS.overtake, pos === 1 ? 'Führung!' : 'Überholt');
+        if (pos === 1) this.radio?.say('Du führst das Rennen an! Fantastisch!', { key: 'lead', cooldown: 40 });
+        else if (Math.random() < 0.35) this.radio?.say(`Stark! Du bist jetzt P${pos}.`, { key: 'ovt', cooldown: 25 });
         this.save.stats.overtakes += this.bestPos - pos;
         this.bestPos = pos;
       }
@@ -929,7 +1039,9 @@ export class Game {
     }
 
     for (const car of this.cars) car.syncVisual(dt);
+    this.#tyreEffects(dt);
     this.sparks.update(dt);
+    this.smoke.update(dt, this.renderer.domElement.height);
     this.cheer = Math.max(0, this.cheer - dt * 0.4);
     this.decor.update(dt, ph.position, this.cheer);
     this.scenery?.update(dt);

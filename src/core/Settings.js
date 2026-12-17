@@ -10,7 +10,7 @@ export const DEFAULT_SETTINGS = {
   camera: { mode: 0, distance: 1, height: 1, fov: 0, shake: true, smooth: 1 },
   audio: { master: 0.8, engine: 0.8, effects: 0.9, ambience: 0.7, music: 0.6 },
   graphics: { auto: true, quality: 'high', shadows: true, crowd: true, speedEffects: true, fps: false },
-  hud: { minimap: true, minimapRotate: false, units: 'kmh', positionTower: true },
+  hud: { radio: true, minimap: true, minimapRotate: false, units: 'kmh', positionTower: true },
   race: { laps: 3, difficulty: 'normal', grid: 'middle', opponents: 10, assistBrake: false, racingLine: false },
   touch: { steering: 'buttons', sensitivity: 1, size: 1, opacity: 0.85 },
 };
