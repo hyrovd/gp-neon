@@ -337,3 +337,15 @@ body.touch-mode #lap-panel:has(#radar:not(.hidden)) ~ #sector-pop { top: 160px; 
 @keyframes bf-wave { to { transform: skewY(-8deg) scaleX(.9); } }
 body.touch-mode #blue-flag { top: 150px; font-size: 11px; padding: 3px 10px 3px 3px; }
 body.in-menu #blue-flag, body.photo-mode #blue-flag, body.replay-mode #blue-flag { display: none !important; }
+/* Rennanalyse im Zielbildschirm */
+#finish .analysis { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin: -14px 0 18px; }
+#finish .analysis:empty { display: none; }
+.an-box { background: rgba(255,255,255,.03); padding: 8px 12px; text-align: left; }
+.an-svg { width: 100%; max-width: 420px; height: auto; display: block; }
+.an-svg .ag { stroke: rgba(255,255,255,.08); stroke-width: 1; }
+.an-svg .at { fill: #8a93b0; font: 600 10px var(--mono); }
+.an-svg .ap { fill: none; stroke: var(--pink, #FF2E88); stroke-width: 3; stroke-linejoin: round; filter: drop-shadow(0 0 4px rgba(255,46,136,.7)); }
+.an-svg .apd { fill: #fff; stroke: var(--pink, #FF2E88); stroke-width: 2; }
+.an-svg .ab { fill: rgba(0,229,255,.55); }
+.an-svg .ab.best { fill: #b04dff; }
+@media (max-height: 520px) { .an-box { padding: 4px 8px; } .an-svg { max-width: 300px; } }

@@ -667,6 +667,7 @@ export class Game {
     this.gridPos = playerSlot + 1;
     this.bestPos = this.gridPos;
     this.deltaRun = { cur: [], ref: loadDelta(this.track.id), t: 0 };
+    this.posTrace = [[0, playerSlot + 1]];
     this.hud?.delta(null);
     this.#pickRival(order);
 
@@ -1506,6 +1507,7 @@ export class Game {
     f.querySelector('.best').textContent = formatTime(e.best);
     f.querySelector('.laps').innerHTML = e.laps
       .map((t, i) => `<div class="${t === e.best ? 'fast' : ''}">R${i + 1} &nbsp;${formatTime(t)}</div>`).join('');
+    f.querySelector('.analysis').innerHTML = this.#analysisSvg(e.laps, this.race.field > 1 ? this.posTrace : null, this.race.field);
     f.querySelector('.record-slot').innerHTML = e.best != null && isFinite(e.best) && (previousBest == null || e.best < previousBest) ? '<div class="new-record">Neuer Streckenrekord</div>' : '';
     const multi = this.race.field > 1;
     const res = multi ? this.race.results() : [];
@@ -1531,6 +1533,34 @@ export class Game {
     const ai = new AIController('easy');
     ai.others = this.cars;
     this.player.controller = ai;
+  }
+
+  // Rennanalyse: Positionsverlauf (Linie) und Rundenzeiten (Balken) als kleines SVG-Diagramm
+  #analysisSvg(laps, trace, field) {
+    const parts = [];
+    if (trace && trace.length > 2) {
+      const W = 420, H = 120, T = trace.at(-1)[0] || 1, n = Math.max(2, field);
+      const x = (t) => 30 + (t / T) * (W - 40), y = (p) => 12 + ((p - 1) / (n - 1)) * (H - 28);
+      let d = '';
+      trace.forEach(([t, p], i) => { d += `${i ? 'L' : 'M'}${x(t).toFixed(1)},${y(p).toFixed(1)} `; });
+      const grid = [1, Math.ceil(n / 2), n].map((p) => `<line x1="30" x2="${W - 10}" y1="${y(p)}" y2="${y(p)}" class="ag"/><text x="4" y="${y(p) + 4}" class="at">P${p}</text>`).join('');
+      const last = trace.at(-1);
+      parts.push(`<div class="an-box"><div class="label">Positionsverlauf</div><svg viewBox="0 0 ${W} ${H}" class="an-svg">${grid}
+        <path d="${d}" class="ap"/><circle cx="${x(last[0])}" cy="${y(last[1])}" r="5" class="apd"/>
+        <text x="${x(0)}" y="${H - 2}" class="at">Start P${trace[0][1]}</text><text x="${W - 10}" y="${H - 2}" text-anchor="end" class="at">Ziel P${last[1]}</text></svg></div>`);
+    }
+    const ok = laps.filter((t) => isFinite(t));
+    if (ok.length > 1) {
+      const W = 300, H = 120, min = Math.min(...ok), max = Math.max(...ok), span = Math.max(0.5, max - min);
+      const bw = Math.min(34, (W - 20) / ok.length - 6);
+      const bars = ok.map((t, i) => {
+        const h = 22 + ((max - t) / span) * (H - 50);   // schnellere Runde = höherer Balken
+        const bx = 10 + i * (bw + 6);
+        return `<rect x="${bx}" y="${H - 16 - h}" width="${bw}" height="${h}" class="${t === min ? 'ab best' : 'ab'}"/><text x="${bx + bw / 2}" y="${H - 3}" text-anchor="middle" class="at">R${i + 1}</text>`;
+      }).join('');
+      parts.push(`<div class="an-box"><div class="label">Rundenzeiten · Bestzeit lila</div><svg viewBox="0 0 ${W} ${H}" class="an-svg">${bars}</svg></div>`);
+    }
+    return parts.join('');
   }
 
   // Reifen nutzen sich ab (mehr beim Rutschen); im PIT-Feld anhalten = neue Reifen + volle Batterie
@@ -1724,6 +1754,8 @@ export class Game {
     // Überholen: Coins für jede neue Bestposition im Rennen
     if (this.race.state === 'racing' && this.cars.length > 1) {
       const pos = this.race.positionOf(this.player);
+      // Positionsverlauf fürs Diagramm nach dem Rennen (jede Sekunde ein Punkt)
+      if (!this.race.finish.has(this.player) && this.race.time >= (this.posTrace.at(-1)?.[0] ?? -1) + 1) this.posTrace.push([this.race.time, pos]);
       if (pos < this.bestPos && this.race.time > 2 && this.mode !== 'license') {
         this.wallet.add((this.bestPos - pos) * COINS.overtake, pos === 1 ? 'Führung!' : 'Überholt');
         if (pos === 1) this.radio?.say('Du führst das Rennen an! Fantastisch!', { key: 'lead', cooldown: 40 });
