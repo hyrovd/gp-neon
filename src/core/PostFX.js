@@ -12,10 +12,11 @@ const GradeShader = {
   uniforms: {
     tDiffuse: { value: null }, uVignette: { value: 0.28 }, uSat: { value: 1.08 },
     uSpeed: { value: 0 }, uRain: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1.7 }, uHaze: { value: 0 },
+    uSun: { value: new THREE.Vector2(0.5, 0.8) }, uSunK: { value: 0 },
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float uVignette, uSat, uSpeed, uRain, uTime, uAspect, uHaze; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float uVignette, uSat, uSpeed, uRain, uTime, uAspect, uHaze, uSunK; uniform vec2 uSun; varying vec2 vUv;
     float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
     // Regentropfen auf der Kameralinse: Raster aus Zellen, in jeder ein Tropfen, der langsam herunterläuft
     vec2 drops(vec2 uv, float t, float scale){
@@ -57,6 +58,21 @@ const GradeShader = {
         for (int i = 0; i < 8; i++) c += texture2D(tDiffuse, uv - stepv * float(i));
         c /= 8.0;
       } else c = texture2D(tDiffuse, uv);
+      // Sonnenstrahlen: helle Stellen nahe der Sonne werden zur Sonne hin verschmiert.
+      // Was davor steht (Tribünen, Bäume, Autos), wirft so sichtbare Lichtstrahlen.
+      if (uSunK > 0.01) {
+        vec2 dir = (uSun - uv) / 30.0;
+        vec2 p = uv;
+        float acc = 0.0, w = 1.0;
+        for (int i = 0; i < 30; i++) {
+          p += dir;
+          vec3 sc = texture2D(tDiffuse, clamp(p, 0.001, 0.999)).rgb;
+          float near = smoothstep(0.42, 0.0, length((p - uSun) * vec2(uAspect, 1.0)));
+          acc += max(0.0, dot(sc, vec3(0.3, 0.59, 0.11)) - 0.78) * near * w;
+          w *= 0.955;
+        }
+        c.rgb += vec3(1.0, 0.86, 0.64) * acc * 0.075 * uSunK;
+      }
       // leichte Farbsäume am Bildrand (echte Objektive)
       float ca = dot(dc, dc) * 0.006;
       c.r = mix(c.r, texture2D(tDiffuse, uv + dc * ca).r, 0.6);
@@ -104,8 +120,11 @@ export class PostFX {
   }
 
   // speed: 0..1 (Tempo), rain: 0..1 (Tropfen auf der Linse)
-  render(dt, speed = 0, rain = 0, haze = 0) {
+  render(dt, speed = 0, rain = 0, haze = 0, sun = null) {
     const u = this.grade.uniforms;
+    const sk = sun ? sun.k : 0;
+    if (sun) u.uSun.value.set(sun.x, sun.y);
+    u.uSunK.value += (sk - u.uSunK.value) * Math.min(1, dt * 3);
     u.uHaze.value = haze;
     u.uTime.value += dt;
     u.uSpeed.value += (speed - u.uSpeed.value) * Math.min(1, dt * 4);

@@ -897,6 +897,18 @@ export class Game {
     for (const c of this.cars) if (c !== this.player) c.physics.gripFactor = this.conditions.grip;
   }
 
+  // Wo steht die Sonne auf dem Bild? (für Sonnenstrahlen in Ultra) – k = Stärke 0..1
+  #sunScreen() {
+    const env = this.env, cam = this.camera;
+    if (!env?.sunDir || env.isNight || env.weather === 'rain' || env.sunDir.y < 0.02 || (this.tunnelK || 0) > 0.5) return { x: 0.5, y: 0.5, k: 0 };
+    const v = (this.sunV ||= new THREE.Vector3()).copy(env.sunDir).multiplyScalar(Math.min(500, cam.far * 0.5)).add(cam.position).project(cam);
+    if (v.z > 1) return { x: 0.5, y: 0.5, k: 0 };
+    const x = v.x * 0.5 + 0.5, y = v.y * 0.5 + 0.5;
+    const off = Math.max(0, Math.max(-x, x - 1, -y, y - 1));
+    const k = Math.max(0, 1 - off * 3) * (env.weather === 'cloudy' ? 0.5 : 1);
+    return { x, y, k };
+  }
+
   // Wetter-Radar in der Rundenanzeige (nur bei wechselhaftem Wetter)
   #radar() {
     const el = document.querySelector('#radar');
@@ -1486,7 +1498,7 @@ export class Game {
         const fast = live ? Math.max(0, Math.min(1, (this.player.physics.kmh - 180) / 150)) : 0;
         const wet = live && this.conditions?.weather === 'rain' && this.chase.modeName !== 'Cockpit' ? 1 - (this.tunnelK || 0) : 0;
         const haze = this.trackTheme?.scenery === 'desert' && this.conditions?.time !== 'night' && this.conditions?.weather !== 'rain' ? 1 : 0;
-        this.postfx.render(dt, fast * (this.settings.data.graphics.speedEffects ? 1 : 0), wet, haze);
+        this.postfx.render(dt, fast * (this.settings.data.graphics.speedEffects ? 1 : 0), wet, haze, this.#sunScreen());
       }
       else this.renderer.render(this.scene, this.camera);
       requestAnimationFrame(frame);
