@@ -106,4 +106,19 @@ export const TRACK_LAYOUTS = {
       [340, 650], [220, 680], [60, 640], [-60, 560], [-120, 460], [-230, 420], [-360, 440], [-460, 380], [-490, 270], [-445, 170], [-480, 80], [-400, 15],
     ], // end-points
   },
+  followerCity: {
+    wing: 1,          // empfohlenes Flügel-Setup (-2 = wenig Abtrieb … +2 = viel)
+    name: 'Follower City Grand Prix',
+    short: 'Follower City',
+    theme: { time: 'sunset', weather: 'clear', scenery: 'follower', hillNear: '#3d6f8a', hillFar: '#2c4f7a', hillHeight: 0.6 },
+    width: 13,
+    wallDistance: 15,
+    laps: 3,
+    cityScale: 3,     // Stadt aus Blender (Part 23) wird 3x vergrößert
+    // Inseln der Stadt (x, z, Radius in Metern): dort kommen keine Tribünen/Schilder hin
+    islands: [[0, -201, 99], [6, 0, 108], [-75, 75, 66], [180, -99, 72], [-159, -27, 60], [-252, 138, 57], [-252, 291, 87], [-144, 141, 48], [-45, 294, 99], [-345, -36, 120], [114, 51, 39], [126, 126, 36]],
+    points: [
+      [-336, 423], [-120, 426], [60, 417], [150, 384], [189, 300], [186, 180], [192, 75], [234, 0], [285, -45], [300, -135], [264, -210], [186, -240], [120, -288], [54, -324], [-24, -330], [-90, -300], [-114, -225], [-138, -156], [-198, -132], [-285, -144], [-375, -144], [-444, -102], [-471, -24], [-450, 60], [-390, 126], [-366, 216], [-372, 315], [-378, 384],
+    ], // end-points
+  },
 };

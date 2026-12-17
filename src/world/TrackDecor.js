@@ -58,6 +58,8 @@ export class TrackDecor {
         for (const sign of [1, -1]) this.occupy(this.besideTrack(s, sign, 6).pos, 14);
       }
     }
+    // Follower City: Inseln freihalten (dort stehen die Häuser aus Blender)
+    for (const [x, z, r] of track.layout.islands || []) this.occupy(new THREE.Vector3(x, 0, z), r);
     this.#gantry();
     this.#pitBuilding();
     this.#grandstands();
@@ -372,6 +374,7 @@ export class TrackDecor {
   }
 
   #trees() {
+    if (this.scenery === 'follower') return;   // Bäume gibt es auf den Inseln schon
     const tr = this.track;
     const box = new THREE.Box3();
     tr.samples.forEach((s) => box.expandByPoint(s.pos));

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildFollowerCity } from './FollowerCity.js';
 
 // Eigene Landschaft je Strecke: Stadt, Küste, Wüste, Berge, Park.
 // Alles aus einfachen Formen gebaut und pro Typ als InstancedMesh gezeichnet (schnell).
@@ -83,6 +84,7 @@ export class Scenery {
     else if (kind === 'park') this.#park();
     else if (kind === 'harbor') this.#harbor();
     else if (kind === 'polar') this.#polar(opts);
+    else if (kind === 'follower') buildFollowerCity(this);
     if (track.layout.tunnel) this.#tunnel(track.layout.tunnel);
     this.#blimp(opts);
     this.#helicopter(opts);

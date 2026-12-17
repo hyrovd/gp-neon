@@ -147,6 +147,7 @@ export class Environment {
   #ground() {
     // Boden passend zur Landschaft: Sand (Wüste), Beton (Stadt), sonst Rasen
     const kind = this.opts.scenery;
+    if (kind === 'follower') return this.#sea();
     const tex = kind === 'desert' ? sandTexture() : kind === 'polar' ? snowTexture() : kind === 'city' || kind === 'harbor' ? concreteTexture() : grassTexture();
     const rep = kind === 'city' || kind === 'harbor' ? 400 : 160;
     tex.repeat.set(rep, rep);
@@ -160,6 +161,30 @@ export class Environment {
     ground.position.copy(this.center).setY(-0.02);
     ground.receiveShadow = true;
     this.scene.add(ground);
+  }
+
+  // Follower City: statt Wiese ein großes Meer mit Wellen (die Inseln kommen aus Blender)
+  #sea() {
+    const g = new THREE.PlaneGeometry(6000, 6000, 60, 60);
+    g.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshStandardMaterial({ color: '#1f6f9a', roughness: 0.15, metalness: 0.2 });
+    const uni = { uTime: { value: 0 } };
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = uni.uTime;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nuniform float uTime;')
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          float w1 = sin(vWp.x * 0.09 + uTime * 1.3) * cos(vWp.z * 0.07 - uTime * 0.9);
+          float w2 = sin(vWp.x * 0.31 - uTime * 2.1 + vWp.z * 0.23);
+          vec3 wn = normalize(vec3(w1 * 0.12 + w2 * 0.05, 1.0, w2 * 0.08 - w1 * 0.06));
+          normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);`);
+    };
+    this.seaTime = uni.uTime;
+    const sea = new THREE.Mesh(g, mat);
+    sea.position.copy(this.center).setY(-0.9);
+    sea.receiveShadow = true;
+    this.scene.add(sea);
   }
 
   // Hügelkette rund um die Strecke
@@ -266,6 +291,7 @@ export class Environment {
 
   // Schatten-Licht und Effekte folgen dem Spieler-Auto / der Kamera
   follow(target, camera, dt = 0.016) {
+    if (this.seaTime) this.seaTime.value += dt;
     this.sun.position.copy(target).addScaledVector(this.sunDir.y > 0.05 ? this.sunDir : new THREE.Vector3(0.3, 1, 0.2).normalize(), 200);
     this.sun.target.position.copy(target);
     if (this.flood) {
