@@ -4,7 +4,7 @@ export const TRACK_LAYOUTS = {
   neonRing: {
     name: 'Neon Ring Grand Prix',
     short: 'Neon Ring',
-    theme: { time: 'day', weather: 'clear' },
+    theme: { time: 'day', weather: 'clear', scenery: 'park' },
     width: 15,          // Fahrbahnbreite in Metern
     wallDistance: 24,   // Abstand der Leitplanken von der Mittellinie
     laps: 3,
@@ -22,7 +22,7 @@ export const TRACK_LAYOUTS = {
   coast: {
     name: 'Küsten-Grand-Prix',
     short: 'Küste',
-    theme: { time: 'sunset', weather: 'clear', grass: '#b8d6a0', hillNear: '#4f8f8a', hillFar: '#2c5f8a', hillHeight: 0.7 },
+    theme: { time: 'sunset', weather: 'clear', scenery: 'coast', grass: '#b8d6a0', hillNear: '#4f8f8a', hillFar: '#2c5f8a', hillHeight: 0.7 },
     width: 15,
     wallDistance: 24,
     laps: 3,
@@ -34,7 +34,7 @@ export const TRACK_LAYOUTS = {
   desert: {
     name: 'Wüsten-Speedway',
     short: 'Wüste',
-    theme: { time: 'day', weather: 'clear', grass: '#e8c890', hillNear: '#c98c55', hillFar: '#e6b98a', hillHeight: 1.3 },
+    theme: { time: 'day', weather: 'clear', scenery: 'desert', grass: '#e8c890', hillNear: '#c98c55', hillFar: '#e6b98a', hillHeight: 1.3 },
     width: 16,
     wallDistance: 24,
     laps: 3,
@@ -45,7 +45,7 @@ export const TRACK_LAYOUTS = {
   mountain: {
     name: 'Bergpass-Ring',
     short: 'Bergpass',
-    theme: { time: 'day', weather: 'cloudy', grass: '#8fb878', hillNear: '#4d6b4a', hillFar: '#8d9db3', hillHeight: 3 },
+    theme: { time: 'day', weather: 'cloudy', scenery: 'mountain', snow: true, grass: '#8fb878', hillNear: '#4d6b4a', hillFar: '#8d9db3', hillHeight: 3 },
     width: 14,
     wallDistance: 23,
     laps: 3,
@@ -57,7 +57,7 @@ export const TRACK_LAYOUTS = {
   city: {
     name: 'Neon-City Nachtrennen',
     short: 'Neon-City',
-    theme: { time: 'night', weather: 'clear', grass: '#7c8a80', hillNear: '#1d2340', hillFar: '#2a1d48', hillHeight: 1.6 },
+    theme: { time: 'night', weather: 'clear', scenery: 'city', grass: '#7c8a80', hillNear: '#1d2340', hillFar: '#2a1d48', hillHeight: 1.6 },
     width: 14,
     wallDistance: 22,
     laps: 3,

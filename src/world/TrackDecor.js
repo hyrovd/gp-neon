@@ -40,8 +40,9 @@ function chunk(items, posOf, size = 260) {
 }
 
 export class TrackDecor {
-  constructor(track) {
+  constructor(track, opts = {}) {
     this.track = track;
+    this.scenery = opts.scenery || null;   // Landschaft bestimmt, welche Bäume passen
     this.group = new THREE.Group();
     this.group.name = 'Decor';
     this.occupied = [];        // belegte Flächen: { x, z, r }
@@ -369,16 +370,20 @@ export class TrackDecor {
     tr.samples.forEach((s) => box.expandByPoint(s.pos));
     box.expandByScalar(280);
     const pine = [], round = [];
+    // Wüste: keine Bäume (dort gibt es Kakteen), Stadt: wenige, Küste: nicht im Meer
+    const want = this.scenery === 'desert' ? 0 : this.scenery === 'city' ? 90 : 420;
+    const shoreZ = box.max.z - 280 + 70 - 8;
     let tries = 0;
-    while (pine.length + round.length < 420 && tries++ < 6000) {
+    while (pine.length + round.length < want && tries++ < 6000) {
       const pos = new THREE.Vector3(THREE.MathUtils.lerp(box.min.x, box.max.x, Math.random()), 0, THREE.MathUtils.lerp(box.min.z, box.max.z, Math.random()));
+      if (this.scenery === 'coast' && pos.z > shoreZ - 40) continue;
       if (!this.isFree([pos], 14)) continue;
       const t = { pos, yaw: Math.random() * Math.PI * 2, scale: 0.8 + Math.random() * 0.7 };
-      (Math.random() < 0.6 ? pine : round).push(t);
+      (Math.random() < (this.scenery === 'coast' ? 0.25 : this.scenery === 'mountain' ? 0.85 : 0.6) ? pine : round).push(t);
       this.occupy(pos, 3);
     }
-    this.instance('TreePine', pine);
-    this.instance('TreeRound', round);
+    if (pine.length) this.instance('TreePine', pine);
+    if (round.length) this.instance('TreeRound', round);
   }
 
   // ------------------------------------------------------------ Animation

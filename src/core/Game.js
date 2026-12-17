@@ -4,6 +4,7 @@ import { TRACK_LAYOUTS } from '../track/TrackLayouts.js';
 import { Track } from '../track/Track.js';
 import { Environment } from '../world/Environment.js';
 import { TrackDecor, loadProps } from '../world/TrackDecor.js';
+import { Scenery } from '../world/Scenery.js';
 import { Sparks } from '../world/Sparks.js';
 import { loadCarTemplate, setCarDetail } from '../car/CarModel.js';
 import { Car } from '../car/Car.js';
@@ -210,12 +211,15 @@ export class Game {
     this.scene = new THREE.Scene();
     this.track = new Track(trackId, layout);
     this.scene.add(this.track.group);
-    this.decor = new TrackDecor(this.track);
+    this.decor = new TrackDecor(this.track, { scenery: theme.scenery });
     this.scene.add(this.decor.group);
     const center = new THREE.Vector3();
     layout.points.forEach(([x, z]) => center.add(new THREE.Vector3(x, 0, z)));
     center.divideScalar(layout.points.length);
     this.env = new Environment(this.scene, this.renderer, center, { ...theme, time, weather });
+    // Eigene Landschaft je Strecke (Stadt, Küste, Wüste, Berge, Park)
+    this.scenery = theme.scenery ? new Scenery(this.track, this.decor, theme.scenery, { night: time === 'night' }) : null;
+    if (this.scenery) this.scene.add(this.scenery.group);
     this.exposure = this.renderer.toneMappingExposure;
     this.conditions = { time, weather, grip: weather === 'rain' ? 0.8 : 1 };
     this.track.setConditions({ wet: weather === 'rain', night: time === 'night' });
@@ -840,6 +844,7 @@ export class Game {
         const t = now / 1000, p = this.track.pointAt(this.track.length - 40);
         this.camera.position.set(p.pos.x + Math.cos(t * 0.06) * 120, 42 + Math.sin(t * 0.2) * 4, p.pos.z + Math.sin(t * 0.06) * 120);
         this.camera.lookAt(p.pos.x, 0, p.pos.z);
+        this.scenery?.update(dt);
       } else if (this.photo.active) {
         this.photo.update(this.camera, this.player.physics.position);
         this.audio.update(this.player, Infinity, false);
@@ -904,6 +909,7 @@ export class Game {
     this.sparks.update(dt);
     this.cheer = Math.max(0, this.cheer - dt * 0.4);
     this.decor.update(dt, ph.position, this.cheer);
+    this.scenery?.update(dt);
     this.chase.update(dt, this.player);
     this.env.follow(ph.position, this.camera, dt);
     this.audio.update(this.player, this.decor.nearestGrandstand(ph.position), true);

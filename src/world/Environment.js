@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { grassTexture } from '../utils/textures.js';
+import { grassTexture, sandTexture, concreteTexture } from '../utils/textures.js';
 import { RENDER } from '../config.js';
 
 // Tageszeiten: Sonnenstand, Himmel, Licht, Nebel
@@ -100,12 +100,14 @@ export class Environment {
   }
 
   #ground() {
-    const tex = grassTexture();
-    tex.repeat.set(160, 160);
+    // Boden passend zur Landschaft: Sand (Wüste), Beton (Stadt), sonst Rasen
+    const kind = this.opts.scenery;
+    const tex = kind === 'desert' ? sandTexture() : kind === 'city' ? concreteTexture() : grassTexture();
+    tex.repeat.set(kind === 'city' ? 400 : 160, kind === 'city' ? 400 : 160);
     const g = new THREE.PlaneGeometry(6000, 6000);
     g.rotateX(-Math.PI / 2);
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 1 });
-    if (this.opts.grass) mat.color.set(this.opts.grass);
+    if (this.opts.grass && kind !== 'desert' && kind !== 'city') mat.color.set(this.opts.grass);
     const ground = new THREE.Mesh(g, mat);
     ground.position.copy(this.center).setY(-0.02);
     ground.receiveShadow = true;
@@ -128,7 +130,9 @@ export class Environment {
         const x = this.center.x + Math.cos(a) * radius, z = this.center.z + Math.sin(a) * radius;
         const c = near.clone().lerp(far, ring / 2).multiplyScalar(dim).lerp(tint, this.time.night ? 0.1 : 0.15);
         pos.push(x, -5, z, x, Math.max(20, h), z);
-        col.push(...c.clone().offsetHSL(0, 0, -0.08).toArray(), ...c.clone().offsetHSL(0, -0.05, 0.05).toArray());
+        const topC = c.clone().offsetHSL(0, -0.05, 0.05);
+        if (this.opts.snow) topC.lerp(new THREE.Color('#f2f6ff').multiplyScalar(dim), THREE.MathUtils.smoothstep(h, 330 * (this.opts.hillHeight ?? 1) * 0.55, 330 * (this.opts.hillHeight ?? 1) * 0.8));   // Schneegipfel
+        col.push(...c.clone().offsetHSL(0, 0, -0.08).toArray(), ...topC.toArray());
         if (i > 0) {
           const b = ring * (seg + 1) * 2 + (i - 1) * 2;
           idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);

@@ -122,3 +122,34 @@ export function adTexture(text, bg, fg = '#ffffff', accent = '#FF2E88') {
   }, { repeat: false });
   return t;
 }
+
+// Sand mit feinen Wellen (Wüste)
+export function sandTexture() {
+  return canvasTexture(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#d9b47c';
+    ctx.fillRect(0, 0, w, h);
+    noise(ctx, w, h, 26000, 2, ['#cfa66e', '#e2c08c', '#d4ac74', '#c99c62', '#e8c995']);
+    ctx.strokeStyle = 'rgba(150,105,60,0.18)';
+    ctx.lineWidth = 3;
+    for (let y = 0; y < h; y += 22) {
+      ctx.beginPath();
+      for (let x = 0; x <= w; x += 16) ctx.lineTo(x, y + Math.sin(x * 0.05 + y) * 5);
+      ctx.stroke();
+    }
+  });
+}
+
+// Beton-Platten (Stadt)
+export function concreteTexture() {
+  return canvasTexture(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#3a3d45';
+    ctx.fillRect(0, 0, w, h);
+    noise(ctx, w, h, 22000, 2, ['#34373e', '#41444c', '#383b42', '#2f3238']);
+    ctx.strokeStyle = 'rgba(20,22,26,0.7)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i <= 4; i++) {
+      ctx.beginPath(); ctx.moveTo(0, (i * h) / 4); ctx.lineTo(w, (i * h) / 4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo((i * w) / 4, 0); ctx.lineTo((i * w) / 4, h); ctx.stroke();
+    }
+  });
+}
