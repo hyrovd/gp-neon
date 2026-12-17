@@ -16,6 +16,7 @@ import { simulateQualifying, showQualiResults, teamInfo } from '../race/Qualifyi
 import { ChallengesView } from '../ui/ChallengesView.js';
 import { EditorView } from '../ui/EditorView.js';
 import { LicenseView } from '../ui/LicenseView.js';
+import { News } from '../ui/News.js';
 import { LicenseTest, testById } from '../race/License.js';
 import { registerCustomTracks } from '../track/CustomTracks.js';
 import { SteeringWheel } from '../car/SteeringWheel.js';
@@ -314,6 +315,8 @@ export class Game {
     document.querySelector('#top-buttons').classList.remove('hidden');
     this.daily?.check();
     this.openMenu();
+    this.news = new News(this);
+    this.news.check();
   }
 
   // ------------------------------------------------------------ Menü
@@ -553,6 +556,7 @@ export class Game {
     if (q === 'ultra' && !this.postfx) { this.postfx = new PostFX(this.renderer, this.scene, this.camera); this.postfx.resize(); }
     if (q !== 'ultra' && this.postfx) { this.postfx.dispose(); this.postfx = null; }
     this.postfx?.setNight(this.env?.isNight);
+    if (this.track) { const shiny = q === 'ultra'; if (this.track.shinyWet !== shiny) { this.track.shinyWet = shiny; this.track.setWetness(this.track.wetK || 0); } }
     // Ultra-Details (Gras, Asphaltstruktur, Blendenflecke) passend zur aktuellen Strecke
     if (this.ultra && (q !== 'ultra' || this.ultra.track !== this.track)) { this.ultra.dispose(); this.ultra = null; }
     if (q === 'ultra' && !this.ultra && this.track && this.env) {

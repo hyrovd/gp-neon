@@ -1,0 +1,67 @@
+import { icon } from './icons.js';
+import { writeSave } from '../utils/storage.js';
+
+// "Was ist neu?" – erscheint einmal nach einem Update, damit man neue Sachen findet.
+const NEWS_VERSION = 3;
+const ITEMS = [
+  { ic: 'fire', title: 'Knockout', text: 'Jede Runde fliegt der Letzte raus – wer bleibt übrig?', go: 'knockout' },
+  { ic: 'build', title: 'Strecken-Editor', text: 'Zeichne deine eigene Strecke oder würfle eine. Auch mit Freunden fahrbar!', go: 'editor' },
+  { ic: 'flag', title: 'Fahrschule', text: 'Bremstest, Kurven, Überholen, Regen – hol dir Gold!', go: 'license' },
+  { ic: 'timer', title: 'Medaillen', text: 'Bronze, Silber und Gold im Zeitfahren auf jeder Strecke.', go: 'timetrial' },
+  { ic: 'tyres', title: 'Wetter-Taktik', text: 'Wetter-Radar, Regen hört auf, Strecke trocknet – die Gegner wechseln Reifen.', go: 'race' },
+  { ic: 'eye', title: 'Ultra-Grafik', text: 'Sonnenstrahlen, Hitzeflimmern, nasser Asphalt – unter Einstellungen → Grafik.', go: null },
+];
+
+export class News {
+  constructor(game) {
+    this.game = game;
+  }
+
+  get pending() {
+    return (this.game.save.newsSeen || 0) < NEWS_VERSION;
+  }
+
+  // Warten, bis die Tagesbelohnung zu ist, dann zeigen
+  check() {
+    if (!this.pending) return;
+    const wait = () => {
+      const daily = document.querySelector('#daily');
+      if (daily && !daily.classList.contains('hidden')) return setTimeout(wait, 500);
+      if (this.game.inMenu) this.show();
+    };
+    setTimeout(wait, 600);
+  }
+
+  show() {
+    const g = this.game;
+    document.querySelector('#news')?.remove();
+    const box = document.createElement('div');
+    box.id = 'news';
+    box.className = 'screen overlay';
+    box.innerHTML = `
+      <div class="card panel news-card">
+        <div class="label">Update</div>
+        <h1 class="neon-title">Was ist neu?</h1>
+        <div class="news-list">${ITEMS.map((it, i) => `
+          <button class="news-item" style="--i:${i}" ${it.go ? `data-newsgo="${it.go}"` : 'data-newsclose'}>
+            <span class="news-ic">${icon(it.ic)}</span>
+            <span><b>${it.title}</b><small>${it.text}</small></span>
+          </button>`).join('')}
+        </div>
+        <button class="btn go-btn" data-newsclose>Los geht's</button>
+      </div>`;
+    document.body.appendChild(box);
+    const close = (go) => {
+      g.save.newsSeen = NEWS_VERSION;
+      writeSave(g.save);
+      box.remove();
+      if (go) { g.showPlayerCar?.(); g.menu.show(go); }
+    };
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) { if (e.target === box) close(); return; }
+      g.audio.click();
+      close(b.dataset.newsgo);
+    });
+  }
+}

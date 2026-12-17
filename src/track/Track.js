@@ -176,8 +176,10 @@ export class Track {
   // Nässe 0..1 (Strecke trocknet langsam ab)
   setWetness(k) {
     if (!this.roadMat) return;
-    this.roadMat.roughness = 0.92 - 0.42 * k;
-    this.roadMat.metalness = 0.08 * k;
+    this.wetK = k;
+    // Ultra: nasser Asphalt spiegelt stärker (Himmel und Lichter glänzen auf der Straße)
+    this.roadMat.roughness = 0.92 - (this.shinyWet ? 0.7 : 0.42) * k;
+    this.roadMat.metalness = (this.shinyWet ? 0.22 : 0.08) * k;
     this.roadMat.color.setRGB(1 - 0.584 * k, 1 - 0.565 * k, 1 - 0.529 * k);
   }
 
