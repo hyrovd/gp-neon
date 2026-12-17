@@ -62,6 +62,10 @@ export class EditorView {
             <button class="btn" data-tesave>Speichern</button>
             <button class="btn go-btn" data-tedrive>Probefahrt</button>
           </div>
+          <div class="te-share">
+            <button class="btn small ghost" data-tecopy>Code kopieren</button>
+            <button class="btn small ghost" data-tepaste>Code einfügen</button>
+          </div>
           <div class="label">Meine Strecken (${list.length}/${MAX_CUSTOM})</div>
           <div class="te-list">${saved}</div>
           ${e.id ? '<button class="btn small ghost" data-tenew>+ Neue Strecke</button>' : ''}
@@ -270,8 +274,59 @@ export class EditorView {
     return e.id;
   }
 
+  // Strecke als Text-Code (zum Verschicken an Freunde). Format: GPN1.<base64url(JSON)>
+  #exportCode() {
+    const e = this.edit;
+    const json = JSON.stringify({ n: e.name, s: e.scenery, p: this.#snapshot().map(([x, z]) => [Math.round(x), Math.round(z)]) });
+    const b64 = btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return 'GPN1.' + b64;
+  }
+
+  // Code prüfen und in den Editor laden (nie ungeprüft übernehmen)
+  #importCode(code) {
+    const m = String(code || '').trim().match(/^GPN1\.([A-Za-z0-9_-]{10,4000})$/);
+    if (!m) return null;
+    let data;
+    try {
+      const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
+      data = JSON.parse(decodeURIComponent(escape(atob(b64))));
+    } catch { return null; }
+    if (!data || !Array.isArray(data.p) || data.p.length < 4 || data.p.length > 60) return null;
+    const points = [];
+    for (const q of data.p) {
+      if (!Array.isArray(q) || q.length !== 2) return null;
+      const [x, z] = q.map(Number);
+      if (!Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 5000 || Math.abs(z) > 5000) return null;
+      points.push([x, z]);
+    }
+    const name = String(data.n || 'Geteilte Strecke').replace(/[<>&"'`]/g, '').trim().slice(0, 22) || 'Geteilte Strecke';
+    const scenery = SCENERIES[data.s] ? data.s : 'park';
+    return { id: null, name, scenery, points };
+  }
+
   click(b, menu) {
     const d = b.dataset;
+    if ('tecopy' in d) {
+      if (!this.result?.ok) return this.#flash('Die Strecke ist noch nicht fertig.');
+      const code = this.#exportCode();
+      const done = () => this.#flash('Code kopiert! Schick ihn deinen Freunden.');
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(code).then(done, () => prompt('Code zum Kopieren:', code));
+      else prompt('Code zum Kopieren:', code);
+      return;
+    }
+    if ('tepaste' in d) {
+      const code = prompt('Strecken-Code einfügen (fängt mit GPN1. an):');
+      if (code == null) return;
+      const t = this.#importCode(code);
+      if (!t) return this.#flash('Der Code stimmt nicht.');
+      this.#push();
+      this.edit = t;
+      this.selected = -1;
+      menu.render();
+      this.fitView?.();
+      this.changed();
+      return this.#flash('Strecke geladen – zum Behalten „Speichern“ drücken.');
+    }
     if ('terandom' in d) { this.#push(); this.edit.points = randomTrack(); this.selected = -1; this.fitView?.(); return this.changed(); }
     if ('teundo' in d) { if (this.undo.length) { this.edit.points = this.undo.pop(); this.selected = -1; } this.fitView?.(); return this.changed(); }
     if ('teclear' in d) { this.#push(); this.edit.points = []; this.selected = -1; this.fitView?.(); return this.changed(); }

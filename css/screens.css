@@ -669,3 +669,11 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 .news-card .go-btn { position: static; width: 100%; margin: 4px 0 0; }
 @media (max-height: 520px) { .news-card { padding: 12px 16px; gap: 6px; } .news-card h1 { font-size: 30px; } .news-item { padding: 6px 8px; } .news-item small { font-size: 11px; } }
 @media (max-width: 560px) { .news-list { grid-template-columns: 1fr; } }
+.te-share { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.te-share .btn { width: 100%; }
+@media (max-height: 440px) {
+  .news-list { grid-template-columns: 1fr 1fr 1fr 1fr; }
+  .news-item { flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+  .news-item small { display: none; }
+  .news-item b { font-size: 13px; }
+}

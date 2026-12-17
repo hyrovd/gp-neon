@@ -2,10 +2,12 @@ import { icon } from './icons.js';
 import { writeSave } from '../utils/storage.js';
 
 // "Was ist neu?" – erscheint einmal nach einem Update, damit man neue Sachen findet.
-const NEWS_VERSION = 3;
+const NEWS_VERSION = 4;
 const ITEMS = [
+  { ic: 'crown', title: 'Rivalen', text: 'Jedes Rennen ein Erzfeind (⚔). Schlag ihn für Bonus-Coins – oder er will Revanche.', go: 'race' },
+  { ic: 'globe', title: 'TV-Kamera', text: 'Taste C: filmt wie im Fernsehen vom Streckenrand.', go: null },
   { ic: 'fire', title: 'Knockout', text: 'Jede Runde fliegt der Letzte raus – wer bleibt übrig?', go: 'knockout' },
-  { ic: 'build', title: 'Strecken-Editor', text: 'Zeichne deine eigene Strecke oder würfle eine. Auch mit Freunden fahrbar!', go: 'editor' },
+  { ic: 'build', title: 'Strecken-Editor', text: 'Zeichne deine eigene Strecke – und teile sie per Code mit Freunden!', go: 'editor' },
   { ic: 'flag', title: 'Fahrschule', text: 'Bremstest, Kurven, Überholen, Regen – hol dir Gold!', go: 'license' },
   { ic: 'timer', title: 'Medaillen', text: 'Bronze, Silber und Gold im Zeitfahren auf jeder Strecke.', go: 'timetrial' },
   { ic: 'tyres', title: 'Wetter-Taktik', text: 'Wetter-Radar, Regen hört auf, Strecke trocknet – die Gegner wechseln Reifen.', go: 'race' },
@@ -27,7 +29,8 @@ export class News {
     const wait = () => {
       const daily = document.querySelector('#daily');
       if (daily && !daily.classList.contains('hidden')) return setTimeout(wait, 500);
-      if (this.game.inMenu) this.show();
+      if (!this.game.inMenu || this.game.menu?.view !== 'main') return setTimeout(wait, 1500);
+      this.show();
     };
     setTimeout(wait, 600);
   }
