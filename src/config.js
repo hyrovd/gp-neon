@@ -22,6 +22,7 @@ export const CONTROLS = {
   mute: ['KeyM'],
   photo: ['KeyP'],     // ab Etappe 8
   map: ['KeyN'],
+  line: ['KeyL'],       // Ideallinie an/aus
   drs: ['KeyE'],        // ab Etappe 3
   boost: ['ShiftLeft', 'ShiftRight'], // ab Etappe 3
 };
@@ -34,8 +35,8 @@ export const BASE_CAR_STATS = {
   reverseSpeed: 12,      // m/s
   wheelbase: 3.6,        // m
   maxSteerLow: 0.36,     // rad bei Schritttempo
-  maxSteerHigh: 0.075,   // rad bei Höchsttempo
-  steerSpeed: 4.5,       // wie schnell das Lenkrad reagiert
+  maxSteerHigh: 0.085,   // rad bei Höchsttempo
+  steerSpeed: 6,       // wie schnell das Lenkrad reagiert
   grip: 13,              // seitliche Haftung (m/s²) ohne Abtrieb
   aero: 0.00042,         // Abtrieb: grip * (1 + aero * v²)
   lateralFriction: 9,    // wie schnell Rutschen abgebaut wird

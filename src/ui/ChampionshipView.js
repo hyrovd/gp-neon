@@ -59,7 +59,7 @@ export class ChampionshipView {
         ${ch.round > 0 ? '<button class="btn ghost small" data-newseason>Neu beginnen</button>' : ''}`;
     }
     return `
-      <div class="m-back"><button class="icon-btn" data-go="main" aria-label="Zurück">${BACK}</button><h2>Meisterschaft <small class="season">Saison ${ch.season}</small></h2></div>
+      <div class="m-back"><button class="icon-btn" data-go="play" aria-label="Zurück">${BACK}</button><h2>Meisterschaft <small class="season">Saison ${ch.season}</small></h2></div>
       <div class="champ">
         <section class="panel"><h3>Kalender</h3><div class="cal-list">${cal}</div></section>
         <section class="panel"><h3>Fahrerwertung</h3><div class="cs-table">${rows}</div>

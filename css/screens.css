@@ -698,3 +698,24 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 .dc-wrap img { width: 100%; height: auto; max-height: 70vh; object-fit: contain; box-shadow: 0 20px 60px rgba(0,0,0,.6), 0 0 40px rgba(255,46,136,.25); -webkit-touch-callout: default; user-select: auto; }
 .dc-hint { color: var(--muted); font-size: 13px; }
 .dc-btns { display: flex; gap: 10px; }
+
+/* ===== Fahren: Modus wählen ===== */
+.play-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; max-width: 980px; padding: 4px 2px 24px; }
+.play-card { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 14px; align-items: center; text-align: left;
+  padding: 18px 20px; border: 1px solid rgba(255,255,255,.1); border-radius: 14px; cursor: pointer; color: var(--white);
+  background: linear-gradient(135deg, rgba(20,26,48,.92), rgba(10,14,26,.92)); backdrop-filter: blur(6px);
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+  animation: m-in .35s backwards; animation-delay: calc(var(--i) * 40ms); transition: transform .15s, border-color .15s, box-shadow .15s; }
+.play-card .m-ic { grid-row: span 2; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 12px; background: rgba(255,46,136,.15); color: var(--pink); }
+.play-card .m-ic svg { width: 28px; height: 28px; }
+.play-card b { font: italic 800 22px var(--font-display, var(--font)); text-transform: uppercase; letter-spacing: .02em; }
+.play-card small { color: rgba(255,255,255,.7); font-size: 13.5px; line-height: 1.3; }
+.play-card em { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); opacity: .35; transition: opacity .15s, transform .15s; }
+.play-card em svg { width: 20px; height: 20px; }
+.play-card:hover { transform: translateY(-3px); border-color: var(--pink); box-shadow: 0 10px 30px rgba(255,46,136,.25); }
+.play-card:hover em { opacity: 1; transform: translate(4px, -50%); }
+.play-card.big { grid-column: span 2; min-height: 120px; background: linear-gradient(120deg, rgba(255,46,136,.35), rgba(124,58,237,.35) 60%, rgba(10,14,26,.9)); border-color: rgba(255,46,136,.5); }
+.play-card.big b { font-size: 30px; }
+.play-card.big .m-ic { width: 60px; height: 60px; background: rgba(255,255,255,.12); color: #fff; }
+@media (max-width: 620px) { .play-card.big { grid-column: auto; } .play-grid { grid-template-columns: 1fr; } }
+@media (max-height: 520px) { .play-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; } .play-card { padding: 10px 12px; } .play-card.big { grid-column: auto; min-height: 0; } .play-card b, .play-card.big b { font-size: 17px; } .play-card small { font-size: 11.5px; } .play-card .m-ic, .play-card.big .m-ic { width: 36px; height: 36px; } }

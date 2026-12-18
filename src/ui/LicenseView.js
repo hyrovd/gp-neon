@@ -34,7 +34,7 @@ export class LicenseView {
       </div>`;
     }).join('');
     return `
-      <div class="m-back"><button class="icon-btn" data-go="main" aria-label="Zurück">${BACK}</button><h2>Fahrschule</h2></div>
+      <div class="m-back"><button class="icon-btn" data-go="play" aria-label="Zurück">${BACK}</button><h2>Fahrschule</h2></div>
       <div class="lic">
         <p class="muted lic-info">Kurze Prüfungen für echte Rennfahrer-Skills. Belohnung: Bronze ${LICENSE_REWARD[1]}, Silber ${LICENSE_REWARD[2]}, Gold ${LICENSE_REWARD[3]} Coins. <b>Gold: ${golds}/${LICENSE_TESTS.length}</b></p>
         ${cards}

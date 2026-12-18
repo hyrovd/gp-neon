@@ -197,3 +197,4 @@ body.touch-mode .panel { backdrop-filter: none; }
 /* Rivale in der Positionsliste: rote Kante + Kreuz-Schwerter-Markierung */
 #tower .r.rival { box-shadow: inset 3px 0 0 #ff3b3b; }
 #tower .r.rival span:first-of-type::after { content: '⚔'; margin-left: 2px; color: #ff5a5a; font-size: 13px; }
+.icon-btn.off { opacity: .45; }

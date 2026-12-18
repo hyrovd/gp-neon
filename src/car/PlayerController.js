@@ -12,9 +12,10 @@ export class PlayerController {
     else {
       // Digitales Lenken weich machen (fühlt sich besser an als sofort volle Lenkung)
       const target = (i.isDown('right') ? 1 : 0) - (i.isDown('left') ? 1 : 0);
-      const rate = target === 0 ? 8 : Math.sign(target) !== Math.sign(this.steer) ? 9 : 5;
+      const rate = target === 0 ? 9 : Math.sign(target) !== Math.sign(this.steer) ? 11 : 6.5;
       this.steer += Math.max(-rate * dt, Math.min(rate * dt, target - this.steer));
-      steer = this.steer;
+      // kleine Ausschläge feiner, volle Lenkung bleibt gleich -> präziser in schnellen Kurven
+      steer = Math.sign(this.steer) * Math.abs(this.steer) ** 1.35;
     }
     let throttle = i.isDown('throttle') ? 1 : 0;
     let brake = i.isDown('brake') ? 1 : 0;

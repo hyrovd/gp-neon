@@ -20,7 +20,7 @@ export class FriendsView {
 
   render() {
     const f = this.game.friends;
-    const head = `<div class="m-back"><button class="icon-btn" data-go="main" aria-label="Zurück">${BACK}</button><h2>Freunde</h2></div>`;
+    const head = `<div class="m-back"><button class="icon-btn" data-go="play" aria-label="Zurück">${BACK}</button><h2>Freunde</h2></div>`;
     if (!f.available) {
       const st = f.status;
       const body = st === 'connecting'

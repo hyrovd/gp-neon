@@ -52,7 +52,7 @@ export class RaceSetupView {
     const segS = (path, opts, cur) => `<div class="seg">${Object.entries(opts).map(([v, n]) => `<button class="${String(cur) === v ? 'on' : ''}" data-setting="${path}" data-val="${v}">${n}</button>`).join('')}</div>`;
     const title = { timetrial: 'Zeitfahren', knockout: 'Knockout' }[this.mode] || 'Rennen';
     return `
-      <div class="m-back"><button class="icon-btn" data-go="main" aria-label="Zurück">${BACK}</button><h2>${title}</h2></div>
+      <div class="m-back"><button class="icon-btn" data-go="play" aria-label="Zurück">${BACK}</button><h2>${title}</h2></div>
       <div class="setup">
         <div class="trk-grid">${cards}</div>
         <div class="setup-opts panel">

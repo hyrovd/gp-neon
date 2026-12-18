@@ -11,7 +11,7 @@ export const DEFAULT_SETTINGS = {
   audio: { master: 0.8, engine: 0.8, effects: 0.9, ambience: 0.7, music: 0.6 },
   graphics: { auto: true, quality: 'high', shadows: true, crowd: true, speedEffects: true, fps: false },
   hud: { radio: true, minimap: true, minimapRotate: false, units: 'kmh', positionTower: true },
-  race: { laps: 3, difficulty: 'normal', grid: 'middle', opponents: 10, assistBrake: false, racingLine: false },
+  race: { laps: 3, difficulty: 'normal', grid: 'middle', opponents: 10, assistBrake: false, racingLine: true },
   touch: { steering: 'buttons', sensitivity: 1, size: 1, opacity: 0.85 },
 };
 
@@ -87,7 +87,7 @@ export class Settings {
 export const ACTION_NAMES = {
   throttle: 'Gas', brake: 'Bremse', left: 'Links', right: 'Rechts', drs: 'DRS', boost: 'ERS-Boost',
   reset: 'Zurück auf Strecke', camera: 'Kamera wechseln', pause: 'Pause', mute: 'Ton an/aus',
-  photo: 'Fotomodus', map: 'Karte an/aus',
+  photo: 'Fotomodus', map: 'Karte an/aus', line: 'Ideallinie an/aus',
 };
 
 export function keyName(code) {

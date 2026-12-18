@@ -78,6 +78,8 @@ export class Game {
   constructor(container) {
     this.container = container;
     this.settings = new Settings();
+    // Einmalig: Ideallinie für alle einschalten (war früher versteckt und aus)
+    if (!localStorage.getItem('f1spiel.mig.line')) { this.settings.set('race.racingLine', true); localStorage.setItem('f1spiel.mig.line', '1'); }
     this.input = new Input(this.settings.data.controls);
     this.audio = new Audio();
     this.music = new Music(this.audio);
@@ -203,6 +205,7 @@ export class Game {
       else this.togglePause();
     });
     this.input.onPress('mute', () => this.#toggleMute());
+    this.input.onPress('line', () => this.#toggleLine());
     this.input.onPress('map', () => this.settings.set('hud.minimap', !this.settings.data.hud.minimap));
     addEventListener('keydown', (e) => {
       if (e.code !== 'Enter' || e.target?.tagName === 'INPUT') return;
@@ -230,6 +233,7 @@ export class Game {
         if (a === 'menu') this.openMenu(this.mode === 'friends' && this.friends.inRoom ? 'friends' : 'main');
         if (a === 'champ-next') this.openMenu('championship');
         if (a === 'photo') this.photo.toggle();
+        if (a === 'line') this.#toggleLine();
       }));
     this.applySettings();
   }
@@ -521,6 +525,12 @@ export class Game {
     writeSave(this.save);
   }
 
+  #toggleLine() {
+    const on = !this.settings.data.race.racingLine;
+    this.settings.set('race.racingLine', on);
+    document.querySelector('[data-action="line"]')?.classList.toggle('off', !on);
+  }
+
   #toggleMute() {
     this.audio.unlock();
     this.hud.setMuted(this.audio.toggleMute());
@@ -578,6 +588,7 @@ export class Game {
     document.querySelector('#minimap').classList.toggle('hidden', !d.hud.minimap || !this.started);
     this.minimap.rotate = d.hud.minimapRotate;
     this.racingLine.visible = d.race.racingLine;
+    document.querySelector('[data-action="line"]')?.classList.toggle('off', !d.race.racingLine);
     this.hud.units = d.hud.units;
     this.audio.setVolumes(d.audio);
     this.input.bindings = d.controls;

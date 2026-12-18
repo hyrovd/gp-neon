@@ -40,7 +40,7 @@ export class EditorView {
         <button class="icon-btn small" data-tedel="${t.id}" title="Löschen">✕</button>
       </div>`).join('') || '<div class="muted small-t">Noch keine eigenen Strecken.</div>';
     return `
-      <div class="m-back"><button class="icon-btn" data-go="main" aria-label="Zurück">${BACK}</button><h2>Strecken-Editor</h2></div>
+      <div class="m-back"><button class="icon-btn" data-go="play" aria-label="Zurück">${BACK}</button><h2>Strecken-Editor</h2></div>
       <div class="te">
         <div class="te-canvas panel">
           <canvas id="te-cv"></canvas>

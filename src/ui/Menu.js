@@ -64,6 +64,7 @@ export class Menu {
     let body = '';
     if (this.view === 'main') body = this.#main();
     else if (this.view === 'cars') body = this.#cars();
+    else if (this.view === 'play') body = this.#play();
     else if (this.view === 'profile') body = this.#profile(lv);
     else if (this.views[this.view]) body = this.views[this.view].render(this);
     this.root.className = `screen menu-screen view-${this.view}`;
@@ -76,6 +77,30 @@ export class Menu {
     if (this.view !== 'music') { this.views.music?.leave?.(); g.lobbyMusic?.(); }
     this.views[this.view]?.mounted?.(this);
     if (this.view === 'profile') this.#loadOnline();
+  }
+
+  // ------------------------------------------------------------ Fahren: Modus wählen
+  #play() {
+    const g = this.game, save = this.save, fr = g.friends, ch = save.championship;
+    const chTxt = !ch ? `${CALENDAR.length} Rennen um den Titel` : ch.done ? 'Saison fertig – neue starten' : `Rennen ${ch.round + 1} von ${CALENDAR.length}`;
+    const lic = Object.values(save.license || {}).filter((x) => x.level >= 3).length;
+    const modes = [
+      ['race', 'play', 'Rennen', 'Gegen 10 Computer-Fahrer', 'big'],
+      ['friends', 'friends', 'Freunde', fr?.inRoom ? `Im Raum ${fr.code} · ${fr.players().length} Fahrer` : 'Race mit Code erstellen oder beitreten', 'big'],
+      ['timetrial', 'timer', 'Zeitfahren', 'Allein gegen die Uhr und dein Geister-Auto'],
+      ...(this.views.championship ? [['championship', 'trophy', 'Meisterschaft', chTxt]] : []),
+      ...(this.views.knockout ? [['knockout', 'fire', 'Knockout', 'Jede Runde fliegt der Letzte raus']] : []),
+      ...(this.views.license ? [['license', 'flag', 'Fahrschule', lic ? `${lic}/4 Gold` : 'Lerne wie ein Profi']] : []),
+      ...(this.views.editor ? [['editor', 'build', 'Strecken-Editor', (save.customTracks || []).length ? `${save.customTracks.length} eigene Strecken` : 'Bau deine eigene Strecke']] : []),
+    ];
+    return `
+      <div class="m-back"><button class="icon-btn" data-go="main" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>Modus wählen</h2></div>
+      <div class="play-grid">
+        ${modes.map(([id, ic, name, sub, big], i) => `
+          <button class="play-card ${big ? 'big' : ''}" data-go="${id}" style="--i:${i}">
+            <i class="m-ic">${icon(ic)}</i><b>${name}</b><small>${esc(sub)}</small><em>${icon('play')}</em>
+          </button>`).join('')}
+      </div>`;
   }
 
   // ------------------------------------------------------------ Hauptmenü
@@ -94,12 +119,6 @@ export class Menu {
     const fr = g.friends;
     const tiles = [
       ...(g.challenges ? [['challenges', icon('flag'), 'Tagesaufgaben', `${g.challenges.doneCount} / 3 geschafft`]] : []),
-      ['friends', icon('friends'), 'Freunde', fr?.inRoom ? `Im Raum ${fr.code} · ${fr.players().length} Fahrer` : 'Race mit Code'],
-      ['timetrial', icon('timer'), 'Zeitfahren', 'Gegen dein Geister-Auto'],
-      ...(this.views.knockout ? [['knockout', icon('fire'), 'Knockout', 'Der Letzte fliegt raus']] : []),
-      ...(this.views.license ? [['license', icon('flag'), 'Fahrschule', (() => { const l = save.license || {}; const g = Object.values(l).filter((x) => x.level >= 3).length; return g ? `${g}/4 Gold` : 'Lerne wie ein Profi'; })()]] : []),
-      ...(this.views.editor ? [['editor', icon('build'), 'Strecken-Editor', (save.customTracks || []).length ? `${save.customTracks.length} eigene Strecken` : 'Bau deine eigene Strecke']] : []),
-      ...(this.views.championship ? [['championship', icon('trophy'), 'Meisterschaft', chTxt]] : []),
       ...(this.views.garage ? [['garage', icon('wrench'), 'Garage', `Tuning ${tun} / ${tunMax}`, canTune && 'Upgrade möglich']] : []),
       ...(this.views.builder ? [['builder', icon('build'), 'Eigenes Auto', miss ? `Bauplan ${7 - miss} / 7 Teile` : 'Fahrbereit ✓']] : []),
       ['cars', icon('car'), 'Autohaus', `${teams} / ${teamsAll} Teams`, canCar && 'Neues Team kaufbar'],
@@ -111,7 +130,7 @@ export class Menu {
       <div class="m-main">
         <h1 class="neon-title m-logo">GP Neon</h1>
         ${g.daily?.bannerHtml?.() || ''}
-        <button class="m-race" data-go="race"><span>Rennen</span><small>7 Strecken · 10 Gegner · Tag & Nacht</small><b>${icon('play')}</b></button>
+        <button class="m-race" data-go="play"><span>Fahren</span><small>${fr?.inRoom ? `Im Freunde-Raum ${esc(fr.code)}` : 'Rennen · Zeitfahren · Freunde · Meisterschaft'}</small><b>${icon('play')}</b></button>
         <nav class="m-grid">
           ${tiles.map(([id, ic, name, sub, badge], i) => `
             <button class="m-tile" data-go="${id}" style="--i:${i}">
