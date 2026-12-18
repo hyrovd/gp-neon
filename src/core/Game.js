@@ -443,7 +443,7 @@ export class Game {
     list.sort((a, b) => (a.invalid - b.invalid) || a.time - b.time);
     const pos = list.findIndex((r) => r.player) + 1;
     if (pos === 1 && !invalid) {
-      this.wallet.add(150, 'Pole Position');
+      this.wallet.add(60, 'Pole Position');
       this.audio.fanfare();
       this.save.stats.poles = (this.save.stats.poles || 0) + 1;
       writeSave(this.save);
@@ -512,7 +512,12 @@ export class Game {
   // Werte des Spieler-Autos inkl. Tuning
   playerStats(teamId) {
     const m = modelById(this.save.model).bonus;
-    const base = this.save.selectedCar === 'custom' && this.customBonus ? this.customBonus() : { speed: m, accel: m, grip: m };
+    let base = { speed: m, accel: m, grip: m };
+    if (this.save.selectedCar === 'custom' && this.customBonus) {
+      // Eigenes Auto: Teile + deine höchste Modell-Stufe + 3 % Extra -> voll ausgebaut immer das schnellste Auto
+      const cb = this.customBonus(), top = Math.max(...(this.save.models || ['base']).map((id) => modelById(id).bonus)) * 1.03;
+      base = { ...cb, speed: (cb.speed ?? 1) * top, accel: (cb.accel ?? 1) * top, grip: (cb.grip ?? 1) * top };
+    }
     const tun = tuningBonus(this.save, this.save.selectedCar);
     const b = {};
     for (const k of Object.keys(tun)) b[k] = tun[k] * (base[k] ?? 1);
@@ -652,8 +657,9 @@ export class Game {
     this.cars = [this.player];
     // Lenkrad für die Cockpit-Kamera
     this.wheel = new SteeringWheel(this.playerCarInfo().colors.primary || '#FF2E88');
-    this.wheel.group.position.set(0, 0.79, 0.8);
-    this.wheel.group.rotation.set(-0.32, Math.PI, 0);
+    this.wheel.group.position.set(0, 0.76, 0.52);   // nah vor dem Fahrer, wie beim echten Onboard-Bild
+    this.wheel.group.rotation.set(-0.42, Math.PI, 0);
+    this.wheel.group.scale.setScalar(1.12);
     this.wheel.group.visible = false;
     (this.player.body || this.player.object).add(this.wheel.group);
 
@@ -1076,7 +1082,7 @@ export class Game {
     const mine = results.find((x) => x.car === this.player)?.position ?? 99;
     const his = results.find((x) => x.car === this.rival)?.position ?? 99;
     if (mine < his) {
-      this.wallet.add(this.rivalRevenge ? 300 : 200, this.rivalRevenge ? 'Revanche geglückt!' : 'Rivale geschlagen!');
+      this.wallet.add(this.rivalRevenge ? 120 : 80, this.rivalRevenge ? 'Revanche geglückt!' : 'Rivale geschlagen!');
       this.save.stats.rivalWins = (this.save.stats.rivalWins || 0) + 1;
       this.save.lastRival = null;
     } else {
@@ -1483,7 +1489,7 @@ export class Game {
       if (since <= 0.25 && c.throttle > 0.5) {
         this.player.launchBoost = 1.6;
         this.hud.message('RAKETENSTART!', 'best', `Reaktion ${(since * 1000) | 0} ms`, 1400);
-        if (this.mode !== 'license') this.wallet.add(25, 'Perfekter Start');
+        if (this.mode !== 'license') this.wallet.add(10, 'Perfekter Start');
         this.challenges.add('rocket');
         this.radio?.say('Perfekter Start! Weiter so.');
       } else if (L.pressedBefore && since < 0.05) {
@@ -1665,7 +1671,7 @@ export class Game {
     const me = best.r.car === this.player;
     if (me && !this.dotdPaid) {
       this.dotdPaid = true;
-      this.wallet.add(150, 'Fahrer des Tages');
+      this.wallet.add(60, 'Fahrer des Tages');
       this.save.stats.dotd = (this.save.stats.dotd || 0) + 1;
       writeSave(this.save);
     }
@@ -1961,6 +1967,8 @@ export class Game {
     this.audio.tunnel = this.tunnelK;
     if (this.wheel) {
       this.wheel.group.visible = this.chase.modeName === 'Cockpit';
+      // Halo würde in der Fahrer-Sicht die halbe Strecke verdecken -> dort ausblenden
+      if (this.player.parts?.Halo) this.player.parts.Halo.visible = !this.wheel.group.visible;
       if (this.wheel.group.visible) this.wheel.update(dt, this.player, this.settings.data.hud.units === 'mph');
     }
     this.env.follow(ph.position, this.camera, dt);

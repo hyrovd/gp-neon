@@ -101,6 +101,11 @@ export const CAR_MODELS = [
   { id: 'pro', name: 'Pro', tag: 'P', bonus: 1.04, price: 8000, finish: 'gloss' },
   { id: 'elite', name: 'Elite', tag: 'EL', bonus: 1.06, price: 16000, finish: 'metallic' },
   { id: 'legend', name: 'Legende', tag: 'L', bonus: 1.08, price: 30000, finish: 'chrome' },
+  { id: 'champion', name: 'Champion', tag: 'C', bonus: 1.10, price: 55000, finish: 'chrome' },
+  { id: 'titan', name: 'Titan', tag: 'T', bonus: 1.12, price: 90000, finish: 'chrome' },
+  { id: 'hyper', name: 'Hyper', tag: 'H', bonus: 1.14, price: 150000, finish: 'chrome' },
+  { id: 'apex', name: 'Apex', tag: 'A', bonus: 1.16, price: 250000, finish: 'chrome' },
+  { id: 'icon', name: 'Ikone', tag: 'I', bonus: 1.18, price: 400000, finish: 'chrome' },
 ];
 export const modelById = (id) => CAR_MODELS.find((m) => m.id === id) || CAR_MODELS[0];
 
@@ -143,14 +148,14 @@ export const RENDER = {
 // Coins: was man bekommt und was ein Crash kostet
 export const COINS = {
   start: 500,              // Startguthaben für neue Spieler
-  lap: 50,                 // jede gefahrene Runde
-  cleanLap: 40,            // Runde ohne Crash und ohne Abflug
-  bestLap: 150,            // neue persönliche Bestzeit
-  raceFinish: 200,         // Zeitfahren / Rennen ohne Gegner beendet
-  positions: [500, 350, 250, 200, 160, 130, 110, 90, 75, 60, 50], // Platz 1..11 im Rennen
-  overtake: 10,            // pro gewonnenem Platz (nur neue Bestposition im Rennen)
-  fastestLap: 100,         // schnellste Runde des Rennens
-  topSpeed: { kmh: 300, coins: 10 }, // einmal pro Runde über 300 km/h
+  lap: 20,                 // jede gefahrene Runde
+  cleanLap: 15,            // Runde ohne Crash und ohne Abflug
+  bestLap: 60,            // neue persönliche Bestzeit
+  raceFinish: 80,         // Zeitfahren / Rennen ohne Gegner beendet
+  positions: [200, 140, 100, 80, 65, 55, 45, 38, 32, 26, 20], // Platz 1..11 im Rennen
+  overtake: 4,            // pro gewonnenem Platz (nur neue Bestposition im Rennen)
+  fastestLap: 40,         // schnellste Runde des Rennens
+  topSpeed: { kmh: 300, coins: 4 }, // einmal pro Runde über 300 km/h
   crash: {
     minImpact: 6,          // ab dieser Aufprallgeschwindigkeit (m/s) zählt es als Crash
     perImpact: 3,          // Coins pro m/s Aufprall

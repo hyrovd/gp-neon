@@ -5,7 +5,7 @@ const MODES = [
   { name: 'Verfolger', back: 7.2, up: 2.1, look: 5, lookUp: 0.9, stiff: 9, fov: [62, 78] },
   { name: 'Weit', back: 12, up: 3.8, look: 6, lookUp: 0.6, stiff: 6, fov: [58, 72] },
   { name: 'T-Cam', back: -0.35, up: 1.25, look: 20, lookUp: 0.6, stiff: 40, fov: [70, 86], rigid: true },
-  { name: 'Cockpit', back: -0.3, up: 0.94, look: 25, lookUp: 0.7, stiff: 60, fov: [72, 90], rigid: true },
+  { name: 'Cockpit', back: -0.1, up: 0.98, look: 25, lookUp: 0.62, stiff: 60, fov: [74, 92], rigid: true, fpv: true },
   { name: 'TV', tv: true },
 ];
 
@@ -86,6 +86,24 @@ export class ChaseCamera {
     const up = m.rigid ? m.up : m.up * cs.height;
     const targetPos = ph.position.clone().addScaledVector(dir, -back).setY(ph.position.y + up);
     const targetLook = ph.position.clone().addScaledVector(fwd, m.look).setY(ph.position.y + m.lookUp);
+    if (m.fpv) {
+      // Fahrer-Kopf: wird in Kurven zur Seite und beim Bremsen nach vorne gedrückt (G-Kräfte),
+      // und schaut schon in die Kurve hinein – wie bei einer echten Onboard-Kamera.
+      const side = new THREE.Vector3(fwd.z, 0, -fwd.x);
+      const latG = THREE.MathUtils.clamp((ph.yawRate || 0) * ph.speed / 9.81, -5, 5);
+      const lonG = THREE.MathUtils.clamp((ph.longAccel || 0) / 9.81, -5, 5);
+      this.g = this.g || new THREE.Vector2();
+      this.g.x += (latG - this.g.x) * Math.min(1, dt * 5);
+      this.g.y += (lonG - this.g.y) * Math.min(1, dt * 5);
+      targetPos.addScaledVector(side, this.g.x * 0.012).addScaledVector(fwd, -this.g.y * 0.01);
+      targetPos.y -= Math.abs(this.g.y) * 0.004;
+      targetLook.addScaledVector(side, -(ph.steer || 0) * 9);
+      // Vibrationen: Motor bei Drehzahl, Curbs und Kies deutlich
+      const t = performance.now() / 1000;
+      const vib = (ph.surface === 'curb' ? 0.012 : ph.surface && ph.surface !== 'road' ? 0.02 : 0.0015 + 0.002 * speedFrac) * (cs.shake ? 1 : 0);
+      targetPos.y += Math.sin(t * 71) * vib + Math.sin(t * 43) * vib * 0.6;
+      this.roll = (this.roll || 0) + ((-this.g.x * 0.012) - (this.roll || 0)) * Math.min(1, dt * 6);
+    }
     const stiff = m.rigid ? m.stiff : m.stiff * cs.smooth;
     const k = this.first ? 1 : 1 - Math.exp(-stiff * dt);
     this.pos.lerp(targetPos, k);
@@ -96,6 +114,7 @@ export class ChaseCamera {
     const s = cs.shake ? this.shake : 0;
     this.camera.position.copy(this.pos).add(new THREE.Vector3((Math.random() - 0.5) * s, (Math.random() - 0.5) * s, 0));
     this.camera.lookAt(this.look);
+    if (m.fpv && this.roll) this.camera.rotateZ(this.roll);   // Kopf neigt sich in der Kurve
     const fov = THREE.MathUtils.lerp(m.fov[0], m.fov[1], speedFrac ** 1.5) + cs.fov;
     if (Math.abs(this.camera.fov - fov) > 0.01) {
       this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 3);

@@ -244,5 +244,6 @@ export default {
   'Kein Rennen mit diesem Code gefunden. Prüf den Code – und ob der Host das Spiel noch offen hat.': 'No race found with this code. Check the code – and whether the host still has the game open.',
   'Verbindung zum Host blockiert. Probiert es mit einem anderen WLAN oder mobilen Daten.': 'Connection to the host is blocked. Try another Wi-Fi or mobile data.',
   'Verbindung fehlgeschlagen. Versuch es nochmal.': 'Connection failed. Try again.',
+  'Titan': 'Titan', 'Ikone': 'Icon',
   'Ruhe': 'Quiet', 'Rookie': 'Rookie',
 };

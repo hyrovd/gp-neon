@@ -193,10 +193,10 @@ export class Menu {
       const pct = Math.round((m.bonus - 1) * 100);
       return `
         <div class="dl-model ${sel ? 'on' : ''} ${owned ? 'owned' : 'locked'}" style="--i:${i}">
-          <div class="dl-tier">${'★'.repeat(i + 1)}<span>${'★'.repeat(4 - i)}</span></div>
+          <div class="dl-tier">${i < 5 ? `${'★'.repeat(i + 1)}<span>${'★'.repeat(4 - i)}</span>` : `<em class="dl-prem">★★★★★</em><small class="dl-plus">+${i - 4}</small>`}</div>
           <b>${esc(t.name)} ${m.name}</b>
           <small>${pct ? `+${pct} % Tempo, Beschleunigung & Kurven` : 'Das Startmodell'}</small>
-          <div class="dl-bar"><i style="width:${20 + i * 20}%"></i></div>
+          <div class="dl-bar"><i style="width:${Math.round(((i + 1) / CAR_MODELS.length) * 100)}%"></i></div>
           ${act}
         </div>`;
     }).join('');

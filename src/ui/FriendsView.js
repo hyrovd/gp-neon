@@ -2,7 +2,7 @@ import { icon } from './icons.js';
 import { TRACK_LAYOUTS } from '../track/TrackLayouts.js';
 import { TIMES, WEATHER } from '../world/Environment.js';
 import { trackSvg } from './trackSvg.js';
-import { normalizeCode } from '../online/Friends.js';
+import { normalizeCode, EMOTES } from '../online/Friends.js';
 import { esc } from './Menu.js';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -13,6 +13,7 @@ export class FriendsView {
   constructor(game) {
     this.game = game;
     this.codeInput = '';
+    this.emoSeen = new Map();   // peer -> { key, at } (wann das Emote bei mir ankam)
     this.busy = false;
     this.error = '';
     game.friends.onChange(() => { if (game.inMenu && game.menu.view === 'friends') game.menu.render(); });
@@ -93,7 +94,14 @@ export class FriendsView {
     const tags = (this.slotPeers || []).map((p, i) => {
       if (!p) return `<button class="lu-tag lu-plus" data-slot="${i}" data-frcopy title="Code kopieren und Freunde einladen"><i>+</i><small>${this.copied ? 'Code kopiert!' : 'Einladen'}</small></button>`;
       const pr = p.presence, isH = p === host, rd = isH || pr.ready;
-      return `<div class="lu-tag ${p.sameTab ? 'me' : ''} ${rd ? 'ready' : ''}" data-slot="${i}">
+      // Emote-Blase 3 Sekunden zeigen
+      let bubble = '';
+      if (EMOTES.includes(pr.emo)) {
+        const key = `${pr.emo}|${pr.emoT}`, seen = this.emoSeen.get(p.peer);
+        if (!seen || seen.key !== key) { this.emoSeen.set(p.peer, { key, at: Date.now() }); clearTimeout(this.emoTimer); this.emoTimer = setTimeout(() => this.game.inMenu && this.game.menu.view === 'friends' && this.game.menu.render(), 3100); }
+        if (Date.now() - this.emoSeen.get(p.peer).at < 3000) bubble = `<span class="lu-emo">${pr.emo}</span>`;
+      }
+      return `<div class="lu-tag ${p.sameTab ? 'me' : ''} ${rd ? 'ready' : ''}" data-slot="${i}">${bubble}
         <b>${isH ? icon('crown', 'inl') + ' ' : ''}${esc(pr.name || 'Spieler')}${p.sameTab ? ' <em>Du</em>' : ''}</b>
         <small>#${Number(pr.num) || 1} · ${esc(pr.car || '')}</small>
         <span class="lu-st">${pr.state === 'race' ? 'fährt noch' : isH ? 'Host' : rd ? '✓ Bereit' : 'Nicht bereit'}</span>
@@ -131,6 +139,7 @@ export class FriendsView {
         <div class="lu-bottom">
           <button class="btn small ghost" data-frleave>Raum verlassen</button>
           ${action}
+          <div class="lu-emotes">${EMOTES.map((e) => `<button data-fremo="${e}" aria-label="Emote">${e}</button>`).join('')}</div>
           <span class="lu-count">${ps.length} ${ps.length === 1 ? 'Fahrer' : 'Fahrer'} im Raum</span>
         </div>
       </div>`;
@@ -162,6 +171,7 @@ export class FriendsView {
     if (d.frset) return f.setLobby({ [d.frset]: d.frset === 'laps' || d.frset === 'dur' ? +d.val : d.val });
     if ('frstart' in d) return f.start();
     if ('frready' in d) return f.setReady(!f.myReady);
+    if (d.fremo) return f.emote(d.fremo);
   }
 
   async #run(menu, fn) {

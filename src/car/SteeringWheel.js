@@ -34,7 +34,7 @@ export class SteeringWheel {
     this.cvs.width = 256; this.cvs.height = 128;
     this.tex = new THREE.CanvasTexture(this.cvs);
     this.tex.colorSpace = THREE.SRGBColorSpace;
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.055), new THREE.MeshBasicMaterial({ map: this.tex, toneMapped: false }));
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.065), new THREE.MeshBasicMaterial({ map: this.tex, toneMapped: false }));
     screen.position.set(0, 0.0, 0.02);
     this.spin.add(screen);
     // Schaltlichter
@@ -53,11 +53,11 @@ export class SteeringWheel {
     col.position.z = -0.13;
     this.group.add(this.spin, col);
     // Handschuhe
-    const glove = new THREE.MeshStandardMaterial({ color: teamColor, roughness: 0.8 });
+    const glove = new THREE.MeshStandardMaterial({ color: new THREE.Color(teamColor).lerp(new THREE.Color('#111318'), 0.55), roughness: 0.85 });
     for (const x of [-1, 1]) {
-      const h = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 8), glove);
-      h.scale.set(1, 1.25, 0.9);
-      h.position.set(x * 0.165, -0.005, 0.02);
+      const h = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 10), glove);
+      h.scale.set(1, 1.35, 0.85);
+      h.position.set(x * 0.168, -0.01, 0.028);
       this.spin.add(h);
     }
     this.group.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });

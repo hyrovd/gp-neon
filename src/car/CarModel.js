@@ -90,6 +90,7 @@ export function createCarModel(livery, opts = {}) {
     parts[n] = root.getObjectByName(n);
   }
   for (const n of ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR']) parts[n].rotation.order = 'YXZ';
+  parts.Halo = root.getObjectByName('Halo') || null;   // Fahrer-Sicht: ausblendbar
   if (opts.shape || opts.extras) applyShape(root, parts, opts.shape || {}, opts.extras || [], cache);
   if (opts.engine) addEngine(root, opts.engine, cache);
   const missing = new Set(opts.missing || []);
@@ -160,7 +161,7 @@ export function bakeStatic(model) {
   const { root, parts } = model;
   root.updateMatrixWorld(true);
   // FrontWing bleibt beweglich: bei Schaden hängt er sichtbar herunter
-  const movingRoots = ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR', 'RearWingFlap', 'FrontWing'].map((n) => parts[n]).filter(Boolean);
+  const movingRoots = ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR', 'RearWingFlap', 'FrontWing', 'Halo'].map((n) => parts[n]).filter(Boolean);
   const moving = new Set();
   for (const r of movingRoots) r.traverse((o) => moving.add(o));
   const skip = (o) => !o.isMesh || o.userData.holo || o.material.map || o.material.transparent;

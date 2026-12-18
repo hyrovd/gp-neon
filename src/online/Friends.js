@@ -9,6 +9,7 @@ import { resolveCollisions } from '../race/Collisions.js';
 
 // Zeit vom Startsignal bis "Ampel aus": Kameraflug (~4 s) + Startampel (5,6 s)
 export const LIGHTS_SEQ = 5.6;
+export const EMOTES = ['👍', '🔥', '😂', '😎', '🏁', '👋'];
 const START_DELAY = 9800;
 
 // Einstellungen vom Host nie blind übernehmen: nur bekannte Werte, sonst Standard
@@ -177,6 +178,12 @@ export class Friends {
   allReady() {
     return this.players().every((p) => p === this.host() || p.presence.ready);
   }
+  // Emote in der Lobby (nur feste Auswahl, nichts Freies)
+  emote(e) {
+    if (!this.r || !EMOTES.includes(e)) return;
+    this.r.presence({ emo: e, emoT: Date.now() }).catch(() => {});
+  }
+
   // Mein Auto im Raum aktualisieren (z. B. nach Team-/Modellwechsel)
   refreshInfo() {
     if (this.r) this.r.presence(this.#myInfo()).catch(() => {});
