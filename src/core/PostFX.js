@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 
 // Ultra-Grafik: Nachbearbeitung nach dem Rendern.
 // - Bloom: helle Stellen (Sonne, Neon, Lichter, Funken) strahlen weich aus
@@ -74,11 +75,28 @@ const GradeShader = {
         c.rgb += vec3(1.0, 0.86, 0.64) * acc * 0.075 * uSunK;
       }
       // leichte Farbsäume am Bildrand (echte Objektive)
+      // Nachschärfen (wie eine scharfe Kamera-Linse)
+      vec2 px = vec2(1.0 / (720.0 * uAspect), 1.0 / 720.0);
+      vec3 blur = (texture2D(tDiffuse, uv + vec2(px.x, 0.0)).rgb + texture2D(tDiffuse, uv - vec2(px.x, 0.0)).rgb
+                 + texture2D(tDiffuse, uv + vec2(0.0, px.y)).rgb + texture2D(tDiffuse, uv - vec2(0.0, px.y)).rgb) * 0.25;
+      c.rgb += (c.rgb - blur) * 0.35;
+      // Anamorphe Lichtstreifen: sehr helle Lichter ziehen waagerechte Streifen (Kino-Look)
+      vec3 streak = vec3(0.0);
+      for (int i = 1; i <= 10; i++) {
+        float o = float(i) * 0.012;
+        vec3 a = texture2D(tDiffuse, uv + vec2(o, 0.0)).rgb, b = texture2D(tDiffuse, uv - vec2(o, 0.0)).rgb;
+        streak += (max(a - 0.92, 0.0) + max(b - 0.92, 0.0)) * (1.0 - float(i) / 11.0);
+      }
+      c.rgb += streak * vec3(0.55, 0.75, 1.0) * 0.22;
       float ca = dot(dc, dc) * 0.006;
       c.r = mix(c.r, texture2D(tDiffuse, uv + dc * ca).r, 0.6);
       c.b = mix(c.b, texture2D(tDiffuse, uv - dc * ca).b, 0.6);
       float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
       c.rgb = mix(vec3(l), c.rgb, uSat);
+      // filmische Kurve: tiefere Schatten, weiche Lichter, leicht warme Mitten
+      c.rgb = clamp(c.rgb, 0.0, 1.0);
+      c.rgb = c.rgb * c.rgb * (3.0 - 2.0 * c.rgb) * 0.35 + c.rgb * 0.65;
+      c.rgb *= vec3(1.02, 1.0, 0.97);
       c.rgb *= 1.0 - uVignette * smoothstep(0.25, 0.85, dot(dc, dc) * 2.2);
       // feines Filmkorn
       c.rgb += (h21(uv * 1000.0 + fract(uTime * 13.0)) - 0.5) * 0.018;
@@ -91,26 +109,39 @@ export class PostFX {
     this.renderer = renderer;
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
+    this.camera = camera;
     this.composer = new EffectComposer(renderer, target);
     this.renderPass = new RenderPass(scene, camera);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.42, 0.55, 0.86);
     this.composer.addPass(this.renderPass);
     this.composer.addPass(this.bloom);
+    // Tiefenunschärfe wie bei einer Kamera (Menü, Kameraflug, Fotomodus)
+    this.bokeh = new BokehPass(scene, camera, { focus: 8, aperture: 0.0016, maxblur: 0.009 });
+    this.bokeh.enabled = false;
+    this.composer.addPass(this.bokeh);
     this.composer.addPass(new OutputPass());
     this.grade = new ShaderPassLite(GradeShader);
     this.composer.addPass(this.grade);
   }
 
+  // focus = Abstand zur scharfen Stelle (m) oder null = aus
+  setDof(focus) {
+    this.bokeh.enabled = focus != null;
+    if (focus != null) this.bokeh.uniforms.focus.value += (focus - this.bokeh.uniforms.focus.value) * 0.2;
+  }
+
   setScene(scene, camera) {
     this.renderPass.scene = scene;
     this.renderPass.camera = camera;
+    this.camera = camera;
+    this.bokeh.scene = scene; this.bokeh.camera = camera;
   }
 
   setNight(night) {
     // Tag: nur die Sonne und sehr helle Stellen strahlen; Nacht: Neon und Lichter
-    this.bloom.strength = night ? 0.6 : 0.22;
+    this.bloom.strength = night ? 0.6 : 0.3;
     this.bloom.radius = night ? 0.55 : 0.35;
-    this.bloom.threshold = night ? 0.85 : 3.0;
+    this.bloom.threshold = night ? 0.85 : 1.15;   // Tag: Sonne glitzert auf Lack und Chrom
   }
 
   resize() {
@@ -145,7 +176,7 @@ class ShaderPassLite extends Pass {
   constructor(shader) {
     super();
     this.uniforms = THREE.UniformsUtils.clone(shader.uniforms);
-    this.material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: shader.vertexShader, fragmentShader: shader.fragmentShader });
+    this.material = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: shader.vertexShader, fragmentShader: shader.fragmentShader, depthTest: false, depthWrite: false });
     this.fsQuad = new FullScreenQuad(this.material);
   }
   render(renderer, writeBuffer, readBuffer) {

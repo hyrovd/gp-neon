@@ -106,6 +106,13 @@ export class UltraDetail {
     if (!env.isNight) this.#flare();
     scene.add(this.group);
     this.scene = scene;
+    // gestochen scharfe Texturen auch aus flachem Winkel (Asphalt, Curbs, Werbetafeln)
+    scene.traverse((o) => {
+      for (const m of [].concat(o.material || [])) for (const k of ['map', 'normalMap', 'roughnessMap']) {
+        const t = m[k];
+        if (t && t.anisotropy < 16) { t.anisotropy = 16; t.needsUpdate = true; }
+      }
+    });
   }
 
   update(dt) {

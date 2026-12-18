@@ -1826,6 +1826,7 @@ export class Game {
         const fast = live ? Math.max(0, Math.min(1, (this.player.physics.kmh - 180) / 150)) : 0;
         const wet = live && this.conditions?.weather === 'rain' && this.chase.modeName !== 'Cockpit' ? 1 - (this.tunnelK || 0) : 0;
         const haze = this.trackTheme?.scenery === 'desert' && this.conditions?.time !== 'night' && this.conditions?.weather !== 'rain' ? 1 : 0;
+        this.postfx.setDof(this.flyover ? 78 : this.photo.active && this.player ? this.camera.position.distanceTo(this.player.physics.position) : null);
         this.postfx.render(dt, fast * (this.settings.data.graphics.speedEffects ? 1 : 0), wet, haze, this.#sunScreen());
       }
       else this.renderer.render(this.scene, this.camera);
