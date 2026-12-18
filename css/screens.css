@@ -857,3 +857,6 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
   .lu-code { left: auto; right: 12px; transform: none; top: 62px; }
   .lu-side { top: auto; bottom: 64px; width: 210px; max-height: 38vh; }
 }
+/* Team-Auswahl passt auch aufs Handy (scrollbar) */
+.onboard .ob-box { max-height: calc(100vh - 30px); overflow-y: auto; }
+@media (max-height: 520px) { .ob-teams { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; margin-bottom: 10px; } .ob-team { padding: 6px; } .onboard h2 { font-size: 22px; margin: 0; } }

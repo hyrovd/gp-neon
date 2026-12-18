@@ -7,9 +7,11 @@ import { icon } from './icons.js';
 const STEPS = ['device', 'lang', 'name', 'team'];
 
 export class Onboarding {
-  constructor(game, onDone) {
+  // onlyTeam: Spieler mit altem Spielstand sehen nur die Team-Auswahl
+  constructor(game, onDone, onlyTeam = false) {
     this.game = game;
     this.onDone = onDone;
+    this.steps = onlyTeam ? ['team'] : STEPS;
     this.step = 0;
     this.team = null;
     this.root = document.createElement('div');
@@ -21,8 +23,8 @@ export class Onboarding {
   }
 
   render() {
-    const g = this.game, st = STEPS[this.step];
-    const dots = STEPS.map((_, i) => `<i class="${i <= this.step ? 'on' : ''}"></i>`).join('');
+    const g = this.game, st = this.steps[this.step];
+    const dots = this.steps.map((_, i) => `<i class="${i <= this.step ? 'on' : ''}"></i>`).join('');
     let body = '';
     if (st === 'device') {
       const touch = matchMedia('(pointer: coarse)').matches;
@@ -44,7 +46,7 @@ export class Onboarding {
         <button class="btn ob-next" data-next>Weiter</button>`;
     } else {
       const list = Object.entries(TEAMS);
-      body = `<h2>Wähle dein Team</h2><p>Dein Team bekommst du geschenkt. Dein Auto fährt in seinen Farben.</p>
+      body = `<h2>Wähle dein Team</h2><p>${this.steps.length === 1 ? 'Neu: Du fährst jetzt für ein Team! Alle Teams sind gleich schnell – wähl einfach dein Lieblingsteam.' : 'Dein Team bekommst du geschenkt. Dein Auto fährt in seinen Farben.'}</p>
         <div class="ob-teams">${list.map(([id, t]) => `
           <button class="ob-team ${this.team === id ? 'on' : ''}" data-team="${id}" style="--p:${t.colors.primary};--s:${t.colors.secondary};--a:${t.colors.accent}">
             <span class="ob-livery"><i></i><i></i><i></i></span><b>${esc(t.name)}</b><small>#${t.number}</small>
@@ -73,7 +75,7 @@ export class Onboarding {
   }
 
   #next() {
-    const g = this.game, st = STEPS[this.step];
+    const g = this.game, st = this.steps[this.step];
     if (st === 'name') {
       const v = this.root.querySelector('input').value.trim().replace(/[<>]/g, '').slice(0, 16);
       if (!v) { this.root.querySelector('input').classList.add('shake'); return; }
@@ -90,6 +92,7 @@ export class Onboarding {
       // eigenes Auto startet in den Teamfarben (solange es noch nicht lackiert wurde)
       if (s.custom && !s.custom.painted) Object.assign(s.custom, { primary: t.colors.primary, secondary: t.colors.secondary, accent: t.colors.accent, finish: t.colors.finish || 'gloss' });
       s.profile.onboarded = true;
+      s.profile.teamChosen = true;
       writeSave(s);
       this.root.remove();
       g.menu.render();

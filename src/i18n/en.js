@@ -233,5 +233,6 @@ export default {
   '✓ Bereit – warte auf Host': '✓ Ready – waiting for host', 'Allein starten': 'Start alone', 'fährt noch': 'still racing', 'Fahrer im Raum': 'drivers in room', 'Warte auf': 'Waiting for',
   'Code kopieren und Freunde einladen': 'Copy code and invite friends',
   'Alle Fahrer bereit · Startampel in': 'All drivers ready · lights in', 'Freunde-Rennen': 'Friends race',
+  'Neu: Du fährst jetzt für ein Team! Alle Teams sind gleich schnell – wähl einfach dein Lieblingsteam.': 'New: you now drive for a team! All teams are equally fast – just pick your favourite.',
   'Ruhe': 'Quiet', 'Rookie': 'Rookie',
 };

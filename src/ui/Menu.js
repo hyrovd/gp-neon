@@ -310,6 +310,7 @@ export class Menu {
       const old = this.save.profile.team, s2 = this.save;
       if (old && old !== d.team && s2.tuning?.[old]) { s2.tuning[d.team] = s2.tuning[old]; delete s2.tuning[old]; }
       s2.profile.team = d.team;
+      s2.profile.teamChosen = true;
       s2.ownedCars = [d.team, ...(s2.ownedCars.includes('custom') ? ['custom'] : [])];
       if (s2.selectedCar !== 'custom') s2.selectedCar = d.team;
       s2.profile.number = TEAMS[d.team].number;

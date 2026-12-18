@@ -330,6 +330,7 @@ export class Game {
     this.news = new News(this);
     const after = () => { this.daily?.check(); this.news.check(); };
     if (!this.save.profile.onboarded) new Onboarding(this, after);
+    else if (!this.save.profile.teamChosen) new Onboarding(this, after, true);   // alte Spielstände: Team einmal wählen
     else after();
   }
 
