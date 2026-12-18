@@ -48,7 +48,7 @@ import { GarageView } from '../ui/Garage.js';
 import { BuilderView } from '../ui/Builder.js';
 import { MusicView } from '../ui/MusicView.js';
 import { Music } from '../audio/Music.js';
-import { Friends } from '../online/Friends.js';
+import { Friends, LIGHTS_SEQ } from '../online/Friends.js';
 import { FriendsView } from '../ui/FriendsView.js';
 import { TransferView } from '../ui/TransferView.js';
 import { RaceSetupView } from '../ui/RaceSetup.js';
@@ -377,7 +377,7 @@ export class Game {
     this.settingsMenu?.close?.();
     this.inMenu = false;
     document.body.classList.remove('in-menu');
-    this.startRace({ mode: 'friends', track: o.track, laps: o.laps, time: o.time || 'day', weather: o.weather || 'clear', championship: null, friendsSlot: o.slot, friendsCount: o.count });
+    this.startRace({ mode: 'friends', track: o.track, laps: o.laps, time: o.time || 'day', weather: o.weather || 'clear', championship: null, friendsSlot: o.slot, friendsCount: o.count, lightsOut: o.lightsOut, flyUntil: o.lightsOut ? o.lightsOut - LIGHTS_SEQ * 1000 : null });
     this.friends.raceStarted();
   }
 
@@ -444,6 +444,7 @@ export class Game {
   }
 
   showPlayerCar() {
+    this.friends?.inRoom && this.friends.refreshInfo();
     const info = this.playerCarInfo();
     this.showroom.showCar({ ...(info.livery || info.colors), ...this.#glow() }, { helmet: this.save.profile.helmet, ...this.#modelOpts(info) });
   }
@@ -761,7 +762,8 @@ export class Game {
     this.medalGhost = null;
     // Kameraflug über die Strecke (nicht bei "Nochmal" auf derselben Strecke, nicht in Fahrschule/Quali)
     this.endFlyover(true);
-    if (this.settings.data.race.flyover !== false && !['license', 'quali'].includes(this.mode) && (this.lastFlyTrack !== this.track.id || ro.flyUntil)) {
+    if (ro.lightsOut) this.race.syncTo(ro.lightsOut);
+    if (ro.flyUntil || (this.settings.data.race.flyover !== false && !['license', 'quali'].includes(this.mode) && this.lastFlyTrack !== this.track.id)) {
       this.lastFlyTrack = this.track.id;
       this.#startFlyover(ro.flyUntil);
     }
@@ -828,6 +830,11 @@ export class Game {
     this.sparks.update(dt);
     this.audio.update(this.player, Infinity, false);
     const left = f.until ? (f.until - Date.now()) / 1000 : f.dur - f.t;
+    if (f.until) {
+      // Freunde: alle fliegen bis zur gemeinsamen Startzeit, dann geht bei allen gleichzeitig die Ampel an
+      const sec = Math.max(0, Math.ceil(left));
+      if (sec !== f.sec) { f.sec = sec; const h = document.querySelector('#flyover .fo-hint'); if (h) h.textContent = `Alle Fahrer bereit · Startampel in ${sec} s`; }
+    }
     if (left <= 0) this.endFlyover();
     if (L && s > f.s0 + L * 0.95) f.s0 -= L;   // endlos weiterfliegen
   }

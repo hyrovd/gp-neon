@@ -74,6 +74,10 @@ export class Menu {
     g.showroom.offsetY = this.view === 'builder' && portrait && innerWidth <= 900 ? 0.26 : 0;
     // Rennauswahl: Strecken oben, Einstellungen rechts -> Auto unten in die Mitte
     if (this.view === 'race' && !portrait && innerWidth >= 700) { g.showroom.offsetX = -0.08; g.showroom.offsetY = -0.24; }
+    // Freunde-Lobby: alle Autos nebeneinander (wie in Fortnite)
+    const lu = this.view === 'friends' ? this.views.friends?.lineup?.() : null;
+    g.showroom.setLineup(lu);
+    if (lu) { g.showroom.offsetX = portrait || innerWidth < 900 ? -0.08 : -0.12; g.showroom.offsetY = portrait ? 0.1 : -0.1; }
     if (this.view !== 'music') { this.views.music?.leave?.(); g.lobbyMusic?.(); }
     this.views[this.view]?.mounted?.(this);
     if (this.view === 'profile') this.#loadOnline();

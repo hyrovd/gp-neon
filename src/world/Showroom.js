@@ -168,12 +168,93 @@ export class Showroom {
     this.pool.material.color.set(acc).lerp(new THREE.Color('#ffffff'), 0.6);
   }
 
+  // Freunde-Lobby wie in Fortnite: alle Autos nebeneinander, freie Plätze mit Leuchtring.
+  // slots = [{ key, livery, num, text, me } | null] oder null = normale Garage
+  setLineup(slots) {
+    if (!slots) {
+      if (this.lineup) { this.lineup.group.removeFromParent(); this.lineup = null; }
+      this.turntable.visible = this.edge.visible = this.pool.visible = true;
+      if (this.car) this.car.root.visible = true;
+      return;
+    }
+    if (!this.lineup) {
+      this.lineup = { group: new THREE.Group(), cars: new Map(), rings: [], sig: '' };
+      this.scene.add(this.lineup.group);
+    }
+    this.turntable.visible = this.edge.visible = this.pool.visible = false;
+    const L = this.lineup;
+    const sig = slots.map((x) => (x ? `${x.key}|${x.livery.primary}|${x.livery.secondary}|${x.livery.accent}|${x.num}|${x.text}` : '-')).join(';');
+    if (sig === L.sig) return;
+    L.sig = sig;
+    const n = slots.length, gap = 3.1;
+    L.pos = slots.map((_, i) => {
+      // V-Form: Mitte vorne, Seiten etwas weiter hinten
+      const x = (i - (n - 1) / 2) * gap;
+      return new THREE.Vector3(x, 0, -Math.abs(x) * 0.28);
+    });
+    for (const r of L.rings) r.removeFromParent();
+    L.rings = [];
+    const keep = new Set();
+    slots.forEach((sl, i) => {
+      const p = L.pos[i];
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.36, 64), new THREE.MeshBasicMaterial({ color: sl ? sl.livery.accent || '#00E5FF' : '#3b4566', transparent: true, opacity: sl ? 0.9 : 0.55, side: THREE.DoubleSide }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(p.x, 0.02, p.z);
+      ring.userData.empty = !sl;
+      const glow = new THREE.Mesh(new THREE.CircleGeometry(2.6, 48), new THREE.MeshBasicMaterial({ map: this.pool.material.map, color: sl ? sl.livery.primary : '#2a3350', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: sl ? 0.45 : 0.2 }));
+      glow.rotation.x = -Math.PI / 2;
+      glow.position.set(p.x, 0.01, p.z);
+      L.group.add(ring, glow);
+      L.rings.push(ring, glow);
+      if (!sl) return;
+      const id = `${sl.key}|${sl.livery.primary}|${sl.livery.secondary}|${sl.livery.accent}|${sl.num}|${sl.text}`;
+      keep.add(id);
+      let m = L.cars.get(id);
+      if (!m) {
+        m = createCarModel({ ...sl.livery }, { number: sl.num, text: sl.text });
+        L.cars.set(id, m);
+        L.group.add(m.root);
+      }
+      m.root.position.set(p.x, 0.02, p.z);
+      m.root.rotation.y = 0.35 * Math.sign(-p.x) * Math.min(1, Math.abs(p.x) / 6);
+    });
+    for (const [id, m] of L.cars) if (!keep.has(id)) { m.root.removeFromParent(); L.cars.delete(id); }
+  }
+
+  // Namensschilder über den Lobby-Autos: HTML-Elemente mit data-slot an die richtige Stelle schieben
+  #placeTags() {
+    const L = this.lineup;
+    if (!L?.pos) return;
+    const v = new THREE.Vector3();
+    for (const el of document.querySelectorAll('.lu-tag[data-slot]')) {
+      const p = L.pos[+el.dataset.slot];
+      if (!p) { el.style.display = 'none'; continue; }
+      v.set(p.x, el.classList.contains('lu-plus') ? 0.75 : 1.75, p.z).project(this.camera);
+      el.style.display = v.z < 1 ? '' : 'none';
+      el.style.transform = `translate(-50%, -100%) translate(${((v.x + 1) / 2) * innerWidth}px, ${((1 - v.y) / 2) * innerHeight}px)`;
+    }
+  }
+
   resize() {
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
   }
 
   render(dt) {
+    if (this.lineup) {
+      // Lobby: Kamera von vorne auf die ganze Reihe
+      const n = this.lineup.pos?.length || 4, t = performance.now() / 1000;
+      if (this.car) this.car.root.visible = false;
+      const portrait = innerWidth < innerHeight;
+      const dist = (portrait ? 9 : 5.2) + n * (portrait ? 2.6 : 1.55);
+      this.camera.position.set(Math.sin(t * 0.15) * 0.8, 2.3 + Math.sin(t * 0.3) * 0.1, dist);
+      this.camera.lookAt(0, 0.5, -0.6);
+      this.camera.setViewOffset(innerWidth, innerHeight, -innerWidth * this.offsetX, innerHeight * this.offsetY, innerWidth, innerHeight);
+      for (const r of this.lineup.rings) if (r.userData.empty) r.material.opacity = 0.35 + 0.3 * Math.sin(t * 3);
+      this.renderer.render(this.scene, this.camera);
+      this.#placeTags();
+      return;
+    }
     if (this.autoRotate) this.angle += dt * 0.25;
     this.turntable.rotation.y = this.angle;
     const dist = innerWidth < innerHeight ? 13 : 9.5;

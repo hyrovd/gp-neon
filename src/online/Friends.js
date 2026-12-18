@@ -5,6 +5,11 @@ import { p2pRoomService } from './P2PRoom.js';
 import { TRACK_LAYOUTS } from '../track/TrackLayouts.js';
 import { registerSharedTrack } from '../track/CustomTracks.js';
 import { TIMES, WEATHER } from '../world/Environment.js';
+import { resolveCollisions } from '../race/Collisions.js';
+
+// Zeit vom Startsignal bis "Ampel aus": Kameraflug (~4 s) + Startampel (5,6 s)
+export const LIGHTS_SEQ = 5.6;
+const START_DELAY = 9800;
 
 // Einstellungen vom Host nie blind übernehmen: nur bekannte Werte, sonst Standard
 function cleanLobby(l) {
@@ -136,7 +141,7 @@ export class Friends {
     this.lastGo = 0;
     this.lobby = { track: 'neonRing', laps: 3, time: 'day', weather: 'clear' };
     this.unsub = this.r.onPeers((ch) => this.#onPeers(ch));
-    await this.r.presence({ ...this.#myInfo(), host, state: 'lobby', ...(host ? { lobby: this.lobby, go: 0 } : {}) });
+    await this.r.presence({ ...this.#myInfo(), host, ready: host, state: 'lobby', ...(host ? { lobby: this.lobby, go: 0 } : {}) });
     this.#changed();
   }
 
@@ -161,19 +166,33 @@ export class Friends {
     this.#changed();
   }
 
-  // Host: Rennen für alle starten
+  // Bereit-Knopf (wie in Fortnite): erst wenn alle bereit sind, kann der Host starten
+  get myReady() { return !!this.me?.presence.ready; }
+  setReady(v) {
+    if (!this.r) return;
+    this.r.presence({ ready: !!v }).catch(() => {});
+  }
+  allReady() {
+    return this.players().every((p) => p === this.host() || p.presence.ready);
+  }
+  // Mein Auto im Raum aktualisieren (z. B. nach Team-/Modellwechsel)
+  refreshInfo() {
+    if (this.r) this.r.presence(this.#myInfo()).catch(() => {});
+  }
+
+  // Host: Rennen für alle starten. lo = Uhrzeit "Ampel aus" -> alle starten auf die Zehntel gleichzeitig.
   start() {
-    if (!this.isHost || !this.r) return;
-    const go = Date.now();
-    this.r.presence({ host: true, lobby: this.lobby, go, state: 'race' }).catch(() => {});
-    this.#begin(go, this.lobby);
+    if (!this.isHost || !this.r || !this.allReady()) return;
+    const go = Date.now(), lo = go + START_DELAY;
+    this.r.presence({ host: true, lobby: this.lobby, go, lo, clk: Date.now(), state: 'race', ready: true }).catch(() => {});
+    this.#begin(go, this.lobby, lo);
   }
 
   // Zurück in die Lobby (nach dem Rennen)
   backToLobby() {
     if (!this.r) return;
     this.#clearRemote();
-    this.r.presence({ state: 'lobby', fin: null, p: null, lap: 0, prog: 0 }).catch(() => {});
+    this.r.presence({ state: 'lobby', fin: null, p: null, lap: 0, prog: 0, ready: this.isHost }).catch(() => {});
     this.#changed();
   }
 
@@ -183,19 +202,22 @@ export class Friends {
     // Nicht-Host: startet, sobald der Host ein neues Rennen ausruft
     const h = this.host();
     if (h && !h.sameTab && h.presence.state === 'race' && h.presence.go && h.presence.go !== this.lastGo) {
-      this.#begin(h.presence.go, cleanLobby(h.presence.lobby));
+      // Uhren abgleichen: clk = Uhr des Hosts beim Senden, updatedAt = meine Uhr beim Empfang
+      const clk = Number(h.presence.clk), lo = Number(h.presence.lo), at = Number(h.updatedAt) || Date.now();
+      const local = Number.isFinite(clk) && Number.isFinite(lo) ? lo - (clk - at) : Date.now() + START_DELAY;
+      this.#begin(h.presence.go, cleanLobby(h.presence.lobby), Math.min(local, Date.now() + START_DELAY + 2000));
     }
     if (h?.presence.lobby && !h.sameTab) this.lobby = cleanLobby(h.presence.lobby);
     this.#changed();
   }
 
-  #begin(go, lobby) {
+  #begin(go, lobby, lightsOut) {
     this.lastGo = go;
     const ps = this.players();
     const slot = Math.max(0, ps.findIndex((p) => p.sameTab));
     this.racing = true;
-    this.r.presence({ state: 'race', fin: null, lap: 0, prog: 0 }).catch(() => {});
-    this.game.startFriendsRace({ track: lobby.track || 'neonRing', laps: lobby.laps || 3, time: lobby.time, weather: lobby.weather, slot, count: Math.max(ps.length, 1) });
+    this.r.presence({ state: 'race', fin: null, lap: 0, prog: 0, ready: false }).catch(() => {});
+    this.game.startFriendsRace({ track: lobby.track || 'neonRing', laps: lobby.laps || 3, time: lobby.time, weather: lobby.weather, slot, count: Math.max(ps.length, 1), lightsOut });
   }
 
   // ------------------------------------------------------------ im Rennen
@@ -235,6 +257,23 @@ export class Friends {
       o.rotation.y += dy * k;
       rc.spin = (rc.spin || 0) + rc.speed * dt / 0.33;
       for (const n of ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR']) if (rc.model.parts[n]) rc.model.parts[n].rotation.x = rc.spin;
+    }
+    this.#collide();
+  }
+
+  // Hitbox: mein Auto prallt an den Autos der Freunde ab. Jeder rechnet nur sein eigenes Auto –
+  // so passt es bei beiden, auch wenn die Verbindung etwas hinterherhinkt.
+  #collide() {
+    const g = this.game, me = g.player;
+    if (g.race?.state !== 'racing' || me.ghostMode) return;
+    for (const rc of this.remote.values()) {
+      const o = rc.model.root;
+      if (o.position.distanceToSquared(me.physics.position) > 36) continue;
+      const fwd = new THREE.Vector3(Math.sin(o.rotation.y), 0, Math.cos(o.rotation.y));
+      const other = { physics: { position: o.position.clone(), forward: fwd, velocity: fwd.clone().multiplyScalar(rc.speed || 0), yawRate: 0 } };
+      const hit = resolveCollisions([me, other]).get(me);
+      if (hit > 3) g.sparks?.emit(me.physics.position, me.physics.forward.negate(), 6, 0.4);
+      if (hit > 6) g.audio?.crash?.(Math.min(1, hit / 25));
     }
   }
 

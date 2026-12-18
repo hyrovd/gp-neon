@@ -804,3 +804,56 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 .view-cars .dl-wrap { grid-template-columns: minmax(0, 1fr); }
 .view-cars .dl-own > div { min-width: 0; flex: 1; } .view-cars .dl-own input { width: 100%; min-width: 0; }
 .view-cars .dl-model > * { min-width: 0; }
+
+/* ===== Freunde-Lobby wie in Fortnite: Autos nebeneinander, Namensschilder darüber ===== */
+.lu-tags { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+.lu-tag { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 7px 12px 8px; min-width: 120px; text-align: center; pointer-events: auto;
+  background: rgba(8, 11, 22, .78); border: 1px solid rgba(255,255,255,.12); border-radius: 10px;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); white-space: nowrap; }
+.lu-tag b { font-family: var(--font-display, inherit); font-size: 16px; letter-spacing: .02em; }
+.lu-tag b em { font-style: normal; font-size: 11px; color: var(--cyan, #00E5FF); margin-left: 4px; }
+.lu-tag small { font-size: 11px; opacity: .65; }
+.lu-tag .lu-st { margin-top: 3px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; background: rgba(255,255,255,.08); color: #aab3c9; }
+.lu-tag.ready { border-color: rgba(57, 255, 136, .55); box-shadow: 0 0 18px rgba(57, 255, 136, .18); }
+.lu-tag.ready .lu-st { background: rgba(57, 255, 136, .16); color: #39ff88; }
+.lu-tag.me { border-color: rgba(0, 229, 255, .6); }
+.lu-plus { cursor: pointer; background: transparent; border: none; backdrop-filter: none; -webkit-backdrop-filter: none; color: #fff; min-width: 0; }
+.lu-plus i { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; font-style: normal; font-size: 40px; font-weight: 300; line-height: 1;
+  border: 2px dashed rgba(0, 229, 255, .7); background: rgba(0, 229, 255, .08); color: #00E5FF; transition: transform .15s, background .15s; animation: lu-pulse 2s ease-in-out infinite; }
+.lu-plus:hover i { transform: scale(1.1); background: rgba(0, 229, 255, .2); }
+.lu-plus small { margin-top: 6px; opacity: .8; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+@keyframes lu-pulse { 50% { box-shadow: 0 0 22px rgba(0, 229, 255, .45); } }
+.view-friends .lobby.lu { display: block; }
+.lu-code { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 0;
+  padding: 8px 26px 9px; cursor: pointer; color: #fff; border: 1px solid rgba(0, 229, 255, .35); z-index: 3; }
+.lu-code b { font-family: var(--font-display, inherit); font-size: 34px; letter-spacing: .28em; color: #00E5FF; text-shadow: 0 0 18px rgba(0, 229, 255, .55); margin-right: -.28em; }
+.lu-code small { font-size: 11px; opacity: .6; }
+.lu-side { position: absolute; top: 92px; right: clamp(16px, 3vw, 40px); width: min(330px, 30vw); max-height: calc(100vh - 190px); overflow: auto; padding: 14px; z-index: 3; }
+.lu-side .fr-tracks { grid-template-columns: repeat(2, 1fr); max-height: 260px; overflow: auto; }
+.lu-side .seg { flex-wrap: wrap; }
+.lu-bottom { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; align-items: center; gap: 18px; z-index: 3; }
+.lu-go { min-width: 300px; font-size: 22px; padding: 16px 36px; }
+.lu-go[disabled] { filter: grayscale(.7); opacity: .65; }
+.lu-go.is-ready { background: linear-gradient(90deg, #17c964, #39ff88); color: #04130a; }
+.lu-count { font-size: 12px; opacity: .6; white-space: nowrap; }
+@media (max-width: 900px), (max-height: 520px) {
+  .lu-code { top: 10px; padding: 5px 16px; } .lu-code b { font-size: 24px; } .lu-code small { display: none; }
+  .lu-side { top: auto; bottom: 74px; right: 10px; width: 230px; max-height: 42vh; padding: 10px; }
+  .lu-side .fr-tracks { max-height: 120px; }
+  .lu-bottom { bottom: 10px; gap: 10px; } .lu-go { min-width: 0; font-size: 16px; padding: 10px 20px; } .lu-count { display: none; }
+  .lu-tag { min-width: 0; padding: 4px 8px; } .lu-tag b { font-size: 12px; } .lu-tag small { display: none; }
+  .lu-plus i { width: 42px; height: 42px; font-size: 28px; }
+}
+/* Lobby: über den ganzen Bildschirm verteilt (Code oben, Strecke rechts, Knopf unten, Autos in der Mitte) */
+.friends.lobby.lu { position: fixed; inset: 0; width: auto; display: block; pointer-events: none; z-index: 3; }
+.friends.lobby.lu > * { pointer-events: auto; }
+.lu-code { top: 14px; }
+.lu-side { top: 96px; right: clamp(12px, 2.5vw, 36px); width: min(300px, 26vw); max-height: calc(100vh - 200px); }
+.lu-side .trk.small b { font-size: 10px; }
+.lu-go { white-space: nowrap; }
+.lu-bottom { white-space: nowrap; }
+@media (max-width: 900px), (max-height: 520px) {
+  .lu-code { left: auto; right: 12px; transform: none; top: 62px; }
+  .lu-side { top: auto; bottom: 64px; width: 210px; max-height: 38vh; }
+}

@@ -229,5 +229,9 @@ export default {
   'Das Startmodell': 'The starter model', '% Tempo, Beschleunigung & Kurven': '% speed, acceleration & cornering', 'Basis': 'Base', 'Legende': 'Legend', 'Modell': 'Model',
   'Neues Modell kaufbar': 'New model affordable', 'Besitze 3 Modelle': 'Own 3 models', 'Kauf die Legende': 'Buy the Legend',
   'Alle Teams fahren gleich gut. Deine gekauften Modelle und dein Tuning nimmst du mit.': 'All teams are equally fast. You keep your bought models and tuning.',
+  'Einladen': 'Invite', 'Code kopiert!': 'Code copied!', 'Tippen zum Kopieren': 'Tap to copy', 'Nicht bereit': 'Not ready', '✓ Bereit': '✓ Ready', 'Bereit': 'Ready',
+  '✓ Bereit – warte auf Host': '✓ Ready – waiting for host', 'Allein starten': 'Start alone', 'fährt noch': 'still racing', 'Fahrer im Raum': 'drivers in room', 'Warte auf': 'Waiting for',
+  'Code kopieren und Freunde einladen': 'Copy code and invite friends',
+  'Alle Fahrer bereit · Startampel in': 'All drivers ready · lights in', 'Freunde-Rennen': 'Friends race',
   'Ruhe': 'Quiet', 'Rookie': 'Rookie',
 };

@@ -64,50 +64,71 @@ export class FriendsView {
     return head + this.#lobby(f);
   }
 
+  // Autos für die Lobby-Aufstellung: ich in der Mitte, Freunde links/rechts, freie Plätze mit "+"
+  lineup() {
+    const f = this.game.friends;
+    if (!f.inRoom) return null;
+    const ps = f.players();
+    const n = Math.min(8, Math.max(4, ps.length + 1));
+    const order = [];
+    const mid = Math.floor((n - 1) / 2);
+    for (let k = 0; order.length < n; k++) { const i = mid + (k % 2 ? (k + 1) / 2 : -k / 2); if (i >= 0 && i < n) order.push(i); }
+    const me = ps.find((p) => p.sameTab), others = ps.filter((p) => !p.sameTab);
+    const seq = [me, ...others].filter(Boolean);
+    const slots = new Array(n).fill(null);
+    seq.slice(0, n).forEach((p, k) => { slots[order[k]] = p; });
+    this.slotPeers = slots;
+    return slots.map((p) => {
+      if (!p) return null;
+      const c = p.presence.colors || {};
+      return { key: p.peer, livery: { primary: safeColor(c.primary), secondary: safeColor(c.secondary), accent: safeColor(c.accent) },
+        num: Math.max(1, Math.min(99, Math.round(Number(p.presence.num) || 1))), text: String(p.presence.name || '').slice(0, 16), me: p.sameTab };
+    });
+  }
+
   #lobby(f) {
     const ps = f.players(), host = f.host(), isHost = f.isHost;
     const lob = f.lobby || {};
-    const list = ps.map((p, i) => {
-      const pr = p.presence;
-      const racing = pr.state === 'race';
-      return `<div class="fr-player ${p.sameTab ? 'me' : ''}" style="--i:${i}">
-        <i class="fr-car" style="background:linear-gradient(135deg, ${safeColor(pr.colors?.primary)} 55%, ${safeColor(pr.colors?.accent)} 55%)"></i>
-        <span><b>${esc(pr.name || 'Spieler')}</b><small>#${Number(pr.num) || 1} · ${esc(pr.car || '')}</small></span>
-        <em>${p === host ? `${icon('crown', 'inl')} Host` : ''}${p.sameTab ? ' · Du' : ''}${racing ? ' · fährt' : ''}</em>
+    this.lineup();
+    const tags = (this.slotPeers || []).map((p, i) => {
+      if (!p) return `<button class="lu-tag lu-plus" data-slot="${i}" data-frcopy title="Code kopieren und Freunde einladen"><i>+</i><small>${this.copied ? 'Code kopiert!' : 'Einladen'}</small></button>`;
+      const pr = p.presence, isH = p === host, rd = isH || pr.ready;
+      return `<div class="lu-tag ${p.sameTab ? 'me' : ''} ${rd ? 'ready' : ''}" data-slot="${i}">
+        <b>${isH ? icon('crown', 'inl') + ' ' : ''}${esc(pr.name || 'Spieler')}${p.sameTab ? ' <em>Du</em>' : ''}</b>
+        <small>#${Number(pr.num) || 1} · ${esc(pr.car || '')}</small>
+        <span class="lu-st">${pr.state === 'race' ? 'fährt noch' : isH ? 'Host' : rd ? '✓ Bereit' : 'Nicht bereit'}</span>
       </div>`;
-    }).join('') || '<div class="muted">Verbinde …</div>';
+    }).join('');
     const tracks = Object.entries(TRACK_LAYOUTS).filter(([, t]) => !t.custom).map(([id, t]) => `
       <button class="trk small ${id === lob.track ? 'on' : ''}" data-frtrack="${id}" ${isHost ? '' : 'disabled'}>${trackSvg(id)}<b>${t.name}</b></button>`).join('')
-      // Eigene Strecken (nur der Host kann sie wählen; die anderen bekommen sie automatisch)
       + (isHost ? (this.game.save.customTracks || []).filter((t) => TRACK_LAYOUTS[t.id]).map((t) => `
       <button class="trk small ${lob.custom && this.sharedFrom === t.id && TRACK_LAYOUTS[lob.track] ? 'on' : ''}" data-frmytrack="${t.id}">${trackSvg(t.id)}<b>${esc(TRACK_LAYOUTS[t.id].name)}</b><i class="fr-own">Eigene</i></button>`).join('')
       : lob.custom && TRACK_LAYOUTS[lob.track] ? `
       <button class="trk small on" disabled>${trackSvg(lob.track)}<b>${esc(TRACK_LAYOUTS[lob.track].name)}</b><i class="fr-own">Vom Host</i></button>` : '');
     const seg = (key, opts) => `<div class="seg">${Object.entries(opts).map(([v, n]) => `<button class="${String(lob[key]) === v ? 'on' : ''}" data-frset="${key}" data-val="${v}" ${isHost ? '' : 'disabled'}>${n}</button>`).join('')}</div>`;
     const tName = TRACK_LAYOUTS[lob.track]?.name || '';
+    const waiting = ps.filter((p) => p !== host && !p.presence.ready).length;
+    const all = f.allReady();
+    const action = isHost
+      ? `<button class="btn go-btn lu-go" data-frstart ${all ? '' : 'disabled'}>${!all ? `Warte auf ${waiting} ${waiting === 1 ? 'Fahrer' : 'Fahrer'} …` : ps.length < 2 ? 'Allein starten' : `Rennen starten · ${ps.length} Fahrer`}</button>`
+      : `<button class="btn go-btn lu-go ${f.myReady ? 'is-ready' : ''}" data-frready>${f.myReady ? '✓ Bereit – warte auf Host' : 'Bereit'}</button>`;
     return `
-      <div class="friends lobby">
-        <div class="fr-left">
-          <div class="fr-codebox panel">
-            <div class="label">Race-Code</div>
-            <div class="fr-code">${esc(f.code)}</div>
-            <button class="btn small ghost" data-frcopy>${this.copied ? '✓ Kopiert' : 'Code kopieren'}</button>
-          </div>
-          <div class="fr-players panel">
-            <div class="label">Spieler (${ps.length})</div>
-            ${list}
-          </div>
-          <button class="btn small ghost" data-frleave>Raum verlassen</button>
-        </div>
-        <div class="fr-right panel">
+      <div class="lu-tags">${tags}</div>
+      <div class="friends lobby lu">
+        <button class="lu-code panel" data-frcopy title="Code kopieren">
+          <span class="label">Race-Code</span><b>${esc(f.code)}</b><small>${this.copied ? '✓ Kopiert' : 'Tippen zum Kopieren'}</small>
+        </button>
+        <div class="lu-side panel">
           <div class="label">${isHost ? 'Strecke wählen' : `Strecke: ${esc(tName)} (wählt der Host)`}</div>
           <div class="fr-tracks">${tracks}</div>
           <div class="opt"><div class="label">Runden</div>${seg('laps', { 1: '1', 3: '3', 5: '5' })}</div>
           <div class="opt"><div class="label">Tageszeit</div>${seg('time', Object.fromEntries(Object.entries(TIMES).map(([k, v]) => [k, v.name])))}</div>
           <div class="opt"><div class="label">Wetter</div>${seg('weather', Object.fromEntries(Object.entries(WEATHER).map(([k, v]) => [k, v.name])))}</div>
-          ${isHost
-            ? `<button class="btn go-btn" data-frstart>Rennen starten${ps.length < 2 ? ' (allein)' : ` · ${ps.length} Fahrer`}</button>`
-            : '<div class="fr-wait"><span class="eq"><i></i><i></i><i></i><i></i></span> Warte, bis der Host startet …</div>'}
+        </div>
+        <div class="lu-bottom">
+          <button class="btn small ghost" data-frleave>Raum verlassen</button>
+          ${action}
+          <span class="lu-count">${ps.length} ${ps.length === 1 ? 'Fahrer' : 'Fahrer'} im Raum</span>
         </div>
       </div>`;
   }
@@ -119,7 +140,9 @@ export class FriendsView {
     if ('frjoin' in d) return this.#run(menu, () => f.join(this.codeInput));
     if ('frleave' in d) { f.leave(); return; }
     if ('frcopy' in d) {
-      navigator.clipboard?.writeText(f.code).then(() => { this.copied = true; menu.render(); setTimeout(() => { this.copied = false; menu.render(); }, 1500); }).catch(() => {});
+      const done = () => { this.copied = true; menu.render(); setTimeout(() => { this.copied = false; menu.render(); }, 1800); };
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({ title: 'Apex Rush', text: `Fahr mit mir! Race-Code: ${f.code}`, url: location.href }).catch(() => {});
+      navigator.clipboard?.writeText(f.code).then(done).catch(done);
       return;
     }
     if (d.frtrack) {
@@ -135,6 +158,7 @@ export class FriendsView {
     }
     if (d.frset) return f.setLobby({ [d.frset]: d.frset === 'laps' ? +d.val : d.val });
     if ('frstart' in d) return f.start();
+    if ('frready' in d) return f.setReady(!f.myReady);
   }
 
   async #run(menu, fn) {

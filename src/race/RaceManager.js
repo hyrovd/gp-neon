@@ -20,6 +20,12 @@ export class RaceManager {
     this.out = [];                    // Knockout: ausgeschiedene Autos (Reihenfolge des Ausscheidens)
   }
 
+  // Ampel aus genau zur Uhrzeit epochMs (alle Geräte gleichzeitig)
+  syncTo(epochMs) {
+    this.wall = epochMs;
+    this.lightsOutAt = 5.6;
+  }
+
   // Knockout: Auto scheidet aus (wird aus dem Rennen genommen)
   eliminate(car) {
     const i = this.cars.indexOf(car);
@@ -37,7 +43,7 @@ export class RaceManager {
 
   get lightsOn() {
     if (this.state !== 'countdown') return 0;
-    return Math.min(5, Math.floor(this.countdown));
+    return Math.max(0, Math.min(5, Math.floor(this.countdown)));
   }
 
   // Anzahl aller Starter (inklusive ausgeschiedener Autos im Knockout)
@@ -70,7 +76,8 @@ export class RaceManager {
   update(dt) {
     if (this.state === 'countdown') {
       const before = this.lightsOn;
-      this.countdown += dt;
+      // Freunde-Modus: Startampel läuft nach der Uhr -> bei allen gleichzeitig aus
+      this.countdown = this.wall ? this.lightsOutAt - (this.wall - Date.now()) / 1000 : this.countdown + dt;
       if (this.lightsOn !== before) this.onEvent({ type: 'light', count: this.lightsOn });
       if (this.countdown >= this.lightsOutAt) {
         this.state = 'racing';
