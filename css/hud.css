@@ -369,3 +369,22 @@ body.in-menu #blue-flag, body.photo-mode #blue-flag, body.replay-mode #blue-flag
 .dotd.me .g { color: var(--gold, #FFC83D); }
 @keyframes dotd-glow { to { box-shadow: 0 0 22px rgba(255,200,61,.45); } }
 @media (max-height: 520px) { .dotd { margin: 0 auto 8px; font-size: 13px; padding: 4px 10px; } }
+
+/* ===== Kameraflug vor dem Rennen ===== */
+body.flyover-mode #hud, body.flyover-mode #minimap, body.flyover-mode #tower, body.flyover-mode #touch, body.flyover-mode #radio,
+body.flyover-mode #coin-feed, body.flyover-mode #slip-lines, body.flyover-mode #speedlines { display: none !important; }
+#flyover { position: fixed; inset: 0; z-index: 30; pointer-events: auto; cursor: pointer;
+  background: linear-gradient(180deg, rgba(0,0,0,.45), transparent 22%, transparent 70%, rgba(0,0,0,.55));
+  box-shadow: inset 0 70px 0 -10px rgba(0,0,0,.85), inset 0 -70px 0 -10px rgba(0,0,0,.85); animation: fo-in .6s; }
+@keyframes fo-in { from { opacity: 0; } }
+#flyover.hidden { display: none; }
+.fo-title { position: absolute; left: 6vw; bottom: 110px; display: grid; gap: 2px; animation: fo-title .9s .3s backwards; }
+.fo-title small { font: 800 14px var(--font); letter-spacing: .3em; text-transform: uppercase; color: var(--cyan); }
+.fo-title b { font: italic 900 clamp(34px, 6vw, 72px) var(--font-display, var(--font)); text-transform: uppercase; line-height: 1;
+  background: linear-gradient(90deg, #fff, var(--pink)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 18px rgba(0,0,0,.6)); }
+.fo-title span { font: 700 16px var(--font); color: rgba(255,255,255,.85); }
+@keyframes fo-title { from { opacity: 0; transform: translateX(-60px); } }
+.fo-hint { position: absolute; right: 5vw; bottom: 84px; font: 700 13px var(--font); letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.7);
+  animation: fo-blink 1.6s infinite; }
+@keyframes fo-blink { 50% { opacity: .35; } }
+@media (max-height: 520px) { .fo-title { bottom: 60px; } .fo-hint { bottom: 46px; } #flyover { box-shadow: inset 0 40px 0 -6px rgba(0,0,0,.85), inset 0 -40px 0 -6px rgba(0,0,0,.85); } }

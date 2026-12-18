@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RENDER, TRACK, PLAYER, TEAMS, COINS } from '../config.js';
+import { RENDER, TRACK, PLAYER, TEAMS, COINS, CAR_MODELS, modelById } from '../config.js';
 import { TRACK_LAYOUTS } from '../track/TrackLayouts.js';
 import { Track } from '../track/Track.js';
 import { Environment } from '../world/Environment.js';
@@ -336,6 +336,7 @@ export class Game {
   // ------------------------------------------------------------ Menü
 
   openMenu(view = 'main') {
+    this.endFlyover(true);
     document.querySelector('#quali-ui')?.remove();
     this.license?.dispose(); this.license = null;
     if (this.replay) { this.replay.dispose(); this.replay = null; document.body.classList.remove('replay-mode'); }
@@ -438,7 +439,8 @@ export class Game {
   // Name, Farben und Werte des aktuell gewählten Autos
   playerCarInfo() {
     if (this.save.selectedCar === 'custom' && this.customCarInfo) return this.customCarInfo();
-    return TEAMS[this.playerTeamId()];
+    const t = TEAMS[this.playerTeamId()], m = modelById(this.save.model);
+    return { ...t, name: m.id === 'base' ? t.name : `${t.name} ${m.name}`, colors: { ...t.colors, ...(m.finish ? { finish: m.finish } : {}) }, stats: { speed: m.bonus, accel: m.bonus, grip: m.bonus } };
   }
 
   showPlayerCar() {
@@ -486,7 +488,8 @@ export class Game {
 
   // Werte des Spieler-Autos inkl. Tuning
   playerStats(teamId) {
-    const base = this.save.selectedCar === 'custom' && this.customBonus ? this.customBonus() : {};
+    const m = modelById(this.save.model).bonus;
+    const base = this.save.selectedCar === 'custom' && this.customBonus ? this.customBonus() : { speed: m, accel: m, grip: m };
     const tun = tuningBonus(this.save, this.save.selectedCar);
     const b = {};
     for (const k of Object.keys(tun)) b[k] = tun[k] * (base[k] ?? 1);
@@ -756,6 +759,12 @@ export class Game {
     this.ghost = this.mode === 'timetrial' ? new Ghost(this.scene, this.track.id) : null;
     this.medalGhost?.dispose();
     this.medalGhost = null;
+    // Kameraflug über die Strecke (nicht bei "Nochmal" auf derselben Strecke, nicht in Fahrschule/Quali)
+    this.endFlyover(true);
+    if (this.settings.data.race.flyover !== false && !['license', 'quali'].includes(this.mode) && (this.lastFlyTrack !== this.track.id || ro.flyUntil)) {
+      this.lastFlyTrack = this.track.id;
+      this.#startFlyover(ro.flyUntil);
+    }
     const ml = this.mode === 'timetrial' ? Math.max(0, Math.min(3, ro.medalGhost | 0)) : 0;
     if (ml && this.track.layout.medals) this.#loadMedalGhost(ml);
     this.cheer = 0;
@@ -771,6 +780,58 @@ export class Game {
   }
 
   // Welches Team fährt der Spieler? (ab Etappe 4 aus dem Speicherstand)
+  // ------------------------------------------------------------ Kameraflug vor dem Rennen
+  // until = Uhrzeit (ms), bis zu der geflogen wird (Freunde-Modus: alle starten gleichzeitig); sonst ~8 s, überspringbar
+  #startFlyover(until = null) {
+    const L = this.track.length;
+    this.flyover = { t: 0, dur: until ? Infinity : 8, until, s0: L * (0.15 + Math.random() * 0.2), side: Math.random() < 0.5 ? 1 : -1 };
+    document.body.classList.add('flyover-mode');
+    let el = document.querySelector('#flyover');
+    if (!el) { el = document.createElement('div'); el.id = 'flyover'; document.body.appendChild(el); }
+    const th = this.track.layout;
+    el.innerHTML = `<div class="fo-title"><small>${this.mode === 'friends' ? 'Freunde-Rennen' : 'Rennen'}</small><b>${th.name}</b>
+      <span>${(L / 1000).toFixed(1).replace('.', ',')} km · ${this.race.totalLaps} ${this.race.totalLaps === 1 ? 'Runde' : 'Runden'}</span></div>
+      <div class="fo-hint">${until ? 'Gleich geht\'s los …' : 'Tippen zum Überspringen'}</div>`;
+    el.classList.remove('hidden');
+    if (!until) {
+      this.flySkip = (e) => { if (e.type === 'keydown' && ['Escape'].includes(e.code)) return; this.endFlyover(); };
+      setTimeout(() => { if (!this.flyover) return; addEventListener('keydown', this.flySkip, true); el.addEventListener('pointerdown', this.flySkip); }, 400);
+    }
+  }
+
+  endFlyover(silent = false) {
+    if (!this.flyover) return;
+    this.flyover = null;
+    document.body.classList.remove('flyover-mode');
+    const el = document.querySelector('#flyover');
+    if (el) { el.classList.add('hidden'); el.removeEventListener('pointerdown', this.flySkip); }
+    removeEventListener('keydown', this.flySkip, true);
+    if (!silent) this.chase.update(1, this.player);   // Kamera sofort hinter das Auto
+  }
+
+  #flyoverTick(dt) {
+    const f = this.flyover;
+    f.t += dt;
+    const L = this.track.length;
+    // langsamer Drohnenflug entlang der Strecke: hoch, seitlich versetzt, Blick nach vorne
+    const s = f.s0 + f.t * 38;
+    const p = this.track.pointAt(s), look = this.track.pointAt(s + 70);
+    const wave = Math.sin(f.t * 0.35);
+    const h = 26 + wave * 10, off = f.side * (34 + Math.cos(f.t * 0.27) * 14);
+    this.camera.position.set(p.pos.x + p.side.x * off, h, p.pos.z + p.side.z * off);
+    this.camera.lookAt(look.pos.x, 2, look.pos.z);
+    if (this.camera.fov !== 55) { this.camera.fov = 55; this.camera.updateProjectionMatrix(); }
+    for (const car of this.cars) car.syncVisual(0);
+    this.decor.update(dt, p.pos, 0);
+    this.scenery?.update(dt, this.camera);
+    this.env.follow(p.pos, this.camera, dt);
+    this.sparks.update(dt);
+    this.audio.update(this.player, Infinity, false);
+    const left = f.until ? (f.until - Date.now()) / 1000 : f.dur - f.t;
+    if (left <= 0) this.endFlyover();
+    if (L && s > f.s0 + L * 0.95) f.s0 -= L;   // endlos weiterfliegen
+  }
+
   playerTeamId() {
     if (this.save.selectedCar === 'custom') return 'custom';
     return this.save.selectedCar && TEAMS[this.save.selectedCar] ? this.save.selectedCar : PLAYER.team;
@@ -1750,6 +1811,8 @@ export class Game {
       } else if (this.photo.active) {
         this.photo.update(this.camera, this.player.physics.position);
         this.audio.update(this.player, Infinity, false);
+      } else if (this.flyover && !this.paused) {
+        this.#flyoverTick(dt);
       } else if (!this.paused) {
         this.#tick(dt);
         if (this.podium) { this.podium.update(dt, this.camera); if (this.podium.finished) this.#endPodium(); }

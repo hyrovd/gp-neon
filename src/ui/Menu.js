@@ -1,5 +1,5 @@
 import { icon } from './icons.js';
-import { TEAMS } from '../config.js';
+import { TEAMS, CAR_MODELS, modelById } from '../config.js';
 import { PUBLIC } from '../brand.js';
 import { levelInfo, writeSave } from '../utils/storage.js';
 import { formatTime } from '../utils/format.js';
@@ -113,15 +113,15 @@ export class Menu {
     const tun = totalLevel(save, save.selectedCar), tunMax = TUNING_PARTS.length * MAX_LEVEL;
     const canTune = TUNING_PARTS.some((p) => { const l = tuningOf(save, save.selectedCar)[p.id] || 0; return l < MAX_LEVEL && save.coins >= upgradeCost(l); });
     const miss = missingSlots(save.custom || DEFAULT_CUSTOM).length;
-    const teams = save.ownedCars.filter((c) => c !== 'custom').length, teamsAll = Object.keys(TEAMS).length;
-    const canCar = Object.entries(TEAMS).some(([id, t]) => !save.ownedCars.includes(id) && save.coins >= t.price);
+    const nextModel = CAR_MODELS.find((m) => !save.models.includes(m.id));
+    const canCar = nextModel && save.coins >= nextModel.price;
     const song = findTrack(save.music?.selected);
     const fr = g.friends;
     const tiles = [
       ...(g.challenges ? [['challenges', icon('flag'), 'Tagesaufgaben', `${g.challenges.doneCount} / 3 geschafft`]] : []),
       ...(this.views.garage ? [['garage', icon('wrench'), 'Garage', `Tuning ${tun} / ${tunMax}`, canTune && 'Upgrade möglich']] : []),
       ...(this.views.builder ? [['builder', icon('build'), 'Eigenes Auto', miss ? `Bauplan ${7 - miss} / 7 Teile` : 'Fahrbereit ✓']] : []),
-      ['cars', icon('car'), 'Autohaus', `${teams} / ${teamsAll} Teams`, canCar && 'Neues Team kaufbar'],
+      ['cars', icon('car'), 'Autohaus', `Modell ${modelById(save.model).name} · ${save.models.length}/${CAR_MODELS.length}`, canCar && 'Neues Modell kaufbar'],
       ...(this.views.music ? [['music', icon('music'), 'Musik', song ? `Läuft: ${song.name}` : 'Musik aus']] : []),
       ['profile', icon('user'), 'Profil', `${save.profile.name} · Level ${lv.level}`],
       ['settings', icon('settings'), 'Einstellungen', 'Steuerung · Kamera · Ton'],
@@ -153,13 +153,6 @@ export class Menu {
 
   // ------------------------------------------------------------ Autohaus
 
-  // Eigenes Auto zuerst, danach die Teams nach Preis
-  #carList() {
-    const teams = Object.entries(TEAMS).sort((a, b) => a[1].price - b[1].price);
-    const ci = this.game.customCarInfo();
-    return [['custom', { ...ci, short: 'DEIN', price: 0, custom: true }], ...teams];
-  }
-
   #customCar() {
     const save = this.save;
     if (!save.custom) { save.custom = newCustom(save); writeSave(save); }
@@ -167,48 +160,62 @@ export class Menu {
   }
 
   #cars() {
-    const list = this.#carList();
-    const [id, t] = list[this.carIndex] || list[0];
-    const isCustom = id === 'custom';
-    const miss = isCustom ? missingSlots(this.#customCar()).length : 0;
-    const owned = isCustom ? miss === 0 : this.save.ownedCars.includes(id);
-    const selected = this.save.selectedCar === id;
-    const canBuy = this.save.coins >= t.price;
-    let action;
-    if (isCustom && miss) action = `<button class="btn gold" data-go="builder">Weiterbauen · ${7 - miss}/7 Teile</button>`;
-    else if (selected) action = `<button class="btn ghost" disabled>Ausgewählt</button>`;
-    else if (owned) action = `<button class="btn cyan" data-select="${id}">Auswählen</button>`;
-    else if (canBuy) action = `<button class="btn gold" data-buy="${id}">Kaufen <span class="coin-icon small"></span> ${t.price.toLocaleString('de-DE')}</button>`;
-    else action = `<button class="btn ghost" disabled>Noch ${(t.price - this.save.coins).toLocaleString('de-DE')} Coins</button>`;
-    const thumbs = list.map(([cid, ct], i) => `
-      <button class="car-thumb ${cid === 'custom' ? 'own-car' : ''} ${i === this.carIndex ? 'on' : ''} ${this.save.ownedCars.includes(cid) || cid === 'custom' ? 'owned' : 'locked'}" data-car="${i}" title="${esc(ct.name)}">
-        <i style="background:linear-gradient(135deg, ${ct.colors.primary} 55%, ${ct.colors.secondary} 55% 75%, ${ct.colors.accent} 75%)"></i>
-        <span>${esc(ct.short)}</span>
-      </button>`).join('');
+    const save = this.save, g = this.game;
+    const teamId = save.profile.team && TEAMS[save.profile.team] ? save.profile.team : g.playerTeamId() === 'custom' ? 'haas' : g.playerTeamId();
+    const t = TEAMS[teamId];
+    const custom = save.selectedCar === 'custom';
+    const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    if (this.teamPick) {
+      return `
+        <div class="m-back"><button class="icon-btn" data-teampick="0" aria-label="Zurück">${BACK}</button><h2>Team wechseln</h2></div>
+        <p class="muted dl-note">Alle Teams fahren gleich gut. Deine gekauften Modelle und dein Tuning nimmst du mit.</p>
+        <div class="ob-teams dl-teams">${Object.entries(TEAMS).map(([id, x]) => `
+          <button class="ob-team ${id === teamId ? 'on' : ''}" data-team="${id}" style="--p:${x.colors.primary};--s:${x.colors.secondary};--a:${x.colors.accent}">
+            <span class="ob-livery"><i></i><i></i><i></i></span><b>${esc(x.name)}</b><small>#${x.number}</small></button>`).join('')}</div>`;
+    }
+    const ci = g.customCarInfo(), miss = missingSlots(this.#customCar()).length;
+    const cards = CAR_MODELS.map((m, i) => {
+      const owned = save.models.includes(m.id), sel = !custom && save.model === m.id;
+      const prevOwned = i === 0 || save.models.includes(CAR_MODELS[i - 1].id);
+      let act;
+      if (sel) act = `<button class="btn ghost" disabled>Ausgewählt</button>`;
+      else if (owned) act = `<button class="btn cyan" data-model="${m.id}">Fahren</button>`;
+      else if (!prevOwned) act = `<button class="btn ghost" disabled>Erst ${CAR_MODELS[i - 1].name}</button>`;
+      else if (save.coins >= m.price) act = `<button class="btn gold" data-buymodel="${m.id}">Kaufen <span class="coin-icon small"></span> ${m.price.toLocaleString('de-DE')}</button>`;
+      else act = `<button class="btn ghost" disabled>Noch ${(m.price - save.coins).toLocaleString('de-DE')} Coins</button>`;
+      const pct = Math.round((m.bonus - 1) * 100);
+      return `
+        <div class="dl-model ${sel ? 'on' : ''} ${owned ? 'owned' : 'locked'}" style="--i:${i}">
+          <div class="dl-tier">${'★'.repeat(i + 1)}<span>${'★'.repeat(4 - i)}</span></div>
+          <b>${esc(t.name)} ${m.name}</b>
+          <small>${pct ? `+${pct} % Tempo, Beschleunigung & Kurven` : 'Das Startmodell'}</small>
+          <div class="dl-bar"><i style="width:${20 + i * 20}%"></i></div>
+          ${act}
+        </div>`;
+    }).join('');
     return `
-      <div class="m-back"><button class="icon-btn" data-go="main" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>Autohaus</h2></div>
-      <div class="m-dealer">
-        <button class="icon-btn big" data-step="-1" aria-label="Vorheriges"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <div class="dealer-card panel">
-          <div class="label">${isCustom ? (miss ? 'Dein eigenes Auto · im Bau' : 'Dein eigenes Auto') : owned ? 'In deiner Garage' : 'Zu verkaufen'}</div>
-          ${isCustom ? `<label class="dc-rename"><i style="background:${t.colors.primary}"></i><input id="dc-name" maxlength="18" value="${esc(t.name)}" autocomplete="off" aria-label="Auto benennen"><span>✎</span></label>
-            <div class="muted dc-tip">Tippe auf den Namen, um dein Auto umzubenennen.</div>`
-            : `<h3><i style="background:${t.colors.primary}"></i>${esc(t.name)}</h3>`}
-          <div class="num">#${t.number}</div>
-          ${this.#statBars(t.stats)}
-          <div class="dealer-action">${action}</div>
+      <div class="m-back"><button class="icon-btn" data-go="main" aria-label="Zurück">${BACK}</button><h2>Autohaus</h2></div>
+      <div class="dl-wrap">
+        <div class="dl-team panel">
+          <span class="ob-livery"><i style="background:${t.colors.primary}"></i><i style="background:${t.colors.secondary}"></i><i style="background:${t.colors.accent}"></i></span>
+          <div><div class="label">Dein Team</div><b>${esc(t.name)}</b></div>
+          <button class="btn ghost small" data-teampick="1">Team wechseln</button>
         </div>
-        <button class="icon-btn big" data-step="1" aria-label="Nächstes"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      </div>
-      <div class="car-thumbs">${thumbs}</div>`;
+        <div class="dl-models">${cards}</div>
+        <div class="dl-own panel ${custom ? 'on' : ''}">
+          <div><div class="label">Eigenes Auto ${miss ? '· im Bau' : ''}</div>
+            <label class="dc-rename"><i style="background:${ci.colors.primary}"></i><input id="dc-name" maxlength="18" value="${esc(ci.name)}" autocomplete="off" aria-label="Auto benennen"><span>✎</span></label>
+            <small class="muted">Voll ausgebaut das schnellste Auto im Spiel.</small></div>
+          ${miss ? `<button class="btn gold" data-go="builder">Weiterbauen · ${7 - miss}/7 Teile</button>` : custom ? `<button class="btn ghost" disabled>Ausgewählt</button>` : `<button class="btn cyan" data-select="custom">Fahren</button>`}
+        </div>
+      </div>`;
   }
 
+
   previewCar() {
-    if (this.view !== 'cars') return;
-    const [cid, t] = this.#carList()[this.carIndex];
-    if (cid === 'custom') return this.game.showCustomCar();
-    this.game.showroom.showCar(t.colors, { helmet: this.save.profile.helmet });
+    if (this.view === 'cars') this.game.showPlayerCar();
   }
+
 
   // ------------------------------------------------------------ Profil
 
@@ -285,36 +292,48 @@ export class Menu {
     if (d.go) {
       if (d.go === 'settings') return g.openSettings();
       if (d.go === 'cars') {
-        const list = this.#carList();
-        this.carIndex = Math.max(0, list.findIndex(([id]) => id === this.save.selectedCar));
+        this.teamPick = false;
+        g.showPlayerCar();
         this.show(d.go);
-        this.previewCar();
       } else {
         g.showPlayerCar();
         this.show(d.go);
       }
       return;
     }
-    if (d.step) {
-      const n = this.#carList().length;
-      this.carIndex = (this.carIndex + +d.step + n) % n;
-      this.render();
-      return this.previewCar();
+    if (d.teampick) { this.teamPick = d.teampick === '1'; return this.render(); }
+    if (d.team) {
+      const old = this.save.profile.team, s2 = this.save;
+      if (old && old !== d.team && s2.tuning?.[old]) { s2.tuning[d.team] = s2.tuning[old]; delete s2.tuning[old]; }
+      s2.profile.team = d.team;
+      s2.ownedCars = [d.team, ...(s2.ownedCars.includes('custom') ? ['custom'] : [])];
+      if (s2.selectedCar !== 'custom') s2.selectedCar = d.team;
+      s2.profile.number = TEAMS[d.team].number;
+      writeSave(s2);
+      this.teamPick = false;
+      g.showPlayerCar();
+      g.celebrate?.(`Willkommen bei ${TEAMS[d.team].name}!`);
+      return this.render();
     }
-    if (d.car) {
-      this.carIndex = +d.car;
-      this.render();
-      return this.previewCar();
-    }
-    if (d.buy) {
-      const t = TEAMS[d.buy];
-      if (this.save.coins < t.price) return;
-      g.wallet.add(-t.price, `${t.short} gekauft`);
-      this.save.ownedCars.push(d.buy);
-      this.save.selectedCar = d.buy;
+    if (d.buymodel) {
+      const m = CAR_MODELS.find((x) => x.id === d.buymodel);
+      if (!m || this.save.coins < m.price || this.save.models.includes(m.id)) return;
+      g.wallet.add(-m.price, `${m.name} gekauft`);
+      this.save.models.push(m.id);
+      this.save.model = m.id;
+      if (this.save.selectedCar === 'custom') this.save.selectedCar = this.save.profile.team || 'haas';
       writeSave(this.save);
       g.audio.fanfare();
-      g.celebrate?.(`${t.name} gehört dir!`);
+      g.celebrate?.(`${g.playerCarInfo().name} gehört dir!`);
+      g.showPlayerCar();
+      g.checkAchievements?.({});
+      return this.render();
+    }
+    if (d.model) {
+      this.save.model = d.model;
+      this.save.selectedCar = this.save.profile.team || 'haas';
+      writeSave(this.save);
+      g.showPlayerCar();
       return this.render();
     }
     if (d.select) {
@@ -324,6 +343,7 @@ export class Menu {
       }
       this.save.selectedCar = d.select;
       writeSave(this.save);
+      g.showPlayerCar();
       return this.render();
     }
     if ('daily' in d) return g.daily.show();

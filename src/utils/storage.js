@@ -8,6 +8,8 @@ const DEFAULT_SAVE = {
   version: VERSION,
   coins: COINS.start,
   ownedCars: ['haas'],
+  models: ['base'],             // gekaufte Modelle deines Teams
+  model: 'base',
   selectedCar: 'haas',
   bestLaps: {},                 // { [streckenId]: sekunden }
   profile: { name: 'Rookie', number: 7, helmet: '#FFC83D', helmet2: '#0A0E1A', xp: 0 },
@@ -31,6 +33,14 @@ function migrate(s) {
   if (!out.music.owned.includes('neon')) out.music.owned.unshift('neon');
   if (!Array.isArray(out.ownedCars) || !out.ownedCars.length) out.ownedCars = ['haas'];
   if (!out.ownedCars.includes(out.selectedCar)) out.selectedCar = out.ownedCars[0];
+  // Umstellung auf Team + Modelle: früher gekaufte Teams werden zu Modellen (fair für alte Spielstände)
+  if (!s.models) {
+    const extra = out.ownedCars.filter((c) => c !== 'custom' && c !== 'haas').length;
+    out.models = ['base', 'evo', 'pro', 'elite', 'legend'].slice(0, 1 + Math.min(4, extra));
+    out.model = out.models.at(-1);
+  }
+  if (!out.models.includes(out.model)) out.model = 'base';
+  if (!out.profile.team && out.selectedCar !== 'custom') out.profile.team = out.selectedCar;
   out.version = VERSION;
   return out;
 }

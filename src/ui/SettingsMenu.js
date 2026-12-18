@@ -51,6 +51,7 @@ const TABS = [
     { type: 'choice', path: 'race.grid', label: 'Startplatz', options: [['quali', 'Quali'], ['back', 'Hinten'], ['middle', 'Mitte'], ['front', 'Pole'], ['random', 'Zufall']] },
     { type: 'toggle', path: 'race.assistBrake', label: 'Bremshilfe' },
     { type: 'toggle', path: 'race.racingLine', label: 'Ideallinie zeigen' },
+    { type: 'toggle', path: 'race.flyover', label: 'Kameraflug vor dem Rennen' },
   ] },
 ];
 

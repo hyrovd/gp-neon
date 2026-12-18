@@ -224,5 +224,10 @@ export default {
   'Deine Zeiten werden auf diesem Gerät gespeichert. Fordere deine Freunde im': 'Your times are saved on this device. Challenge your friends in',
   'Du warst Letzter': 'You were last', 'Fahre ein Rennen auf': 'Drive a race on', 'schaffst du das?': 'can you do it?', 'gib Gas!': 'step on it!',
   '8 Strecken': '8 tracks', '11 Teams': '11 teams', 'START / ZIEL': 'START / FINISH', 'FAHRERKARTE': 'DRIVER CARD',
+  'Kameraflug vor dem Rennen': 'Camera flyover before the race', 'Freunde-Rennen': 'Friends race', 'Gleich geht\'s los …': 'Starting soon …',
+  'Team wechseln': 'Change team', 'Dein Team': 'Your team', 'Erst': 'First', 'Noch': 'Need', 'im Bau': 'in progress', 'Voll ausgebaut das schnellste Auto im Spiel.': 'Fully built, the fastest car in the game.',
+  'Das Startmodell': 'The starter model', '% Tempo, Beschleunigung & Kurven': '% speed, acceleration & cornering', 'Basis': 'Base', 'Legende': 'Legend', 'Modell': 'Model',
+  'Neues Modell kaufbar': 'New model affordable', 'Besitze 3 Modelle': 'Own 3 models', 'Kauf die Legende': 'Buy the Legend',
+  'Alle Teams fahren gleich gut. Deine gekauften Modelle und dein Tuning nimmst du mit.': 'All teams are equally fast. You keep your bought models and tuning.',
   'Ruhe': 'Quiet', 'Rookie': 'Rookie',
 };

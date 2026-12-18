@@ -90,6 +90,20 @@ export const TEAMS = {
                  colors: { primary: '#0D0D0D', secondary: '#F2F2F2', accent: '#B8A369', finish: 'satin' },
                  stats: { speed: 0.99, accel: 1.0, grip: 0.99 }, price: 1500 },
 };
+// Alle Teams fahren gleich schnell – du wählst einfach dein Lieblingsteam.
+for (const t of Object.values(TEAMS)) t.stats = { speed: 1, accel: 1, grip: 1 };
+
+// Modelle deines Teams: kaufst du im Autohaus. Jedes Modell ist schneller als das davor.
+// (Das voll ausgebaute eigene Auto ist noch etwas besser als die Legende.)
+export const CAR_MODELS = [
+  { id: 'base', name: 'Basis', tag: 'B', bonus: 1.0, price: 0, finish: null },
+  { id: 'evo', name: 'Evo', tag: 'E', bonus: 1.02, price: 3000, finish: null },
+  { id: 'pro', name: 'Pro', tag: 'P', bonus: 1.04, price: 8000, finish: 'gloss' },
+  { id: 'elite', name: 'Elite', tag: 'EL', bonus: 1.06, price: 16000, finish: 'metallic' },
+  { id: 'legend', name: 'Legende', tag: 'L', bonus: 1.08, price: 30000, finish: 'chrome' },
+];
+export const modelById = (id) => CAR_MODELS.find((m) => m.id === id) || CAR_MODELS[0];
+
 
 
 // Welches Auto der Spieler fährt. Ab Etappe 4 kommt das aus dem Speicherstand.
