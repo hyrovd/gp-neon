@@ -64,7 +64,9 @@ export class Smoke {
     this.life = new Float32Array(MAX_SMOKE);
     this.size = new Float32Array(MAX_SMOKE);
     this.op = new Float32Array(MAX_SMOKE);
+    this.col = new Float32Array(MAX_SMOKE * 3).fill(0.82);
     const g = new THREE.BufferGeometry();
+    g.setAttribute('col', new THREE.BufferAttribute(this.col, 3));
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     g.setAttribute('size', new THREE.BufferAttribute(this.size, 1));
     g.setAttribute('op', new THREE.BufferAttribute(this.op, 1));
@@ -80,11 +82,11 @@ export class Smoke {
     const mat = new THREE.ShaderMaterial({
       uniforms: { map: { value: new THREE.CanvasTexture(c) }, uScale: { value: 400 } },
       transparent: true, depthWrite: false,
-      vertexShader: `attribute float size; attribute float op; varying float vOp;
+      vertexShader: `attribute float size; attribute float op; attribute vec3 col; varying float vOp; varying vec3 vCol;
         uniform float uScale;
-        void main(){ vOp = op; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = size * uScale / -mv.z; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform sampler2D map; varying float vOp;
-        void main(){ vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(vec3(0.82), t.a * vOp); }`,
+        void main(){ vOp = op; vCol = col; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = size * uScale / -mv.z; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform sampler2D map; varying float vOp; varying vec3 vCol;
+        void main(){ vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(vCol, t.a * vOp); }`,
     });
     this.points = new THREE.Points(g, mat);
     this.points.frustumCulled = false;
@@ -92,8 +94,9 @@ export class Smoke {
     this.next = 0;
   }
 
-  emit(p, vel, amount = 1) {
+  emit(p, vel, amount = 1, color = null) {
     const i = this.next;
+    if (color) this.col.set([color.r, color.g, color.b], i * 3); else this.col.set([0.82, 0.82, 0.82], i * 3);
     this.next = (this.next + 1) % MAX_SMOKE;
     this.pos.set([p.x + (Math.random() - 0.5) * 0.4, 0.35, p.z + (Math.random() - 0.5) * 0.4], i * 3);
     this.vel.set([vel.x * 0.25 + (Math.random() - 0.5), 0.6 + Math.random() * 0.8, vel.z * 0.25 + (Math.random() - 0.5)], i * 3);
@@ -116,7 +119,7 @@ export class Smoke {
       this.op[i] = Math.max(0, this.op[i] - dt * 0.28);
     }
     const a = this.points.geometry.attributes;
-    a.position.needsUpdate = a.size.needsUpdate = a.op.needsUpdate = true;
+    a.position.needsUpdate = a.size.needsUpdate = a.op.needsUpdate = a.col.needsUpdate = true;
   }
 
   dispose(scene) {
@@ -161,4 +164,72 @@ export function frontWheels(ph) {
   side.set(ph.forward.z, 0, -ph.forward.x);
   const f = ph.position.clone().addScaledVector(ph.forward, 1.85);
   return [f.clone().addScaledVector(side, 0.8), f.clone().addScaledVector(side, -0.8), side.clone()];
+}
+
+
+// Farbe für Shop-Effekte: feste Farbe oder bewegt (Regenbogen, Feuer, Blitz)
+const _fx = new THREE.Color();
+export function fxColor(spec, t, out = _fx) {
+  if (spec === 'rainbow') return out.setHSL((t * 0.35) % 1, 1, 0.55);
+  if (spec === 'fire') return out.setHSL(0.02 + 0.09 * (0.5 + 0.5 * Math.sin(t * 9)), 1, 0.5 + 0.08 * Math.sin(t * 23));
+  if (spec === 'storm') return Math.sin(t * 31) > 0.6 ? out.set('#ffffff') : out.set('#4d8bff');
+  return out.set(spec);
+}
+
+// Lichtspur hinter dem Auto (wie Tron): leuchtendes Band, das hinter dem Heck verblasst
+const TRAIL_N = 34;
+export class LightTrail {
+  constructor(scene, spec, offset = 0) {
+    this.spec = spec;
+    this.offset = offset;     // seitlich versetzt (z. B. linkes/rechtes Flügel-Ende)
+    this.pts = [];          // { l, r, t }
+    const pos = new Float32Array(TRAIL_N * 2 * 3), col = new Float32Array(TRAIL_N * 2 * 4);
+    const idx = [];
+    for (let i = 0; i < TRAIL_N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 4));
+    g.setIndex(idx);
+    this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 3;
+    scene.add(this.mesh);
+    this.acc = 0;
+    this.time = 0;
+  }
+
+  update(dt, ph) {
+    this.time += dt;
+    this.acc += dt;
+    const on = ph.speed > 22;
+    if (this.acc > 0.03) {
+      this.acc = 0;
+      const fx = ph.forward.x, fz = ph.forward.z;
+      const bx = ph.position.x - fx * 2.45 + fz * this.offset, bz = ph.position.z - fz * 2.45 - fx * this.offset;
+      // flaches Band auf Höhe der Hinterräder; wird nach hinten schmaler (siehe unten)
+      this.pts.unshift(on ? { c: [bx, 0.78, bz], s: [fz, -fx], t: this.time } : null);
+      if (this.pts.length > TRAIL_N) this.pts.length = TRAIL_N;
+    }
+    const pos = this.mesh.geometry.attributes.position, col = this.mesh.geometry.attributes.color;
+    for (let i = 0; i < TRAIL_N; i++) {
+      let p = this.pts[i];
+      const q = p;
+      if (!p) for (let k = i - 1; k >= 0 && !p; k--) p = this.pts[k];   // Lücke -> am letzten Punkt zusammenfalten
+      if (!p) { pos.setXYZ(i * 2, 0, -999, 0); pos.setXYZ(i * 2 + 1, 0, -999, 0); continue; }
+      const w = 0.09 * (1 - i / TRAIL_N) + 0.015;
+      pos.setXYZ(i * 2, p.c[0] - p.s[0] * w, p.c[1], p.c[2] - p.s[1] * w);
+      pos.setXYZ(i * 2 + 1, p.c[0] + p.s[0] * w, p.c[1], p.c[2] + p.s[1] * w);
+      const c = fxColor(this.spec, this.time - i * 0.11);
+      const a = q ? Math.pow(1 - i / TRAIL_N, 1.3) : 0;
+      col.setXYZW(i * 2, c.r, c.g, c.b, a);
+      col.setXYZW(i * 2 + 1, c.r, c.g, c.b, a);
+    }
+    pos.needsUpdate = col.needsUpdate = true;
+  }
+
+  dispose(scene) {
+    scene.remove(this.mesh);
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+  }
 }

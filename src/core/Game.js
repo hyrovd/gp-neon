@@ -21,7 +21,8 @@ import { LicenseTest, testById } from '../race/License.js';
 import { registerCustomTracks } from '../track/CustomTracks.js';
 import { SteeringWheel } from '../car/SteeringWheel.js';
 import { COMPOUNDS } from '../config.js';
-import { SkidMarks, Smoke, computeSlipstream, rearWheels, frontWheels } from '../race/RaceFX.js';
+import { SkidMarks, Smoke, computeSlipstream, rearWheels, frontWheels, LightTrail, fxColor } from '../race/RaceFX.js';
+import { equipped } from '../progress/Cosmetics.js';
 import { Sparks } from '../world/Sparks.js';
 import { loadCarTemplate, setCarDetail } from '../car/CarModel.js';
 import { Car } from '../car/Car.js';
@@ -46,6 +47,7 @@ import { Menu } from '../ui/Menu.js';
 import { Online } from '../online/Online.js';
 import { GarageView } from '../ui/Garage.js';
 import { BuilderView } from '../ui/Builder.js';
+import { ShopView } from '../ui/ShopView.js';
 import { MusicView } from '../ui/MusicView.js';
 import { Music } from '../audio/Music.js';
 import { Friends, LIGHTS_SEQ } from '../online/Friends.js';
@@ -188,6 +190,7 @@ export class Game {
     this.menu.registerView('garage', new GarageView(this));
     this.menu.registerView('builder', new BuilderView(this));
     this.menu.registerView('music', new MusicView(this));
+    this.menu.registerView('shop', new ShopView(this));
     this.menu.registerView('friends', new FriendsView(this));
     this.menu.registerView('transfer', new TransferView(this));
     this.menu.registerView('race', new RaceSetupView(this, 'race'));
@@ -215,6 +218,7 @@ export class Game {
     });
     this.input.onPress('mute', () => this.#toggleMute());
     this.input.onPress('line', () => this.#toggleLine());
+    this.input.onPress('horn', () => this.honk());
     this.input.onPress('map', () => this.settings.set('hud.minimap', !this.settings.data.hud.minimap));
     addEventListener('keydown', (e) => {
       if (e.code !== 'Enter' || e.target?.tagName === 'INPUT') return;
@@ -243,6 +247,7 @@ export class Game {
         if (a === 'champ-next') this.openMenu('championship');
         if (a === 'photo') this.photo.toggle();
         if (a === 'line') this.#toggleLine();
+        if (a === 'horn') this.honk();
       }));
     this.applySettings();
   }
@@ -353,6 +358,8 @@ export class Game {
     document.querySelector('#pause').classList.add('hidden');
     document.querySelector('#finish').classList.add('hidden');
     for (const c of this.cars || []) this.scene.remove(c.object);
+    this.trails?.forEach((t) => t.dispose(this.scene));
+    this.trails = null;
     this.cars = [];
     this.race = null;
     this.player = null;
@@ -465,6 +472,18 @@ export class Game {
     return { ...t, name: m.id === 'base' ? t.name : `${t.name} ${m.name}`, colors: { ...t.colors, ...(m.finish ? { finish: m.finish } : {}) }, stats: { speed: m.bonus, accel: m.bonus, grip: m.bonus } };
   }
 
+  // Hupe (Taste H oder Knopf). Im Freunde-Modus hören es die anderen auch.
+  honk(kind) {
+    const h = kind || equipped(this.save, 'horn')?.horn;
+    if (!h) return;
+    const now = performance.now();
+    if (!kind && now - (this.lastHonk || 0) < 700) return;
+    this.lastHonk = now;
+    this.audio.unlock?.();
+    this.audio.horn(h);
+    if (!kind && this.friends?.inRoom) this.friends.honk(h);
+  }
+
   showPlayerCar() {
     this.friends?.inRoom && this.friends.refreshInfo();
     const info = this.playerCarInfo();
@@ -504,6 +523,8 @@ export class Game {
 
   // Unterboden-Licht ab Tuning-Rang Bronze (Durchschnitt aller Teile)
   #glow() {
+    const cg = equipped(this.save, 'glow');
+    if (cg) return { glow: cg.color === 'rainbow' ? '#ff2e88' : cg.color, glowStrength: 1.3 };
     const avg = totalLevel(this.save, this.save.selectedCar) / TUNING_PARTS.length;
     if (avg < 10) return {};
     return { glow: tierOf(avg).color, glowStrength: avg / 50 };
@@ -655,6 +676,13 @@ export class Game {
     this.player = this.createPlayerCar(teamId);
     this.player.isPlayer = true;
     this.cars = [this.player];
+    // Item-Shop-Effekte
+    this.trails?.forEach((t) => t.dispose(this.scene));
+    const tr = equipped(this.save, 'trail'), sm = equipped(this.save, 'smoke'), gl = equipped(this.save, 'glow');
+    this.trails = tr ? [new LightTrail(this.scene, tr.color, -0.6), new LightTrail(this.scene, tr.color, 0.6)] : null;
+    this.fxSmoke = sm ? sm.color : null;
+    this.fxGlowRainbow = gl?.color === 'rainbow';
+    document.querySelector('#horn-btn')?.classList.toggle('hidden', !equipped(this.save, 'horn'));
     // Lenkrad für die Cockpit-Kamera
     this.wheel = new SteeringWheel(this.playerCarInfo().colors.primary || '#FF2E88');
     this.wheel.group.position.set(0, 0.76, 0.52);   // nah vor dem Fahrer, wie beim echten Onboard-Bild
@@ -1521,7 +1549,10 @@ export class Game {
         this.skids.add(car.id + 'fl', f1, sideF, front);
         this.skids.add(car.id + 'fr', f2, sideF, front);
         const smoke = Math.max(spin, lock * 0.7, slideAmt * 0.8);
-        if (smoke > 0.25 && Math.random() < smoke * dt * 40) this.smoke.emit(Math.random() < 0.5 ? r1 : r2, ph.velocity, smoke);
+        if (smoke > 0.25 && Math.random() < smoke * dt * 40) {
+          const sc = car === this.player && this.fxSmoke ? fxColor(this.fxSmoke, performance.now() / 1000) : null;
+          this.smoke.emit(Math.random() < 0.5 ? r1 : r2, ph.velocity, sc ? Math.min(1, smoke * 1.4) : smoke, sc);
+        }
         // Regen: Gischt hinter den Hinterrädern, je schneller desto mehr
         if (wet && ph.speed > 18 && Math.random() < (ph.speed / 85) * dt * 30) this.smoke.emit(Math.random() < 0.5 ? r1 : r2, ph.velocity, 0.55 + ph.speed / 200);
       }
@@ -1955,6 +1986,11 @@ export class Game {
     this.#tyreEffects(dt);
     this.sparks.update(dt);
     this.smoke.update(dt, this.renderer.domElement.height);
+    this.trails?.forEach((t) => t.update(dt, ph));
+    if (this.fxGlowRainbow) {
+      const ug = this.player.object.getObjectByName('Underglow');
+      if (ug) fxColor('rainbow', performance.now() / 1000, ug.material.color);
+    }
     this.cheer = Math.max(0, this.cheer - dt * 0.4);
     this.decor.update(dt, ph.position, this.cheer);
     this.scenery?.update(dt, this.camera);

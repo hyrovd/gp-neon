@@ -22,7 +22,8 @@ export const CONTROLS = {
   mute: ['KeyM'],
   photo: ['KeyP'],     // ab Etappe 8
   map: ['KeyN'],
-  line: ['KeyL'],       // Ideallinie an/aus
+  line: ['KeyL'],
+  horn: ['KeyH'],       // Hupe (Item-Shop)       // Ideallinie an/aus
   drs: ['KeyE'],        // ab Etappe 3
   boost: ['ShiftLeft', 'ShiftRight'], // ab Etappe 3
 };

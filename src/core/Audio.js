@@ -329,6 +329,18 @@ export class Audio {
     this.#tone(f * 1.5, 0.18, { vol: 0.08, type: 'triangle', delay: 0.07 });
   }
 
+  // Hupe aus dem Item-Shop
+  horn(kind) {
+    if (!this.ctx) return;
+    const T = (f, d, o = {}) => this.#tone(f, d, { vol: 0.16, ...o });
+    if (kind === 'classic') { T(415, 0.38, { type: 'square', vol: 0.09 }); T(523, 0.38, { type: 'square', vol: 0.07 }); }
+    else if (kind === 'beep') { T(1320, 0.09, { type: 'square', vol: 0.08 }); T(1320, 0.09, { type: 'square', vol: 0.08, delay: 0.14 }); }
+    else if (kind === 'truck') { T(155, 0.9, { type: 'sawtooth', vol: 0.12 }); T(196, 0.9, { type: 'sawtooth', vol: 0.09 }); }
+    else if (kind === 'clown') { T(700, 0.12, { type: 'triangle', slide: 980 }); T(500, 0.18, { type: 'triangle', slide: 360, delay: 0.16 }); }
+    else if (kind === 'air') [392, 392, 392, 523].forEach((f, i) => T(f, i === 3 ? 0.55 : 0.13, { type: 'sawtooth', vol: 0.1, delay: i * 0.17 }));
+    else if (kind === 'siren') { T(650, 0.45, { type: 'triangle', slide: 1100 }); T(1100, 0.45, { type: 'triangle', slide: 650, delay: 0.45 }); }
+  }
+
   fanfare() {
     [523, 659, 784, 1046].forEach((f, i) => this.#tone(f, 0.4, { vol: 0.12, type: 'triangle', delay: i * 0.12 }));
   }

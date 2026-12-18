@@ -1,3 +1,4 @@
+import { canSpin, shopResetIn } from '../progress/Cosmetics.js';
 import { icon } from './icons.js';
 import { TEAMS, CAR_MODELS, modelById } from '../config.js';
 import { PUBLIC } from '../brand.js';
@@ -126,6 +127,7 @@ export class Menu {
       ...(this.views.garage ? [['garage', icon('wrench'), 'Garage', `Tuning ${tun} / ${tunMax}`, canTune && 'Upgrade möglich']] : []),
       ...(this.views.builder ? [['builder', icon('build'), 'Eigenes Auto', miss ? `Bauplan ${7 - miss} / 7 Teile` : 'Fahrbereit ✓']] : []),
       ['cars', icon('car'), 'Autohaus', `Modell ${modelById(save.model).name} · ${save.models.length}/${CAR_MODELS.length}`, canCar && 'Neues Modell kaufbar'],
+      ...(this.views.shop ? [['shop', icon('gift'), 'Item-Shop', canSpin(save) ? 'Glücksrad bereit!' : `Neu in ${shopResetIn()}`, canSpin(save) && 'Gratis drehen']] : []),
       ...(this.views.music ? [['music', icon('music'), 'Musik', song ? `Läuft: ${song.name}` : 'Musik aus']] : []),
       ['profile', icon('user'), 'Profil', `${save.profile.name} · Level ${lv.level}`],
       ['settings', icon('settings'), 'Einstellungen', 'Steuerung · Kamera · Ton'],

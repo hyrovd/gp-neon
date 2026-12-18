@@ -10,6 +10,7 @@ import { resolveCollisions } from '../race/Collisions.js';
 // Zeit vom Startsignal bis "Ampel aus": Kameraflug (~4 s) + Startampel (5,6 s)
 export const LIGHTS_SEQ = 5.6;
 export const EMOTES = ['👍', '🔥', '😂', '😎', '🏁', '👋'];
+const HORNS = ['classic', 'beep', 'truck', 'clown', 'air', 'siren'];
 const START_DELAY = 9800;
 
 // Einstellungen vom Host nie blind übernehmen: nur bekannte Werte, sonst Standard
@@ -178,6 +179,12 @@ export class Friends {
   allReady() {
     return this.players().every((p) => p === this.host() || p.presence.ready);
   }
+  // Hupe an alle (nur feste Hupen-Namen)
+  honk(h) {
+    if (!this.r || !HORNS.includes(h)) return;
+    this.r.presence({ honk: h, honkT: Date.now() }).catch(() => {});
+  }
+
   // Emote in der Lobby (nur feste Auswahl, nichts Freies)
   emote(e) {
     if (!this.r || !EMOTES.includes(e)) return;
@@ -217,6 +224,15 @@ export class Friends {
       this.#begin(h.presence.go, cleanLobby(h.presence.lobby), Math.min(local, Date.now() + START_DELAY + 2000));
     }
     if (h?.presence.lobby && !h.sameTab) this.lobby = cleanLobby(h.presence.lobby);
+    // Hupen der anderen abspielen (je Spieler nur einmal pro Hupen-Druck)
+    this.honkSeen ??= new Map();
+    for (const p of this.peers) {
+      const pr = p.presence || {};
+      if (p.sameTab || !HORNS.includes(pr.honk)) continue;
+      const key = String(pr.honkT), old = this.honkSeen.get(p.peer);
+      this.honkSeen.set(p.peer, key);
+      if (old !== undefined && old !== key && Date.now() - Number(p.updatedAt || 0) < 3000) this.game.honk(pr.honk);
+    }
     this.#changed();
   }
 
