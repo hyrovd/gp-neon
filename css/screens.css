@@ -719,3 +719,40 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 .play-card.big .m-ic { width: 60px; height: 60px; background: rgba(255,255,255,.12); color: #fff; }
 @media (max-width: 620px) { .play-card.big { grid-column: auto; } .play-grid { grid-template-columns: 1fr; } }
 @media (max-height: 520px) { .play-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; } .play-card { padding: 10px 12px; } .play-card.big { grid-column: auto; min-height: 0; } .play-card b, .play-card.big b { font-size: 17px; } .play-card small { font-size: 11.5px; } .play-card .m-ic, .play-card.big .m-ic { width: 36px; height: 36px; } }
+
+/* ===== Erster Start (Onboarding) ===== */
+.onboard { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; background: radial-gradient(ellipse at center, rgba(10,14,26,.72), rgba(10,14,26,.95)); }
+.ob-box { width: min(560px, 100%); max-height: calc(100vh - 40px); overflow: auto; padding: 28px 30px; text-align: center; }
+.ob-wide .ob-box { width: min(900px, 100%); }
+.ob-box h2 { font: italic 800 34px var(--font-display, var(--font)); text-transform: uppercase; margin: 10px 0 4px;
+  background: linear-gradient(90deg, #fff, var(--cyan)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ob-box p { color: rgba(255,255,255,.7); margin: 0 0 20px; }
+.ob-dots { display: flex; gap: 8px; justify-content: center; }
+.ob-dots i { width: 34px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.15); transition: background .3s; }
+.ob-dots i.on { background: linear-gradient(90deg, var(--pink), var(--purple)); }
+.ob-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.ob-choice { position: relative; display: grid; justify-items: center; gap: 6px; padding: 22px 14px; border-radius: 14px; cursor: pointer; color: var(--white);
+  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); transition: transform .15s, border-color .15s, background .15s; }
+.ob-choice svg { width: 40px; height: 40px; color: var(--cyan); }
+.ob-choice b { font: italic 800 22px var(--font-display, var(--font)); text-transform: uppercase; }
+.ob-choice small { color: rgba(255,255,255,.6); font-size: 13px; }
+.ob-choice:hover { transform: translateY(-3px); border-color: var(--pink); background: rgba(255,46,136,.12); }
+.ob-choice.rec::after { content: 'Empfohlen'; position: absolute; top: -9px; right: 12px; padding: 2px 8px; border-radius: 6px; font: 700 11px var(--font); background: var(--pink); }
+.ob-flag { font: 800 26px var(--font-display, var(--font)); color: var(--cyan); }
+.ob-name { width: 100%; padding: 16px 18px; border-radius: 12px; border: 2px solid rgba(255,255,255,.15); background: rgba(0,0,0,.35); color: #fff;
+  font: 700 24px var(--font); text-align: center; outline: none; margin-bottom: 18px; }
+.ob-name:focus { border-color: var(--cyan); box-shadow: 0 0 20px rgba(0,229,255,.25); }
+.ob-name.shake { animation: ob-shake .35s; border-color: var(--pink); }
+@keyframes ob-shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+.ob-next { min-width: 220px; }
+.ob-next[disabled] { opacity: .4; pointer-events: none; }
+.ob-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 18px; }
+.ob-team { display: grid; gap: 4px; padding: 10px; border-radius: 12px; cursor: pointer; text-align: left; color: var(--white);
+  background: rgba(255,255,255,.04); border: 2px solid rgba(255,255,255,.08); transition: transform .15s, border-color .15s; }
+.ob-team:hover { transform: translateY(-2px); border-color: var(--p); }
+.ob-team.on { border-color: var(--a); box-shadow: 0 0 22px color-mix(in srgb, var(--a) 45%, transparent); background: color-mix(in srgb, var(--p) 22%, transparent); }
+.ob-livery { display: grid; grid-template-columns: 3fr 1.5fr 1fr; height: 30px; border-radius: 6px; overflow: hidden; transform: skewX(-12deg); }
+.ob-livery i:nth-child(1) { background: var(--p); } .ob-livery i:nth-child(2) { background: var(--s); } .ob-livery i:nth-child(3) { background: var(--a); }
+.ob-team b { font: 800 15px var(--font); } .ob-team small { color: rgba(255,255,255,.55); }
+@media (max-height: 520px) { .ob-box { padding: 14px 18px; } .ob-box h2 { font-size: 24px; margin: 6px 0 2px; } .ob-box p { margin-bottom: 10px; font-size: 13px; }
+  .ob-choice { padding: 12px; } .ob-teams { grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; } .ob-team { padding: 6px; } .ob-livery { height: 16px; } }

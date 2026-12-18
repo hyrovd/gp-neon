@@ -1,3 +1,4 @@
+import { TEAMS } from '../config.js';
 // Baukasten: Das eigene Auto startet LEER. Man kauft die Bauteile der Reihe nach
 // (Karosserie -> Motor -> Räder -> Nase -> Frontflügel -> Seitenkästen -> Heckflügel).
 // Jedes Teil verändert das 3D-Modell (Form) und die Fahrwerte (Multiplikatoren).
@@ -128,6 +129,14 @@ export const DEFAULT_CUSTOM = {
   buildV: 2,
 };
 
+// Neues eigenes Auto: startet in den Farben deines Teams
+export function newCustom(save) {
+  const c = structuredClone(DEFAULT_CUSTOM);
+  const t = TEAMS[save.profile?.team];
+  if (t) Object.assign(c, { primary: t.colors.primary, secondary: t.colors.secondary, accent: t.colors.accent, finish: t.colors.finish || 'gloss', name: `${save.profile.name} Racing` });
+  return c;
+}
+
 // Ist ein Teil gekauft? Standard-Teile gehören allen.
 export function ownsPart(save, key, price) {
   return price === 0 || !!save.parts[key];
@@ -177,9 +186,9 @@ export function normalizeCustom(save) {
   return true;
 }
 
-// Fahrwerte des eigenen Autos (Grundwerte etwas schwächer als Top-Teams; Teile machen es besser)
+// Fahrwerte des eigenen Autos: voll ausgebaut klar besser als jedes fertige Team-Auto
 export function customBonus(custom) {
-  const b = { speed: 0.985, accel: 0.985, grip: 0.985, aero: 1, brake: 1, ers: 1, surface: 1 };
+  const b = { speed: 1, accel: 1, grip: 1, aero: 1, brake: 1, ers: 1, surface: 1 };
   for (const slot of PART_SLOTS) {
     const o = findOption(slot.id, custom.parts?.[slot.id]);
     if (!o) continue;

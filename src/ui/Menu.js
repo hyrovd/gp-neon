@@ -5,7 +5,7 @@ import { levelInfo, writeSave } from '../utils/storage.js';
 import { formatTime } from '../utils/format.js';
 import { CALENDAR } from '../progress/Championship.js';
 import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js';
-import { missingSlots, DEFAULT_CUSTOM } from '../progress/Parts.js';
+import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js';
 import { findTrack } from '../audio/MusicTracks.js';
 
 // Menüs: Hauptmenü, Autohaus (Autos kaufen/wählen), Profil, Online.
@@ -162,7 +162,7 @@ export class Menu {
 
   #customCar() {
     const save = this.save;
-    if (!save.custom) { save.custom = structuredClone(DEFAULT_CUSTOM); writeSave(save); }
+    if (!save.custom) { save.custom = newCustom(save); writeSave(save); }
     return save.custom;
   }
 

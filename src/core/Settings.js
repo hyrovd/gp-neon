@@ -6,6 +6,7 @@ const KEY = 'f1spiel.settings.v1';
 
 export const DEFAULT_SETTINGS = {
   controls: structuredClone(CONTROLS),
+  lang: 'de',                           // 'de' | 'en'
   device: 'auto',                       // 'auto' | 'pc' | 'touch'  (Handy-/Tablet-Modus)
   camera: { mode: 0, distance: 1, height: 1, fov: 0, shake: true, smooth: 1 },
   audio: { master: 0.8, engine: 0.8, effects: 0.9, ambience: 0.7, music: 0.6 },

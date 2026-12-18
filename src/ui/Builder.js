@@ -1,5 +1,5 @@
 import { icon } from './icons.js';
-import { PART_SLOTS, RIMS, FINISHES, PATTERNS, COLOR_PRESETS, DEFAULT_CUSTOM, ownsPart, customBonus, missingSlots, slotUnlocked, findOption } from '../progress/Parts.js';
+import { PART_SLOTS, RIMS, FINISHES, PATTERNS, COLOR_PRESETS, DEFAULT_CUSTOM, newCustom, ownsPart, customBonus, missingSlots, slotUnlocked, findOption } from '../progress/Parts.js';
 import { writeSave } from '../utils/storage.js';
 import { esc } from './Menu.js';
 
@@ -17,7 +17,7 @@ export class BuilderView {
   get custom() {
     const s = this.game.save;
     if (!s.custom) {
-      s.custom = structuredClone(DEFAULT_CUSTOM);
+      s.custom = newCustom(s);
       writeSave(s);
     }
     s.custom.parts = { ...DEFAULT_CUSTOM.parts, ...s.custom.parts };
@@ -165,6 +165,7 @@ export class BuilderView {
     if (d.equip) return this.#equip(d.equip);
     if (d.color) {
       c[d.color] = d.value;
+      c.painted = true;
       this.preview = null;
       return this.#changed(menu);
     }
@@ -182,7 +183,7 @@ export class BuilderView {
   input(e, menu, committed) {
     const t = e.target, c = this.custom;
     if (t.dataset.colorpick) {
-      c[t.dataset.colorpick] = t.value;
+      c[t.dataset.colorpick] = t.value; c.painted = true;
       writeSave(this.game.save);
       this.game.showCustomCar();
       if (committed) menu.render();

@@ -59,6 +59,7 @@ import { addRound, standings, CHAMPION_BONUS, CALENDAR } from '../progress/Champ
 import { esc } from '../ui/Menu.js';
 import { Ghost, MedalGhost } from '../race/Ghost.js';
 import { PhotoMode } from '../ui/PhotoMode.js';
+import { Onboarding } from '../ui/Onboarding.js';
 import { RIMS, customBonus as partsBonus, customShape, DEFAULT_CUSTOM, normalizeCustom } from '../progress/Parts.js';
 import { tuningBonus, totalLevel, tierOf, TUNING_PARTS } from '../progress/Tuning.js';
 import { computeStats } from '../car/Car.js';
@@ -317,10 +318,11 @@ export class Game {
     this.audio.unlock();
     document.querySelector('#press-start').classList.add('hidden');
     document.querySelector('#top-buttons').classList.remove('hidden');
-    this.daily?.check();
     this.openMenu();
     this.news = new News(this);
-    this.news.check();
+    const after = () => { this.daily?.check(); this.news.check(); };
+    if (!this.save.profile.onboarded) new Onboarding(this, after);
+    else after();
   }
 
   // ------------------------------------------------------------ Menü
