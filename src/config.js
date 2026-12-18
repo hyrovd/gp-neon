@@ -173,3 +173,9 @@ export const COMPOUNDS = {
   hard:   { name: 'Hard',   letter: 'H', color: '#f2f4f8', grip: 0.95, wear: 0.55, wet: 0.9 },
   inter:  { name: 'Intermediate', letter: 'I', color: '#2bff88', grip: 0.9, wear: 1.2, wet: 1.16 },
 };
+
+// Langstrecken-Bonus: je mehr Runden am Stück, desto mehr gibt das Ziel (Platz-Coins × Faktor).
+// 1 Runde ×1 · 3 ×1,4 · 5 ×1,8 · 10 ×2,8 · 15 ×3,8 · 20 ×4,8
+export function lapMultiplier(laps) {
+  return Math.round((1 + Math.max(0, (laps || 1) - 1) * 0.2) * 10) / 10;
+}

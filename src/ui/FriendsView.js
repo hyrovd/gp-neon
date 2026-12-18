@@ -132,7 +132,7 @@ export class FriendsView {
           <div class="label">${isHost ? 'Strecke wählen' : `Strecke: ${esc(tName)} (wählt der Host)`}</div>
           <div class="fr-tracks">${tracks}</div>
           ${lob.fmode === 'hotlap' ? `<div class="opt"><div class="label">Zeit</div>${seg('dur', { 2: '2 Min', 3: '3 Min', 5: '5 Min' })}</div>`
-            : lob.fmode === 'knockout' ? '' : `<div class="opt"><div class="label">Runden</div>${seg('laps', { 1: '1', 3: '3', 5: '5' })}</div>`}
+            : lob.fmode === 'knockout' ? '' : `<div class="opt"><div class="label">Runden</div>${seg('laps', { 1: '1', 3: '3', 5: '5', 10: '10' })}</div>`}
           <div class="opt"><div class="label">Tageszeit</div>${seg('time', Object.fromEntries(Object.entries(TIMES).map(([k, v]) => [k, v.name])))}</div>
           <div class="opt"><div class="label">Wetter</div>${seg('weather', Object.fromEntries(Object.entries(WEATHER).map(([k, v]) => [k, v.name])))}</div>
         </div>

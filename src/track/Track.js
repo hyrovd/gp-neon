@@ -354,18 +354,18 @@ export class Track {
       const ahead = v[(i + 6) % n];
       const braking = v[i] - ahead > 0.6, coast = v[i] - ahead > 0.1;
       c.set(braking ? '#ff2a4a' : coast ? '#ffd23d' : '#2bff88');
-      for (const w of [-0.35, 0.35]) {
+      for (const w of [-0.5, 0.5]) {
         const o = smp.line + w;
         pos.push(smp.pos.x + smp.side.x * o, 0.1, smp.pos.z + smp.side.z * o);
         col.push(c.r, c.g, c.b);
       }
-      if (k > 0) { const p = (k - 1) * 2; idx.push(p, p + 2, p + 1, p + 1, p + 2, p + 3); }
+      if (k > 0) { const p = (k - 1) * 2; idx.push(p, p + 1, p + 2, p + 1, p + 3, p + 2); }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setIndex(idx);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6 }));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6 }));
     m.name = 'RacingLine';
     return m;
   }

@@ -299,5 +299,6 @@ export default {
   'Clown-Tröte': 'Clown Honk',
   'Stadion-Fanfare': 'Stadium Fanfare',
   'Sirene': 'Siren',
+  'Langstrecken-Bonus': 'Distance bonus', 'Coins': 'Coins', 'im Ziel – Langstrecken-Bonus': 'at the finish – distance bonus', 'Mehr Runden am Stück = mehr Coins im Ziel': 'More laps in one go = more coins at the finish',
   'Ruhe': 'Quiet', 'Rookie': 'Rookie',
 };

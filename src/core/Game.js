@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RENDER, TRACK, PLAYER, TEAMS, COINS, CAR_MODELS, modelById } from '../config.js';
+import { RENDER, TRACK, PLAYER, TEAMS, COINS, CAR_MODELS, modelById, lapMultiplier } from '../config.js';
 import { TRACK_LAYOUTS } from '../track/TrackLayouts.js';
 import { Track } from '../track/Track.js';
 import { Environment } from '../world/Environment.js';
@@ -992,6 +992,9 @@ export class Game {
     if (e.type === 'finish') {
       const multi = this.race.field > 1;
       const pos = multi ? (this.race.results().find((r) => r.car === this.player)?.position ?? this.race.positionOf(this.player)) : 1;
+      const lm = lapMultiplier(this.race.totalLaps);
+      const base = multi ? COINS.positions[pos - 1] ?? 30 : COINS.raceFinish;
+      if (lm > 1) setTimeout(() => this.wallet.add(Math.round(base * (lm - 1)), `Langstrecken-Bonus ×${String(lm).replace('.', ',')}`), 600);
       if (multi) {
         this.wallet.add(COINS.positions[pos - 1] ?? 30, `Platz ${pos}`);
         if (this.race.fastest.car === this.player) this.wallet.add(COINS.fastestLap, 'Schnellste Runde');
@@ -1626,6 +1629,8 @@ export class Game {
     const n = st.length, pos = me?.position || 1;
     if (n > 1) this.wallet.add(COINS.positions[pos - 1] ?? 30, `Freunde-Rennen Platz ${pos}`);
     else this.wallet.add(COINS.raceFinish, 'Rennen beendet');
+    const lm = this.race?.totalLaps ? lapMultiplier(this.race.totalLaps) : 1;
+    if (lm > 1) setTimeout(() => this.wallet.add(Math.round((n > 1 ? COINS.positions[pos - 1] ?? 30 : COINS.raceFinish) * (lm - 1)), `Langstrecken-Bonus ×${String(lm).replace('.', ',')}`), 600);
     if (n > 1 && pos === 1) this.save.stats.friendWins = (this.save.stats.friendWins || 0) + 1;
     this.save.stats.races++;
     this.addXp(this.race.totalLaps * 30 + (n > 1 ? Math.max(0, 8 - pos) * 25 : 40));
@@ -1669,7 +1674,7 @@ export class Game {
     f.querySelector('.finish-pos').textContent = multi ? (me.position === 1 ? 'SIEG!' : e.out ? `RAUS · PLATZ ${me.position}` : `PLATZ ${me.position}`) : 'ZIEL';
     f.querySelector('.results').innerHTML = res.map((r, i) => {
       const gap = r.out != null ? `Raus in R${r.out + 1}` : i === 0 ? formatTime(r.time) : `+${(r.time - res[0].time).toFixed(3)}`;
-      const coins = COINS.positions[r.position - 1] ?? 30;
+      const coins = Math.round((COINS.positions[r.position - 1] ?? 30) * lapMultiplier(this.race.totalLaps));
       return `<div class="r ${r.car === this.player ? 'me' : ''}"><b>${r.position}</b><i style="background:${r.car.color}"></i><span>${esc(r.car.team.name)}</span><span class="t2">${gap}</span><span class="c">${r.car === this.player ? '+' + coins : ''}</span></div>`;
     }).join('');
     const sum = this.wallet.sessionSummary();
