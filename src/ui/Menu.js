@@ -134,7 +134,10 @@ export class Menu {
       <div class="m-main">
         <h1 class="neon-title m-logo">Apex Rush</h1>
         ${g.daily?.bannerHtml?.() || ''}
-        <button class="m-race" data-go="play"><span>Fahren</span><small>${fr?.inRoom ? `Im Freunde-Raum ${esc(fr.code)}` : 'Rennen · Zeitfahren · Freunde · Meisterschaft'}</small><b>${icon('play')}</b></button>
+        <div class="m-start">
+          <button class="m-race" data-go="play"><span>Fahren</span><small>Rennen · Zeitfahren · Meisterschaft</small><b>${icon('play')}</b></button>
+          <button class="m-race m-friends" data-go="friends"><span>Freunde</span><small>${fr?.inRoom ? `Im Raum ${esc(fr.code)} · ${fr.players().length} Fahrer` : 'Race mit Code'}</small><b>${icon('friends')}</b></button>
+        </div>
         <nav class="m-grid">
           ${tiles.map(([id, ic, name, sub, badge], i) => `
             <button class="m-tile" data-go="${id}" style="--i:${i}">

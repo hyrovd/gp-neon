@@ -16,6 +16,20 @@ export async function p2pRoomService() {
   }
 }
 
+// Verbindungs-Helfer: STUN findet die eigene Adresse, TURN leitet weiter, wenn ein Router/Handy-Netz
+// direkte Verbindungen blockiert (sonst kann der Freund oft nicht beitreten).
+const PEER_OPTS = {
+  debug: 0,
+  config: {
+    iceServers: [
+      { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+      { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' },
+      { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+    ],
+    sdpSemantics: 'unified-plan',
+  },
+};
+
 const peerId = (name) => 'gpneon-' + name.replace(/[^a-z0-9-]/g, '');
 
 function waitOpen(peer) {
@@ -69,7 +83,10 @@ const safePresence = (p) => (p && typeof p === 'object' && JSON.stringify(p).len
 
 async function hostRoom(name) {
   const Peer = await loadPeerJS();
-  const peer = new Peer(peerId(name), { debug: 0 });
+  const peer = new Peer(peerId(name), PEER_OPTS);
+  // Handy: Wer den Code z. B. per WhatsApp verschickt, verlässt kurz den Browser -> danach sofort wieder anmelden
+  const wake = () => { if (document.visibilityState === 'visible' && peer.disconnected && !peer.destroyed) { try { peer.reconnect(); } catch {} } };
+  document.addEventListener('visibilitychange', wake);
   const myId = await waitOpen(peer);
   const st = makeState(myId);
   const players = new Map([[myId, { presence: {}, rev: 0 }]]);
@@ -128,6 +145,7 @@ async function hostRoom(name) {
       clearInterval(tick);
       st.clear();
       for (const c of conns.values()) try { c.close(); } catch {}
+      document.removeEventListener('visibilitychange', wake);
       peer.destroy();
     },
   };
@@ -137,15 +155,25 @@ async function hostRoom(name) {
 
 async function clientRoom(name) {
   const Peer = await loadPeerJS();
-  const peer = new Peer({ debug: 0 });
+  const peer = new Peer(PEER_OPTS);
   const myId = await waitOpen(peer);
   const st = makeState(myId);
-  const conn = peer.connect(peerId(name), { reliable: true, serialization: 'json' });
-  await new Promise((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error('Kein Rennen mit diesem Code gefunden.')), 12000);
-    conn.on('open', () => { clearTimeout(t); resolve(); });
-    peer.on('error', (e) => { clearTimeout(t); reject(new Error(e?.type === 'peer-unavailable' ? 'Kein Rennen mit diesem Code gefunden.' : 'Verbindung fehlgeschlagen.')); });
-  });
+  // Mehrere Versuche (bis ~40 s): Der Host ist vielleicht gerade kurz weg (Code verschicken)
+  // oder die Verbindung braucht über den Umweg (TURN) länger.
+  let conn = null, lastErr = 'Kein Rennen mit diesem Code gefunden. Prüf den Code – und ob der Host das Spiel noch offen hat.';
+  const deadline = Date.now() + 40000;
+  while (!conn && Date.now() < deadline) {
+    const c = peer.connect(peerId(name), { reliable: true, serialization: 'json' });
+    const ok = await new Promise((resolve) => {
+      const t = setTimeout(() => { lastErr = 'Verbindung zum Host blockiert. Probiert es mit einem anderen WLAN oder mobilen Daten.'; resolve(false); }, 15000);
+      c.on('open', () => { clearTimeout(t); resolve(true); });
+      const onErr = (e) => { clearTimeout(t); peer.off('error', onErr); if (e?.type !== 'peer-unavailable') lastErr = 'Verbindung fehlgeschlagen. Versuch es nochmal.'; resolve(false); };
+      peer.on('error', onErr);
+    });
+    if (ok) conn = c;
+    else { try { c.close(); } catch {} await new Promise((r) => setTimeout(r, 2500)); }
+  }
+  if (!conn) { try { peer.destroy(); } catch {} throw new Error(lastErr); }
   let mine = {}, dirty = true, alive = true;
   const room = {
     name,

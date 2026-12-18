@@ -20,7 +20,7 @@ export class FriendsView {
 
   render() {
     const f = this.game.friends;
-    const head = `<div class="m-back"><button class="icon-btn" data-go="play" aria-label="Zurück">${BACK}</button><h2>Freunde</h2></div>`;
+    const head = `<div class="m-back"><button class="icon-btn" data-go="main" aria-label="Zurück">${BACK}</button><h2>Freunde</h2></div>`;
     if (!f.available) {
       const st = f.status;
       const body = st === 'connecting'
@@ -51,14 +51,14 @@ export class FriendsView {
             <b>Beitreten</b>
             <p>Gib den Code von deinem Freund ein.</p>
             <input id="fr-code" class="fr-code-in" maxlength="5" placeholder="CODE" value="${esc(this.codeInput)}" autocomplete="off" autocapitalize="characters" spellcheck="false">
-            <button class="btn cyan" data-frjoin ${this.busy || this.codeInput.length !== 5 ? 'disabled' : ''}>Beitreten</button>
+            <button class="btn cyan" data-frjoin ${this.busy || this.codeInput.length !== 5 ? 'disabled' : ''}>${this.busy ? 'Verbinde … (bis 40 s)' : 'Beitreten'}</button>
           </div>
         </div>
         ${this.error || f.endMsg ? `<div class="fr-error">${esc(this.error || f.endMsg)}</div>` : ''}
         <p class="muted fr-note">${f.mode === 'lan'
           ? `${icon('wifi', 'inl')} WLAN-Modus: ohne Anmeldung. Alle müssen im selben WLAN sein und das Spiel über <b>${esc(location.host)}</b> öffnen.`
           : f.mode === 'p2p'
-          ? `${icon('globe', 'inl')} Online ohne Anmeldung: Wer das Race erstellt, ist der Server. Lass das Spiel beim Host offen, bis alle fertig sind.`
+          ? `${icon('globe', 'inl')} Online ohne Anmeldung: Wer das Race erstellt, ist der Server. <b>Alle müssen denselben Link benutzen:</b> hyrovd.github.io/gp-neon – und vorher die Seite neu laden. Der Host lässt das Spiel offen, bis alle fertig sind.`
           : 'Alle brauchen den claude.ai-Link des Spiels und ein claude.ai-Konto.'} Jeder fährt mit seinem eigenen Auto.</p>
       </div>`;
     return head + this.#lobby(f);
@@ -119,9 +119,12 @@ export class FriendsView {
           <span class="label">Race-Code</span><b>${esc(f.code)}</b><small>${this.copied ? '✓ Kopiert' : 'Tippen zum Kopieren'}</small>
         </button>
         <div class="lu-side panel">
+          <div class="opt"><div class="label">Modus</div>${seg('fmode', { race: 'Rennen', hotlap: 'Schnellste Runde', knockout: 'Knockout' })}</div>
+          <p class="lu-mode-info">${{ race: 'Wer zuerst ins Ziel kommt, gewinnt.', hotlap: 'Fahrt so viele Runden ihr wollt – die schnellste Runde gewinnt. Keine Zusammenstöße.', knockout: 'Nach jeder Runde fliegt der Letzte raus. Wer übrig bleibt, gewinnt.' }[lob.fmode || 'race']}</p>
           <div class="label">${isHost ? 'Strecke wählen' : `Strecke: ${esc(tName)} (wählt der Host)`}</div>
           <div class="fr-tracks">${tracks}</div>
-          <div class="opt"><div class="label">Runden</div>${seg('laps', { 1: '1', 3: '3', 5: '5' })}</div>
+          ${lob.fmode === 'hotlap' ? `<div class="opt"><div class="label">Zeit</div>${seg('dur', { 2: '2 Min', 3: '3 Min', 5: '5 Min' })}</div>`
+            : lob.fmode === 'knockout' ? '' : `<div class="opt"><div class="label">Runden</div>${seg('laps', { 1: '1', 3: '3', 5: '5' })}</div>`}
           <div class="opt"><div class="label">Tageszeit</div>${seg('time', Object.fromEntries(Object.entries(TIMES).map(([k, v]) => [k, v.name])))}</div>
           <div class="opt"><div class="label">Wetter</div>${seg('weather', Object.fromEntries(Object.entries(WEATHER).map(([k, v]) => [k, v.name])))}</div>
         </div>
@@ -156,7 +159,7 @@ export class FriendsView {
       this.sharedFrom = t.id;
       return f.setLobby({ track: 'frc', custom: { name: L.name, scenery: t.scenery, points: t.points }, time: L.theme?.time || 'day', weather: L.theme?.weather || 'clear' });
     }
-    if (d.frset) return f.setLobby({ [d.frset]: d.frset === 'laps' ? +d.val : d.val });
+    if (d.frset) return f.setLobby({ [d.frset]: d.frset === 'laps' || d.frset === 'dur' ? +d.val : d.val });
     if ('frstart' in d) return f.start();
     if ('frready' in d) return f.setReady(!f.myReady);
   }

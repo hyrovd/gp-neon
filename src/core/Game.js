@@ -378,8 +378,29 @@ export class Game {
     this.settingsMenu?.close?.();
     this.inMenu = false;
     document.body.classList.remove('in-menu');
+    this.friendsMode = o.fmode || 'race';
+    this.friendsEndAt = o.endAt || null;
     this.startRace({ mode: 'friends', track: o.track, laps: o.laps, time: o.time || 'day', weather: o.weather || 'clear', championship: null, friendsSlot: o.slot, friendsCount: o.count, lightsOut: o.lightsOut, flyUntil: o.lightsOut ? o.lightsOut - LIGHTS_SEQ * 1000 : null });
     this.friends.raceStarted();
+    this.friendsMode = o.fmode || 'race';
+    this.friendsEndAt = o.endAt || null;
+    this.friendsWarn = 0;
+  }
+
+  // Freunde-Knockout: ich bin raus
+  friendsOut(k) {
+    if (!this.race || this.race.state !== 'racing') return;
+    this.race.state = 'finished';
+    const t = this.race.tracker(this.player);
+    this.hud.message('RAUS!', 'lap', `Du warst in Runde ${k} Letzter`, 2400);
+    this.race.onEvent({ type: 'finish', car: this.player, total: this.race.time, best: t.best, laps: t.laps, out: true });
+  }
+
+  // Freunde-Knockout: ein Freund ist raus
+  friendsKnockedOut(name, left) {
+    if (this.race?.state !== 'racing') return;
+    this.hud.message(`${name.toUpperCase()} IST RAUS`, 'lap', `Noch ${left} im Rennen`, 1800);
+    this.audio.cheer?.();
   }
 
   // Fahrschule: eine Prüfung starten
@@ -792,8 +813,8 @@ export class Game {
     let el = document.querySelector('#flyover');
     if (!el) { el = document.createElement('div'); el.id = 'flyover'; document.body.appendChild(el); }
     const th = this.track.layout;
-    el.innerHTML = `<div class="fo-title"><small>${this.mode === 'friends' ? 'Freunde-Rennen' : 'Rennen'}</small><b>${th.name}</b>
-      <span>${(L / 1000).toFixed(1).replace('.', ',')} km · ${this.race.totalLaps} ${this.race.totalLaps === 1 ? 'Runde' : 'Runden'}</span></div>
+    el.innerHTML = `<div class="fo-title"><small>${this.mode === 'friends' ? ({ hotlap: 'Freunde · Schnellste Runde', knockout: 'Freunde · Knockout' }[this.friendsMode] || 'Freunde-Rennen') : 'Rennen'}</small><b>${th.name}</b>
+      <span>${(L / 1000).toFixed(1).replace('.', ',')} km · ${this.mode === 'friends' && this.friendsMode === 'hotlap' ? `${Math.round((this.friendsEndAt - (until + 5600)) / 60000)} Minuten` : `${this.race.totalLaps} ${this.race.totalLaps === 1 ? 'Runde' : 'Runden'}`}</span></div>
       <div class="fo-hint">${until ? 'Gleich geht\'s los …' : 'Tippen zum Überspringen'}</div>`;
     el.classList.remove('hidden');
     if (!until) {
@@ -1584,8 +1605,11 @@ export class Game {
       const m = list.find((r) => r.me);
       f.querySelector('.finish-pos').textContent = list.length < 2 ? 'ZIEL' : m.position === 1 ? 'SIEG!' : `PLATZ ${m.position}`;
       const lead = list.find((r) => r.fin != null)?.fin;
+      const fm = this.friendsMode;
       f.querySelector('.results').innerHTML = list.map((r) => {
-        const t = r.fin == null ? 'fährt noch …' : r.fin === lead ? formatTime(r.fin) : `+${(r.fin - lead).toFixed(3)}`;
+        const t = fm === 'hotlap' ? (r.best != null ? `Beste Runde ${formatTime(r.best)}` : 'keine Runde')
+          : fm === 'knockout' && r.out ? `raus in Runde ${r.out}`
+          : r.fin == null ? 'fährt noch …' : r.fin === lead ? formatTime(r.fin) : `+${(r.fin - lead).toFixed(3)}`;
         return `<div class="r ${r.me ? 'me' : ''}"><b>${r.position}</b><i style="background:${/^#[0-9a-f]{6}$/i.test(r.color) ? r.color : '#888'}"></i><span>${esc(r.name)}</span><span class="t2">${t}</span><span class="c"></span></div>`;
       }).join('');
     };
@@ -1957,6 +1981,16 @@ export class Game {
     let position = this.race.positionOf(this.player), carCount = this.cars.length;
     if (this.mode === 'friends') {
       this.friends.update(dt);
+      // Schnellste Runde: Zeit läuft ab -> bei allen gleichzeitig Schluss
+      if (this.friendsMode === 'hotlap' && this.friendsEndAt && this.race.state === 'racing') {
+        const left = (this.friendsEndAt - Date.now()) / 1000;
+        for (const w of [60, 30, 10]) if (left <= w && this.friendsWarn < 100 - w && left > w - 2) { this.friendsWarn = 100 - w; this.hud.message(`NOCH ${w} SEKUNDEN`, 'go', 'Schnell noch eine Runde!', 1500); }
+        if (left <= 0) {
+          this.race.state = 'finished';
+          const t = this.race.tracker(this.player);
+          this.race.onEvent({ type: 'finish', car: this.player, total: this.race.time, best: t.best, laps: t.laps });
+        }
+      }
       const st = this.friends.standings();
       position = st.find((r) => r.me)?.position || 1;
       carCount = Math.max(1, st.length);
@@ -1966,6 +2000,10 @@ export class Game {
       best: this.save.bestLaps[this.track.id] ?? null,
       position, carCount,
     });
+    if (this.mode === 'friends' && this.friendsMode === 'hotlap' && this.friendsEndAt) {
+      const left = Math.max(0, Math.ceil((this.friendsEndAt - Date.now()) / 1000));
+      this.hud.el.lap.innerHTML = `ZEIT ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}<small> übrig</small>`;
+    }
   }
 }
 

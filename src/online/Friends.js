@@ -23,6 +23,8 @@ function cleanLobby(l) {
     track: shared ? shared.id : builtIn ? o.track : 'neonRing',
     ...(shared ? { custom: shared.custom } : {}),
     laps: Math.max(1, Math.min(10, Math.round(Number(o.laps) || 3))),
+    fmode: ['race', 'hotlap', 'knockout'].includes(o.fmode) ? o.fmode : 'race',
+    dur: [2, 3, 5].includes(Number(o.dur)) ? Number(o.dur) : 3,
     time: own(TIMES, o.time) ? o.time : 'day',
     weather: own(WEATHER, o.weather) ? o.weather : 'clear',
   };
@@ -139,7 +141,7 @@ export class Friends {
     // Öffentliche Version: verlässt der Host (= Server), ist der Raum zu Ende
     if ('onEnd' in this.r) this.r.onEnd = () => { this.endMsg = 'Der Host hat den Raum verlassen.'; this.leave(); if (this.game.mode === 'friends' && !this.game.inMenu) this.game.openMenu('friends'); };
     this.lastGo = 0;
-    this.lobby = { track: 'neonRing', laps: 3, time: 'day', weather: 'clear' };
+    this.lobby = { track: 'neonRing', laps: 3, time: 'day', weather: 'clear', fmode: 'race', dur: 3 };
     this.unsub = this.r.onPeers((ch) => this.#onPeers(ch));
     await this.r.presence({ ...this.#myInfo(), host, ready: host, state: 'lobby', ...(host ? { lobby: this.lobby, go: 0 } : {}) });
     this.#changed();
@@ -216,8 +218,14 @@ export class Friends {
     const ps = this.players();
     const slot = Math.max(0, ps.findIndex((p) => p.sameTab));
     this.racing = true;
-    this.r.presence({ state: 'race', fin: null, lap: 0, prog: 0, ready: false }).catch(() => {});
-    this.game.startFriendsRace({ track: lobby.track || 'neonRing', laps: lobby.laps || 3, time: lobby.time, weather: lobby.weather, slot, count: Math.max(ps.length, 1), lightsOut });
+    this.fmode = lobby.fmode || 'race';
+    this.out = 0;
+    this.koSeen = new Set();
+    this.endAt = this.fmode === 'hotlap' ? lightsOut + (lobby.dur || 3) * 60000 : null;
+    this.r.presence({ state: 'race', fin: null, lap: 0, prog: 0, best: null, out: 0, ready: false }).catch(() => {});
+    const count = Math.max(ps.length, 1);
+    const laps = this.fmode === 'hotlap' ? 99 : this.fmode === 'knockout' ? Math.max(2, count - 1) : lobby.laps || 3;
+    this.game.startFriendsRace({ track: lobby.track || 'neonRing', laps, time: lobby.time, weather: lobby.weather, slot, count, lightsOut, fmode: this.fmode, endAt: this.endAt });
   }
 
   // ------------------------------------------------------------ im Rennen
@@ -234,11 +242,14 @@ export class Friends {
       this.r.presence({
         p: [r2(ph.position.x), r2(ph.position.z), r2(ph.yaw), r2(ph.speed)],
         lap: tr.lap, prog: Math.round(g.race.progress(me)), fin: this.finishTime ?? null,
+        best: Number.isFinite(tr.best) ? Math.round(tr.best * 1000) / 1000 : null, out: this.out || 0,
       }).catch(() => {});
     }
+    if (this.fmode === 'knockout') this.#knockout();
     // Autos der Freunde bewegen (weich hinterher, mit Vorausschau nach Tempo)
     for (const p of this.players()) {
       if (p.sameTab || p.presence.state !== 'race' || !Array.isArray(p.presence.p)) continue;
+      if (this.fmode === 'knockout' && Number(p.presence.out)) { this.#removeRemote(p.peer); continue; }   // ausgeschieden
       let rc = this.remote.get(p.peer);
       if (!rc) rc = this.#addRemote(p);
       const [x, z, yaw, speed] = p.presence.p.map(Number);
@@ -265,7 +276,7 @@ export class Friends {
   // so passt es bei beiden, auch wenn die Verbindung etwas hinterherhinkt.
   #collide() {
     const g = this.game, me = g.player;
-    if (g.race?.state !== 'racing' || me.ghostMode) return;
+    if (g.race?.state !== 'racing' || me.ghostMode || this.fmode === 'hotlap') return;   // Schnellste Runde: Geister-Autos
     for (const rc of this.remote.values()) {
       const o = rc.model.root;
       if (o.position.distanceToSquared(me.physics.position) > 36) continue;
@@ -277,6 +288,29 @@ export class Friends {
     }
   }
 
+  // Knockout unter Freunden: Haben alle außer einem Runde k geschafft, ist der Letzte raus.
+  // Jeder entscheidet nur über sich selbst – alle sehen dasselbe, weil alle dieselben Rundenzahlen kennen.
+  #knockout() {
+    const g = this.game;
+    if (!g.race || g.race.state === 'countdown') return;
+    const alive = this.players().filter((p) => (p.sameTab ? !this.out : p.presence.state === 'race' && !Number(p.presence.out)));
+    for (const p of this.players()) {
+      const o = Number(p.presence.out);
+      if (!p.sameTab && o && !this.koSeen.has(p.peer)) { this.koSeen.add(p.peer); g.friendsKnockedOut?.(String(p.presence.name || 'Spieler'), alive.length); }
+    }
+    if (this.out || alive.length < 2) return;
+    const lapOf = (p) => (p.sameTab ? g.race.tracker(g.player).lap : Number(p.presence.lap) || 0);
+    const myLap = g.race.tracker(g.player).lap;
+    const k = myLap + 1;   // die Runde, die ich als Nächstes schaffen muss
+    if (k >= g.race.totalLaps) return;
+    const ahead = alive.filter((p) => !p.sameTab && lapOf(p) >= k).length;
+    if (ahead >= alive.length - 1) {
+      this.out = k;
+      this.r?.presence({ out: k }).catch(() => {});
+      g.friendsOut?.(k);
+    }
+  }
+
   // Platz unter allen Freunden (nach Fortschritt bzw. Zielzeit)
   standings() {
     const g = this.game;
@@ -284,9 +318,13 @@ export class Friends {
       const mine = p.sameTab;
       const prog = mine ? g.race?.progress(g.player) ?? 0 : Number(p.presence.prog) || 0;
       const fin = mine ? this.finishTime ?? null : (Number.isFinite(p.presence.fin) ? p.presence.fin : null);
-      return { peer: p.peer, me: mine, name: String(p.presence.name || 'Spieler'), color: p.presence.colors?.primary, fin, prog };
+      const best = mine ? (Number.isFinite(g.race?.tracker(g.player).best) ? g.race.tracker(g.player).best : null) : (Number.isFinite(p.presence.best) ? p.presence.best : null);
+      const out = mine ? this.out || 0 : Number(p.presence.out) || 0;
+      return { peer: p.peer, me: mine, name: String(p.presence.name || 'Spieler'), color: p.presence.colors?.primary, fin, prog, best, out };
     });
-    list.sort((a, b) => (a.fin != null && b.fin != null ? a.fin - b.fin : a.fin != null ? -1 : b.fin != null ? 1 : b.prog - a.prog));
+    if (this.fmode === 'hotlap') list.sort((a, b) => (a.best ?? Infinity) - (b.best ?? Infinity) || b.prog - a.prog);
+    else if (this.fmode === 'knockout') list.sort((a, b) => (a.out && b.out ? b.out - a.out : a.out ? 1 : b.out ? -1 : a.fin != null && b.fin != null ? a.fin - b.fin : a.fin != null ? -1 : b.fin != null ? 1 : b.prog - a.prog));
+    else list.sort((a, b) => (a.fin != null && b.fin != null ? a.fin - b.fin : a.fin != null ? -1 : b.fin != null ? 1 : b.prog - a.prog));
     return list.map((r, i) => ({ ...r, position: i + 1 }));
   }
 
@@ -314,6 +352,7 @@ export class Friends {
     model.root.position.y = 0;
     for (const n of ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR']) if (model.parts[n]) model.parts[n].rotation.order = 'YXZ';
     this.game.scene.add(model.root);
+    if (this.fmode === 'hotlap') model.root.traverse((o) => { if (o.material) { o.material = [].concat(o.material).map((m) => { const c = m.clone(); c.transparent = true; c.opacity = 0.45; c.depthWrite = false; return c; }); if (o.material.length === 1) o.material = o.material[0]; } });
     const rc = { model, color: livery.primary, stamp: -1, age: 0, speed: 0 };
     this.remote.set(p.peer, rc);
     return rc;
