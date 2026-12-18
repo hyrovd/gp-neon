@@ -1,4 +1,4 @@
-import { PUBLIC } from './brand.js';
+import { PUBLIC, REAL_NAMES } from './brand.js';
 // Zentrale Einstellungen des Spiels. Fast alles, was man anpassen möchte, steht hier.
 
 export const PALETTE = {
@@ -56,37 +56,37 @@ export const SURFACES = {
 // Teams 2026. Farben: primary = Hauptfarbe, secondary = Flanken/Flügel, accent = Streifen/Details.
 // stats: Multiplikatoren auf BASE_CAR_STATS (1.0 = Basis). price: Coins zum Freischalten (ab Etappe 4).
 export const TEAMS = {
-  redbull:     { name: 'Taurus Racing', short: 'TAU', number: 1,
+  redbull:     { name: 'Red Bull Racing', short: 'RBR', number: 1,
                  colors: { primary: '#14213D', secondary: '#DB0A40', accent: '#FFC906', finish: 'matte' },
                  stats: { speed: 1.06, accel: 1.05, grip: 1.05 }, price: 14000 },
-  mercedes:    { name: 'Silver Arrow GP', short: 'SAG', number: 63,
+  mercedes:    { name: 'Mercedes', short: 'MER', number: 63,
                  colors: { primary: '#101214', secondary: '#C6CBD0', accent: '#00D7B6', finish: 'gloss' },
                  stats: { speed: 1.06, accel: 1.04, grip: 1.04 }, price: 13000 },
-  ferrari:     { name: 'Rosso Corsa', short: 'ROS', number: 16,
+  ferrari:     { name: 'Ferrari', short: 'FER', number: 16,
                  colors: { primary: '#DC0000', secondary: '#FFFFFF', accent: '#FFE600', finish: 'gloss' },
                  stats: { speed: 1.05, accel: 1.05, grip: 1.04 }, price: 13000 },
-  mclaren:     { name: 'Papaya Speed', short: 'PAP', number: 4,
+  mclaren:     { name: 'McLaren', short: 'MCL', number: 4,
                  colors: { primary: '#FF8000', secondary: '#111111', accent: '#47C7FC', finish: 'gloss' },
                  stats: { speed: 1.05, accel: 1.06, grip: 1.06 }, price: 14000 },
-  astonmartin: { name: 'Emerald Racing', short: 'EMR', number: 14,
+  astonmartin: { name: 'Aston Martin', short: 'AMR', number: 14,
                  colors: { primary: '#00594F', secondary: '#0B1B17', accent: '#CEDC00', finish: 'gloss' },
                  stats: { speed: 1.03, accel: 1.02, grip: 1.03 }, price: 8000 },
-  alpine:      { name: 'Blue Peak GP', short: 'BPK', number: 10,
+  alpine:      { name: 'Alpine', short: 'ALP', number: 10,
                  colors: { primary: '#0078D7', secondary: '#FF87BC', accent: '#FFFFFF', finish: 'gloss' },
                  stats: { speed: 1.01, accel: 1.01, grip: 1.01 }, price: 4000 },
-  williams:    { name: 'Royal Blue Racing', short: 'RBL', number: 23,
+  williams:    { name: 'Williams', short: 'WIL', number: 23,
                  colors: { primary: '#00205B', secondary: '#00A0DE', accent: '#FFFFFF', finish: 'gloss' },
                  stats: { speed: 1.03, accel: 1.0, grip: 1.0 }, price: 5000 },
-  racingbulls: { name: 'Junior Taurus', short: 'JTR', number: 30,
+  racingbulls: { name: 'Racing Bulls', short: 'RB', number: 30,
                  colors: { primary: '#F2F4F8', secondary: '#1634CB', accent: '#E60023', finish: 'gloss' },
                  stats: { speed: 1.02, accel: 1.02, grip: 1.02 }, price: 6000 },
-  audi:        { name: 'Silver Ring GP', short: 'SRG', number: 27,
+  audi:        { name: 'Audi', short: 'AUD', number: 27,
                  colors: { primary: '#A9ADB1', secondary: '#141414', accent: '#F50537', finish: 'satin' },
                  stats: { speed: 1.0, accel: 1.01, grip: 1.0 }, price: 2500 },
-  haas:        { name: 'Stars & Stripes', short: 'SNS', number: 31,
+  haas:        { name: 'Haas', short: 'HAA', number: 31,
                  colors: { primary: '#FFFFFF', secondary: '#1A1A1A', accent: '#E6002B', finish: 'gloss' },
                  stats: { speed: 1.0, accel: 1.0, grip: 1.0 }, price: 0 },
-  cadillac:    { name: 'Liberty Motors', short: 'LIB', number: 11,
+  cadillac:    { name: 'Cadillac', short: 'CAD', number: 11,
                  colors: { primary: '#0D0D0D', secondary: '#F2F2F2', accent: '#B8A369', finish: 'satin' },
                  stats: { speed: 0.99, accel: 1.0, grip: 0.99 }, price: 1500 },
 };
@@ -104,6 +104,26 @@ export const CAR_MODELS = [
 ];
 export const modelById = (id) => CAR_MODELS.find((m) => m.id === id) || CAR_MODELS[0];
 
+// Öffentliche Version: erfundene Teams (echte Namen sind geschützte Marken).
+// Gleiche Schlüssel, Farben und Werte -> Spielstände bleiben gültig.
+export const PUBLIC_TEAM_NAMES = {
+  redbull:     ['Taurus Racing', 'TAU'],
+  mercedes:    ['Silver Arrow GP', 'SAG'],
+  ferrari:     ['Rosso Corsa', 'ROS'],
+  mclaren:     ['Papaya Speed', 'PAP'],
+  astonmartin: ['Emerald Racing', 'EMR'],
+  alpine:      ['Blue Peak GP', 'BPK'],
+  williams:    ['Royal Blue Racing', 'RBL'],
+  racingbulls: ['Junior Taurus', 'JTR'],
+  audi:        ['Silver Ring GP', 'SRG'],
+  haas:        ['Stars & Stripes', 'SNS'],
+  cadillac:    ['Liberty Motors', 'LIB'],
+};
+if (PUBLIC && !REAL_NAMES) {
+  for (const [id, [name, short]] of Object.entries(PUBLIC_TEAM_NAMES)) {
+    if (TEAMS[id]) Object.assign(TEAMS[id], { name, short });
+  }
+}
 
 
 // Welches Auto der Spieler fährt. Ab Etappe 4 kommt das aus dem Speicherstand.

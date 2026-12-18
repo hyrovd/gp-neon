@@ -1,4 +1,4 @@
-// Meisterschaft: 7 Rennen auf 7 Strecken, Punkte wie in der Rennserie. Finale im Schnee.
+// Meisterschaft: 7 Rennen auf 7 Strecken, Punkte wie in der Formel 1. Finale im Schnee.
 export const CALENDAR = [
   { track: 'neonRing', time: 'day', weather: 'clear' },
   { track: 'coast', time: 'sunset', weather: 'clear' },

@@ -57,7 +57,7 @@ export class AIController {
     }
     this.passCooldown = (this.passCooldown || 0) - dt;
     if (!this.attack && !this.noAttack && blocked && this.passCooldown <= 0 && blocked.physics.speed < v + 2 + this.aggression * 2) {
-      // Innenseite der nächsten Kurve wählen (dort wird in der Rennserie überholt), sonst die Seite mit mehr Platz
+      // Innenseite der nächsten Kurve wählen (dort wird in der Formel 1 überholt), sonst die Seite mit mehr Platz
       const ahead = tr.at(Math.round((s + 80) / tr.ds) % tr.samples.length).line;
       let side = Math.abs(ahead) > 1.5 ? -Math.sign(ahead) : (blocked.proj.offset > line ? -1 : 1);
       const off = blocked.proj.offset + side * 3.4;
