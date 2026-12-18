@@ -10,7 +10,7 @@ import { gravelTexture, adTexture } from '../utils/textures.js';
 const GRANDSTAND = { length: 30, rows: 10, stepD: 0.8, stepH: 0.55, baseH: 1.0, depth: 12 };
 
 const ADS = [
-  ['GP NEON', '#FF2E88', '#ffffff', '#00E5FF'],
+  ['APEX RUSH', '#FF2E88', '#ffffff', '#00E5FF'],
   ['TURBO COLA', '#d01030', '#ffffff', '#FFC83D'],
   ['PIXEL ENERGY', '#00a86b', '#ffffff', '#FFC83D'],
   ['HYPER FUEL', '#1d3cff', '#ffffff', '#FF2E88'],
@@ -162,7 +162,7 @@ export class TrackDecor {
     const face = p.tangent.clone().negate(); // Lichter schauen den ankommenden Autos entgegen
     this.place(g, p.pos, Math.atan2(face.x, face.z));
     // Schriftzug vorne und hinten
-    const tex = adTexture('GP NEON  ·  START / ZIEL', '#0A0E1A', '#ffffff', '#FF2E88');
+    const tex = adTexture('APEX RUSH  ·  START / ZIEL', '#0A0E1A', '#ffffff', '#FF2E88');
     for (const side of [1, -1]) {
       const banner = new THREE.Mesh(new THREE.PlaneGeometry(40, 1.15), new THREE.MeshStandardMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.35 }));
       banner.position.set(0, 8.4, side * 0.66);

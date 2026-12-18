@@ -1,4 +1,4 @@
-# GP NEON
+# Apex Rush
 
 3D-Arcade-Rennspiel im Browser (Three.js). Alle Teams und Namen sind erfunden.
 

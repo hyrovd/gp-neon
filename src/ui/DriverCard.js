@@ -50,7 +50,7 @@ export async function makeDriverCard(game) {
   ctx.beginPath(); ctx.moveTo(30, 18); ctx.lineTo(W - 18, 18); ctx.lineTo(W - 18, H - 46); ctx.lineTo(W - 46, H - 18); ctx.lineTo(18, H - 18); ctx.lineTo(18, 30); ctx.closePath(); ctx.stroke();
 
   // Kopf: Logo, Nummer, Name
-  ctx.fillStyle = '#00E5FF'; ctx.font = `italic 900 30px ${F}`; ctx.fillText('GP NEON · FAHRERKARTE', 56, 74);
+  ctx.fillStyle = '#00E5FF'; ctx.font = `italic 900 30px ${F}`; ctx.fillText('APEX RUSH · FAHRERKARTE', 56, 74);
   ctx.font = `italic 900 190px ${F}`;
   ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillText(String(p.number), 50, 250);
   // Helm
@@ -85,7 +85,7 @@ export async function shareDriverCard(game) {
   const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
   if (!blob) return false;
   const url = URL.createObjectURL(blob);
-  const file = new File([blob], 'gp-neon-fahrerkarte.png', { type: 'image/png' });
+  const file = new File([blob], 'apex-rush-fahrerkarte.png', { type: 'image/png' });
   document.querySelector('#dcard')?.remove();
   const box = document.createElement('div');
   box.id = 'dcard';
@@ -107,7 +107,7 @@ export async function shareDriverCard(game) {
     game.audio.click();
     if ('dcclose' in b.dataset) return close();
     try {
-      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'Meine GP NEON Fahrerkarte' }); return; }
+      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'Meine Apex Rush Fahrerkarte' }); return; }
     } catch { /* abgebrochen -> Download */ }
     const a = document.createElement('a');
     a.href = url;

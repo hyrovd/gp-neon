@@ -3,6 +3,7 @@ import { ACTION_NAMES, keyName, DEFAULT_SETTINGS } from '../core/Settings.js';
 // Einstellungs-Menü mit Reitern. Jede Zeile ist in TABS beschrieben – neue Einstellungen einfach dort ergänzen.
 const TABS = [
   { id: 'controls', name: 'Steuerung', rows: [
+    { type: 'choice', path: 'lang', label: 'Sprache', options: [['de', 'Deutsch'], ['en', 'English']] },
     { type: 'device', label: 'Modus', hint: 'PC = Tastatur, Handy = Touch-Knöpfe. Jederzeit umschaltbar.' },
     { type: 'keys' },
   ] },

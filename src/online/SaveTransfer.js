@@ -19,7 +19,7 @@ export function collectSave() {
 
 // Empfangenen Spielstand prüfen (nur erlaubte Schlüssel, gültiges JSON)
 export function validateSave(pkg) {
-  if (!pkg || pkg.app !== 'gp-neon' || typeof pkg.data !== 'object') throw new Error('Das ist kein GP-NEON-Spielstand.');
+  if (!pkg || pkg.app !== 'gp-neon' || typeof pkg.data !== 'object') throw new Error('Das ist kein Apex-Rush-Spielstand.');
   const out = {};
   let size = 0;
   for (const [k, v] of Object.entries(pkg.data)) {
@@ -94,7 +94,7 @@ export function downloadSave() {
   const blob = new Blob([JSON.stringify(collectSave())], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `gp-neon-spielstand-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `apex-rush-spielstand-${new Date().toISOString().slice(0, 10)}.json`;
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);

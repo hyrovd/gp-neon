@@ -60,6 +60,7 @@ import { esc } from '../ui/Menu.js';
 import { Ghost, MedalGhost } from '../race/Ghost.js';
 import { PhotoMode } from '../ui/PhotoMode.js';
 import { Onboarding } from '../ui/Onboarding.js';
+import { setLang } from '../i18n/i18n.js';
 import { RIMS, customBonus as partsBonus, customShape, DEFAULT_CUSTOM, normalizeCustom } from '../progress/Parts.js';
 import { tuningBonus, totalLevel, tierOf, TUNING_PARTS } from '../progress/Tuning.js';
 import { computeStats } from '../car/Car.js';
@@ -79,6 +80,13 @@ export class Game {
   constructor(container) {
     this.container = container;
     this.settings = new Settings();
+    this.lang = this.settings.data.lang;
+    this.settings.onChange((path) => {
+      if (path !== 'lang' || this.settings.data.lang === this.lang) return;
+      this.lang = this.settings.data.lang;
+      if (this.lang === 'en') setLang('en');
+      else location.reload();   // zurück zu Deutsch = Originaltexte neu laden
+    });
     // Einmalig: Ideallinie für alle einschalten (war früher versteckt und aus)
     if (!localStorage.getItem('f1spiel.mig.line')) { this.settings.set('race.racingLine', true); localStorage.setItem('f1spiel.mig.line', '1'); }
     this.input = new Input(this.settings.data.controls);

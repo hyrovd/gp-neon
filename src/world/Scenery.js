@@ -229,7 +229,7 @@ export class Scenery {
       ctx.fillStyle = '#ffffff';
       ctx.shadowColor = '#FF2E88';
       ctx.shadowBlur = 24;
-      ctx.fillText('GP NEON', 256, 120);
+      ctx.fillText('APEX RUSH', 256, 120);
       ctx.shadowBlur = 0;
       ctx.font = '700 34px "Barlow Condensed", sans-serif';
       ctx.fillStyle = '#00E5FF';
@@ -598,7 +598,7 @@ export class Scenery {
       ctx.font = 'italic 900 150px "Barlow Condensed", "Arial Narrow", sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.shadowColor = '#FF2E88'; ctx.shadowBlur = 30;
-      ctx.fillStyle = '#ffffff'; ctx.fillText('GP NEON', w / 2, h / 2 + 6);
+      ctx.fillStyle = '#ffffff'; ctx.fillText('APEX RUSH', w / 2, h / 2 + 6);
       ctx.fillStyle = '#00E5FF'; ctx.fillRect(0, h - 16, w, 16);
     });
     const signMat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: !opts.night });

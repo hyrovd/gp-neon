@@ -58,7 +58,7 @@ export class Podium {
     g.fillStyle = grd; g.fillRect(0, 220, 1024, 36);
     g.font = 'italic 900 150px "Barlow Condensed", sans-serif';
     g.textAlign = 'center'; g.fillStyle = '#fff'; g.shadowColor = '#00E5FF'; g.shadowBlur = 30;
-    g.fillText('GP NEON', 512, 170);
+    g.fillText('APEX RUSH', 512, 170);
     const wt = new THREE.CanvasTexture(wc);
     wt.colorSpace = THREE.SRGBColorSpace;
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(26, 6.5), new THREE.MeshBasicMaterial({ map: wt, toneMapped: false }));

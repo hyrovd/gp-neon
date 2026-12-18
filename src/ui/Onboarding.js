@@ -35,7 +35,7 @@ export class Onboarding {
       body = `<h2>Sprache</h2><p>Language</p>
         <div class="ob-choices">
           <button class="ob-choice" data-lang="de"><span class="ob-flag">DE</span><b>Deutsch</b></button>
-          <button class="ob-choice" data-lang="en"><span class="ob-flag">EN</span><b>English</b><small>coming soon – kommt bald</small></button>
+          <button class="ob-choice" data-lang="en"><span class="ob-flag">EN</span><b>English</b></button>
         </div>`;
     } else if (st === 'name') {
       const n = g.save.profile.name === 'Rookie' ? '' : g.save.profile.name;

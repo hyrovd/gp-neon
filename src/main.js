@@ -1,3 +1,4 @@
+import './i18n/i18n.js';
 import { Game } from './core/Game.js';
 
 // Einstiegspunkt: Spiel laden, Ladebalken zeigen, Rennen starten.

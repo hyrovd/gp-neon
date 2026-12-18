@@ -128,7 +128,7 @@ export class Menu {
     ];
     return `
       <div class="m-main">
-        <h1 class="neon-title m-logo">GP Neon</h1>
+        <h1 class="neon-title m-logo">Apex Rush</h1>
         ${g.daily?.bannerHtml?.() || ''}
         <button class="m-race" data-go="play"><span>Fahren</span><small>${fr?.inRoom ? `Im Freunde-Raum ${esc(fr.code)}` : 'Rennen · Zeitfahren · Freunde · Meisterschaft'}</small><b>${icon('play')}</b></button>
         <nav class="m-grid">
