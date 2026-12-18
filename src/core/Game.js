@@ -75,7 +75,7 @@ function applyWing(st, w) {
   return { ...st, aero: st.aero * (1 + 0.14 * w), grip: st.grip * (1 + 0.035 * w), maxSpeed: st.maxSpeed * (1 - 0.02 * w) };
 }
 const PIT = { s: 150, len: 12, time: 2.6, maxSpeed: 24 };   // Boxen-Feld: Position, Länge, Dauer, max. Einfahrt-Tempo (m/s)
-const TYRE_WEAR = 1.6e-5;                                     // Verschleiß pro Meter (≈ 4 % pro Runde)
+const TYRE_WEAR = 4.2e-5;                                     // Verschleiß pro Meter (≈ 10 % pro Runde bei Medium)
 
 // Das Spiel: verbindet Grafik, Strecke, Autos, Rennablauf, Sound, Coins und Anzeige.
 export class Game {
@@ -718,8 +718,9 @@ export class Game {
     const totalLaps = knockout ? Math.max(2, this.cars.length - 1) : ro.laps || rs.laps;
     for (const c of this.cars) {
       c.pitTarget = null; c.pitStop = 0;
-      c.pitPlan = c !== this.player && totalLaps >= 4 && !solo && !knockout
-        ? { lap: Math.max(1, Math.round(totalLaps * (0.35 + Math.random() * 0.3))), done: false } : null;
+      c.pitPlan = null; c.tyres = 1;
+      c.pitAt = 0.3 + Math.random() * 0.2;          // ab welchem Reifenzustand dieser Gegner reinfährt
+      c.canPit = c !== this.player && !solo && !knockout;
     }
 
     // Boxencrew in Teamfarbe am PIT-Feld
@@ -1322,6 +1323,15 @@ export class Game {
   // Gegner fahren in ihrer geplanten Runde an die Box: Spur wechseln, abbremsen, 3 s stehen, weiter
   #aiPits(dt) {
     for (const c of this.cars) {
+      // Gegner-Reifen nutzen sich genauso ab wie deine (mit etwas Durchschnitts-Rutschen)
+      if (c !== this.player && !c.frozen && c.canPit !== undefined) {
+        const cp = COMPOUNDS[c.compound] || COMPOUNDS.medium;
+        c.tyres = Math.max(0.2, (c.tyres ?? 1) - Math.max(0, c.physics.speed) * dt * TYRE_WEAR * cp.wear * 1.1);
+        c.physics.gripFactor = this.#aiGrip(c) * (0.76 + 0.24 * (cp.wear > 1.5 ? Math.pow(c.tyres, 1.6) : c.tyres));
+        const tr = this.race.tracker(c), left = this.race.totalLaps - tr.lap;
+        if (c.canPit && (!c.pitPlan || c.pitPlan.done) && c.tyres < c.pitAt && left >= 2)
+          c.pitPlan = { lap: tr.lap, done: false, compound: left > 6 ? 'medium' : 'soft' };
+      }
       const plan = c.pitPlan;
       if (!plan || plan.done) continue;
       if (c.pitStop > 0) {
@@ -1330,6 +1340,7 @@ export class Game {
         if (c.pitStop <= 0) {
           c.frozen = false; c.pitTarget = null; plan.done = true;
           if (plan.compound) { c.compound = plan.compound; c.physics.gripFactor = this.#aiGrip(c); }
+          c.tyres = 1;
         }
         continue;
       }
@@ -1752,7 +1763,7 @@ export class Game {
     // Soft baut stärker ab, wenn er alt ist ("Cliff")
     const age = cp.wear > 1.5 ? Math.pow(car.tyres, 1.6) : car.tyres;
     // Nässe 0..1 mischt Trocken- und Nass-Grip (Abtrocknen = Übergang)
-    ph.gripFactor = (cp.grip + (0.8 * cp.wet - cp.grip) * wetK) * (0.84 + 0.16 * age) * (1 - (car.damage || 0) * 0.12) * (this.conditions.base || 1);
+    ph.gripFactor = (cp.grip + (0.8 * cp.wet - cp.grip) * wetK) * (0.76 + 0.24 * age) * (1 - (car.damage || 0) * 0.12) * (this.conditions.base || 1);
     if (car.tyres < 0.45 && this.race.totalLaps - this.race.tracker(car).lap > 1) this.radio?.say('Die Reifen sind am Ende. Komm rein zur Box, gelbes Feld auf der Geraden.', { key: 'tyres', cooldown: 60 });
     const proj = car.proj;
     if (!proj) return;
