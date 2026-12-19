@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261219133121';
-import { RENDER } from '../config.js?v=20261219133121';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261219133331';
+import { RENDER } from '../config.js?v=20261219133331';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
 
@@ -15,14 +15,36 @@ const GROUND_NOISE = `
     return mix(mix(gHash(i), gHash(i + vec2(1, 0)), f.x), mix(gHash(i + vec2(0, 1)), gHash(i + vec2(1, 1)), f.x), f.y);
   }
   float gFbm(vec2 p) { return gNoise(p) * 0.55 + gNoise(p * 2.13) * 0.28 + gNoise(p * 4.37) * 0.17; }`;
+// Ultra: echtes Gras-Foto als feine Struktur nah am Auto (wird einmal geladen, von allen Böden geteilt)
+const GRASS_PHOTO = { tex: { value: null }, on: { value: 0 } };
+let grassPhotoLoading = null;
+function loadGrassPhoto() {
+  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261219133331').then((m) => {
+    const img = new Image();
+    img.onload = () => {
+      const t = new THREE.Texture(img);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = THREE.NoColorSpace;
+      t.anisotropy = 8;
+      t.needsUpdate = true;
+      GRASS_PHOTO.tex.value = t;
+      GRASS_PHOTO.on.value = 1;
+    };
+    img.src = 'data:image/jpeg;base64,' + m.default;
+  }).catch((e) => console.warn('Gras-Foto nicht geladen', e));
+}
+
 function realGround(mat, kind) {
   const grass = !kind || kind === 'park' || kind === 'coast' || kind === 'mountain' || kind === 'grass';
+  if (grass) loadGrassPhoto();
   mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uGrassPhoto = GRASS_PHOTO.tex;
+    sh.uniforms.uGrassOn = GRASS_PHOTO.on;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vGW;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vGW;' + GROUND_NOISE)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGW;\nuniform sampler2D uGrassPhoto; uniform float uGrassOn;' + GROUND_NOISE)
       .replace('#include <map_fragment>', `#include <map_fragment>
         {
           vec2 w = vGW.xz;
@@ -39,7 +61,15 @@ function realGround(mat, kind) {
           // gemähte Streifen, die in der Ferne weich verschwinden (sonst flimmert es)
           float st = smoothstep(0.46, 0.54, fract(dot(w, vec2(0.866, 0.5)) / 11.0));
           float fade = 1.0 - smoothstep(180.0, 700.0, camD);
-          diffuseColor.rgb *= mix(1.0, mix(0.78, 1.16, st), fade);` : ''}
+          diffuseColor.rgb *= mix(1.0, mix(0.78, 1.16, st), fade);
+          // echtes Gras-Foto: Halme, Blätter, Erde – nur die Helligkeit, nah am Auto (weiter weg flimmert es)
+          if (uGrassOn > 0.5) {
+            vec3 gp = texture2D(uGrassPhoto, w * 0.5).rgb;
+            gp = gp * gp;                                        // grob linear
+            float gl = dot(gp, vec3(0.299, 0.587, 0.114)) / 0.25;
+            float nearK = 1.0 - smoothstep(25.0, 160.0, camD);
+            diffuseColor.rgb *= mix(1.0, clamp(gl, 0.35, 1.9), 0.6 * nearK);
+          }` : ''}
           // in der Ferne etwas dunkler und blauer (Luft zwischen Auge und Boden)
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.86, 0.92, 1.0), smoothstep(300.0, 1600.0, camD) * 0.6);
         }`);
