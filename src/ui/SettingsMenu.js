@@ -49,6 +49,7 @@ const TABS = [
     { type: 'range', path: 'race.opponents', label: 'Gegner', min: 0, max: 10, step: 1, fmt: (v) => `${v}` },
     { type: 'choice', path: 'race.difficulty', label: 'KI-Stärke', options: [['easy', 'Leicht'], ['normal', 'Normal'], ['hard', 'Schwer'], ['pro', 'Profi']] },
     { type: 'choice', path: 'race.grid', label: 'Startplatz', options: [['quali', 'Quali'], ['back', 'Hinten'], ['middle', 'Mitte'], ['front', 'Pole'], ['random', 'Zufall']] },
+    { type: 'toggle', path: 'race.assistSteer', label: 'Lenkhilfe', hint: 'Hilft in Kurven mitzulenken und verhindert Dreher. Für Profis ausschalten.' },
     { type: 'toggle', path: 'race.assistBrake', label: 'Bremshilfe' },
     { type: 'toggle', path: 'race.racingLine', label: 'Ideallinie zeigen' },
     { type: 'toggle', path: 'race.flyover', label: 'Kameraflug vor dem Rennen' },
@@ -150,7 +151,7 @@ export class SettingsMenu {
     }
     const v = s.get(r.path);
     if (r.type === 'toggle') {
-      return `<div class="row"><span class="row-label">${r.label}</span><span class="row-ctl"><button class="switch ${v ? 'on' : ''}" data-toggle="${r.path}" role="switch" aria-checked="${v}"><i></i></button></span></div>`;
+      return `<div class="row"><span class="row-label">${r.label}${r.hint ? `<small>${r.hint}</small>` : ''}</span><span class="row-ctl"><button class="switch ${v ? 'on' : ''}" data-toggle="${r.path}" role="switch" aria-checked="${v}"><i></i></button></span></div>`;
     }
     if (r.type === 'choice') {
       return `<div class="row"><span class="row-label">${r.label}</span><span class="row-ctl seg">${r.options.map(([k, n]) => `<button class="${v === k ? 'on' : ''}" data-set="${r.path}" data-val="${k}" data-num="${typeof k === 'number'}">${n}</button>`).join('')}</span></div>`;

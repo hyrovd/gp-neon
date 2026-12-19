@@ -308,5 +308,6 @@ export default {
   'SELTEN': 'RARE', 'EPISCH': 'EPIC', 'LEGENDÄR': 'LEGEND', 'Gratis drehen!': 'Free spin!', 'Nochmal drehen': 'Spin again', 'Glücksrad-Drehung': 'Wheel spin', 'Gratis-Drehung wieder in': 'Free spin again in',
   'Einmal am Tag gratis drehen. Gewinne Coins oder Items – auf den bunten Feldern gibt es ein Item dieser Seltenheit!': 'One free spin a day. Win coins or items – the coloured fields give an item of that rarity!',
   'Gilt für Tastatur und Touch. Weniger = sanfter und langsamer lenken.': 'Applies to keyboard and touch. Lower = gentler, slower steering.',
+  'Lenkhilfe': 'Steering assist', 'Hilft in Kurven mitzulenken und verhindert Dreher. Für Profis ausschalten.': 'Helps you steer through corners and prevents spins. Turn off for pros.',
   'Ruhe': 'Quiet', 'Rookie': 'Rookie',
 };

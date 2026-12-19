@@ -95,7 +95,7 @@ export class CarPhysics {
       const traction = st.acceleration * Math.sqrt(df) * (0.6 + 0.4 * surf.grip);
       const engine = power / Math.max(v, 3);
       drive = controls.throttle * Math.min(traction, engine) * this.accelBoost;
-      if (engine > traction * 1.15) this.wheelspin = Math.min(1, controls.throttle * (engine / traction - 1.15) * 0.8);
+      if (engine > traction * 1.15) this.wheelspin = Math.min(1, controls.throttle * (engine / traction - 1.15) * 0.8) * (this.assist ? 0.3 : 1);
       if (this.shiftT > 0) drive *= 0.25;                        // Zugkraft-Unterbrechung beim Schalten
       accel += drive;
     }

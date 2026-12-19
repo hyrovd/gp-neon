@@ -21,6 +21,25 @@ export class PlayerController {
       // kleine Ausschläge feiner, volle Lenkung bleibt gleich -> präziser in schnellen Kurven
       steer = Math.sign(this.steer) * Math.abs(this.steer) ** 1.35;
     }
+    // Lenkhilfe: schaut auf die Ideallinie voraus und lenkt sanft mit. Lenkt der Spieler in Kurvenrichtung,
+    // wird es verstärkt; lässt er los, hält das Auto grob die Spur. Gegenlenken bleibt immer möglich.
+    const assist = this.settings?.data.race.assistSteer !== false;
+    car.physics.assist = assist;
+    if (assist && car.proj && car.track.samples) {
+      const tr = car.track, ph = car.physics, n = tr.samples.length;
+      const ahead = Math.round((10 + Math.max(0, ph.speed) * 0.55) / tr.ds);
+      const smp = tr.samples[(car.proj.index + ahead) % n];
+      const tx = smp.pos.x + smp.side.x * (smp.line || 0) - ph.position.x;
+      const tz = smp.pos.z + smp.side.z * (smp.line || 0) - ph.position.z;
+      let err = Math.atan2(tx, tz) - ph.yaw;
+      err = Math.atan2(Math.sin(err), Math.cos(err));
+      const aim = Math.max(-1, Math.min(1, -err * 3.2));
+      if (Math.abs(err) < 1.2) {                          // nur wenn das Auto grob in Fahrtrichtung zeigt
+        if (Math.abs(steer) < 0.05) steer = aim * 0.45;   // nichts gedrückt: sanft der Linie folgen
+        else if (Math.sign(steer) === Math.sign(aim)) steer = Math.sign(steer) * Math.max(Math.abs(steer) * 0.7, Math.min(1, Math.abs(aim)));   // in Kurvenrichtung: so viel wie nötig
+        else steer = steer * 0.85 + aim * 0.15;           // dagegen lenken: Spieler entscheidet
+      }
+    }
     let throttle = i.isDown('throttle') ? 1 : 0;
     let brake = i.isDown('brake') ? 1 : 0;
     // Bremshilfe: bremst automatisch vor Kurven (Einstellung)
