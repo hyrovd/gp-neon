@@ -50,7 +50,6 @@ const TABS = [
     { type: 'choice', path: 'race.difficulty', label: 'KI-Stärke', options: [['easy', 'Leicht'], ['normal', 'Normal'], ['hard', 'Schwer'], ['pro', 'Profi']] },
     { type: 'choice', path: 'race.grid', label: 'Startplatz', options: [['quali', 'Quali'], ['back', 'Hinten'], ['middle', 'Mitte'], ['front', 'Pole'], ['random', 'Zufall']] },
     { type: 'toggle', path: 'race.assistSteer', label: 'Lenkhilfe', hint: 'Lenkt in Kurven ein bisschen mit und verhindert Dreher.' },
-    { type: 'toggle', path: 'race.assistBrake', label: 'Bremshilfe' },
     { type: 'toggle', path: 'race.racingLine', label: 'Ideallinie zeigen' },
     { type: 'toggle', path: 'race.flyover', label: 'Kameraflug vor dem Rennen' },
   ] },

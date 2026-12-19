@@ -43,11 +43,6 @@ export class PlayerController {
     }
     let throttle = i.isDown('throttle') ? 1 : 0;
     let brake = i.isDown('brake') ? 1 : 0;
-    // Bremshilfe: bremst automatisch vor Kurven (Einstellung)
-    if (this.settings?.data.race.assistBrake && car.track.speedProfile) {
-      const vmax = car.track.targetSpeed(car.proj.s, car.physics.speed);
-      if (car.physics.speed > vmax * 1.04) { throttle = 0; brake = Math.max(brake, 0.8); }
-    }
     return { throttle, brake, steer, drs: i.isDown('drs'), boost: i.isDown('boost') };
   }
 }
