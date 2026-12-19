@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261219104813';
-import { CarPhysics } from './CarPhysics.js?v=20261219104813';
-import { createCarModel, bakeStatic } from './CarModel.js?v=20261219104813';
+import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261219113341';
+import { CarPhysics } from './CarPhysics.js?v=20261219113341';
+import { createCarModel, bakeStatic } from './CarModel.js?v=20261219113341';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Werte eines Autos aus Team-Multiplikatoren und Tuning/Bau-Boni zusammenrechnen.
 // bonus: { speed, accel, grip, aero, brake, ers, surface } als Multiplikatoren (1 = neutral)
@@ -55,15 +56,53 @@ export class Car {
     // Aufkleber (Nummer/Name) – aus der Ferne unsichtbar, also nicht zeichnen
     this.decals = [];
     this.body.traverse((o) => { if (o.isMesh && o.material.map && o.material.transparent) this.decals.push(o); });
-    this.lodNear = true;
+    this.lodLevel = 0;
   }
 
-  // Detailstufe nach Entfernung zur Kamera
+  // Detailstufe nach Entfernung zur Kamera.
+  // Nah: volles Modell (~30 Teile). Ab 75 m: Aufkleber weg. Ab 110 m: ein einziges zusammengefasstes Teil
+  // (gleiche Form und Farben, kein Schatten) – spart pro Auto fast 30 Zeichen-Aufträge.
   lod(camPos) {
-    const near = this.object.position.distanceToSquared(camPos) < 75 * 75;
-    if (near === this.lodNear) return;
-    this.lodNear = near;
-    for (const d of this.decals) d.visible = near;
+    const d2 = this.object.position.distanceToSquared(camPos);
+    const level = d2 < 75 * 75 ? 0 : d2 < 110 * 110 || this.isPlayer || this.noFarLod ? 1 : 2;
+    if (level === this.lodLevel) return;
+    this.lodLevel = level;
+    for (const d of this.decals) d.visible = level === 0;
+    if (level === 2 && !this.far) this.far = this.#buildFar();
+    if (this.far) { this.far.visible = level === 2; this.body.visible = level !== 2; }
+  }
+
+  #buildFar() {
+    try {
+      this.body.updateMatrixWorld(true);
+      const inv = this.body.matrixWorld.clone().invert(), m = new THREE.Matrix4(), col = new THREE.Color();
+      const geos = [];
+      this.body.traverse((o) => {
+        if (!o.isMesh || o.userData.holo) return;
+        const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+        if (!mat || mat.transparent || mat.visible === false) return;
+        let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+        for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+        if (!g.attributes.normal) g.computeVertexNormals();
+        g.applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld));
+        col.copy(mat.color || col.set('#888888'));
+        const n = g.attributes.position.count, c = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) { c[i * 3] = col.r; c[i * 3 + 1] = col.g; c[i * 3 + 2] = col.b; }
+        g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+        g.morphAttributes = {};
+        geos.push(g);
+      });
+      const merged = mergeGeometries(geos, false);
+      geos.forEach((g) => g.dispose());
+      if (!merged) return null;
+      const mesh = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.25 }));
+      mesh.name = 'CarFar';
+      mesh.matrixAutoUpdate = false;
+      mesh.position.copy(this.body.position);
+      mesh.updateMatrix();
+      this.object.add(mesh);
+      return mesh;
+    } catch { this.noFarLod = true; return null; }
   }
 
   get color() {

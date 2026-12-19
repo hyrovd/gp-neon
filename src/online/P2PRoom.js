@@ -2,7 +2,7 @@
 // Die Browser verbinden sich direkt miteinander (WebRTC). Nur zum ersten "Finden" wird ein
 // kostenloser Vermittlungsdienst benutzt (PeerJS) – die Rennen-Daten laufen direkt zwischen den Spielern.
 // Bietet dieselben Funktionen wie die anderen Raum-Dienste (join -> presence / onPeers / peers / leave).
-import { loadPeerJS } from './peerjs.js?v=20261219104813';
+import { loadPeerJS } from './peerjs.js?v=20261219113341';
 const SEND_MS = 60;      // Client -> Host: höchstens ~16x pro Sekunde
 const BROADCAST_MS = 66; // Host -> alle: ~15x pro Sekunde
 

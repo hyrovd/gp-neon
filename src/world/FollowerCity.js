@@ -12,7 +12,7 @@ export function preloadFollowerCity() {
     const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
     const loader = new GLTFLoader().setDRACOLoader(draco);
     // Stadt liegt als JS-Modul vor (funktioniert auf GitHub und claude.ai) und wird erst bei Bedarf geladen
-    cache = import('../../assets/follower/stadt.model.js?v=20261219104813')
+    cache = import('../../assets/follower/stadt.model.js?v=20261219113341')
       .then((m) => {
         const bin = atob(m.default);
         const buf = new Uint8Array(bin.length);
@@ -22,6 +22,19 @@ export function preloadFollowerCity() {
       .then((g) => bake(g.scene)).catch((e) => { cache = null; throw e; });
   }
   return cache;
+}
+
+// gemeinsames Material für zusammengelegte einfarbige Teile
+const sharedMats = new Map();
+function shared(m, e) {
+  const k = `${(m.roughness ?? 1).toFixed(1)}|${(m.metalness ?? 0).toFixed(1)}|${e}|${m.side}`;
+  if (!sharedMats.has(k)) {
+    sharedMats.set(k, new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: m.roughness ?? 1, metalness: m.metalness ?? 0, side: m.side,
+      emissive: e !== '0' ? m.emissive.clone() : 0x000000, emissiveIntensity: e !== '0' ? m.emissiveIntensity : 1,
+    }));
+  }
+  return sharedMats.get(k);
 }
 
 // Tausende Einzelteile -> wenige große Meshes (eins pro Material), sonst ruckelt es
@@ -43,6 +56,27 @@ function bake(root) {
         const idx = g.index.array.slice(gr.start, gr.start + gr.count);
         gg = g.clone(); gg.setIndex(Array.from(idx)); gg.clearGroups();
       }
+      // Einfarbige Materialien (ohne Bild, nicht durchsichtig) mit gleichem Glanz zusammenlegen:
+      // die Farbe wandert in die Ecken (vertex colors). Dazu nach Stadtvierteln (60 m) trennen,
+      // damit Schatten und Ausblenden außerhalb des Bildes weiter funktionieren.
+      if (!m.map && !m.transparent && !m.emissiveMap && m.isMeshStandardMaterial) {
+        gg = gg === g ? g.clone() : gg;
+        if (gg.attributes.uv) gg.deleteAttribute('uv');
+        const n = gg.attributes.position.count, c = new Float32Array(n * 3), old = gg.attributes.color;
+        for (let i = 0; i < n; i++) {
+          c[i * 3] = m.color.r * (old ? old.getX(i) : 1);
+          c[i * 3 + 1] = m.color.g * (old ? old.getY(i) : 1);
+          c[i * 3 + 2] = m.color.b * (old ? old.getZ(i) : 1);
+        }
+        gg.setAttribute('color', new THREE.BufferAttribute(c, 3));
+        gg.computeBoundingSphere();
+        const ce = gg.boundingSphere.center, cell = Math.floor(ce.x / 60) + ',' + Math.floor(ce.z / 60);
+        const e = m.emissive && m.emissiveIntensity > 0 ? m.emissive.getHexString() + (m.emissiveIntensity).toFixed(1) : '0';
+        const key = `vc|${(m.roughness ?? 1).toFixed(1)}|${(m.metalness ?? 0).toFixed(1)}|${e}|${m.side}|${cell}`;
+        if (!groups.has(key)) groups.set(key, { m: shared(m, e), list: [] });
+        groups.get(key).list.push(gg);
+        continue;
+      }
       const key = m.uuid + '|' + Object.keys(gg.attributes).sort().join(',');
       if (!groups.has(key)) groups.set(key, { m, list: [] });
       groups.get(key).list.push(gg);
@@ -56,7 +90,7 @@ function bake(root) {
     geo.computeBoundingSphere();
     if (m.map) m.map.anisotropy = 4;
     const mesh = new THREE.Mesh(geo, m);
-    mesh.castShadow = geo.boundingSphere.radius < 60;
+    mesh.castShadow = geo.boundingSphere.radius < 90;
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
     out.add(mesh);

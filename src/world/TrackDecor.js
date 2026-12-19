@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadModel } from '../utils/models.js?v=20261219104813';
-import { gravelTexture, adTexture } from '../utils/textures.js?v=20261219104813';
+import { loadModel } from '../utils/models.js?v=20261219113341';
+import { gravelTexture, adTexture } from '../utils/textures.js?v=20261219113341';
 
 // Streckenbauten aus blender/build_props.py automatisch entlang der Strecke platzieren:
 // Start-Brücke, Boxengebäude, Tribünen mit Publikum, Kiesbetten, Reifenstapel, Werbetafeln, Flutlicht, Bäume.
@@ -221,10 +221,11 @@ export class TrackDecor {
       const { pos, yaw } = this.besideTrack(s, sign, 4);
       const fp = this.footprint(pos, yaw, GRANDSTAND.length, GRANDSTAND.depth);
       if (!this.isFree(fp, 3)) continue;
-      this.place(this.prop('Grandstand'), pos, yaw);
       fp.forEach((p) => this.occupy(p, 9));
       this.grandstands.push({ pos: pos.clone(), yaw });
     }
+    // alle Tribünen als Instanzen: ein Draw-Call je Bauteil und Streckenbereich statt ~8 je Tribüne
+    if (this.grandstands.length) this.instance('Grandstand', this.grandstands, { cell: 160 });
     this.#crowd();
   }
 

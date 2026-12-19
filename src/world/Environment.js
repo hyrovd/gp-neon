@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261219104813';
-import { RENDER } from '../config.js?v=20261219104813';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261219113341';
+import { RENDER } from '../config.js?v=20261219113341';
+
+const hdriCache = {};   // Himmelsfotos nur einmal laden
 
 // Tageszeiten: Sonnenstand, Himmel, Licht, Nebel
 export const TIMES = {
@@ -34,6 +37,30 @@ export class Environment {
     this.#hills();
     this.#clouds();
     if (this.weather === 'rain') this.#rain();
+    if (opts.ultra) this.#photoSky(renderer);
+  }
+
+  // Ultra: echtes Himmelsfoto (HDRI, Poly Haven, CC0) als Licht- und Spiegelquelle.
+  // Lack, Fenster und Chrom spiegeln dann echte Wolken – der größte Schritt weg vom "3D-Programm"-Look.
+  #photoSky(renderer) {
+    const T = this.time, which = T.night ? 'night' : T === TIMES.sunset ? 'sunset' : 'day';
+    const myScene = this.scene;
+    hdriCache[which] ||= import(`../../assets/hdri/${which}.hdr.js`).then(async (m) => {
+      const bin = Uint8Array.from(atob(m.default), (c) => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bin]));
+      try { return await new RGBELoader().loadAsync(url); } finally { URL.revokeObjectURL(url); }
+    });
+    hdriCache[which].then((tex) => {
+      if (this.scene !== myScene || this.disposed) return;
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const env = pmrem.fromEquirectangular(tex).texture;
+      pmrem.dispose();
+      const wet = this.weather !== 'clear';
+      this.scene.environment = env;
+      this.scene.environmentIntensity = (T.night ? 0.55 : which === 'sunset' ? 0.9 : 1.05) * (wet ? 0.75 : 1);
+      this.photoEnv = true;
+    }).catch((e) => console.warn('Himmelsfoto nicht geladen', e));
   }
 
   // Wolkendecke: eine große Fläche hoch oben mit Rausch-Shader (wandert langsam mit dem Wind).

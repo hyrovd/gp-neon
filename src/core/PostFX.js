@@ -4,6 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 
 // Ultra-Grafik: Nachbearbeitung nach dem Rendern.
 // - Bloom: helle Stellen (Sonne, Neon, Lichter, Funken) strahlen weich aus
@@ -114,6 +115,19 @@ export class PostFX {
     this.renderPass = new RenderPass(scene, camera);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.42, 0.55, 0.86);
     this.composer.addPass(this.renderPass);
+    // Umgebungsverdeckung (GTAO): weiche, dunkle Schatten in Ecken, unter dem Auto, an Tribünen und Wänden.
+    // Himmel, Wolken, Regen und Durchsichtiges werden dabei ausgeblendet (sonst gibt es Bildfehler am Himmel).
+    this.ao = new GTAOPass(scene, camera, size.x, size.y);
+    this.ao.blendIntensity = 0.9;
+    this.ao.updateGtaoMaterial({ radius: 1.4, distanceExponent: 1.6, thickness: 2.5, scale: 1.1, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
+    this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
+    const aoRender = this.ao.render.bind(this.ao);
+    this.ao.render = (...a) => {
+      const hidden = this.#aoHidden();
+      for (const o of hidden) o.visible = false;
+      try { aoRender(...a); } finally { for (const o of hidden) o.visible = true; }
+    };
+    this.composer.addPass(this.ao);
     this.composer.addPass(this.bloom);
     // Tiefenunschärfe wie bei einer Kamera (Menü, Kameraflug, Fotomodus)
     this.bokeh = new BokehPass(scene, camera, { focus: 8, aperture: 0.0016, maxblur: 0.009 });
@@ -130,7 +144,22 @@ export class PostFX {
     if (focus != null) this.bokeh.uniforms.focus.value += (focus - this.bokeh.uniforms.focus.value) * 0.2;
   }
 
+  // Dinge, die keine Verdeckung werfen/bekommen sollen (einmal pro Szene gesammelt, alle 2 s aufgefrischt)
+  #aoHidden() {
+    const now = performance.now();
+    if (this.aoList && this.aoScene === this.renderPass.scene && now - this.aoT < 2000) return this.aoList;
+    this.aoScene = this.renderPass.scene; this.aoT = now;
+    const list = [];
+    this.aoScene.traverse((o) => {
+      if (!o.visible) return;
+      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      if (o.isPoints || o.isSprite || o.isLine || (m && (m.transparent || m.isShaderMaterial || m.depthWrite === false)) || /sky|cloud|rain/i.test(o.name || '')) list.push(o);
+    });
+    return (this.aoList = list);
+  }
+
   setScene(scene, camera) {
+    if (this.ao) { this.ao.scene = scene; this.ao.camera = camera; }
     this.renderPass.scene = scene;
     this.renderPass.camera = camera;
     this.camera = camera;
@@ -139,15 +168,18 @@ export class PostFX {
 
   setNight(night) {
     // Tag: nur die Sonne und sehr helle Stellen strahlen; Nacht: Neon und Lichter
-    this.bloom.strength = night ? 0.6 : 0.3;
-    this.bloom.radius = night ? 0.55 : 0.35;
-    this.bloom.threshold = night ? 0.85 : 1.15;   // Tag: Sonne glitzert auf Lack und Chrom
+    // Tag: der Himmel ist im HDR-Bild sehr hell – eine niedrige Schwelle legt sonst einen milchigen Schleier
+    // über alles. Darum tagsüber nur die wirklich grellen Stellen (Sonne, Glanzlichter auf Lack/Chrom).
+    this.bloom.strength = night ? 0.55 : 0.16;
+    this.bloom.radius = night ? 0.5 : 0.2;
+    this.bloom.threshold = night ? 0.9 : 6.0;
   }
 
   resize() {
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.composer.setPixelRatio(1);
     this.composer.setSize(size.x, size.y);
+    this.ao?.setSize(size.x, size.y);
   }
 
   // speed: 0..1 (Tempo), rain: 0..1 (Tropfen auf der Linse)
