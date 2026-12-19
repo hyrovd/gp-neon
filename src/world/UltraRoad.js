@@ -25,11 +25,11 @@ export function ultraRoad(track) {
   return cache.then(([diff, nor]) => {
     const mat = track.roadMat;
     if (!mat) return;
-    // Fahrbahn-UV: u = quer (0..1 über die ganze Breite), v = Meter / 14 -> Foto-Kachel = 2 m
-    const across = track.layout.width / 2, along = 14 / 2;
+    // Fahrbahn-UV: u = quer (0..1 über die ganze Breite), v = Meter / 14 -> Foto-Kachel = 1,2 m (feine Körnung)
+    const across = track.layout.width / 1.2, along = 14 / 1.2;
     const n = nor.clone(); n.needsUpdate = true; n.repeat.set(across, along);
     mat.normalMap = n;
-    mat.normalScale = new THREE.Vector2(0.9, 0.9);
+    mat.normalScale = new THREE.Vector2(0.7, 0.7);
     const uniforms = { uDetail: { value: diff }, uRep: { value: new THREE.Vector2(across, along) } };
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, uniforms);
@@ -40,8 +40,10 @@ export function ultraRoad(track) {
   {
     // Foto ist sehr dunkel (echtes Asphalt-Albedo, Mittel ≈ 0.011) -> auf Mittelwert 1 normieren,
     // so bleibt die Grundhelligkeit, aber Körnung, Flicken und Steinchen kommen dazu.
-    vec3 det = clamp(texture2D(uDetail, vRoadUv * uRep).rgb / 0.011, 0.25, 2.2);
-    diffuseColor.rgb *= mix(vec3(1.0), det, 0.75);
+    vec3 det = clamp(texture2D(uDetail, vRoadUv * uRep).rgb / 0.011, 0.4, 1.8);
+    // zweite, gröbere Lage (verdreht) bricht das Kachelmuster
+    vec3 det2 = clamp(texture2D(uDetail, vRoadUv.yx * uRep.yx * 0.23 + 0.37).rgb / 0.011, 0.6, 1.5);
+    diffuseColor.rgb *= mix(vec3(1.0), det, 0.45) * mix(vec3(1.0), det2, 0.25);
   }`);
     };
     mat.customProgramCacheKey = () => 'ultraRoad';

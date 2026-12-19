@@ -15,18 +15,19 @@ function noiseCanvas(size, draw) {
 
 // Höhenrauschen -> Normalenkarte (Sobel)
 function normalFromHeight(hc, strength = 2.2) {
-  const s = hc.width, src = hc.getContext('2d').getImageData(0, 0, s, s).data;
+  const W = hc.width, H = hc.height, src = hc.getContext('2d').getImageData(0, 0, W, H).data;
   const out = document.createElement('canvas');
-  out.width = out.height = s;
+  out.width = W; out.height = H;
   const ctx = out.getContext('2d');
-  const img = ctx.createImageData(s, s);
-  const h = (x, y) => src[(((y + s) % s) * s + ((x + s) % s)) * 4] / 255;
-  for (let y = 0; y < s; y++) {
-    for (let x = 0; x < s; x++) {
+  const img = ctx.createImageData(W, H);
+  const h = (x, y) => src[(((y + H) % H) * W + ((x + W) % W)) * 4] / 255;
+  const n = new THREE.Vector3();
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
       const dx = (h(x + 1, y) - h(x - 1, y)) * strength;
       const dy = (h(x, y + 1) - h(x, y - 1)) * strength;
-      const n = new THREE.Vector3(-dx, -dy, 1).normalize();
-      const i = (y * s + x) * 4;
+      n.set(-dx, -dy, 1).normalize();
+      const i = (y * W + x) * 4;
       img.data[i] = (n.x * 0.5 + 0.5) * 255;
       img.data[i + 1] = (n.y * 0.5 + 0.5) * 255;
       img.data[i + 2] = (n.z * 0.5 + 0.5) * 255;
@@ -80,6 +81,67 @@ function getRoadMaps() {
   return roadMaps;
 }
 
+// Curb-Bilder (gleiche Aufteilung wie das einfache Curb-Bild: oben rot, unten weiß; quer symmetrisch)
+let curbMaps = null;
+function getCurbMaps() {
+  if (curbMaps) return curbMaps;
+  const W = 128, H = 1024, rnd = Math.random;
+  const color = document.createElement('canvas');
+  color.width = W; color.height = H;
+  const g = color.getContext('2d');
+  // Grundfarben mit leichter Fleckigkeit
+  g.fillStyle = '#b80f22'; g.fillRect(0, 0, W, H / 2);
+  g.fillStyle = '#e6e6e2'; g.fillRect(0, H / 2, W, H / 2);
+  // feine Fleckigkeit (Farbe bleibt satt: nur etwas dunkler/heller, kein Grau)
+  for (let i = 0; i < 350; i++) {
+    const y = rnd() * H, red = y < H / 2;
+    g.fillStyle = red ? `rgba(${60 + rnd() * 40},0,${8 + rnd() * 10},${0.08 + rnd() * 0.12})` : `rgba(${120 + rnd() * 40},${120 + rnd() * 40},${118 + rnd() * 40},${0.06 + rnd() * 0.12})`;
+    g.fillRect(rnd() * W, y, 1 + rnd() * 2, 3 + rnd() * 8);
+  }
+  // abgeplatzter Lack (grauer Beton schaut durch), eher an den Rändern
+  for (let i = 0; i < 45; i++) {
+    const edge = rnd() < 0.85, x = edge ? (rnd() < 0.5 ? rnd() * W * 0.18 : W - rnd() * W * 0.18) : rnd() * W;
+    g.fillStyle = `rgba(${105 + rnd() * 25},${103 + rnd() * 25},${100 + rnd() * 25},${0.45 + rnd() * 0.35})`;
+    g.beginPath(); g.ellipse(x, rnd() * H, 1 + rnd() * 3, 2 + rnd() * 6, 0, 0, 7); g.fill();
+  }
+  // Gummistreifen der Reifen (in Fahrtrichtung)
+  for (let i = 0; i < 14; i++) {
+    const x = W * (0.25 + rnd() * 0.5), y0 = rnd() * H, len = 80 + rnd() * 400;
+    const grd = g.createLinearGradient(0, y0, 0, y0 + len);
+    grd.addColorStop(0, 'rgba(20,20,20,0)'); grd.addColorStop(0.5, `rgba(20,20,20,${0.1 + rnd() * 0.15})`); grd.addColorStop(1, 'rgba(20,20,20,0)');
+    g.fillStyle = grd; g.fillRect(x, y0, 4 + rnd() * 10, len);
+  }
+  // Schmutz am Rand
+  for (const side of [0, 1]) {
+    const grd = g.createLinearGradient(side ? W : 0, 0, side ? W - 22 : 22, 0);
+    grd.addColorStop(0, 'rgba(70,60,45,0.55)'); grd.addColorStop(1, 'rgba(70,60,45,0)');
+    g.fillStyle = grd; g.fillRect(side ? W - 22 : 0, 0, 22, H);
+  }
+  // Höhenbild: Rillen quer (alle ~25 cm) + Wölbung zur Mitte + feine Körnung
+  const hc = document.createElement('canvas');
+  hc.width = W; hc.height = H;
+  const h = hc.getContext('2d'), img = h.createImageData(W, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const u = x / W, ridge = Math.pow(Math.abs(Math.sin((y / H) * Math.PI * 20)), 0.6);
+    const dome = Math.sin(u * Math.PI);
+    const v = 60 + dome * 90 + ridge * 40;
+    const i = (y * W + x) * 4;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.max(0, Math.min(255, v)); img.data[i + 3] = 255;
+  }
+  h.putImageData(img, 0, 0);
+  const normal = new THREE.CanvasTexture(normalFromHeight(hc, 1.1));
+  // Rauheit: Lack glatt, Gummi/Schmutz matt
+  const rough = new THREE.CanvasTexture(noiseCanvas(64, (rg, s) => {
+    rg.fillStyle = '#9a9a9a'; rg.fillRect(0, 0, s, s);
+    for (let i = 0; i < 500; i++) { const v = 150 + rnd() * 100; rg.fillStyle = `rgb(${v},${v},${v})`; rg.fillRect(rnd() * s, rnd() * s, 2, 2); }
+  }));
+  const tex = new THREE.CanvasTexture(color);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  for (const t of [tex, normal, rough]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; }
+  curbMaps = { color: tex, normal, rough };
+  return curbMaps;
+}
+
 function flareTexture(size, inner, outer) {
   const c = noiseCanvas(size, (g, s) => {
     const grd = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
@@ -102,6 +164,7 @@ export class UltraDetail {
     this.env = env;
     this.uni = { uTime: { value: 0 } };
     this.#road();
+    this.#curbs();
     if (scenery !== 'desert' && scenery !== 'city' && scenery !== 'polar' && scenery !== 'harbor') this.#grass(decor, scenery);
     if (!env.isNight) this.#flare();
     scene.add(this.group);
@@ -125,6 +188,22 @@ export class UltraDetail {
     // Straße zurück auf normal
     const m = this.track.roadMat;
     if (m && this.oldRoad) { Object.assign(m, this.oldRoad); m.needsUpdate = true; }
+    const c = this.track.curbMat;
+    if (c && this.oldCurb) { Object.assign(c, this.oldCurb); c.needsUpdate = true; }
+  }
+
+  // Curbs wie echt: abgefahrener Lack, Gummistreifen, Schmutz an den Rändern, Rillen quer zur Fahrtrichtung
+  // und eine leichte Wölbung (über eine Normalenkarte – keine zusätzlichen Ecken nötig)
+  #curbs() {
+    const m = this.track.curbMat;
+    if (!m) return;
+    const maps = getCurbMaps();
+    this.oldCurb = { map: m.map, normalMap: m.normalMap, roughnessMap: m.roughnessMap, roughness: m.roughness };
+    m.map = maps.color;
+    m.normalMap = maps.normal;
+    m.normalScale = new THREE.Vector2(1, 1);
+    m.roughness = 0.62;
+    m.needsUpdate = true;
   }
 
   #road() {
@@ -181,11 +260,13 @@ export class UltraDetail {
     const v = new THREE.Vector3();
     for (const x of list) {
       v.setFromMatrixPosition(x);
-      const key = `${Math.floor(v.x / 200)},${Math.floor(v.z / 200)}`;
+      const key = `${Math.floor(v.x / 90)},${Math.floor(v.z / 90)}`;
       (cells.get(key) || cells.set(key, []).get(key)).push(x);
     }
+    this.grassCells = [];
     for (const arr of cells.values()) {
       const im = new THREE.InstancedMesh(geo, mat, arr.length);
+      this.grassCells.push(im);
       arr.forEach((x, i) => im.setMatrixAt(i, x));
       im.computeBoundingSphere();
       im.receiveShadow = true;
@@ -211,6 +292,14 @@ export class UltraDetail {
 
   // jedes Bild: Sonne auf den Bildschirm projizieren und Flecke entlang der Achse verteilen
   updateCamera(camera) {
+    // Gras nur in der Nähe zeichnen (weiter weg sieht man die Halme eh nicht -> spart viele Dreiecke)
+    if (this.grassCells) {
+      const cp = camera.position;
+      for (const im of this.grassCells) {
+        const bs = im.boundingSphere, d = Math.hypot(bs.center.x - cp.x, bs.center.z - cp.z) - bs.radius;
+        im.visible = d < 110;
+      }
+    }
     if (!this.flares) return;
     const sun = this.env.sunDir.clone().multiplyScalar(5000).add(camera.position).project(camera);
     const vis = sun.z < 1 && Math.abs(sun.x) < 1.3 && Math.abs(sun.y) < 1.3;

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261219133600';
-import { RENDER } from '../config.js?v=20261219133600';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261219215014';
+import { RENDER } from '../config.js?v=20261219215014';
+import { ultraFog } from './UltraAtmosphere.js?v=20261219215014';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
 
@@ -19,7 +20,7 @@ const GROUND_NOISE = `
 const GRASS_PHOTO = { tex: { value: null }, on: { value: 0 } };
 let grassPhotoLoading = null;
 function loadGrassPhoto() {
-  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261219133600').then((m) => {
+  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261219215014').then((m) => {
     const img = new Image();
     img.onload = () => {
       const t = new THREE.Texture(img);
@@ -120,6 +121,7 @@ export class Environment {
     if (this.weather === 'rain') this.#rain();
     if (opts.ultra) this.#photoSky(renderer);
     if (this.photoSkyOn) this.#skyDome();
+    if (opts.ultra) ultraFog(this.scene.fog);   // Luftperspektive (Dunst + Sonnenstreuung)
   }
 
   // Sonne im Spiel = Sonne im Foto (gleiche Formel wie three.js für Panoramabilder) + Nebel in Horizontfarbe

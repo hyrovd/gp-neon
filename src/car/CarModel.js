@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadModel } from '../utils/models.js?v=20261219133600';
+import { loadModel } from '../utils/models.js?v=20261219215014';
 
 // Lädt das Auto-Modell aus Blender einmal und erzeugt daraus beliebig viele lackierte Kopien.
 // Die Lackier-Slots heißen wie die Materialien in blender/build_car.py.
@@ -113,7 +113,8 @@ function surfaceKey(m, coarse = false) {
   if (m.map || m.transparent || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return null; // eigene Gruppe
   const em = m.emissive && m.emissiveIntensity > 0 && m.emissive.getHex() ? m.emissive.getHexString() + m.emissiveIntensity : '';
   if (coarse) return [m.metalness >= 0.5 ? 1 : 0, em].join('|');   // Räder: nur Metall / kein Metall
-  return [m.roughness < 0.5 ? 'g' : 'm', m.metalness >= 0.5 ? 1 : 0, em, m.side].join('|');
+  // Carbon bleibt eine eigene Gruppe (bekommt in Ultra eine andere Oberfläche als der Lack)
+  return [m.roughness < 0.5 ? 'g' : 'm', m.metalness >= 0.5 ? 1 : 0, em, m.side, /Carbon/.test(m.name) ? 'c' : ''].join('|');
 }
 
 function mergeGroup(meshes, space, keepColors, coarse = false) {

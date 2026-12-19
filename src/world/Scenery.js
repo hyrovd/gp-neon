@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFollowerCity } from './FollowerCity.js?v=20261219133600';
+import { buildFollowerCity } from './FollowerCity.js?v=20261219215014';
 
 // Eigene Landschaft je Strecke: Stadt, Küste, Wüste, Berge, Park.
 // Alles aus einfachen Formen gebaut und pro Typ als InstancedMesh gezeichnet (schnell).
@@ -65,6 +65,42 @@ function signTexture(text, color) {
   });
 }
 
+// Alle unbewegten Einzelteile mit gleichem Material zu wenigen großen Formen zusammenlegen
+// (je 300-m-Bereich, damit Unsichtbares weiter weggelassen wird). Spart viele Zeichen-Aufträge.
+function mergeStatic(group) {
+  group.updateMatrixWorld(true);
+  const groups = new Map(), cand = [];
+  // auch in unbewegten Gruppen suchen (Gebäude aus mehreren Teilen); bewegte Gruppen sind markiert
+  const walk = (node) => { for (const o of node.children) { if (o.userData.dynamic) continue; if (o.isMesh) cand.push(o); else if (!o.isPoints && !o.isLine && !o.isSprite) walk(o); } };
+  walk(group);
+  for (const o of cand) {
+    if (o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || !o.geometry.attributes.position) continue;
+    const m = o.material;
+    if (m.isShaderMaterial || m.transparent || m.onBeforeCompile?.toString().includes('uTime') || o.onBeforeRender?.toString() !== THREE.Object3D.prototype.onBeforeRender.toString()) continue;
+    if (o.children.length || o.matrixWorld.determinant() < 0) continue;   // gespiegelte Teile nicht (Innen/Außen kehrt sich um)
+    o.geometry.computeBoundingSphere();
+    const c = o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
+    const key = [m.uuid, o.castShadow, o.receiveShadow, Object.keys(o.geometry.attributes).sort().join(), !!o.geometry.index, Math.floor(c.x / 300), Math.floor(c.z / 300)].join('|');
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(o);
+  }
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    const merged = mergeGeometries(list.map((o) => {
+      const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+      g.morphAttributes = {};
+      return g;
+    }), false);
+    if (!merged) continue;
+    const mesh = new THREE.Mesh(merged, list[0].material);
+    mesh.castShadow = list[0].castShadow; mesh.receiveShadow = list[0].receiveShadow;
+    mesh.name = 'StaticMerged';
+    mesh.matrixAutoUpdate = false;
+    group.add(mesh);
+    for (const o of list) o.parent.remove(o);
+  }
+}
+
 export class Scenery {
   // kind: 'city' | 'coast' | 'desert' | 'mountain' | 'park'
   constructor(track, decor, kind, opts = {}) {
@@ -88,6 +124,7 @@ export class Scenery {
     if (track.layout.tunnel) this.#tunnel(track.layout.tunnel);
     this.#blimp(opts);
     this.#helicopter(opts);
+    mergeStatic(this.group);
   }
 
   update(dt, camera) {
@@ -364,6 +401,7 @@ export class Scenery {
     pivot.add(beam);
     lh.add(rock, tower, lamp, pivot);
     lh.position.copy(lp);
+    lh.userData.dynamic = true;
     this.group.add(lh);
     this.animated.push((dt) => { pivot.rotation.y += dt * 0.8; });
   }
@@ -563,6 +601,7 @@ export class Scenery {
       this.group.add(new THREE.Line(ropeG, new THREE.LineBasicMaterial({ color: '#30343c' })));
       bpt.y = 0;
       const gon = new THREE.Mesh(new THREE.BoxGeometry(3, 2.6, 3), new THREE.MeshStandardMaterial({ color: '#d8323a', roughness: 0.5 }));
+      gon.userData.dynamic = true;   // bewegt sich -> nicht zusammenlegen
       this.group.add(gon);
       let t = 0;
       this.animated.push((dt) => {
@@ -612,6 +651,7 @@ export class Scenery {
     const c = this.center, R = Math.max(this.box.max.x - this.box.min.x, this.box.max.z - this.box.min.z) * 0.55 + 120;
     let a = this.r() * Math.PI * 2;
     const H = 150;
+    g.userData.dynamic = true;
     this.group.add(g);
     this.animated.push((dt) => {
       a += dt * 0.012;
@@ -639,6 +679,7 @@ export class Scenery {
     g.add(blink);
     g.scale.setScalar(1.3);
     g.position.set(this.center.x, 60, this.center.z);
+    g.userData.dynamic = true;
     this.group.add(g);
     const tgt = new THREE.Vector3(), look = new THREE.Vector3();
     let t = 0;
@@ -887,6 +928,7 @@ export class Scenery {
       const toTrack = this.track.project(p).sample.pos.clone().sub(p);
       wheel.rotation.y = Math.atan2(toTrack.x, toTrack.z) + Math.PI / 2;
       wheel.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      wheel.userData.dynamic = true;
       this.group.add(wheel);
       this.animated.push((dt) => {
         spin.rotation.z += dt * 0.08;

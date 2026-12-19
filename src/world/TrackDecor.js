@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261219133600';
+import { ultraTreeParts } from './UltraTrees.js?v=20261219215014';
+import { buildUltraCrowd } from './UltraCrowd.js?v=20261219215014';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadModel } from '../utils/models.js?v=20261219133600';
-import { gravelTexture, adTexture } from '../utils/textures.js?v=20261219133600';
+import { loadModel } from '../utils/models.js?v=20261219215014';
+import { gravelTexture, adTexture } from '../utils/textures.js?v=20261219215014';
 
 // Streckenbauten aus blender/build_props.py automatisch entlang der Strecke platzieren:
 // Start-Brücke, Boxengebäude, Tribünen mit Publikum, Kiesbetten, Reifenstapel, Werbetafeln, Flutlicht, Bäume.
@@ -26,6 +27,39 @@ let props = null;
 export async function loadProps() {
   if (!props) props = (await loadModel('props')).scene;
   return props;
+}
+
+// Teile eines Bauwerks mit gleichem Material zu EINER Form zusammenfassen (weniger Zeichen-Aufträge:
+// eine Tribüne hatte z. B. 8 Teile -> 8 Aufträge je Bereich, jetzt nur noch so viele wie Materialien)
+function mergeByMaterial(meshes) {
+  const groups = new Map();
+  for (const m of meshes) {
+    if (Array.isArray(m.material)) { groups.set(Symbol(), [m]); continue; }
+    const k = m.material.uuid;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(m);
+  }
+  const out = [];
+  for (const list of groups.values()) {
+    if (list.length === 1) { out.push(list[0]); continue; }
+    try {
+      const geos = list.map((m) => {
+        const g = m.geometry.clone();
+        if (m.local) g.applyMatrix4(m.local);
+        for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+        g.morphAttributes = {};
+        return g.index ? g : g;
+      });
+      const allIdx = geos.every((g) => g.index), noIdx = geos.every((g) => !g.index);
+      const fixed = allIdx || noIdx ? geos : geos.map((g) => (g.index ? g.toNonIndexed() : g));
+      const keys = (g) => Object.keys(g.attributes).sort().join();
+      if (!fixed.every((g) => keys(g) === keys(fixed[0]))) throw new Error('attr');
+      const merged = mergeGeometries(fixed, false);
+      if (!merged) throw new Error('merge');
+      out.push({ geometry: merged, material: list[0].material, local: null });
+    } catch { out.push(...list); }
+  }
+  return out;
 }
 
 // Objekte in Bereiche (Raster) aufteilen
@@ -140,6 +174,7 @@ export class TrackDecor {
       src.updateMatrixWorld(true);
       const inv = src.matrixWorld.clone().invert();
       src.traverse((m) => { if (m.isMesh) meshes.push({ geometry: m.geometry, material: m.material, local: inv.clone().multiply(m.matrixWorld) }); });
+      meshes.splice(0, meshes.length, ...mergeByMaterial(meshes));
     }
     const up = new THREE.Vector3(0, 1, 0);
     for (const cellItems of (cell ? chunk(transforms, (t) => t.pos, cell) : [transforms])) {
@@ -157,6 +192,7 @@ export class TrackDecor {
         inst.computeBoundingSphere();
         inst.castShadow = shadows;
         inst.receiveShadow = true;
+        if (m.customDepthMaterial) inst.customDepthMaterial = m.customDepthMaterial;
         this.group.add(inst);
       }
     }
@@ -233,7 +269,7 @@ export class TrackDecor {
       this.grandstands.push({ pos: pos.clone(), yaw });
     }
     // alle Tribünen als Instanzen: ein Draw-Call je Bauteil und Streckenbereich statt ~8 je Tribüne
-    if (this.grandstands.length) this.instance('Grandstand', this.grandstands, { cell: 160 });
+    if (this.grandstands.length) this.instance('Grandstand', this.grandstands, { cell: 320 });
     this.#crowd();
   }
 
@@ -241,6 +277,18 @@ export class TrackDecor {
   // Wenige Ecken pro Figur; das Hüpfen rechnet die Grafikkarte (kein Update pro Bild nötig).
   #crowd() {
     const G = GRANDSTAND;
+    this.crowdUniforms = { uTime: { value: 0 }, uCar: { value: new THREE.Vector3(1e5, 0, 1e5) }, uCheer: { value: 0 } };
+    // je Tribüne eine Gruppe (für Ultra: nah = echte Menschen, weit weg = einfache Figuren)
+    const stands = this.grandstands;
+    const nearestStand = (p) => { let bi = 0, bd = Infinity; stands.forEach((g, i) => { const d = (g.pos.x - p.x) ** 2 + (g.pos.z - p.z) ** 2; if (d < bd) { bd = d; bi = i; } }); return bi; };
+    const byStand = (items, posOf) => { const out = stands.map(() => []); for (const it of items) out[nearestStand(posOf(it))].push(it); return out.filter((a) => a.length); };
+    let near = null, nearCount = 0;
+    if (this.ultra) {
+      // Ultra: echte Menschen (Beine, Arme, Köpfe, Haare, Kappen, Fahnen …), siehe UltraCrowd.js
+      const { meshes, count } = buildUltraCrowd({ grandstands: this.grandstands, G, colors: CROWD_COLORS, uniforms: this.crowdUniforms, chunk: byStand });
+      near = meshes; nearCount = count;
+      for (const mesh of meshes) this.group.add(mesh);
+    }
     const perRow = Math.floor((G.length - 1) / 0.62);
     const body = new THREE.CylinderGeometry(0.13, 0.2, 0.62, 5, 1, true).toNonIndexed();
     body.translate(0, 0.31, 0);
@@ -248,7 +296,6 @@ export class TrackDecor {
     head.translate(0, 0.76, 0);
     const geo = mergeGeometries([body, head]);
     const mat = new THREE.MeshLambertMaterial();
-    this.crowdUniforms = { uTime: { value: 0 }, uCar: { value: new THREE.Vector3(1e5, 0, 1e5) }, uCheer: { value: 0 } };
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.crowdUniforms);
       sh.vertexShader = sh.vertexShader
@@ -271,7 +318,7 @@ export class TrackDecor {
       }
     }
     this.crowdMeshes = [];
-    for (const cell of chunk(people, (p) => p.pos)) {
+    for (const cell of (near ? byStand : chunk)(people, (p) => p.pos)) {
       const g = geo.clone();
       const phases = new Float32Array(cell.length);
       const mesh = new THREE.InstancedMesh(g, mat, cell.length);
@@ -289,6 +336,18 @@ export class TrackDecor {
     }
     this.crowdMesh = this.crowdMeshes[0] || null;
     this.crowdCount = people.length;
+    if (near) {
+      // Paare je Tribüne: nah (unter ~140 m) die echten Menschen, sonst die einfachen Figuren
+      // (aus der Entfernung sieht man keinen Unterschied, spart aber Millionen Dreiecke)
+      const far = this.crowdMeshes;
+      this.crowdLod = stands.map((g) => ({ pos: g.pos, near: [], far: [] }));
+      for (const m of near) { m.computeBoundingSphere?.(); this.crowdLod[nearestStand(m.boundingSphere.center)].near.push(m); }
+      for (const m of far) this.crowdLod[nearestStand(m.boundingSphere.center)].far.push(m);
+      for (const m of near) m.visible = false;   // bis zum ersten update(): einfache Figuren
+      this.crowdMeshes = [...near, ...far];
+      this.crowdMesh = near[0] || null;
+      this.crowdCount = nearCount;
+    }
   }
 
   #gravel() {
@@ -423,6 +482,13 @@ export class TrackDecor {
     this.crowdUniforms.uTime.value = this.time;
     this.crowdUniforms.uCar.value.copy(carPos);
     this.crowdUniforms.uCheer.value = cheer;
+    if (this.crowdLod && this.crowdOn !== false) {
+      for (const l of this.crowdLod) {
+        const isNear = Math.hypot(l.pos.x - carPos.x, l.pos.z - carPos.z) < 140;
+        for (const m of l.near) m.visible = isNear;
+        for (const m of l.far) m.visible = !isNear;
+      }
+    }
   }
 
   // Abstand zur nächsten Tribüne (für den Publikums-Sound)

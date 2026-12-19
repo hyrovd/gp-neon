@@ -1,5 +1,5 @@
-import { COMPOUNDS } from '../config.js?v=20261219133600';
-import { formatTime } from '../utils/format.js?v=20261219133600';
+import { COMPOUNDS } from '../config.js?v=20261219215014';
+import { formatTime } from '../utils/format.js?v=20261219215014';
 
 // Anzeige im Rennen: Runden/Zeiten, Startampel, Tacho mit Schaltlichtern, Meldungen.
 const $ = (sel) => document.querySelector(sel);
@@ -129,13 +129,16 @@ export class Hud {
   }
 
   update({ car, tracker, totalLaps, raceTime, best, position, carCount }) {
+    // Nur ändern, was sich wirklich geändert hat: jedes Schreiben ins DOM zwingt den Browser
+    // zum Neu-Berechnen des Layouts – bei 60 Bildern/s kostet das sonst spürbar Zeit (Ruckler).
+    const c = (this.cache ||= {});
+    const set = (key, el, prop, v) => { if (c[key] !== v) { c[key] = v; if (prop === 'html') el.innerHTML = v; else if (prop === 'text') el.textContent = v; else if (prop === 'class') el.className = v; else el.style[prop] = v; } };
     const ph = car.physics;
-    this.el.pos.innerHTML = `P${position}<small>/${carCount}</small>`;
-    this.el.pos.style.display = carCount > 1 ? '' : 'none';
-    const drs = this.el.drs;
-    drs.className = 'drs' + (car.drsOpen ? ' open' : car.drsAvailable && car.inDrsZone ? ' ready' : car.drsAvailable ? ' zone' : '');
-    this.el.ersBar.style.width = `${Math.round(car.ers * 100)}%`;
-    this.el.ers.classList.toggle('active', car.ersActive);
+    set('pos', this.el.pos, 'html', `P${position}<small>/${carCount}</small>`);
+    set('posD', this.el.pos, 'display', carCount > 1 ? '' : 'none');
+    set('drs', this.el.drs, 'class', 'drs' + (car.drsOpen ? ' open' : car.drsAvailable && car.inDrsZone ? ' ready' : car.drsAvailable ? ' zone' : ''));
+    set('ersBar', this.el.ersBar, 'width', `${Math.round(car.ers * 100)}%`);
+    if (c.ersA !== car.ersActive) { c.ersA = car.ersActive; this.el.ers.classList.toggle('active', car.ersActive); }
     const dm = Math.round((car.damage || 0) * 100);
     if (dm !== this.lastDmg) {
       this.lastDmg = dm;
@@ -150,10 +153,10 @@ export class Hud {
       this.el.tyre.classList.toggle('crit', ty < 45);
     }
     const lapNow = Math.min(totalLaps, tracker.lap + 1);
-    this.el.lap.innerHTML = `RUNDE ${lapNow}<small>/${totalLaps}</small>`;
-    this.el.current.textContent = formatTime(tracker.current(raceTime));
-    this.el.last.textContent = formatTime(tracker.laps.at(-1));
-    this.el.best.textContent = formatTime(best);
+    set('lap', this.el.lap, 'html', `RUNDE ${lapNow}<small>/${totalLaps}</small>`);
+    set('cur', this.el.current, 'text', formatTime(tracker.current(raceTime)));
+    set('last', this.el.last, 'text', formatTime(tracker.laps.at(-1)));
+    set('best', this.el.best, 'text', formatTime(best));
     const cols = this.sectorCols || [];
     this.el.sectors.forEach((s, i) => {
       const cls = i < tracker.nextSector ? (cols[i] || 'done') : '';
@@ -161,20 +164,21 @@ export class Hud {
     });
 
     const kmh = Math.round(ph.kmh);
-    this.el.speed.textContent = this.units === 'mph' ? Math.round(kmh * 0.6214) : kmh;
+    set('spd', this.el.speed, 'text', String(this.units === 'mph' ? Math.round(kmh * 0.6214) : kmh));
     if (this.unitsShown !== this.units) {
       this.unitsShown = this.units;
       document.querySelector('#speedo .unit').textContent = this.units === 'mph' ? 'mph' : 'km/h';
     }
-    this.el.gear.textContent = ph.gear;
+    set('gear', this.el.gear, 'text', String(ph.gear));
     const rpm = ph.rpm;
-    this.el.rpmArc.style.strokeDashoffset = 100 - rpm * ARC_LEN * 100;
-    this.el.speedArc.style.strokeDashoffset = 100 - Math.min(1, kmh / 360) * ARC_LEN * 100;
+    set('rpmA', this.el.rpmArc, 'strokeDashoffset', String(Math.round((100 - rpm * ARC_LEN * 100) * 4) / 4));
+    set('spdA', this.el.speedArc, 'strokeDashoffset', String(Math.round((100 - Math.min(1, kmh / 360) * ARC_LEN * 100) * 4) / 4));
     // Schaltlichter wie am F1-Lenkrad: grün, rot, blau
     const lit = Math.round(Math.max(0, (rpm - 0.55) / 0.43) * this.el.shift.length);
-    this.el.shift.forEach((s, i) => {
-      s.className = i < lit ? (i < 5 ? 'g' : i < 10 ? 'r' : 'b') : '';
-    });
-    this.el.vignette.style.opacity = Math.max(0, (kmh - 180) / 160);
+    if (c.lit !== lit) {
+      c.lit = lit;
+      this.el.shift.forEach((s, i) => { s.className = i < lit ? (i < 5 ? 'g' : i < 10 ? 'r' : 'b') : ''; });
+    }
+    set('vig', this.el.vignette, 'opacity', String(Math.round(Math.max(0, (kmh - 180) / 160) * 50) / 50));
   }
 }

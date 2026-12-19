@@ -14,11 +14,11 @@ const GradeShader = {
   uniforms: {
     tDiffuse: { value: null }, uVignette: { value: 0.28 }, uSat: { value: 1.08 },
     uSpeed: { value: 0 }, uRain: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1.7 }, uHaze: { value: 0 },
-    uSun: { value: new THREE.Vector2(0.5, 0.8) }, uSunK: { value: 0 },
+    uSun: { value: new THREE.Vector2(0.5, 0.8) }, uSunK: { value: 0 }, uStreak: { value: 0 }, tDirt: { value: null },
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float uVignette, uSat, uSpeed, uRain, uTime, uAspect, uHaze, uSunK; uniform vec2 uSun; varying vec2 vUv;
+    uniform sampler2D tDiffuse, tDirt; uniform float uVignette, uSat, uSpeed, uRain, uTime, uAspect, uHaze, uSunK, uStreak; uniform vec2 uSun; varying vec2 vUv;
     float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
     // Regentropfen auf der Kameralinse: Raster aus Zellen, in jeder ein Tropfen, der langsam herunterläuft
     vec2 drops(vec2 uv, float t, float scale){
@@ -74,6 +74,9 @@ const GradeShader = {
           w *= 0.955;
         }
         c.rgb += vec3(1.0, 0.86, 0.64) * acc * 0.075 * uSunK;
+        // Schmutz und Staub auf der Kameralinse leuchten auf, wenn die Sonne ins Bild scheint
+        float sunNear = smoothstep(1.1, 0.0, length((vUv - uSun) * vec2(uAspect, 1.0)));
+        c.rgb += texture2D(tDirt, vUv).rgb * vec3(1.0, 0.88, 0.7) * sunNear * sunNear * 0.32 * uSunK;
       }
       // leichte Farbsäume am Bildrand (echte Objektive)
       // Nachschärfen (wie eine scharfe Kamera-Linse)
@@ -82,13 +85,16 @@ const GradeShader = {
                  + texture2D(tDiffuse, uv + vec2(0.0, px.y)).rgb + texture2D(tDiffuse, uv - vec2(0.0, px.y)).rgb) * 0.25;
       c.rgb += (c.rgb - blur) * 0.35;
       // Anamorphe Lichtstreifen: sehr helle Lichter ziehen waagerechte Streifen (Kino-Look)
-      vec3 streak = vec3(0.0);
-      for (int i = 1; i <= 10; i++) {
-        float o = float(i) * 0.012;
-        vec3 a = texture2D(tDiffuse, uv + vec2(o, 0.0)).rgb, b = texture2D(tDiffuse, uv - vec2(o, 0.0)).rgb;
-        streak += (max(a - 0.92, 0.0) + max(b - 0.92, 0.0)) * (1.0 - float(i) / 11.0);
+      // (nur nachts – tagsüber gibt es kaum so helle Lichter, spart 20 Bildabfragen pro Pixel)
+      if (uStreak > 0.01) {
+        vec3 streak = vec3(0.0);
+        for (int i = 1; i <= 10; i++) {
+          float o = float(i) * 0.012;
+          vec3 a = texture2D(tDiffuse, uv + vec2(o, 0.0)).rgb, b = texture2D(tDiffuse, uv - vec2(o, 0.0)).rgb;
+          streak += (max(a - 0.92, 0.0) + max(b - 0.92, 0.0)) * (1.0 - float(i) / 11.0);
+        }
+        c.rgb += streak * vec3(0.55, 0.75, 1.0) * 0.22 * uStreak;
       }
-      c.rgb += streak * vec3(0.55, 0.75, 1.0) * 0.22;
       float ca = dot(dc, dc) * 0.006;
       c.r = mix(c.r, texture2D(tDiffuse, uv + dc * ca).r, 0.6);
       c.b = mix(c.b, texture2D(tDiffuse, uv - dc * ca).b, 0.6);
@@ -117,10 +123,13 @@ export class PostFX {
     this.composer.addPass(this.renderPass);
     // Umgebungsverdeckung (GTAO): weiche, dunkle Schatten in Ecken, unter dem Auto, an Tribünen und Wänden.
     // Himmel, Wolken, Regen und Durchsichtiges werden dabei ausgeblendet (sonst gibt es Bildfehler am Himmel).
-    this.ao = new GTAOPass(scene, camera, size.x, size.y);
+    // Läuft in halber Auflösung (weiche Schatten brauchen keine volle Schärfe) -> ~4x schneller
+    this.ao = new GTAOPass(scene, camera, Math.ceil(size.x / 2), Math.ceil(size.y / 2));
+    const aoSize = this.ao.setSize.bind(this.ao);
+    this.ao.setSize = (w, h) => aoSize(Math.ceil(w / 2), Math.ceil(h / 2));
     this.ao.blendIntensity = 0.9;
-    this.ao.updateGtaoMaterial({ radius: 1.4, distanceExponent: 1.6, thickness: 2.5, scale: 1.1, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
-    this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
+    this.ao.updateGtaoMaterial({ radius: 1.4, distanceExponent: 1.6, thickness: 2.5, scale: 1.1, samples: 10, distanceFallOff: 1, screenSpaceRadius: false });
+    this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 4, rings: 2, samples: 12 });
     const aoRender = this.ao.render.bind(this.ao);
     this.ao.render = (...a) => {
       const hidden = this.#aoHidden();
@@ -135,6 +144,7 @@ export class PostFX {
     this.composer.addPass(this.bokeh);
     this.composer.addPass(new OutputPass());
     this.grade = new ShaderPassLite(GradeShader);
+    this.grade.uniforms.tDirt.value = dirtTexture();
     this.composer.addPass(this.grade);
   }
 
@@ -144,16 +154,16 @@ export class PostFX {
     if (focus != null) this.bokeh.uniforms.focus.value += (focus - this.bokeh.uniforms.focus.value) * 0.2;
   }
 
-  // Dinge, die keine Verdeckung werfen/bekommen sollen (einmal pro Szene gesammelt, alle 2 s aufgefrischt)
+  // Dinge, die keine Verdeckung werfen/bekommen sollen (einmal pro Szene gesammelt, alle 8 s aufgefrischt)
   #aoHidden() {
     const now = performance.now();
-    if (this.aoList && this.aoScene === this.renderPass.scene && now - this.aoT < 2000) return this.aoList;
+    if (this.aoList && this.aoScene === this.renderPass.scene && now - this.aoT < 8000) return this.aoList;
     this.aoScene = this.renderPass.scene; this.aoT = now;
     const list = [];
     this.aoScene.traverse((o) => {
       if (!o.visible) return;
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
-      if (o.isPoints || o.isSprite || o.isLine || (m && (m.transparent || m.isShaderMaterial || m.depthWrite === false)) || /sky|cloud|rain/i.test(o.name || '')) list.push(o);
+      if (o.isPoints || o.isSprite || o.isLine || (m && (m.transparent || m.isShaderMaterial || m.depthWrite === false || m.alphaTest > 0 || m.userData.noAO)) || /sky|cloud|rain/i.test(o.name || '')) list.push(o);
     });
     return (this.aoList = list);
   }
@@ -170,6 +180,7 @@ export class PostFX {
     // Tag: nur die Sonne und sehr helle Stellen strahlen; Nacht: Neon und Lichter
     // Tag: der Himmel ist im HDR-Bild sehr hell – eine niedrige Schwelle legt sonst einen milchigen Schleier
     // über alles. Darum tagsüber nur die wirklich grellen Stellen (Sonne, Glanzlichter auf Lack/Chrom).
+    this.grade.uniforms.uStreak.value = night ? 1 : 0;
     this.bloom.strength = night ? 0.55 : 0.16;
     this.bloom.radius = night ? 0.5 : 0.2;
     this.bloom.threshold = night ? 0.9 : 6.0;
@@ -179,7 +190,7 @@ export class PostFX {
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.composer.setPixelRatio(1);
     this.composer.setSize(size.x, size.y);
-    this.ao?.setSize(size.x, size.y);
+    this.ao?.setSize(size.x, size.y);   // (halbiert intern)
   }
 
   // speed: 0..1 (Tempo), rain: 0..1 (Tropfen auf der Linse)
@@ -200,6 +211,32 @@ export class PostFX {
   dispose() {
     this.composer.dispose();
   }
+}
+
+// Linsenschmutz: weiche Flecken, Staubpünktchen und ein paar Wischspuren (einmal gemalt)
+function dirtTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 288;
+  const g = c.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, 512, 288);
+  g.globalCompositeOperation = 'lighter';
+  const blob = (x, y, r, a) => {
+    const grd = g.createRadialGradient(x, y, 0, x, y, r);
+    grd.addColorStop(0, `rgba(255,255,255,${a})`); grd.addColorStop(0.6, `rgba(255,255,255,${a * 0.35})`); grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  };
+  for (let i = 0; i < 40; i++) blob(Math.random() * 512, Math.random() * 288, 10 + Math.random() * 45, 0.05 + Math.random() * 0.12);
+  for (let i = 0; i < 260; i++) blob(Math.random() * 512, Math.random() * 288, 1 + Math.random() * 3.5, 0.15 + Math.random() * 0.35);
+  g.strokeStyle = 'rgba(255,255,255,0.05)';
+  for (let i = 0; i < 6; i++) {
+    g.lineWidth = 8 + Math.random() * 20;
+    g.beginPath();
+    const x = Math.random() * 512, y = Math.random() * 288;
+    g.arc(x, y + 300, 300 + Math.random() * 60, -Math.PI / 2 - 0.4, -Math.PI / 2 + 0.4);
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  return t;
 }
 
 // Kleiner eigener Shader-Pass (spart den Import von ShaderPass + CopyShader)

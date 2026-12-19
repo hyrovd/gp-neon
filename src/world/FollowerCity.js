@@ -12,7 +12,7 @@ export function preloadFollowerCity() {
     const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
     const loader = new GLTFLoader().setDRACOLoader(draco);
     // Stadt liegt als JS-Modul vor (funktioniert auf GitHub und claude.ai) und wird erst bei Bedarf geladen
-    cache = import('../../assets/follower/stadt.model.js?v=20261219133600')
+    cache = import('../../assets/follower/stadt.model.js?v=20261219215014')
       .then((m) => {
         const bin = atob(m.default);
         const buf = new Uint8Array(bin.length);
@@ -57,7 +57,7 @@ function bake(root) {
         gg = g.clone(); gg.setIndex(Array.from(idx)); gg.clearGroups();
       }
       // Einfarbige Materialien (ohne Bild, nicht durchsichtig) mit gleichem Glanz zusammenlegen:
-      // die Farbe wandert in die Ecken (vertex colors). Dazu nach Stadtvierteln (60 m) trennen,
+      // die Farbe wandert in die Ecken (vertex colors). Dazu nach Stadtvierteln (120 m) trennen,
       // damit Schatten und Ausblenden außerhalb des Bildes weiter funktionieren.
       if (!m.map && !m.transparent && !m.emissiveMap && m.isMeshStandardMaterial) {
         gg = gg === g ? g.clone() : gg;
@@ -70,7 +70,7 @@ function bake(root) {
         }
         gg.setAttribute('color', new THREE.BufferAttribute(c, 3));
         gg.computeBoundingSphere();
-        const ce = gg.boundingSphere.center, cell = Math.floor(ce.x / 60) + ',' + Math.floor(ce.z / 60);
+        const ce = gg.boundingSphere.center, cell = Math.floor(ce.x / 120) + ',' + Math.floor(ce.z / 120);
         const e = m.emissive && m.emissiveIntensity > 0 ? m.emissive.getHexString() + (m.emissiveIntensity).toFixed(1) : '0';
         const key = `vc|${(m.roughness ?? 1).toFixed(1)}|${(m.metalness ?? 0).toFixed(1)}|${e}|${m.side}|${cell}`;
         if (!groups.has(key)) groups.set(key, { m: shared(m, e), list: [] });

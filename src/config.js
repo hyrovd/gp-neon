@@ -1,4 +1,4 @@
-import { PUBLIC, REAL_NAMES } from './brand.js?v=20261219133600';
+import { PUBLIC, REAL_NAMES } from './brand.js?v=20261219215014';
 // Zentrale Einstellungen des Spiels. Fast alles, was man anpassen möchte, steht hier.
 
 export const PALETTE = {
@@ -141,7 +141,7 @@ export const TRACK = 'neonRing';
 
 export const RENDER = {
   shadows: true,
-  pixelRatioMax: 2,
+  pixelRatioMax: 1.5,
   fogNear: 250,
   fogFar: 1600,
 };

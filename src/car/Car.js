@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261219133600';
-import { CarPhysics } from './CarPhysics.js?v=20261219133600';
-import { createCarModel, bakeStatic } from './CarModel.js?v=20261219133600';
+import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261219215014';
+import { CarPhysics } from './CarPhysics.js?v=20261219215014';
+import { createCarModel, bakeStatic } from './CarModel.js?v=20261219215014';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Werte eines Autos aus Team-Multiplikatoren und Tuning/Bau-Boni zusammenrechnen.
@@ -36,6 +36,7 @@ export class Car {
     this.controller = controller;
     this.physics = new CarPhysics(stats || computeStats(teamId));
     const model = bakeStatic(createCarModel(livery || this.team.colors, modelOpts || { number: this.team.number, text: this.team.name }));
+    this.livery = livery || this.team.colors;
     this.object = new THREE.Group();
     this.body = model.root;
     this.object.add(this.body);
@@ -60,16 +61,24 @@ export class Car {
   }
 
   // Detailstufe nach Entfernung zur Kamera.
-  // Nah: volles Modell (~30 Teile). Ab 75 m: Aufkleber weg. Ab 110 m: ein einziges zusammengefasstes Teil
-  // (gleiche Form und Farben, kein Schatten) – spart pro Auto fast 30 Zeichen-Aufträge.
+  // Nah: volles Modell (~30 Teile). Ab ~30 m: ein einziges zusammengefasstes Teil (gleiche Form und Farben)
+  // – spart pro Auto fast 30 Zeichen-Aufträge (und das im Bild, im Schatten und in der Umgebungsverdeckung).
+  // Mit kleinem Puffer, damit ein Auto an der Grenze nicht ständig hin- und herspringt.
   lod(camPos) {
     const d2 = this.object.position.distanceToSquared(camPos);
-    const level = d2 < 75 * 75 ? 0 : d2 < 110 * 110 || this.isPlayer || this.noFarLod ? 1 : 2;
+    const near = this.lodLevel === 2 ? 26 : 30, far = this.lodLevel === 2 ? 30 : 34;
+    const level = d2 < near * near ? 0 : d2 < far * far || this.isPlayer || this.noFarLod ? 1 : 2;
     if (level === this.lodLevel) return;
     this.lodLevel = level;
     for (const d of this.decals) d.visible = level === 0;
     if (level === 2 && !this.far) this.far = this.#buildFar();
     if (this.far) { this.far.visible = level === 2; this.body.visible = level !== 2; }
+  }
+
+  prepareLod() {
+    if (this.far || this.noFarLod || this.isPlayer) return;
+    this.far = this.#buildFar();
+    if (this.far) this.far.visible = this.lodLevel === 2;
   }
 
   #buildFar() {
@@ -95,7 +104,12 @@ export class Car {
       const merged = mergeGeometries(geos, false);
       geos.forEach((g) => g.dispose());
       if (!merged) return null;
-      const mesh = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.25 }));
+      // glänzender Lack (mit Klarlack in Ultra), damit der Wechsel nah/fern nicht auffällt
+      const mat = this.ultraFar
+        ? new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.08 })
+        : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.28 });
+      const mesh = new THREE.Mesh(merged, mat);
+      mesh.castShadow = true;
       mesh.name = 'CarFar';
       mesh.matrixAutoUpdate = false;
       mesh.position.copy(this.body.position);

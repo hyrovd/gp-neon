@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { BASE_CAR_STATS } from '../config.js?v=20261219133600';
-import { asphaltTexture, curbTexture, barrierTexture, checkerTexture } from '../utils/textures.js?v=20261219133600';
+import { BASE_CAR_STATS } from '../config.js?v=20261219215014';
+import { asphaltTexture, curbTexture, barrierTexture, checkerTexture } from '../utils/textures.js?v=20261219215014';
 
 const SAMPLE_SPACING = 2; // Meter zwischen zwei Streckenpunkten
 const CURB_WIDTH = 1.6;
@@ -220,9 +220,11 @@ export class Track {
     if (!this.roadMat) return;
     this.wetK = k;
     // Ultra: nasser Asphalt spiegelt stärker (Himmel und Lichter glänzen auf der Straße)
-    this.roadMat.roughness = 0.92 - (this.shinyWet ? 0.7 : 0.42) * k;
-    this.roadMat.metalness = (this.shinyWet ? 0.22 : 0.08) * k;
-    this.roadMat.color.setRGB(1 - 0.584 * k, 1 - 0.565 * k, 1 - 0.529 * k);
+    // (nicht zu glatt: sonst spiegelt der helle Regenhimmel die ganze Straße weiß wie Eis)
+    this.roadMat.roughness = 0.92 - (this.shinyWet ? 0.52 : 0.42) * k;
+    this.roadMat.metalness = (this.shinyWet ? 0.06 : 0.08) * k;
+    const d = this.shinyWet ? 0.68 : 0.584;
+    this.roadMat.color.setRGB(1 - d * k, 1 - (d - 0.02) * k, 1 - (d - 0.05) * k);
   }
 
   setConditions({ wet = false, night = false } = {}) {
@@ -331,6 +333,7 @@ export class Track {
 
   #buildCurbs() {
     const mat = new THREE.MeshStandardMaterial({ map: curbTexture(), roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -3 });
+    this.curbMat = mat;
     const n = this.samples.length;
     // zusammenhängende Abschnitte mit Curbs finden
     const start = this.samples.findIndex((s) => !s.curb);
