@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { BASE_CAR_STATS } from '../config.js?v=20261220001538';
-import { asphaltTexture, curbTexture, barrierTexture, checkerTexture } from '../utils/textures.js?v=20261220001538';
+import { BASE_CAR_STATS } from '../config.js?v=20261220003223';
+import { asphaltTexture, curbTexture, barrierTexture, checkerTexture } from '../utils/textures.js?v=20261220003223';
 
 const SAMPLE_SPACING = 2; // Meter zwischen zwei Streckenpunkten
 const CURB_WIDTH = 1.6;

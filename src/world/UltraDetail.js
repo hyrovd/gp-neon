@@ -534,16 +534,22 @@ export class UltraDetail {
         posts.push(m4.compose(pos.clone().addScaledVector(p.side, -0.35), q.setFromAxisAngle(up, yaw), one).clone(), m4.compose(pos.clone().addScaledVector(p.side, 0.35), q, one).clone());
       });
     }
+    const backMat = new THREE.MeshStandardMaterial({ color: '#8a8d92', roughness: 0.6, metalness: 0.3 });
     boards.forEach((list, j) => {
       const g = new THREE.PlaneGeometry(1.0, 0.75);
       const uv = g.attributes.uv;
       for (let i = 0; i < uv.count; i++) uv.setX(i, (j + uv.getX(i)) / 3);
-      const mat = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.5, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: atlas, emissiveIntensity: this.env.isNight ? 0.5 : 0 });
+      const mat = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.5, emissive: '#ffffff', emissiveMap: atlas, emissiveIntensity: this.env.isNight ? 0.5 : 0 });
       const im = new THREE.InstancedMesh(g, mat, list.length);
       list.forEach((x, i) => im.setMatrixAt(i, x));
       im.computeBoundingSphere();
       im.castShadow = true;
       this.group.add(im);
+      // graue Rückseite (sonst wäre die Zahl von hinten gespiegelt zu sehen)
+      const back = new THREE.InstancedMesh(g.clone().rotateY(Math.PI).translate(0, 0, -0.01), backMat, list.length);
+      list.forEach((x, i) => back.setMatrixAt(i, x));
+      back.computeBoundingSphere();
+      this.group.add(back);
     });
     const pim = new THREE.InstancedMesh(post, postMat, posts.length);
     posts.forEach((x, i) => pim.setMatrixAt(i, x));

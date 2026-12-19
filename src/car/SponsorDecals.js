@@ -51,6 +51,22 @@ function atlas(ink) {
   return t;
 }
 
+// Nur Dreiecke behalten, die zur Strahl-Seite zeigen (dünne Teile: sonst klebt das Logo gespiegelt auch hinten drauf)
+function facing(g, n) {
+  const p = g.attributes.position, keep = [];
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2);
+    const fn = b.sub(a).cross(c.sub(a));
+    if (fn.normalize().dot(n) > 0.85) keep.push(i);
+  }
+  for (const name of Object.keys(g.attributes)) {
+    const at = g.attributes[name], k = at.itemSize, out = new Float32Array(keep.length * 3 * k);
+    keep.forEach((i, j) => out.set(at.array.subarray(i * k, (i + 3) * k), j * 3 * k));
+    g.setAttribute(name, new THREE.BufferAttribute(out, k));
+  }
+}
+
 function lum(hex) {
   const c = new THREE.Color(hex);
   return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
@@ -95,7 +111,12 @@ export function addSponsorDecals(car, livery, physical = false) {
     // Motorabdeckung (von oben, hinter dem Fahrer), Schrift entlang der Länge
     {
       const h = hit(ray, meshes, new THREE.Vector3(ctr.x, box.max.y + 2, ctr.z - L * 0.22), new THREE.Vector3(0, -1, 0));
-      if (h && h.p.y > box.min.y + size.y * 0.45) spots.push({ ...h, w: L * 0.16, hgt: L * 0.04, k: pick(1), up: new THREE.Vector3(-1, 0, 0) });
+      if (h && h.p.y > box.min.y + size.y * 0.45 && h.n.y > 0.7 && Math.abs(h.p.x) > 0.03) spots.push({ ...h, w: L * 0.16, hgt: L * 0.04, k: pick(1), up: new THREE.Vector3(-1, 0, 0) });
+    }
+    // Haifischflosse: Logo links und rechts (wie bei echten Autos)
+    for (const side of [1, -1]) {
+      const h = hit(ray, meshes, new THREE.Vector3(side * (W + 2), box.min.y + size.y * 0.75, ctr.z - L * 0.26), new THREE.Vector3(-side, 0, 0));
+      if (h && Math.abs(h.p.x) < 0.05) spots.push({ ...h, w: L * 0.15, hgt: L * 0.034, k: pick(4), up: new THREE.Vector3(0, 1, 0), thin: true });
     }
     // Nase oben (vorne), quer
     {
@@ -122,6 +143,7 @@ export function addSponsorDecals(car, livery, physical = false) {
       let merged = null;
       for (const mesh of meshes) {
         const g = new DecalGeometry(mesh, s.p, e, new THREE.Vector3(s.w, s.hgt, Math.max(s.hgt * 3, 0.25)));
+        if (s.thin) facing(g, s.n);
         if (!g.attributes.position.count) { g.dispose(); continue; }
         merged = merged ? mergeTwo(merged, g) : g;
       }
