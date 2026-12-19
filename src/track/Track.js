@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { BASE_CAR_STATS } from '../config.js?v=20261219215014';
-import { asphaltTexture, curbTexture, barrierTexture, checkerTexture } from '../utils/textures.js?v=20261219215014';
+import { BASE_CAR_STATS } from '../config.js?v=20261220000410';
+import { asphaltTexture, curbTexture, barrierTexture, checkerTexture } from '../utils/textures.js?v=20261220000410';
 
 const SAMPLE_SPACING = 2; // Meter zwischen zwei Streckenpunkten
 const CURB_WIDTH = 1.6;
@@ -372,7 +372,8 @@ export class Track {
         const o = off(smp);
         const x = smp.pos.x + smp.side.x * o, z = smp.pos.z + smp.side.z * o;
         pos.push(x, smp.h, z, x, smp.h + H, z);
-        const u = (k === list.length - 1 ? this.length : smp.s) / 12;
+        // auf einer Seite Textur umdrehen, damit Schrift von der Strecke aus lesbar ist
+        const u = (k === list.length - 1 ? this.length : smp.s) / 12 * (sign > 0 ? -1 : 1);
         uv.push(u, 0, u, 1);
         if (k > 0) {
           const p = (k - 1) * 2;

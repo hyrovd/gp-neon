@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { ultraTreeParts } from './UltraTrees.js?v=20261220000410';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFollowerCity } from './FollowerCity.js?v=20261219215014';
+import { buildFollowerCity } from './FollowerCity.js?v=20261220000410';
 
 // Eigene Landschaft je Strecke: Stadt, Küste, Wüste, Berge, Park.
 // Alles aus einfachen Formen gebaut und pro Typ als InstancedMesh gezeichnet (schnell).
@@ -108,6 +109,7 @@ export class Scenery {
     this.decor = decor;
     this.kind = kind;
     this.night = !!opts.night;
+    this.ultra = !!opts.ultra;
     this.group = new THREE.Group();
     this.group.name = 'Scenery';
     this.animated = [];
@@ -565,7 +567,12 @@ export class Scenery {
       pines.push(mtx(p.x, 0, p.z, r() * 6, s, s * (0.9 + r() * 0.4), s));
       colors.push(c.setHSL(0.33 + r() * 0.05, 0.45, 0.17 + r() * 0.1).clone());
     }
-    this.instanced(pine, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9 }), pines, { colors });
+    if (this.ultra && this.decor?.instance) {
+      // Ultra: dieselben echten Tannen wie an der Strecke (Nadel-Zweige statt Kegel)
+      const pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), e = new THREE.Euler();
+      const list = pines.map((m) => { m.decompose(pos, q, sc); e.setFromQuaternion(q); return { pos: pos.clone(), yaw: e.y, scale: sc.x * 1.05 }; });
+      this.decor.instance('TreePine', list, { parts: ultraTreeParts().pine, cell: 160, tint: true });
+    } else this.instanced(pine, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9 }), pines, { colors });
     // Felsen
     const rock = new THREE.DodecahedronGeometry(1, 0);
     const rocks = [];

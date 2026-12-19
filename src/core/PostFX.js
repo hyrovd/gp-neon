@@ -57,7 +57,9 @@ const GradeShader = {
         float edge = smoothstep(0.04, 0.32, dot(dc, dc));
         vec2 stepv = dc * 0.018 * uSpeed * edge;
         c = vec4(0.0);
-        for (int i = 0; i < 8; i++) c += texture2D(tDiffuse, uv - stepv * float(i));
+        // zufälliger Versatz je Pixel -> weiche Wischspur statt 8 sichtbarer Kopien (die wirkten wie Flecken)
+        float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uTime * 7.1);
+        for (int i = 0; i < 8; i++) c += texture2D(tDiffuse, uv - stepv * (float(i) + j));
         c /= 8.0;
       } else c = texture2D(tDiffuse, uv);
       // Sonnenstrahlen: helle Stellen nahe der Sonne werden zur Sonne hin verschmiert.
@@ -132,7 +134,8 @@ export class PostFX {
     this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 4, rings: 2, samples: 12 });
     const aoRender = this.ao.render.bind(this.ao);
     this.ao.render = (...a) => {
-      const hidden = this.#aoHidden();
+      // nur ausblenden, was gerade sichtbar ist (sonst würden absichtlich versteckte Dinge wieder auftauchen)
+      const hidden = this.#aoHidden().filter((o) => o.visible);
       for (const o of hidden) o.visible = false;
       try { aoRender(...a); } finally { for (const o of hidden) o.visible = true; }
     };

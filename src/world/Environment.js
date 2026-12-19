@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261219215014';
-import { RENDER } from '../config.js?v=20261219215014';
-import { ultraFog } from './UltraAtmosphere.js?v=20261219215014';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261220000410';
+import { RENDER } from '../config.js?v=20261220000410';
+import { ultraFog } from './UltraAtmosphere.js?v=20261220000410';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
 
@@ -20,7 +20,7 @@ const GROUND_NOISE = `
 const GRASS_PHOTO = { tex: { value: null }, on: { value: 0 } };
 let grassPhotoLoading = null;
 function loadGrassPhoto() {
-  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261219215014').then((m) => {
+  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261220000410').then((m) => {
     const img = new Image();
     img.onload = () => {
       const t = new THREE.Texture(img);
@@ -56,13 +56,13 @@ function realGround(mat, kind) {
           // große, weiche Farbflecken (trockenere / sattere Stellen)
           float big = gFbm(w * 0.011), mid = gFbm(w * 0.06);
           ${grass
-            ? 'diffuseColor.rgb *= vec3(0.50, 0.56, 0.40) * mix(vec3(0.80, 0.88, 0.72), vec3(1.12, 1.06, 0.84), big) * mix(0.88, 1.07, mid);'
+            ? 'diffuseColor.rgb *= vec3(0.50, 0.56, 0.40) * mix(vec3(0.80, 0.88, 0.72), vec3(1.12, 1.06, 0.84), big) * mix(0.88, 1.07, mid); diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), diffuseColor.rgb, 0.72) * vec3(1.06, 1.0, 0.8);'
             : 'diffuseColor.rgb *= 0.78 * mix(0.84, 1.1, big) * mix(0.93, 1.05, mid);'}
           ${grass ? `
           // gemähte Streifen, die in der Ferne weich verschwinden (sonst flimmert es)
           float st = smoothstep(0.46, 0.54, fract(dot(w, vec2(0.866, 0.5)) / 11.0));
           float fade = 1.0 - smoothstep(180.0, 700.0, camD);
-          diffuseColor.rgb *= mix(1.0, mix(0.78, 1.16, st), fade);
+          diffuseColor.rgb *= mix(1.0, mix(0.86, 1.09, st), fade);
           // echtes Gras-Foto: Halme, Blätter, Erde – nur die Helligkeit, nah am Auto (weiter weg flimmert es)
           if (uGrassOn > 0.5) {
             vec3 gp = texture2D(uGrassPhoto, w * 0.5).rgb;
@@ -121,7 +121,14 @@ export class Environment {
     if (this.weather === 'rain') this.#rain();
     if (opts.ultra) this.#photoSky(renderer);
     if (this.photoSkyOn) this.#skyDome();
-    if (opts.ultra) ultraFog(this.scene.fog);   // Luftperspektive (Dunst + Sonnenstreuung)
+    if (opts.ultra) {
+      ultraFog(this.scene.fog);   // Luftperspektive (Dunst + Sonnenstreuung)
+      // klare Luft: Dunst erst weiter weg, leicht bläulich (sonst wirkt alles milchig)
+      if (this.weather === 'clear' && !this.time.night) {
+        this.scene.fog.near *= 1.3; this.scene.fog.far *= 1.55;
+        this.scene.fog.color.lerp(new THREE.Color().setRGB(0.42, 0.55, 0.74, THREE.SRGBColorSpace), 0.35);
+      }
+    }
   }
 
   // Sonne im Spiel = Sonne im Foto (gleiche Formel wie three.js für Panoramabilder) + Nebel in Horizontfarbe
@@ -149,16 +156,20 @@ export class Environment {
       if (this.scene !== myScene || this.disposed) return;
       const mat = new THREE.ShaderMaterial({
         depthWrite: false, side: THREE.BackSide, fog: false,
-        uniforms: { uMap: { value: tex }, uFog: { value: fog.clone() }, uBright: { value: meta.bright * (this.weather === 'cloudy' ? 0.85 : 1) }, uGrey: { value: this.weather === 'cloudy' ? 0.35 : 0 } },
+        uniforms: { uMap: { value: tex }, uFog: { value: (this.scene.fog?.color || fog).clone() }, uBright: { value: meta.bright * (this.weather === 'cloudy' ? 0.85 : 1) }, uGrey: { value: this.weather === 'cloudy' ? 0.35 : 0 } },
         vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`,
         fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog; uniform float uBright, uGrey; varying vec3 vDir;
           void main(){
             vec3 d = normalize(vDir);
             float u = atan(d.z, d.x) * 0.15915494 + 0.5;
             float v = asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5;    // 1 = oben, 0.5 = Horizont
-            float tv = (v - 0.45) / 0.55;                                  // Bild enthält nur v 0.45 … 1
+            // Höhe etwas stauchen: mehr blauer Himmel + Wolken im Blickfeld, weniger weißer Dunst am Horizont
+            float e = max(v - 0.5, 0.0) * 2.0;
+            float vv = v < 0.5 ? v : 0.5 + pow(e, 0.72) * 0.5;
+            float tv = (vv - 0.45) / 0.55;                                 // Bild enthält nur v 0.45 … 1
             vec3 c = texture2D(uMap, vec2(u, clamp(tv, 0.002, 0.998))).rgb * uBright;
             c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), uGrey);
+            c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.12);         // etwas kräftigeres Himmelsblau
             // unten in die Nebelfarbe übergehen (kein harter Rand hinter den Hügeln)
             c = mix(uFog, c, smoothstep(0.47, 0.52, v));
             gl_FragColor = vec4(c, 1.0);

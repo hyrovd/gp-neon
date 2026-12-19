@@ -38,6 +38,122 @@ function normalFromHeight(hc, strength = 2.2) {
   return out;
 }
 
+// Mauer-Atlas: 8 Abschnitte à 12 m (u läuft 1/12 pro Meter -> repeat.x = 1/8)
+const BANDS = [
+  ['TURBO COLA', '#d81e2a', '#ffffff'], ['concrete'], ['PIXEL ENERGY', '#101828', '#38e1ff'], ['stripes'],
+  ['HYPER FUEL', '#f4c20d', '#111111'], ['VOLTEX', '#5b2be0', '#ffffff'], ['concrete'], ['NEON TYRES', '#0d0f14', '#ff2e88'],
+];
+let barrierCache = null;
+function barrierAtlas() {
+  if (barrierCache) return barrierCache;
+  const PW = 512, W = PW * BANDS.length, H = 128;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const hc = document.createElement('canvas'); hc.width = W; hc.height = H;
+  const hg = hc.getContext('2d');
+  hg.fillStyle = '#808080'; hg.fillRect(0, 0, W, H);
+  BANDS.forEach(([kind, bg, fg], i) => {
+    const x0 = i * PW;
+    // Betonsockel unten (v = 0 ist unten -> im Bild unten)
+    const conc = (y0, y1) => {
+      g.fillStyle = '#a9aaa6'; g.fillRect(x0, y0, PW, y1 - y0);
+      for (let k = 0; k < 900; k++) { const v = 140 + Math.random() * 50; g.fillStyle = `rgba(${v},${v},${v - 4},0.35)`; g.fillRect(x0 + Math.random() * PW, y0 + Math.random() * (y1 - y0), 2, 2); }
+      // Schmutz-/Reifenspuren unten
+      const gr = g.createLinearGradient(0, y1, 0, y1 - 22); gr.addColorStop(0, 'rgba(40,38,35,0.55)'); gr.addColorStop(1, 'rgba(40,38,35,0)');
+      g.fillStyle = gr; g.fillRect(x0, y1 - 22, PW, 22);
+    };
+    if (kind === 'concrete') {
+      conc(0, H);
+      // Fugen der Betonelemente (alle 4 m)
+      for (let k = 0; k < 3; k++) { g.fillStyle = '#5c5d5a'; g.fillRect(x0 + k * (PW / 3), 0, 3, H); hg.fillStyle = '#404040'; hg.fillRect(x0 + k * (PW / 3), 0, 4, H); }
+    } else if (kind === 'stripes') {
+      conc(H * 0.62, H);
+      for (let k = 0; k < 8; k++) { g.fillStyle = k % 2 ? '#f2f2f0' : '#d71f2b'; g.fillRect(x0 + k * PW / 8, 0, PW / 8, H * 0.62); }
+    } else {
+      // Werbebande (Plane über der Mauer, mit Rand und leichtem Glanzverlauf)
+      conc(H * 0.7, H);
+      g.fillStyle = bg; g.fillRect(x0, 0, PW, H * 0.7);
+      const sh = g.createLinearGradient(0, 0, 0, H * 0.7); sh.addColorStop(0, 'rgba(255,255,255,0.12)'); sh.addColorStop(1, 'rgba(0,0,0,0.15)');
+      g.fillStyle = sh; g.fillRect(x0, 0, PW, H * 0.7);
+      g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+      let size = 64; g.font = `italic 900 ${size}px "Arial Black", Arial, sans-serif`;
+      while (g.measureText(kind).width > PW - 60) { size -= 4; g.font = `italic 900 ${size}px "Arial Black", Arial, sans-serif`; }
+      g.fillText(kind, x0 + PW / 2, H * 0.36);
+      g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x0, H * 0.7 - 3, PW, 3);
+      hg.fillStyle = '#9a9a9a'; hg.fillRect(x0, 0, PW, H * 0.7);
+      for (let k = 1; k < 3; k++) { g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x0 + k * PW / 3, 0, 2, H * 0.7); }
+    }
+  });
+  // Canvas: y = 0 oben. Textur-v = 0 unten -> flipY (Standard) passt.
+  const color = new THREE.CanvasTexture(c);
+  color.colorSpace = THREE.SRGBColorSpace;
+  color.wrapS = THREE.RepeatWrapping;
+  color.repeat.set(1 / BANDS.length, 1);
+  color.anisotropy = 8;
+  const normal = new THREE.CanvasTexture(normalFromHeight(hc, 3));
+  normal.wrapS = THREE.RepeatWrapping;
+  normal.repeat.set(1 / BANDS.length, 1);
+  barrierCache = { color, normal };
+  return barrierCache;
+}
+
+// Maschendraht (Rauten), Alpha = Draht
+let fenceCache = null;
+function fenceTexture() {
+  if (fenceCache) return fenceCache;
+  const S = 128, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d');
+  g.strokeStyle = '#ffffff'; g.lineWidth = 3.2;
+  const N = 6;
+  for (let k = -N; k <= N * 2; k++) {
+    g.beginPath(); g.moveTo(k * S / N, 0); g.lineTo(k * S / N + S, S); g.stroke();
+    g.beginPath(); g.moveTo(k * S / N, 0); g.lineTo(k * S / N - S, S); g.stroke();
+  }
+  // Querseil oben/unten
+  g.lineWidth = 5; g.beginPath(); g.moveTo(0, 2); g.lineTo(S, 2); g.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  fenceCache = t;
+  return t;
+}
+
+// Kiesel: viele runde Steine in Grau-/Beigetönen, dazwischen dunkle Fugen
+let gravelCache = null;
+function gravelMaps() {
+  if (gravelCache) return gravelCache;
+  const S = 512;
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d');
+  const hc = document.createElement('canvas'); hc.width = hc.height = S;
+  const hg = hc.getContext('2d');
+  g.fillStyle = '#6f6656'; g.fillRect(0, 0, S, S);
+  hg.fillStyle = '#000'; hg.fillRect(0, 0, S, S);
+  const tones = ['#c9bfa8', '#b3a88f', '#d8cfbb', '#a39886', '#bfb6a6', '#9d9488', '#cfc3a5', '#e1d9c8'];
+  for (let k = 0; k < 2600; k++) {
+    const x = Math.random() * S, y = Math.random() * S, r = 3 + Math.random() * 6, a = Math.random() * Math.PI, e = 0.65 + Math.random() * 0.35;
+    for (const [ox, oy] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) {
+      g.save(); g.translate(x + ox, y + oy); g.rotate(a);
+      const gr = g.createRadialGradient(-r * 0.3, -r * 0.3, 0, 0, 0, r);
+      const t = tones[(Math.random() * tones.length) | 0];
+      gr.addColorStop(0, t); gr.addColorStop(1, '#7a705f');
+      g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, r, r * e, 0, 0, 7); g.fill(); g.restore();
+      hg.save(); hg.translate(x + ox, y + oy); hg.rotate(a);
+      const hr = hg.createRadialGradient(0, 0, 0, 0, 0, r);
+      hr.addColorStop(0, '#fff'); hr.addColorStop(1, '#333');
+      hg.fillStyle = hr; hg.beginPath(); hg.ellipse(0, 0, r, r * e, 0, 0, 7); hg.fill(); hg.restore();
+    }
+  }
+  const color = new THREE.CanvasTexture(c);
+  color.colorSpace = THREE.SRGBColorSpace;
+  color.wrapS = color.wrapT = THREE.RepeatWrapping;
+  color.anisotropy = 8;
+  const normal = new THREE.CanvasTexture(normalFromHeight(hc, 2.5));
+  normal.wrapS = normal.wrapT = THREE.RepeatWrapping;
+  gravelCache = { color, normal };
+  return gravelCache;
+}
+
 let roadMaps = null;
 function getRoadMaps() {
   if (roadMaps) return roadMaps;
@@ -90,7 +206,7 @@ function getCurbMaps() {
   color.width = W; color.height = H;
   const g = color.getContext('2d');
   // Grundfarben mit leichter Fleckigkeit
-  g.fillStyle = '#b80f22'; g.fillRect(0, 0, W, H / 2);
+  g.fillStyle = '#a80b1c'; g.fillRect(0, 0, W, H / 2);
   g.fillStyle = '#e6e6e2'; g.fillRect(0, H / 2, W, H / 2);
   // feine Fleckigkeit (Farbe bleibt satt: nur etwas dunkler/heller, kein Grau)
   for (let i = 0; i < 350; i++) {
@@ -165,6 +281,9 @@ export class UltraDetail {
     this.uni = { uTime: { value: 0 } };
     this.#road();
     this.#curbs();
+    this.#barriers();
+    this.#fence();
+    this.#gravel(decor);
     if (scenery !== 'desert' && scenery !== 'city' && scenery !== 'polar' && scenery !== 'harbor') this.#grass(decor, scenery);
     if (!env.isNight) this.#flare();
     scene.add(this.group);
@@ -190,6 +309,99 @@ export class UltraDetail {
     if (m && this.oldRoad) { Object.assign(m, this.oldRoad); m.needsUpdate = true; }
     const c = this.track.curbMat;
     if (c && this.oldCurb) { Object.assign(c, this.oldCurb); c.needsUpdate = true; }
+    const b = this.track.barrierMat;
+    if (b && this.oldBarrier) { Object.assign(b, this.oldBarrier); b.needsUpdate = true; }
+    const gv = this.gravelMat;
+    if (gv && this.oldGravel) { Object.assign(gv, this.oldGravel); gv.needsUpdate = true; }
+  }
+
+  // Mauern wie an echten Strecken: Betonsockel, Werbebanden (erfundene Marken), weiß-rote Abschnitte
+  #barriers() {
+    const m = this.track.barrierMat;
+    if (!m) return;
+    this.oldBarrier = { map: m.map, normalMap: m.normalMap, roughness: m.roughness, metalness: m.metalness };
+    const t = barrierAtlas();
+    m.map = t.color;
+    m.normalMap = t.normal;
+    m.normalScale = new THREE.Vector2(0.8, 0.8);
+    m.roughness = 0.55;
+    m.metalness = 0;
+    m.needsUpdate = true;
+  }
+
+  // Fangzaun über den Mauern (Maschendraht + Pfosten), wie an jeder echten Rennstrecke
+  #fence() {
+    const tr = this.track, H0 = 1.2, H1 = 4.4;
+    const tex = fenceTexture();
+    const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.04, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.45, metalness: 0.6, color: '#c9ccd2' });
+    mat.userData.noAO = true;
+    // Ferne: Drähte werden dünner als ein Pixel -> statt Punkte-Muster weich halbdurchsichtig (Kantenglättung per MSAA)
+    mat.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', `
+        { vec2 dx = dFdx(vMapUv * 128.0), dy = dFdy(vMapUv * 128.0);
+          float lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
+          diffuseColor.a = clamp(diffuseColor.a * (1.0 + lod * 0.6), 0.0, 1.0) * (1.0 - smoothstep(4.0, 7.0, lod) * 0.5); }
+        #include <alphatest_fragment>`);
+    };
+    mat.customProgramCacheKey = () => 'catchFence';
+    const posts = [];
+    for (const sign of [1, -1]) {
+      const pos = [], uv = [], idx = [];
+      const n = tr.samples.length;
+      for (let k = 0; k <= n; k++) {
+        const smp = tr.samples[k % n];
+        const o = sign > 0 ? smp.wallPlus : -smp.wallMinus;
+        const x = smp.pos.x + smp.side.x * (o + sign * 0.05), z = smp.pos.z + smp.side.z * (o + sign * 0.05);
+        pos.push(x, smp.h + H0, z, x, smp.h + H1, z);
+        const u = (k === n ? tr.length : smp.s) / 1.6;
+        uv.push(u, 0, u, (H1 - H0) / 1.6);
+        if (k > 0) { const p = (k - 1) * 2; idx.push(p, p + 2, p + 1, p + 1, p + 2, p + 3); }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      const mesh = new THREE.Mesh(g, mat);
+      mesh.name = 'CatchFence';
+      this.group.add(mesh);
+      // Pfosten alle ~4 m
+      for (let s = 0; s < tr.length; s += 4) {
+        const smp = tr.samples[Math.floor(s / tr.ds) % n];
+        const o = sign > 0 ? smp.wallPlus : -smp.wallMinus;
+        posts.push(new THREE.Vector3(smp.pos.x + smp.side.x * (o + sign * 0.1), smp.h, smp.pos.z + smp.side.z * (o + sign * 0.1)));
+      }
+    }
+    const pg = new THREE.CylinderGeometry(0.045, 0.05, H1 + 0.15, 6);
+    pg.translate(0, (H1 + 0.15) / 2, 0);
+    const pm = new THREE.MeshStandardMaterial({ color: '#5d636e', roughness: 0.45, metalness: 0.7 });
+    // in Stücken (nur Sichtbares wird gezeichnet)
+    const cells = new Map();
+    for (const p of posts) { const k = `${Math.floor(p.x / 200)},${Math.floor(p.z / 200)}`; (cells.get(k) || cells.set(k, []).get(k)).push(p); }
+    const mtx = new THREE.Matrix4();
+    for (const arr of cells.values()) {
+      const im = new THREE.InstancedMesh(pg, pm, arr.length);
+      arr.forEach((p, i) => im.setMatrixAt(i, mtx.makeTranslation(p.x, p.y, p.z)));
+      im.computeBoundingSphere();
+      im.castShadow = true;
+      this.group.add(im);
+    }
+  }
+
+  // Kiesbett: echte Kiesel (hell-grau/beige, mit Schatten zwischen den Steinen)
+  #gravel(decor) {
+    const m = decor?.gravelMat;
+    if (!m) return;
+    this.gravelMat = m;
+    this.oldGravel = { map: m.map, normalMap: m.normalMap, roughness: m.roughness };
+    const t = gravelMaps();
+    m.map = t.color;
+    m.normalMap = t.normal;
+    // Kiesbett-Band: u = quer über ~15 m, v = 6 m pro Einheit -> Kiesel nicht verzerren
+    t.color.repeat.set(2.5, 1); t.normal.repeat.set(2.5, 1);
+    m.normalScale = new THREE.Vector2(1.4, 1.4);
+    m.roughness = 0.95;
+    m.needsUpdate = true;
   }
 
   // Curbs wie echt: abgefahrener Lack, Gummistreifen, Schmutz an den Rändern, Rillen quer zur Fahrtrichtung
@@ -202,7 +414,7 @@ export class UltraDetail {
     m.map = maps.color;
     m.normalMap = maps.normal;
     m.normalScale = new THREE.Vector2(1, 1);
-    m.roughness = 0.62;
+    m.roughness = 0.78;
     m.needsUpdate = true;
   }
 
@@ -211,45 +423,54 @@ export class UltraDetail {
     if (!m) return;
     const { normal, rough } = getRoadMaps();
     this.oldRoad = { normalMap: m.normalMap, roughnessMap: m.roughnessMap };
+    // (Körnung + Glanz macht jetzt UltraRoad.js im Shader – die alte, über die ganze Breite gestreckte
+    //  Rauheitskarte machte große glänzende Flecken, die wie Kopfsteinpflaster aussahen)
     m.normalMap = normal;
     m.normalScale = new THREE.Vector2(0.55, 0.55);
-    m.roughnessMap = rough;
     m.needsUpdate = true;
   }
 
   // Grasbüschel: 6 schmale Halme pro Büschel, im Wind wiegend (Shader), nur nahe der Strecke
   #grass(decor, scenery) {
-    const blades = [];
-    for (let k = 0; k < 6; k++) {
-      const g = new THREE.PlaneGeometry(0.09, 0.55 + Math.random() * 0.35, 1, 3);
-      g.translate(0, g.parameters.height / 2, 0);
-      g.rotateY(Math.random() * Math.PI);
-      g.translate((Math.random() - 0.5) * 0.35, 0, (Math.random() - 0.5) * 0.35);
-      blades.push(g);
+    // kurzer, dichter Rasen: Büschel aus 14 feinen, spitzen Halmen (10–28 cm), leicht gebogen
+    const pos = [], col = [];
+    const tip = new THREE.Color(scenery === 'mountain' ? '#8d9c5a' : '#9aa85c'), root = new THREE.Color('#2f4a1e');
+    for (let k = 0; k < 14; k++) {
+      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 0.16;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r, h = 0.1 + Math.random() * 0.18, w = 0.012 + Math.random() * 0.01;
+      const yaw = Math.random() * Math.PI, lean = (Math.random() - 0.5) * 0.12;
+      const cx = Math.cos(yaw) * w, cz = Math.sin(yaw) * w, lx = Math.cos(a) * lean, lz = Math.sin(a) * lean;
+      const v = [[x - cx, 0, z - cz], [x + cx, 0, z + cz], [x + lx, h, z + lz]];
+      for (const p of v) pos.push(...p);
+      const t = tip.clone().offsetHSL((Math.random() - 0.5) * 0.04, 0, (Math.random() - 0.5) * 0.08);
+      col.push(...root.toArray(), ...root.toArray(), ...t.toArray());
     }
-    const geo = mergeSimple(blades);
-    const mat = new THREE.MeshStandardMaterial({ color: scenery === 'mountain' ? '#4f7a36' : '#5a8f3a', roughness: 0.9, side: THREE.DoubleSide });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length / 3).fill([0, 1, 0]).flat(), 3));
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
+    mat.userData.noAO = true;
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = this.uni.uTime;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vec4 wp0 = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          // in der Ferne flacher werden statt plötzlich zu verschwinden
+          float camD = distance(wp0.xyz, cameraPosition);
+          transformed.y *= 1.0 - smoothstep(55.0, 100.0, camD);
           float sway = sin(uTime * 1.8 + wp0.x * 0.35 + wp0.z * 0.27) * 0.12 + sin(uTime * 3.1 + wp0.x) * 0.04;
-          transformed.x += sway * position.y * position.y * 2.0;`);
-      // Halme unten dunkler, oben heller
-      sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvGrassH = position.y;');
-      sh.vertexShader = 'varying float vGrassH;\n' + sh.vertexShader;
-      sh.fragmentShader = 'varying float vGrassH;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.55 + vGrassH * 0.9;');
+          transformed.x += sway * position.y * 1.2;`);
     };
     const tr = this.track, list = [];
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-    for (let s = 0; s < tr.length; s += 0.7) {
+    for (let s = 0; s < tr.length; s += 0.45) {
       for (const sign of [1, -1]) {
         for (let n = 0; n < 2; n++) {
-          const extra = 1.5 + Math.random() * 26;
+          const extra = 1.2 + Math.pow(Math.random(), 1.6) * 24;
           const p = decor.besideTrack(s + Math.random() * 1.1, sign, extra);
           if (!decor.isFree([p.pos], 1.2)) continue;
-          const sc = 0.7 + Math.random() * 0.8;
+          const sc = 0.8 + Math.random() * 0.6;
           m.compose(p.pos, q.setFromAxisAngle(up, Math.random() * 6.28), new THREE.Vector3(sc, sc, sc));
           list.push(m.clone());
         }
@@ -297,7 +518,7 @@ export class UltraDetail {
       const cp = camera.position;
       for (const im of this.grassCells) {
         const bs = im.boundingSphere, d = Math.hypot(bs.center.x - cp.x, bs.center.z - cp.z) - bs.radius;
-        im.visible = d < 110;
+        im.visible = d < 100;
       }
     }
     if (!this.flares) return;

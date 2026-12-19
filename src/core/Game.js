@@ -1,200 +1,83 @@
-import { ultraRoad } from '../world/UltraRoad.js?v=20261219215014';
+import { ultraRoad } from '../world/UltraRoad.js?v=20261220000410';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RENDER, TRACK, PLAYER, TEAMS, COINS, CAR_MODELS, modelById, lapMultiplier } from '../config.js?v=20261219215014';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261219215014';
-import { Track } from '../track/Track.js?v=20261219215014';
-import { Environment } from '../world/Environment.js?v=20261219215014';
-import { TrackDecor, loadProps } from '../world/TrackDecor.js?v=20261219215014';
-import { Scenery } from '../world/Scenery.js?v=20261219215014';
-import { PostFX } from './PostFX.js?v=20261219215014';
-import { UltraDetail } from '../world/UltraDetail.js?v=20261219215014';
-import { LiveReflections } from '../world/LiveReflections.js?v=20261219215014';
-import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261219215014';
-import { Radio } from '../ui/Radio.js?v=20261219215014';
-import { ReplayRecorder, ReplayPlayer } from '../race/Replay.js?v=20261219215014';
-import { Podium } from '../race/Podium.js?v=20261219215014';
-import { Challenges } from '../progress/Challenges.js?v=20261219215014';
-import { PitCrew } from '../race/PitCrew.js?v=20261219215014';
-import { simulateQualifying, showQualiResults, teamInfo, recordLaps } from '../race/Qualifying.js?v=20261219215014';
-import { ChallengesView } from '../ui/ChallengesView.js?v=20261219215014';
-import { EditorView } from '../ui/EditorView.js?v=20261219215014';
-import { LicenseView } from '../ui/LicenseView.js?v=20261219215014';
-import { News } from '../ui/News.js?v=20261219215014';
-import { LicenseTest, testById } from '../race/License.js?v=20261219215014';
-import { registerCustomTracks } from '../track/CustomTracks.js?v=20261219215014';
-import { countRace } from '../online/Counter.js?v=20261219215014';
-import { CockpitMirrors } from '../car/CockpitMirrors.js?v=20261219215014';
-import { SteeringWheel } from '../car/SteeringWheel.js?v=20261219215014';
-import { COMPOUNDS } from '../config.js?v=20261219215014';
-import { SkidMarks, Smoke, computeSlipstream, rearWheels, frontWheels, LightTrail, fxColor } from '../race/RaceFX.js?v=20261219215014';
-import { equipped } from '../progress/Cosmetics.js?v=20261219215014';
-import { Sparks } from '../world/Sparks.js?v=20261219215014';
-import { PlankSparks } from '../race/PlankSparks.js?v=20261219215014';
-import { loadCarTemplate, setCarDetail } from '../car/CarModel.js?v=20261219215014';
-import { Car } from '../car/Car.js?v=20261219215014';
-import { PlayerController } from '../car/PlayerController.js?v=20261219215014';
-import { AIController } from '../car/AIController.js?v=20261219215014';
-import { resolveCollisions } from '../race/Collisions.js?v=20261219215014';
-import { RaceManager } from '../race/RaceManager.js?v=20261219215014';
-import { Wallet } from '../race/Wallet.js?v=20261219215014';
-import { ChaseCamera } from './ChaseCamera.js?v=20261219215014';
-import { Input } from './Input.js?v=20261219215014';
-import { Audio } from './Audio.js?v=20261219215014';
-import { Hud } from '../ui/Hud.js?v=20261219215014';
-import { Settings } from './Settings.js?v=20261219215014';
-import { SettingsMenu } from '../ui/SettingsMenu.js?v=20261219215014';
-import { TouchControls } from '../ui/TouchControls.js?v=20261219215014';
-import { Minimap } from '../ui/Minimap.js?v=20261219215014';
-import { CoinDisplay } from '../ui/CoinDisplay.js?v=20261219215014';
-import { formatTime } from '../utils/format.js?v=20261219215014';
-import { loadSave, writeSave, levelInfo } from '../utils/storage.js?v=20261219215014';
-import { Showroom } from '../world/Showroom.js?v=20261219215014';
-import { Menu } from '../ui/Menu.js?v=20261219215014';
-import { Online } from '../online/Online.js?v=20261219215014';
-import { GarageView } from '../ui/Garage.js?v=20261219215014';
-import { BuilderView } from '../ui/Builder.js?v=20261219215014';
-import { ShopView } from '../ui/ShopView.js?v=20261219215014';
-import { MusicView } from '../ui/MusicView.js?v=20261219215014';
-import { Music } from '../audio/Music.js?v=20261219215014';
-import { Friends, LIGHTS_SEQ } from '../online/Friends.js?v=20261219215014';
-import { FriendsView } from '../ui/FriendsView.js?v=20261219215014';
-import { TransferView } from '../ui/TransferView.js?v=20261219215014';
-import { RaceSetupView } from '../ui/RaceSetup.js?v=20261219215014';
-import { ChampionshipView } from '../ui/ChampionshipView.js?v=20261219215014';
-import { Daily } from '../progress/Daily.js?v=20261219215014';
-import { ACHIEVEMENTS, checkAchievements } from '../progress/Achievements.js?v=20261219215014';
-import { addRound, standings, CHAMPION_BONUS, CALENDAR } from '../progress/Championship.js?v=20261219215014';
-import { esc } from '../ui/Menu.js?v=20261219215014';
-import { Ghost, MedalGhost } from '../race/Ghost.js?v=20261219215014';
-import { PhotoMode } from '../ui/PhotoMode.js?v=20261219215014';
-import { Onboarding } from '../ui/Onboarding.js?v=20261219215014';
-import { setLang } from '../i18n/i18n.js?v=20261219215014';
-import { RIMS, customBonus as partsBonus, customShape, DEFAULT_CUSTOM, normalizeCustom } from '../progress/Parts.js?v=20261219215014';
-import { tuningBonus, totalLevel, tierOf, TUNING_PARTS } from '../progress/Tuning.js?v=20261219215014';
-import { computeStats } from '../car/Car.js?v=20261219215014';
+import { RENDER, TRACK, PLAYER, TEAMS, COINS, CAR_MODELS, modelById, lapMultiplier } from '../config.js?v=20261220000410';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220000410';
+import { Track } from '../track/Track.js?v=20261220000410';
+import { Environment } from '../world/Environment.js?v=20261220000410';
+import { TrackDecor, loadProps } from '../world/TrackDecor.js?v=20261220000410';
+import { Scenery } from '../world/Scenery.js?v=20261220000410';
+import { PostFX } from './PostFX.js?v=20261220000410';
+import { UltraDetail } from '../world/UltraDetail.js?v=20261220000410';
+import { LiveReflections } from '../world/LiveReflections.js?v=20261220000410';
+import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261220000410';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261220000410';
+import { Radio } from '../ui/Radio.js?v=20261220000410';
+import { ReplayRecorder, ReplayPlayer } from '../race/Replay.js?v=20261220000410';
+import { Podium } from '../race/Podium.js?v=20261220000410';
+import { Challenges } from '../progress/Challenges.js?v=20261220000410';
+import { PitCrew } from '../race/PitCrew.js?v=20261220000410';
+import { simulateQualifying, showQualiResults, teamInfo, recordLaps } from '../race/Qualifying.js?v=20261220000410';
+import { ChallengesView } from '../ui/ChallengesView.js?v=20261220000410';
+import { EditorView } from '../ui/EditorView.js?v=20261220000410';
+import { LicenseView } from '../ui/LicenseView.js?v=20261220000410';
+import { News } from '../ui/News.js?v=20261220000410';
+import { LicenseTest, testById } from '../race/License.js?v=20261220000410';
+import { registerCustomTracks } from '../track/CustomTracks.js?v=20261220000410';
+import { countRace } from '../online/Counter.js?v=20261220000410';
+import { CockpitMirrors } from '../car/CockpitMirrors.js?v=20261220000410';
+import { SteeringWheel } from '../car/SteeringWheel.js?v=20261220000410';
+import { COMPOUNDS } from '../config.js?v=20261220000410';
+import { SkidMarks, Smoke, computeSlipstream, rearWheels, frontWheels, LightTrail, fxColor } from '../race/RaceFX.js?v=20261220000410';
+import { equipped } from '../progress/Cosmetics.js?v=20261220000410';
+import { Sparks } from '../world/Sparks.js?v=20261220000410';
+import { PlankSparks } from '../race/PlankSparks.js?v=20261220000410';
+import { loadCarTemplate, setCarDetail } from '../car/CarModel.js?v=20261220000410';
+import { Car } from '../car/Car.js?v=20261220000410';
+import { PlayerController } from '../car/PlayerController.js?v=20261220000410';
+import { AIController } from '../car/AIController.js?v=20261220000410';
+import { resolveCollisions } from '../race/Collisions.js?v=20261220000410';
+import { RaceManager } from '../race/RaceManager.js?v=20261220000410';
+import { Wallet } from '../race/Wallet.js?v=20261220000410';
+import { ChaseCamera } from './ChaseCamera.js?v=20261220000410';
+import { Input } from './Input.js?v=20261220000410';
+import { Audio } from './Audio.js?v=20261220000410';
+import { Hud } from '../ui/Hud.js?v=20261220000410';
+import { Settings } from './Settings.js?v=20261220000410';
+import { SettingsMenu } from '../ui/SettingsMenu.js?v=20261220000410';
+import { TouchControls } from '../ui/TouchControls.js?v=20261220000410';
+import { Minimap } from '../ui/Minimap.js?v=20261220000410';
+import { CoinDisplay } from '../ui/CoinDisplay.js?v=20261220000410';
+import { formatTime } from '../utils/format.js?v=20261220000410';
+import { loadSave, writeSave, levelInfo } from '../utils/storage.js?v=20261220000410';
+import { Showroom } from '../world/Showroom.js?v=20261220000410';
+import { Menu } from '../ui/Menu.js?v=20261220000410';
+import { Online } from '../online/Online.js?v=20261220000410';
+import { GarageView } from '../ui/Garage.js?v=20261220000410';
+import { BuilderView } from '../ui/Builder.js?v=20261220000410';
+import { ShopView } from '../ui/ShopView.js?v=20261220000410';
+import { MusicView } from '../ui/MusicView.js?v=20261220000410';
+import { Music } from '../audio/Music.js?v=20261220000410';
+import { Friends, LIGHTS_SEQ } from '../online/Friends.js?v=20261220000410';
+import { FriendsView } from '../ui/FriendsView.js?v=20261220000410';
+import { TransferView } from '../ui/TransferView.js?v=20261220000410';
+import { RaceSetupView } from '../ui/RaceSetup.js?v=20261220000410';
+import { ChampionshipView } from '../ui/ChampionshipView.js?v=20261220000410';
+import { Daily } from '../progress/Daily.js?v=20261220000410';
+import { ACHIEVEMENTS, checkAchievements } from '../progress/Achievements.js?v=20261220000410';
+import { addRound, standings, CHAMPION_BONUS, CALENDAR } from '../progress/Championship.js?v=20261220000410';
+import { esc } from '../ui/Menu.js?v=20261220000410';
+import { Ghost, MedalGhost } from '../race/Ghost.js?v=20261220000410';
+import { PhotoMode } from '../ui/PhotoMode.js?v=20261220000410';
+import { Onboarding } from '../ui/Onboarding.js?v=20261220000410';
+import { setLang } from '../i18n/i18n.js?v=20261220000410';
+import { RIMS, customBonus as partsBonus, customShape, DEFAULT_CUSTOM, normalizeCustom } from '../progress/Parts.js?v=20261220000410';
+import { tuningBonus, totalLevel, tierOf, TUNING_PARTS } from '../progress/Tuning.js?v=20261220000410';
+import { computeStats } from '../car/Car.js?v=20261220000410';
 
 const FIXED_DT = 1 / 120;
 // Grafikspeicher einer Gruppe freigeben (Formen, Materialien, Texturen). Bereits geteilte Teile werden
 // bei Bedarf von three.js einfach neu hochgeladen – aber nichts bleibt mehr dauerhaft liegen.
-// Ultra: Autolack bekommt eine Klarlack-Schicht (glänzende zweite Schicht über der Farbe, wie beim echten Auto)
-function ultraPaint(root) {
-  const done = new Map();
-  root.traverse((o) => {
-    if (!o.isMesh) return;
-    const swap = (m) => {
-      if (!m || !m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.map || m.transparent) return m;
-      const n = m.name || '';
-      const paint = /Livery|WheelCover|Helmet/i.test(n), carbon = /Carbon/i.test(n);
-      if (!paint && !carbon) return m;
-      if (done.has(m)) return done.get(m);
-      const p = new THREE.MeshPhysicalMaterial();
-      THREE.MeshStandardMaterial.prototype.copy.call(p, m);
-      p.defines = { STANDARD: '', PHYSICAL: '' };
-      p.onBeforeCompile = m.onBeforeCompile;
-      p.customProgramCacheKey = m.customProgramCacheKey;
-      p.clearcoat = paint ? 1 : 0.35;
-      p.clearcoatRoughness = paint ? 0.035 : 0.3;
-      if (paint) { p.roughness = Math.min(p.roughness, 0.42); p.metalness = Math.max(p.metalness, 0.35); }
-      // Carbon: dunkel und seidenmatt (spiegelt den Himmel nur schwach), wie bei echten F1-Autos
-      else { p.roughness = Math.max(p.roughness, 0.5); p.metalness = 0.15; p.color.multiplyScalar(0.8); }
-      p.envMapIntensity = paint ? 1.15 : 0.6;
-      done.set(m, p);
-      return p;
-    };
-    o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
-  });
-}
-
-// Ultra: echte Felge + Schrift an der Reifenflanke (wie bei echten Rennreifen, in der Farbe der Reifenmischung).
-// Felge und Schrift liegen auf EINER Scheibe je Seite; beide Seiten eines Rades sind ein Teil
-// -> 4 Zeichen-Aufträge pro Auto (nur in der Nähe sichtbar, wie die Startnummer).
-const wheelTex = new Map();
-function wheelTexture(compoundHex) {
-  if (wheelTex.has(compoundHex)) return wheelTex.get(compoundHex);
-  const S = 1024, c = document.createElement('canvas');
-  c.width = c.height = S;
-  const g = c.getContext('2d');
-  g.translate(S / 2, S / 2);
-  const R = S / 2, rim = R * (0.238 / 0.272);   // Felgenrand (in Pixeln)
-  // Felge: dunkles Metall mit Speichen, heller Rand, Radmutter
-  const base = g.createRadialGradient(0, 0, 0, 0, 0, rim);
-  base.addColorStop(0, '#3a3d44'); base.addColorStop(0.7, '#1d1f24'); base.addColorStop(1, '#2b2e35');
-  g.fillStyle = base; g.beginPath(); g.arc(0, 0, rim, 0, 7); g.fill();
-  // tiefe Zwischenräume zwischen den Speichen (fast schwarz)
-  g.fillStyle = '#07080a';
-  const N = 10;
-  for (let i = 0; i < N; i++) {
-    const a = (i / N) * Math.PI * 2;
-    g.beginPath();
-    g.moveTo(Math.cos(a - 0.11) * rim * 0.34, Math.sin(a - 0.11) * rim * 0.34);
-    g.lineTo(Math.cos(a - 0.2) * rim * 0.86, Math.sin(a - 0.2) * rim * 0.86);
-    g.arc(0, 0, rim * 0.86, a - 0.2, a + 0.2);
-    g.lineTo(Math.cos(a + 0.11) * rim * 0.34, Math.sin(a + 0.11) * rim * 0.34);
-    g.closePath(); g.fill();
-  }
-  // Glanzlinie auf den Speichen
-  g.strokeStyle = 'rgba(200,205,215,0.25)'; g.lineWidth = 3;
-  for (let i = 0; i < N; i++) {
-    const a = ((i + 0.5) / N) * Math.PI * 2;
-    g.beginPath(); g.moveTo(Math.cos(a) * rim * 0.36, Math.sin(a) * rim * 0.36); g.lineTo(Math.cos(a) * rim * 0.85, Math.sin(a) * rim * 0.85); g.stroke();
-  }
-  // Felgenhorn (polierter Rand)
-  g.lineWidth = rim * 0.07; g.strokeStyle = '#9aa0aa'; g.beginPath(); g.arc(0, 0, rim * 0.93, 0, 7); g.stroke();
-  g.lineWidth = rim * 0.02; g.strokeStyle = '#d9dde3'; g.beginPath(); g.arc(0, 0, rim * 0.965, 0, 7); g.stroke();
-  // Nabe + Zentralmutter
-  g.fillStyle = '#121317'; g.beginPath(); g.arc(0, 0, rim * 0.33, 0, 7); g.fill();
-  g.fillStyle = '#b8bcc4'; g.beginPath(); g.arc(0, 0, rim * 0.14, 0, 7); g.fill();
-  g.fillStyle = '#e03030'; g.beginPath(); g.arc(0, 0, rim * 0.06, 0, 7); g.fill();
-  // Reifenschrift im Ring zwischen r 0.248 und 0.272
-  g.fillStyle = compoundHex;
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  const TR = R * (0.26 / 0.272), put = (txt, start, size) => {
-    g.font = `900 ${size}px "Arial Black", Arial, sans-serif`;
-    let a = start;
-    for (const ch of txt) {
-      const w = g.measureText(ch).width / TR;
-      g.save(); g.rotate(a + w / 2); g.translate(0, -TR); g.fillText(ch, 0, 0); g.restore();
-      a += w * 1.06;
-    }
-  };
-  for (let k = 0; k < 2; k++) {
-    put('APEX RUSH', k * Math.PI, 30);
-    put('RACING SLICK', k * Math.PI + 1.15, 20);
-  }
-  // farbiger Streifen an der Flanke (wie bei echten Rennreifen)
-  g.strokeStyle = compoundHex; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, R * (0.2495 / 0.272), 0, 7); g.stroke();
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  wheelTex.set(compoundHex, t);
-  return t;
-}
-function tyreText(car) {
-  let compound = null;
-  car.body.traverse((o) => { if (o.isMesh && !compound) for (const m of [].concat(o.material)) if (m?.name === 'Compound') compound = m.color; });
-  const hex = '#' + (compound ? compound.getHexString() : 'ffd400');
-  const mat = new THREE.MeshStandardMaterial({ map: wheelTexture(hex), transparent: true, alphaTest: 0.3, roughness: 0.45, metalness: 0.5 });
-  for (const n of ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR']) {
-    const w = car.parts?.[n];
-    if (!w) continue;
-    let half = 0;
-    w.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); half = Math.max(half, o.geometry.boundingBox.max.x); } });
-    if (!half) continue;
-    const sides = [1, -1].map((side) => {
-      const d = new THREE.CircleGeometry(0.272, 48);
-      d.rotateY(side * Math.PI / 2);
-      d.translate(side * (half + 0.002), 0, 0);
-      return d;
-    });
-    const disc = new THREE.Mesh(mergeGeometries(sides), mat);
-    disc.name = 'TyreText';
-    disc.visible = car.lodLevel === 0;
-    car.decals?.push(disc);   // ab ~30 m ausblenden wie die Aufkleber
-    w.add(disc);
-  }
-}
-
 // Weicher Kontaktschatten direkt unter dem Auto (Umgebungslicht kommt da nicht hin).
 // Das lässt das Auto auf dem Asphalt "stehen" statt darüber zu schweben.
 let contactTex = null;
@@ -378,6 +261,7 @@ export class Game {
     });
     this.hud.setMuted(this.audio.muted);
     this.showroom = new Showroom(this.renderer);
+    this.showroom.setQuality(this.settings.data.graphics.quality);
     this.menu = new Menu(this);
     this.menu.registerView('garage', new GarageView(this));
     this.menu.registerView('builder', new BuilderView(this));
@@ -473,7 +357,7 @@ export class Game {
     const q = this.settings.data.graphics.quality;
     this.env = new Environment(this.scene, this.renderer, center, { ...theme, time, weather, cloudOctaves: q === 'low' ? 2 : q === 'medium' ? 3 : 5, ultra: q === 'ultra' });
     // Eigene Landschaft je Strecke (Stadt, Küste, Wüste, Berge, Park)
-    this.scenery = theme.scenery ? new Scenery(this.track, this.decor, theme.scenery, { night: time === 'night', dark: time !== 'day' }) : null;
+    this.scenery = theme.scenery ? new Scenery(this.track, this.decor, theme.scenery, { night: time === 'night', dark: time !== 'day', ultra: this.settings.data.graphics.quality === 'ultra' }) : null;
     if (this.scenery) this.scene.add(this.scenery.group);
     this.exposure = this.renderer.toneMappingExposure;
     this.conditions = { time, weather, base: this.track.layout.grip || 1, grip: (weather === 'rain' ? 0.8 : 1) * (this.track.layout.grip || 1), wet: weather === 'rain' ? 1 : 0 };
@@ -825,6 +709,7 @@ export class Game {
   // Einstellungen anwenden (wird bei jeder Änderung aufgerufen)
   applySettings() {
     const d = this.settings.data;
+    this.showroom?.setQuality(d.graphics.quality);
     setCarDetail(d.graphics.quality);   // gilt für alle Autos, die ab jetzt gebaut werden
     this.renderer.setPixelRatio(this.#pixelRatio());
     this.env.sun.castShadow = d.graphics.shadows && d.graphics.quality !== 'low';
@@ -1117,7 +1002,7 @@ export class Game {
     this.camera.lookAt(look.pos.x, 2, look.pos.z);
     if (this.camera.fov !== 55) { this.camera.fov = 55; this.camera.updateProjectionMatrix(); }
     for (const car of this.cars) car.syncVisual(0);
-    this.decor.update(dt, p.pos, 0);
+    this.decor.update(dt, p.pos, 0, this.camera.position);
     this.scenery?.update(dt, this.camera);
     this.env.follow(p.pos, this.camera, dt);
     this.sparks.update(dt);
@@ -2245,6 +2130,8 @@ export class Game {
       if (this.inMenu) {
         this.renderer.toneMappingExposure = 0.95;
         this.showroom.active = !this.settingsMenu.isOpen;
+        // Ultra: Garage mit denselben Kamera-Effekten wie im Rennen (Leuchten, weiche Schatten, Farbkorrektur)
+        this.showroom.draw = this.postfx ? (sc, cam, d) => { this.postfx.setScene(sc, cam); this.postfx.setDof(null); this.postfx.render(d, 0, 0, 0, null); } : null;
         this.showroom.render(dt);
         this.audio.update(null, Infinity, false);
         requestAnimationFrame(frame);
@@ -2262,7 +2149,7 @@ export class Game {
     this.ultra?.update(dt);
       } else if (this.replay) {
         this.replay.update(dt);
-        this.decor.update(dt, this.replay.focus.physics.position, 0);
+        this.decor.update(dt, this.replay.focus.physics.position, 0, this.camera.position);
         this.scenery?.update(dt, this.camera);
         this.ultra?.update(dt);
         this.sparks.update(dt);
@@ -2394,7 +2281,7 @@ export class Game {
       if (ug) fxColor(this.fxGlowRainbow, performance.now() / 1000, ug.material.color);
     }
     this.cheer = Math.max(0, this.cheer - dt * 0.4);
-    this.decor.update(dt, ph.position, this.cheer);
+    this.decor.update(dt, ph.position, this.cheer, this.camera.position);
     this.scenery?.update(dt, this.camera);
     this.chase.update(dt, this.player);
     // Tunnel: Bild wird dunkler (Augen gewöhnen sich), Motor hallt

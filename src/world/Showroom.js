@@ -1,6 +1,27 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { createCarModel } from '../car/CarModel.js?v=20261219215014';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { createCarModel } from '../car/CarModel.js?v=20261220000410';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261220000410';
+import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261220000410';
+
+// Weicher Schatten direkt unter dem Auto (Reifen stehen auf dem Boden statt zu schweben)
+let contactTex = null;
+function contactTexture() {
+  if (contactTex) return contactTex;
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 128;
+  const g = c.getContext('2d');
+  const img = g.createImageData(64, 128);
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) {
+    const dx = Math.max(0, Math.abs(x - 31.5) / 32 - 0.5) / 0.5, dy = Math.max(0, Math.abs(y - 63.5) / 64 - 0.7) / 0.3;
+    const a = Math.pow(1 - Math.min(1, Math.hypot(dx, dy)), 2);
+    img.data.set([0, 0, 0, Math.round(a * 255)], (y * 64 + x) * 4);
+  }
+  g.putImageData(img, 0, 0);
+  contactTex = new THREE.CanvasTexture(c);
+  return contactTex;
+}
 
 // Bodenraster (feine Fugen)
 function gridTexture() {
@@ -99,6 +120,7 @@ export class Showroom {
     disc.position.y = 0.04;
     disc.receiveShadow = true;
     this.turntable.add(disc);
+    this.disc = disc;
     s.add(this.turntable);
     const edge = new THREE.Mesh(new THREE.TorusGeometry(3.47, 0.018, 6, 160), new THREE.MeshBasicMaterial({ color: '#00E5FF' }));
     edge.rotation.x = Math.PI / 2;
@@ -150,12 +172,37 @@ export class Showroom {
     });
   }
 
+  // Grafikstufe: Hoch/Ultra = Spiegelboden, Klarlack, Felgen, Aufkleber (wie im Rennen)
+  setQuality(q) {
+    this.quality = q;
+    const fancy = q === 'high' || q === 'ultra';
+    if (fancy && !this.mirror) {
+      // echter Spiegel im Drehteller, darüber halbdurchsichtiges poliertes Metall -> sanfte Spiegelung
+      const pr = Math.min(devicePixelRatio, 1.5);
+      this.mirror = new Reflector(new THREE.CircleGeometry(3.4, 96), { textureWidth: innerWidth * pr * 0.6, textureHeight: innerHeight * pr * 0.6, color: 0x8a90a0 });
+      this.mirror.rotation.x = -Math.PI / 2;
+      this.mirror.position.y = 0.081;
+      this.turntable.add(this.mirror);
+      this.discTop = new THREE.Mesh(new THREE.CircleGeometry(3.4, 96), new THREE.MeshStandardMaterial({ color: '#141a2a', roughness: 0.3, metalness: 0.7, transparent: true, opacity: 0.72, depthWrite: false }));
+      this.discTop.rotation.x = -Math.PI / 2;
+      this.discTop.position.y = 0.083;
+      this.discTop.receiveShadow = true;
+      this.turntable.add(this.discTop);
+    }
+    if (this.mirror) this.mirror.visible = this.discTop.visible = fancy;
+    // Ultra: helleres Studio-Licht (Lack zeigt die Lichtleisten deutlicher)
+    this.scene.environmentIntensity = q === 'ultra' ? 0.85 : 0.55;
+    if (this.lastCar && this.lastCar.q !== q) this.showCar(...this.lastCar.args);
+  }
+
   // livery = Teamfarben; parts = gewählte Bauteile (Etappe 6)
   showCar(livery, opts = {}) {
     if (this.car) this.turntable.remove(this.car.root);
+    this.lastCar = { args: [livery, opts], q: this.quality };
     this.car = createCarModel({ ...livery, helmet: opts.helmet || livery.helmet }, opts);
     this.car.root.position.y = 0.12;
     this.turntable.add(this.car.root);
+    this.#upgrade(this.car, livery, -0.032);
     // Licht und Leuchtkanten passen sich den Teamfarben an
     const main = /^#f{6}$/i.test(livery.primary) || /^#0{6}$/.test(livery.primary) ? '#FF2E88' : livery.primary;
     const acc = livery.accent || '#00E5FF';
@@ -166,6 +213,34 @@ export class Showroom {
     this.leds[2].material.color.set(acc);
     this.leds[1].material.color.set(main);
     this.pool.material.color.set(acc).lerp(new THREE.Color('#ffffff'), 0.6);
+  }
+
+  // Ultra/Hoch: Auto genauso schön wie im Rennen (Klarlack, Carbon, Felgen + Reifenschrift, Sponsoren)
+  #upgrade(model, livery, shadowY) {
+    const q = this.quality;
+    const par = model.root.parent, keepRot = par.rotation.y;
+    par.rotation.y = 0; par.updateMatrixWorld(true);
+    try { this.#upgradeInner(model, livery, shadowY, q); } finally { par.rotation.y = keepRot; par.updateMatrixWorld(true); }
+  }
+
+  #upgradeInner(model, livery, shadowY, q) {
+    // Kontaktschatten (alle Stufen außer Niedrig)
+    if (q !== 'low') {
+      const box = new THREE.Box3().setFromObject(model.root);
+      const size = box.getSize(new THREE.Vector3());
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: contactTexture(), transparent: true, opacity: 0.85, depthWrite: false }));
+      sh.rotation.x = -Math.PI / 2;
+      sh.scale.set(size.x * 0.95, size.z * 0.98, 1);
+      sh.position.set(0, shadowY, 0);
+      sh.renderOrder = 3;
+      model.root.add(sh);
+    }
+    if (q !== 'high' && q !== 'ultra') return;
+    const fake = { body: model.root, object: model.root.parent, parts: model.parts, lodLevel: 0, decals: [], team: { name: livery.primary + (livery.secondary || '') } };
+    try {
+      if (q === 'ultra') { ultraPaint(model.root); tyreText(fake); }
+      addSponsorDecals(fake, livery, q === 'ultra');
+    } catch (e) { console.warn('Garage-Auto', e); }
   }
 
   // Freunde-Lobby wie in Fortnite: alle Autos nebeneinander, freie Plätze mit Leuchtring.
@@ -214,6 +289,7 @@ export class Showroom {
         m = createCarModel({ ...sl.livery }, { number: sl.num, text: sl.text });
         L.cars.set(id, m);
         L.group.add(m.root);
+        this.#upgrade(m, sl.livery, -0.008);
       }
       m.root.position.set(p.x, 0.02, p.z);
       m.root.rotation.y = 0.35 * Math.sign(-p.x) * Math.min(1, Math.abs(p.x) / 6);
@@ -251,7 +327,7 @@ export class Showroom {
       this.camera.lookAt(0, 0.5, -0.6);
       this.camera.setViewOffset(innerWidth, innerHeight, -innerWidth * this.offsetX, innerHeight * this.offsetY, innerWidth, innerHeight);
       for (const r of this.lineup.rings) if (r.userData.empty) r.material.opacity = 0.35 + 0.3 * Math.sin(t * 3);
-      this.renderer.render(this.scene, this.camera);
+      (this.draw ? this.draw(this.scene, this.camera, dt) : this.renderer.render(this.scene, this.camera));
       this.#placeTags();
       return;
     }
@@ -263,6 +339,6 @@ export class Showroom {
     this.camera.lookAt(this.focus);
     // Auto im Bild verschieben (Menü steht links)
     this.camera.setViewOffset(innerWidth, innerHeight, -innerWidth * this.offsetX, innerHeight * this.offsetY, innerWidth, innerHeight);
-    this.renderer.render(this.scene, this.camera);
+    (this.draw ? this.draw(this.scene, this.camera, dt) : this.renderer.render(this.scene, this.camera));
   }
 }

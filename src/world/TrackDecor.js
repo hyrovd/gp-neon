@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261219215014';
-import { buildUltraCrowd } from './UltraCrowd.js?v=20261219215014';
+import { ultraTreeParts } from './UltraTrees.js?v=20261220000410';
+import { buildUltraCrowd } from './UltraCrowd.js?v=20261220000410';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadModel } from '../utils/models.js?v=20261219215014';
-import { gravelTexture, adTexture } from '../utils/textures.js?v=20261219215014';
+import { loadModel } from '../utils/models.js?v=20261220000410';
+import { gravelTexture, adTexture } from '../utils/textures.js?v=20261220000410';
 
 // Streckenbauten aus blender/build_props.py automatisch entlang der Strecke platzieren:
 // Start-Brücke, Boxengebäude, Tribünen mit Publikum, Kiesbetten, Reifenstapel, Werbetafeln, Flutlicht, Bäume.
@@ -353,6 +353,7 @@ export class TrackDecor {
   #gravel() {
     const tr = this.track, tex = gravelTexture();
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 });
+    this.gravelMat = mat;
     for (const sign of [1, -1]) {
       let run = [];
       const flush = () => {
@@ -475,7 +476,7 @@ export class TrackDecor {
   // ------------------------------------------------------------ Animation
 
   // Publikum hüpft, wenn ein Auto in der Nähe vorbeifährt
-  update(dt, carPos, cheer = 0) {
+  update(dt, carPos, cheer = 0, camPos = carPos) {
     this.time += dt;
     if (this.treeWind) this.treeWind.uTime.value = this.time;
     if (!this.crowdUniforms) return;
@@ -484,7 +485,7 @@ export class TrackDecor {
     this.crowdUniforms.uCheer.value = cheer;
     if (this.crowdLod && this.crowdOn !== false) {
       for (const l of this.crowdLod) {
-        const isNear = Math.hypot(l.pos.x - carPos.x, l.pos.z - carPos.z) < 140;
+        const isNear = Math.hypot(l.pos.x - camPos.x, l.pos.z - camPos.z) < 150;
         for (const m of l.near) m.visible = isNear;
         for (const m of l.far) m.visible = !isNear;
       }
