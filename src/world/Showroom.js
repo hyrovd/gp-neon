@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { createCarModel } from '../car/CarModel.js?v=20261219133331';
+import { createCarModel } from '../car/CarModel.js?v=20261219133600';
 
 // Bodenraster (feine Fugen)
 function gridTexture() {
