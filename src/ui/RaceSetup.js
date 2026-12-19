@@ -1,8 +1,8 @@
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261219103707';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261219103707';
-import { formatTime } from '../utils/format.js?v=20261219103707';
-import { trackSvg } from './trackSvg.js?v=20261219103707';
-import { COMPOUNDS, lapMultiplier } from '../config.js?v=20261219103707';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261219104813';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261219104813';
+import { formatTime } from '../utils/format.js?v=20261219104813';
+import { trackSvg } from './trackSvg.js?v=20261219104813';
+import { COMPOUNDS, lapMultiplier } from '../config.js?v=20261219104813';
 
 // Erklärung zum Flügel-Setup (wie beim echten Renningenieur)
 function wingHint(w, rec, auto) {
@@ -50,7 +50,7 @@ export class RaceSetupView {
     }).join('');
     const seg = (key, opts) => `<div class="seg">${Object.entries(opts).map(([v, n]) => `<button class="${sel[key] === v ? 'on' : ''}" data-set="${key}" data-val="${v}">${n}</button>`).join('')}</div>`;
     const segS = (path, opts, cur) => `<div class="seg">${Object.entries(opts).map(([v, n]) => `<button class="${String(cur) === v ? 'on' : ''}" data-setting="${path}" data-val="${v}">${n}</button>`).join('')}</div>`;
-    const title = { timetrial: 'Zeitfahren', knockout: 'Knockout' }[this.mode] || 'Rennen';
+    const title = { timetrial: 'Zeitfahren', knockout: 'Knockout', drift: 'Drift-Challenge' }[this.mode] || 'Rennen';
     return `
       <div class="m-back"><button class="icon-btn" data-go="play" aria-label="Zurück">${BACK}</button><h2>${title}</h2></div>
       <div class="setup">
@@ -62,11 +62,11 @@ export class RaceSetupView {
             <div class="tyre-hint">${{ soft: 'Am schnellsten, aber nach wenigen Runden abgefahren.', medium: 'Der Allrounder.', hard: 'Etwas langsamer, hält dafür fast ewig.', inter: 'Für nasse Strecken. Im Trockenen rutschig.' }[sel.tyre]}</div></div>
           <div class="opt"><div class="label">Flügel-Setup</div><div class="seg">${[['auto', 'Auto'], ['-2', 'Min'], ['-1', 'Wenig'], ['0', 'Mittel'], ['1', 'Viel'], ['2', 'Max']].map(([v, n]) => `<button class="${String(sel.wing) === v ? 'on' : ''}" data-set="wing" data-val="${v}">${n}</button>`).join('')}</div>
             <div class="tyre-hint">${wingHint(sel.wing === 'auto' ? TRACK_LAYOUTS[sel.track].wing ?? 0 : +sel.wing, TRACK_LAYOUTS[sel.track].wing ?? 0, sel.wing === 'auto')}</div></div>
-          ${this.mode === 'knockout' ? `<div class="opt ko-info"><b>Jede Runde fliegt der Letzte raus.</b> Wer am Ende übrig bleibt, gewinnt. Runden: ${Math.max(2, Math.min(rs.opponents, 10))}</div>
+          ${this.mode === 'drift' ? `<div class="opt ko-info"><b>60 Sekunden – so viele Drift-Punkte wie möglich!</b> Bei Tempo <b>bremsen und voll einlenken</b>, dann <b>Gas geben und gegenlenken</b>. Mauer berühren = Drift-Punkte weg.<br>Rekord hier: <b>${(g.save.driftBest?.[sel.track] || 0).toLocaleString('de-DE')}</b></div>` : this.mode === 'knockout' ? `<div class="opt ko-info"><b>Jede Runde fliegt der Letzte raus.</b> Wer am Ende übrig bleibt, gewinnt. Runden: ${Math.max(2, Math.min(rs.opponents, 10))}</div>
           <div class="opt"><div class="label">Gegner</div>${segS('race.difficulty', DIFF, rs.difficulty)}</div>
           <div class="opt"><div class="label">Fahrerfeld</div>${segS('race.opponents', { 5: '6 Autos', 7: '8 Autos', 10: '11 Autos' }, rs.opponents)}</div>` : `<div class="opt"><div class="label">Runden</div>${segS('race.laps', { 1: '1', 3: '3', 5: '5', 10: '10', 15: '15', 20: '20' }, rs.laps)}
             <div class="tyre-hint lap-bonus">${lapMultiplier(rs.laps) > 1 ? `<b>×${String(lapMultiplier(rs.laps)).replace('.', ',')} Coins</b> im Ziel – Langstrecken-Bonus` : 'Mehr Runden am Stück = mehr Coins im Ziel'}</div></div>`}
-          ${this.mode === 'knockout' ? '' : this.mode === 'race' ? `<div class="opt"><div class="label">Gegner</div>${segS('race.difficulty', DIFF, rs.difficulty)}</div>
+          ${this.mode === 'knockout' || this.mode === 'drift' ? '' : this.mode === 'race' ? `<div class="opt"><div class="label">Gegner</div>${segS('race.difficulty', DIFF, rs.difficulty)}</div>
           <div class="opt"><div class="label">Startplatz</div>${segS('race.grid', { quali: 'Qualifying', back: 'Hinten', middle: 'Mitte', front: 'Pole' }, rs.grid)}</div>` : `<div class="opt muted">Im Zeitfahren fährst du gegen dein Geister-Auto (deine Bestzeit) – oder gegen einen Medaillen-Geist.</div>
           ${TRACK_LAYOUTS[sel.track].medals ? `<div class="opt"><div class="label">Medaillen</div><div class="md-list">${[2, 1, 0].map((k) => `<span class="${(g.save.medals?.[sel.track] || 0) >= 3 - k ? 'got' : ''}"><i class="md md${3 - k}"></i>${['Gold', 'Silber', 'Bronze'][k]} <b>${formatTime(TRACK_LAYOUTS[sel.track].medals[k])}</b></span>`).join('')}</div></div>
           <div class="opt"><div class="label">Medaillen-Geist</div>${seg('medalGhost', { 0: 'Aus', 1: 'Bronze', 2: 'Silber', 3: 'Gold' })}</div>` : ''}`}

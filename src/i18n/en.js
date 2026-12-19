@@ -311,5 +311,8 @@ export default {
   'Lenkhilfe': 'Steering assist', 'Lenkt in Kurven ein bisschen mit und verhindert Dreher.': 'Helps a little in corners and prevents spins.', 'Leicht': 'Light', 'Stark': 'Strong',
   'Bild wählen': 'Choose picture', 'Entfernen': 'Remove', 'Dein Team': 'Your team', 'Das ist kein Bild.': 'That is not a picture.', 'Bild konnte nicht geladen werden.': 'Could not load the picture.', 'Bild ist zu groß.': 'Picture is too big.',
   'DRIFT VERLOREN': 'DRIFT LOST', 'Drift': 'Drift',
+  'Drift-Challenge': 'Drift Challenge', 'DRIFT-CHALLENGE': 'DRIFT CHALLENGE', 'Punkte': 'Points', 'Keine Medaille': 'No medal', 'Neuer Rekord!': 'New record!', 'Rekord:': 'Record:', 'Nochmal': 'Again',
+  '60 Sekunden: Bremsen + Lenken = Drift!': '60 seconds: brake + steer = drift!', '60 Sekunden – so viele Drift-Punkte wie möglich!': '60 seconds – as many drift points as possible!',
+  'Rekord hier:': 'Record here:',
   'Ruhe': 'Quiet', 'Rookie': 'Rookie',
 };

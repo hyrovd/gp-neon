@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261219103707';
-import { CarPhysics } from './CarPhysics.js?v=20261219103707';
-import { createCarModel, bakeStatic } from './CarModel.js?v=20261219103707';
+import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261219104813';
+import { CarPhysics } from './CarPhysics.js?v=20261219104813';
+import { createCarModel, bakeStatic } from './CarModel.js?v=20261219104813';
 
 // Werte eines Autos aus Team-Multiplikatoren und Tuning/Bau-Boni zusammenrechnen.
 // bonus: { speed, accel, grip, aero, brake, ers, surface } als Multiplikatoren (1 = neutral)

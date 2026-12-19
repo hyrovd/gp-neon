@@ -399,3 +399,23 @@ body.flyover-mode #coin-feed, body.flyover-mode #coins, body.flyover-mode #slip-
 #drift-hud.done b { color: #39ff88; }
 #drift-hud.lost b { color: #ff3b5c; font-size: 34px; }
 @media (max-height: 520px) { #drift-hud { top: 16%; } #drift-hud b { font-size: 30px; } #drift-hud i { font-size: 18px; } }
+
+/* ===== Drift-Challenge ===== */
+#dc-hud { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 30; pointer-events: none; text-align: center;
+  background: rgba(10,14,26,.72); border: 1px solid rgba(0,229,255,.35); border-radius: 14px; padding: 6px 18px; display: flex; flex-direction: column; align-items: center; }
+#dc-hud small { font-size: 11px; letter-spacing: .2em; color: #00E5FF; font-weight: 800; }
+#dc-hud b { font-size: 30px; font-weight: 900; color: #fff; line-height: 1.1; }
+#dc-hud b.low { color: #ff3b5c; animation: dc-blink .5s infinite alternate; }
+#dc-hud span { font-size: 14px; color: #FFC83D; font-weight: 800; }
+@keyframes dc-blink { to { opacity: .45; } }
+#dc-result { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(5,8,16,.6); backdrop-filter: blur(4px); }
+#dc-result .panel { min-width: 300px; max-width: 90vw; padding: 24px 30px; text-align: center; display: flex; flex-direction: column; gap: 6px; align-items: center;
+  background: linear-gradient(160deg, #141a2e, #0a0e1a); border: 1px solid rgba(255,255,255,.12); border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+#dc-result small { color: #00E5FF; letter-spacing: .15em; font-weight: 800; font-size: 12px; }
+#dc-result .dc-pts { font-size: 56px; font-weight: 900; font-style: italic; color: #fff; line-height: 1; }
+#dc-result .dc-medal { font-size: 20px; font-weight: 900; display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+#dc-result .dc-medal.m1 { color: #d9935a; } #dc-result .dc-medal.m2 { color: #cfd8e3; } #dc-result .dc-medal.m3 { color: #FFC83D; } #dc-result .dc-medal.m0 { color: #8892a6; }
+#dc-result .dc-coins { color: #FFC83D; font-weight: 900; font-size: 18px; }
+#dc-result .new-record { color: #39ff88; font-weight: 900; }
+#dc-result .dc-btns { display: flex; gap: 10px; margin-top: 10px; }
+@media (max-height: 520px) { #dc-hud b { font-size: 22px; } #dc-result .panel { padding: 14px 20px; } #dc-result .dc-pts { font-size: 40px; } }

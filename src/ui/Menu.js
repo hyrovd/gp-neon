@@ -1,15 +1,15 @@
-import { getCounts } from '../online/Counter.js?v=20261219103707';
-import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261219103707';
-import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261219103707';
-import { icon } from './icons.js?v=20261219103707';
-import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261219103707';
-import { PUBLIC } from '../brand.js?v=20261219103707';
-import { levelInfo, writeSave } from '../utils/storage.js?v=20261219103707';
-import { formatTime } from '../utils/format.js?v=20261219103707';
-import { CALENDAR } from '../progress/Championship.js?v=20261219103707';
-import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261219103707';
-import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261219103707';
-import { findTrack } from '../audio/MusicTracks.js?v=20261219103707';
+import { getCounts } from '../online/Counter.js?v=20261219104813';
+import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261219104813';
+import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261219104813';
+import { icon } from './icons.js?v=20261219104813';
+import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261219104813';
+import { PUBLIC } from '../brand.js?v=20261219104813';
+import { levelInfo, writeSave } from '../utils/storage.js?v=20261219104813';
+import { formatTime } from '../utils/format.js?v=20261219104813';
+import { CALENDAR } from '../progress/Championship.js?v=20261219104813';
+import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261219104813';
+import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261219104813';
+import { findTrack } from '../audio/MusicTracks.js?v=20261219104813';
 
 // Menüs: Hauptmenü, Autohaus (Autos kaufen/wählen), Profil, Online.
 // Weitere Bildschirme (Garage, Baukasten, Meisterschaft) melden sich über `registerView` an.
@@ -95,6 +95,7 @@ export class Menu {
       ['race', 'play', 'Rennen', 'Gegen 10 Computer-Fahrer', 'big'],
       ['friends', 'friends', 'Freunde', fr?.inRoom ? `Im Raum ${fr.code} · ${fr.players().length} Fahrer` : 'Race mit Code erstellen oder beitreten', 'big'],
       ['timetrial', 'timer', 'Zeitfahren', 'Allein gegen die Uhr und dein Geister-Auto'],
+      ['drift', 'fire', 'Drift-Challenge', '60 Sekunden: Bremsen + Lenken = Drift!'],
       ...(this.views.championship ? [['championship', 'trophy', 'Meisterschaft', chTxt]] : []),
       ...(this.views.knockout ? [['knockout', 'fire', 'Knockout', 'Jede Runde fliegt der Letzte raus']] : []),
       ...(this.views.license ? [['license', 'flag', 'Fahrschule', lic ? `${lic}/4 Gold` : 'Lerne wie ein Profi']] : []),
@@ -372,7 +373,7 @@ export class Menu {
     if ('daily' in d) return g.daily.show();
     if ('drivercard' in d) {
       b.disabled = true;
-      import('./DriverCard.js?v=20261219103707').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
+      import('./DriverCard.js?v=20261219104813').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
       return;
     }
     if (d.helmet || d.helmet2) {
