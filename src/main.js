@@ -1,5 +1,5 @@
-import './i18n/i18n.js?v=20261219100331';
-import { Game } from './core/Game.js?v=20261219100331';
+import './i18n/i18n.js?v=20261219100408';
+import { Game } from './core/Game.js?v=20261219100408';
 
 // Einstiegspunkt: Spiel laden, Ladebalken zeigen, Rennen starten.
 const bar = document.querySelector('#loading .bar i');

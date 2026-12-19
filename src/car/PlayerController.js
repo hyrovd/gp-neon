@@ -24,7 +24,7 @@ export class PlayerController {
     // Lenkhilfe: schaut auf die Ideallinie voraus und lenkt sanft mit. Lenkt der Spieler in Kurvenrichtung,
     // wird es verstärkt; lässt er los, hält das Auto grob die Spur. Gegenlenken bleibt immer möglich.
     // Lenkhilfe an/aus (sanft)
-    const assist = this.settings?.data.race.assistSteer !== false, k = 0.03;
+    const assist = this.settings?.data.race.assistSteer !== false, k = 0.10;
     car.physics.assist = assist;
     if (assist && car.proj && car.track.samples) {
       const tr = car.track, ph = car.physics, n = tr.samples.length;
