@@ -35,7 +35,9 @@ export class PlayerController {
       let err = Math.atan2(tx, tz) - ph.yaw;
       err = Math.atan2(Math.sin(err), Math.cos(err));
       const aim = Math.max(-1, Math.min(1, -err * 3.2));
-      if (Math.abs(err) < 1.2) {                          // nur wenn das Auto grob in Fahrtrichtung zeigt
+      // Nur in echten Kurven (Radius unter ~200 m), auf Geraden nie
+      const curvy = Math.max(Math.abs(smp.curvature || 0), Math.abs(tr.samples[car.proj.index].curvature || 0)) > 0.005;
+      if (curvy && Math.abs(err) < 1.2) {                          // nur wenn das Auto grob in Fahrtrichtung zeigt
         // Nur ein kleiner Schubs: nichts gedrückt -> kaum Hilfe, in Kurvenrichtung -> etwas mehr, dagegen -> keine
         // Nur wenn du schon in die Kurve lenkst und zu wenig einlenkst: ein ganz kleines bisschen mehr. Sonst nichts.
         if (Math.abs(steer) > 0.05 && Math.sign(steer) === Math.sign(aim) && Math.abs(aim) > Math.abs(steer)) steer += (aim - steer) * k;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js';
-import { RENDER } from '../config.js';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261219100331';
+import { RENDER } from '../config.js?v=20261219100331';
 
 // Tageszeiten: Sonnenstand, Himmel, Licht, Nebel
 export const TIMES = {
