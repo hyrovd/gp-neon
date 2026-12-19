@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261220003223';
-import { RENDER } from '../config.js?v=20261220003223';
-import { ultraFog } from './UltraAtmosphere.js?v=20261220003223';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261220005455';
+import { RENDER } from '../config.js?v=20261220005455';
+import { ultraFog } from './UltraAtmosphere.js?v=20261220005455';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
 
@@ -20,7 +20,7 @@ const GROUND_NOISE = `
 const GRASS_PHOTO = { tex: { value: null }, on: { value: 0 } };
 let grassPhotoLoading = null;
 function loadGrassPhoto() {
-  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261220003223').then((m) => {
+  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261220005455').then((m) => {
     const img = new Image();
     img.onload = () => {
       const t = new THREE.Texture(img);
@@ -275,6 +275,34 @@ export class Environment {
     u.mieDirectionalG.value = 0.85;
     this.sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - T.elevation), THREE.MathUtils.degToRad(T.azimuth));
     u.sunPosition.value.copy(this.sunDir);
+    if (T.night) {
+      // Nachthimmel: tiefes Blau-Schwarz, am Horizont warmer Schimmer (Flutlicht/Stadt), dazu der Mond.
+      // (Der Tageshimmel-Shader sieht unter dem Horizont nur grau-braun aus.)
+      const md = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 32), THREE.MathUtils.degToRad(T.azimuth + 160));
+      this.moonDir = md;
+      sky.material = new THREE.ShaderMaterial({
+        side: THREE.BackSide, depthWrite: false,
+        uniforms: { uMoon: { value: md }, uWet: { value: wet ? 1 : 0 } },
+        vertexShader: `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p; gl_Position.z = gl_Position.w; }`,
+        fragmentShader: `
+          uniform vec3 uMoon; uniform float uWet; varying vec3 vD;
+          void main(){
+            vec3 d = normalize(vD);
+            float e = d.y;
+            vec3 zen = vec3(0.004, 0.008, 0.024), hor = vec3(0.03, 0.045, 0.09);
+            vec3 col = mix(hor, zen, pow(clamp(e, 0.0, 1.0), 0.5));
+            col += vec3(0.11, 0.07, 0.05) * exp(-max(e, 0.0) * 18.0);          // Lichtschein am Horizont
+            float m = max(dot(d, uMoon), 0.0);
+            col += vec3(0.5, 0.58, 0.75) * (pow(m, 40.0) * 0.06 + pow(m, 400.0) * 0.25) * (1.0 - uWet * 0.8);   // Mondhof
+            float disk = smoothstep(0.99955, 0.99965, m);
+            col = mix(col, vec3(1.6, 1.62, 1.55), disk * (1.0 - uWet));
+            col = mix(col, vec3(0.05, 0.055, 0.07), uWet * 0.6);
+            if (e < 0.0) col = mix(col, hor * 0.6, smoothstep(0.0, -0.1, e));
+            gl_FragColor = vec4(col, 1.0);
+            #include <colorspace_fragment>
+          }`,
+      });
+    }
     this.scene.add(sky);
     if (T.night) this.#stars();
 
@@ -292,14 +320,19 @@ export class Environment {
   }
 
   #stars() {
-    const n = 1500, pos = new Float32Array(n * 3);
+    // Sterne unterschiedlich hell und leicht farbig (bläulich bis warm), zum Horizont hin weniger (Dunst)
+    const n = this.weather === 'clear' ? 2600 : 500, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
-      const v = new THREE.Vector3().setFromSphericalCoords(4500, Math.random() * Math.PI * 0.45, Math.random() * Math.PI * 2);
+      const v = new THREE.Vector3().setFromSphericalCoords(4500, Math.acos(Math.random() * 0.92 + 0.08), Math.random() * Math.PI * 2);
       pos.set([v.x + this.center.x, v.y, v.z + this.center.z], i * 3);
+      const b = Math.pow(Math.random(), 2.6) * (0.35 + 0.65 * v.y / 4500), t = Math.random();
+      col.set([b * (0.8 + t * 0.25), b * 0.9, b * (1.05 - t * 0.25)], i * 3);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: '#ffffff', size: 2.2, sizeAttenuation: false, fog: false })));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    this.stars = new THREE.Points(g, new THREE.PointsMaterial({ vertexColors: true, size: 2.0, sizeAttenuation: false, fog: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.scene.add(this.stars);
   }
 
   #lights() {

@@ -477,12 +477,22 @@ export class UltraDetail {
     const ribTex = ribTexture();
     const back = plane(30.6, 4.9, 0, 8.45, -8.05, 0, 0, 12);
     const backMat = new THREE.MeshStandardMaterial({ map: ribTex.color, normalMap: ribTex.normal, roughness: 0.5, metalness: 0.55, side: THREE.DoubleSide });
+    const night = this.env.isNight;
+    if (night && decor.crowdUniforms) decor.crowdUniforms.uLift.value = 0.55;
     const parts = [
       { geometry: merge(steel), material: steelMat, shadow: true },
       { geometry: fascia, material: fasciaMat },
       { geometry: sign, material: signMat },
       { geometry: back, material: backMat, shadow: true },
     ];
+    if (night) {
+      // Leuchtbänder unter dem Dach (nach unten strahlend) + heller Schein auf der Rückwand
+      const lamps = [];
+      for (const z of [0.9, -2.2, -5.3]) lamps.push(new THREE.PlaneGeometry(29, 0.22).rotateX(Math.PI / 2).translate(0, 10.2, z));
+      parts.push({ geometry: merge(lamps), material: new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff4e0').multiplyScalar(3), fog: false }) });
+      backMat.emissive.set('#3a3a40');
+      steelMat.emissive.set('#2a2a30');
+    }
     const up = new THREE.Vector3(0, 1, 0), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
     const cells = new Map();
     for (const gs of list) { const k = `${Math.floor(gs.pos.x / 320)},${Math.floor(gs.pos.z / 320)}`; (cells.get(k) || cells.set(k, []).get(k)).push(gs); }

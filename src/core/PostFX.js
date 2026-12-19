@@ -53,8 +53,9 @@ const GradeShader = {
       vec2 dc = uv - 0.5;
       // Bewegungsunschärfe bei hohem Tempo: Bildränder werden zur Mitte hin verwischt
       vec4 c;
+      float edge = smoothstep(0.04, 0.32, dot(dc, dc));
+      float moving = clamp(uSpeed * edge * 3.0, 0.0, 1.0);   // wo verwischt wird: nicht schärfen, keine Farbsäume (sonst Geisterbilder)
       if (uSpeed > 0.01) {
-        float edge = smoothstep(0.04, 0.32, dot(dc, dc));
         vec2 stepv = dc * 0.018 * uSpeed * edge;
         c = vec4(0.0);
         // zufälliger Versatz je Pixel -> weiche Wischspur statt 8 sichtbarer Kopien (die wirkten wie Flecken)
@@ -85,7 +86,7 @@ const GradeShader = {
       vec2 px = vec2(1.0 / (720.0 * uAspect), 1.0 / 720.0);
       vec3 blur = (texture2D(tDiffuse, uv + vec2(px.x, 0.0)).rgb + texture2D(tDiffuse, uv - vec2(px.x, 0.0)).rgb
                  + texture2D(tDiffuse, uv + vec2(0.0, px.y)).rgb + texture2D(tDiffuse, uv - vec2(0.0, px.y)).rgb) * 0.25;
-      c.rgb += (c.rgb - blur) * 0.35;
+      c.rgb += (c.rgb - blur) * 0.35 * (1.0 - moving);
       // Anamorphe Lichtstreifen: sehr helle Lichter ziehen waagerechte Streifen (Kino-Look)
       // (nur nachts – tagsüber gibt es kaum so helle Lichter, spart 20 Bildabfragen pro Pixel)
       if (uStreak > 0.01) {
@@ -97,7 +98,7 @@ const GradeShader = {
         }
         c.rgb += streak * vec3(0.55, 0.75, 1.0) * 0.22 * uStreak;
       }
-      float ca = dot(dc, dc) * 0.006;
+      float ca = dot(dc, dc) * 0.004 * (1.0 - moving);
       c.r = mix(c.r, texture2D(tDiffuse, uv + dc * ca).r, 0.6);
       c.b = mix(c.b, texture2D(tDiffuse, uv - dc * ca).b, 0.6);
       float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));

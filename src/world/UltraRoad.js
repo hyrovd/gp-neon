@@ -83,5 +83,6 @@ float roadRub;`)
     };
     mat.customProgramCacheKey = () => 'ultraRoad';
     mat.needsUpdate = true;
+    track.setWetness?.(track.wetK || 0);   // Nässe gilt auch für die neue Struktur (sonst Moiré-Wellen auf nasser Straße)
   }).catch((e) => console.warn('Asphalt-Foto nicht geladen', e));
 }

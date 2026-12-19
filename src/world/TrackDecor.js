@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261220003223';
-import { buildUltraCrowd } from './UltraCrowd.js?v=20261220003223';
+import { ultraTreeParts } from './UltraTrees.js?v=20261220005455';
+import { buildUltraCrowd } from './UltraCrowd.js?v=20261220005455';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadModel } from '../utils/models.js?v=20261220003223';
-import { gravelTexture, adTexture } from '../utils/textures.js?v=20261220003223';
+import { loadModel } from '../utils/models.js?v=20261220005455';
+import { gravelTexture, adTexture } from '../utils/textures.js?v=20261220005455';
 
 // Streckenbauten aus blender/build_props.py automatisch entlang der Strecke platzieren:
 // Start-Brücke, Boxengebäude, Tribünen mit Publikum, Kiesbetten, Reifenstapel, Werbetafeln, Flutlicht, Bäume.
@@ -277,7 +277,7 @@ export class TrackDecor {
   // Wenige Ecken pro Figur; das Hüpfen rechnet die Grafikkarte (kein Update pro Bild nötig).
   #crowd() {
     const G = GRANDSTAND;
-    this.crowdUniforms = { uTime: { value: 0 }, uCar: { value: new THREE.Vector3(1e5, 0, 1e5) }, uCheer: { value: 0 } };
+    this.crowdUniforms = { uTime: { value: 0 }, uCar: { value: new THREE.Vector3(1e5, 0, 1e5) }, uCheer: { value: 0 }, uLift: { value: 0 } };
     // je Tribüne eine Gruppe (für Ultra: nah = echte Menschen, weit weg = einfache Figuren)
     const stands = this.grandstands;
     const nearestStand = (p) => { let bi = 0, bd = Infinity; stands.forEach((g, i) => { const d = (g.pos.x - p.x) ** 2 + (g.pos.z - p.z) ** 2; if (d < bd) { bd = d; bi = i; } }); return bi; };
@@ -304,7 +304,11 @@ export class TrackDecor {
           vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
           float amp = (1.0 - smoothstep(60.0, 140.0, distance(ip.xz, uCar.xz))) * (0.1 + uCheer * 0.25);
           transformed.y += max(0.0, sin(uTime * (7.0 + uCheer * 4.0) + aPhase)) * amp;`);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float uLift;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uLift;');
     };
+    mat.customProgramCacheKey = () => 'simpleCrowd';
     const color = new THREE.Color();
     const people = [];
     for (const gs of this.grandstands) {

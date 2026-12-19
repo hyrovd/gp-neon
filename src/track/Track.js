@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { BASE_CAR_STATS } from '../config.js?v=20261220003223';
-import { asphaltTexture, curbTexture, barrierTexture, checkerTexture } from '../utils/textures.js?v=20261220003223';
+import { BASE_CAR_STATS } from '../config.js?v=20261220005455';
+import { asphaltTexture, curbTexture, barrierTexture, checkerTexture } from '../utils/textures.js?v=20261220005455';
 
 const SAMPLE_SPACING = 2; // Meter zwischen zwei Streckenpunkten
 const CURB_WIDTH = 1.6;
@@ -225,6 +225,12 @@ export class Track {
     this.roadMat.metalness = (this.shinyWet ? 0.06 : 0.08) * k;
     const d = this.shinyWet ? 0.68 : 0.584;
     this.roadMat.color.setRGB(1 - d * k, 1 - (d - 0.02) * k, 1 - (d - 0.05) * k);
+    // Wasser füllt die Rillen im Asphalt: Oberfläche wird glatter (sonst spiegeln die Rillen als Wellen-Streifen)
+    const ns = this.roadMat.normalScale;
+    if (ns) {
+      if (this.nsVec !== ns) { this.nsVec = ns; this.nsBase = ns.x; }   // Ultra ersetzt den Vektor -> neu merken
+      ns.setScalar(this.nsBase * (1 - 0.8 * k));
+    }
   }
 
   setConditions({ wet = false, night = false } = {}) {
@@ -314,6 +320,17 @@ export class Track {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(idx);
     g.computeVertexNormals();
+    // Auf Bergstrecken: Normale direkt aus der Steigung (aus den langen, schmalen Dreiecken berechnet
+    // schwankt sie von Reihe zu Reihe – auf nasser, glänzender Straße sieht man das als Querstreifen)
+    if (this.hasHeights && typeof y !== 'function') {
+      const nrm = g.attributes.normal;
+      list.forEach((i, k) => {
+        const smp = this.at(i), sl = smp.slope || 0;
+        const nx = -smp.tangent.x * sl, nz = -smp.tangent.z * sl, len = Math.hypot(nx, 1, nz);
+        nrm.setXYZ(k * 2, nx / len, 1 / len, nz / len);
+        nrm.setXYZ(k * 2 + 1, nx / len, 1 / len, nz / len);
+      });
+    }
     return g;
   }
 

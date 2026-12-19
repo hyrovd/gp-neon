@@ -258,6 +258,7 @@ export function ultraCrowdMaterial(uniforms) {
         }`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
+        uniform float uLift;
         varying vec3 vRest, vHairC;
         varying vec2 vHead;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -279,9 +280,11 @@ export function ultraCrowdMaterial(uniforms) {
           diffuseColor.rgb = mix(diffuseColor.rgb, vHairC, hair);
         }`)
       // etwas mehr Umgebungslicht (Licht vom hellen Tribünenboden), sonst sind Leute unterm Dach zu dunkel
-      .replace('#include <lights_fragment_end>', 'irradiance *= 1.4;\n#include <lights_fragment_end>');
+      .replace('#include <lights_fragment_end>', 'irradiance *= 1.4;\n#include <lights_fragment_end>')
+      // Nachts: Flutlicht unter dem Tribünendach beleuchtet die Leute
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uLift;');
   };
-  mat.customProgramCacheKey = () => 'ultraCrowd2';
+  mat.customProgramCacheKey = () => 'ultraCrowd3';
   return mat;
 }
 

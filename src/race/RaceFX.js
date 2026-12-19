@@ -7,7 +7,7 @@ import * as THREE from 'three';
 // Alles in Pools mit fester Größe, damit es auch in langen Rennen nicht langsamer wird.
 
 const MAX_MARKS = 2400;   // Segmente (je 2 Dreiecke)
-const MAX_SMOKE = 260;
+const MAX_SMOKE = 420;
 
 export class SkidMarks {
   constructor(scene) {
@@ -95,6 +95,8 @@ export class Smoke {
     this.op = new Float32Array(MAX_SMOKE);
     this.rot = new Float32Array(MAX_SMOKE);
     this.ground = new Float32Array(MAX_SMOKE);
+    this.grow = new Float32Array(MAX_SMOKE).fill(3.2);
+    this.fade = new Float32Array(MAX_SMOKE).fill(0.28);
     this.col = new Float32Array(MAX_SMOKE * 3).fill(0.82);
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
@@ -114,11 +116,12 @@ export class Smoke {
       vertexShader: `attribute vec3 iPos, iCol; attribute float iSize, iOp, iRot, iGround;
         varying vec2 vUv; varying float vOp, vH, vTop; varying vec3 vCol;
         void main(){
-          vUv = uv; vOp = iOp; vCol = iCol;
+          vUv = uv; vCol = iCol;
           float c = cos(iRot), s = sin(iRot);
           vec2 off = vec2(c * position.x - s * position.y, s * position.x + c * position.y) * iSize;
           vec4 mv = viewMatrix * vec4(iPos, 1.0);
           mv.xy += off;
+          vOp = iOp * smoothstep(0.8, 2.5 + iSize * 0.3, -mv.z);   // direkt vor der Linse ausblenden (sonst weißer Fleck)
           // Weltposition dieser Ecke (für das weiche Auslaufen am Boden)
           vec3 w = iPos + transpose(mat3(viewMatrix)) * vec3(off, 0.0);
           vH = w.y - iGround;
@@ -151,6 +154,27 @@ export class Smoke {
     this.life[i] = 1.6 + Math.random() * 0.8;
     this.size[i] = 1.1;
     this.op[i] = 0.55 * amount;
+    this.grow[i] = 3.2;
+    this.fade[i] = 0.28;
+  }
+
+  // Regen-Gischt: feiner Wassernebel, der vom Reifen hochgewirbelt wird, mit dem Auto mitzieht
+  // (Sog) und schnell breit wird – hinter schnellen Autos eine lange, hohe Nebelfahne
+  emit_spray(p, vel, amount = 1, high = false) {
+    const i = this.next;
+    this.next = (this.next + 1) % MAX_SMOKE;
+    const gy = p.y || 0;
+    this.col.set([0.76, 0.78, 0.81], i * 3);
+    this.pos.set([p.x + (Math.random() - 0.5) * 0.3, gy + (high ? 0.55 : 0.3), p.z + (Math.random() - 0.5) * 0.3], i * 3);
+    const up = high ? 1.6 + Math.random() * 1.2 : 0.8 + Math.random() * 1.0;
+    this.vel.set([vel.x * 0.55 + (Math.random() - 0.5) * 1.6, up, vel.z * 0.55 + (Math.random() - 0.5) * 1.6], i * 3);
+    this.ground[i] = gy - 0.4;
+    this.rot[i] = Math.random() * Math.PI * 2;
+    this.life[i] = 0.7 + Math.random() * 0.6;
+    this.size[i] = high ? 1.2 : 0.8;
+    this.op[i] = (high ? 0.34 : 0.5) * Math.min(1, amount + 0.25);
+    this.grow[i] = high ? 5.5 : 4.2;
+    this.fade[i] = 0.25;
   }
 
   update(dt) {
@@ -163,8 +187,8 @@ export class Smoke {
       this.vel[i * 3] *= 0.96;
       this.vel[i * 3 + 2] *= 0.96;
       this.rot[i] += dt * 0.4 * (i % 2 ? 1 : -1);
-      this.size[i] += dt * 3.2;
-      this.op[i] = Math.max(0, this.op[i] - dt * 0.28);
+      this.size[i] += dt * this.grow[i];
+      this.op[i] = Math.max(0, this.op[i] - dt * this.fade[i]);
     }
     const a = this.points.geometry.attributes;
     a.iPos.needsUpdate = a.iSize.needsUpdate = a.iOp.needsUpdate = a.iCol.needsUpdate = a.iRot.needsUpdate = a.iGround.needsUpdate = true;
