@@ -1,3 +1,4 @@
+import { validAvatar } from '../utils/avatar.js';
 import * as THREE from 'three';
 import { createCarModel, bakeStatic } from '../car/CarModel.js';
 import { lanRoomService } from './LanRoom.js';
@@ -111,6 +112,7 @@ export class Friends {
       car: String(info.name || '').slice(0, 18),
       num: g.save.profile.number,
       colors: { primary: c.primary, secondary: c.secondary, accent: c.accent },
+      av: validAvatar(g.save.profile.avatar) || null,
     };
   }
 
@@ -377,6 +379,9 @@ export class Friends {
     this.game.scene.add(model.root);
     if (this.fmode === 'hotlap') model.root.traverse((o) => { if (o.material) { o.material = [].concat(o.material).map((m) => { const c = m.clone(); c.transparent = true; c.opacity = 0.45; c.depthWrite = false; return c; }); if (o.material.length === 1) o.material = o.material[0]; } });
     const rc = { model, color: livery.primary, stamp: -1, age: 0, speed: 0 };
+    rc.tag = nameTag(String(p.presence.name || 'Spieler').slice(0, 16), validAvatar(p.presence.av), livery.primary);
+    rc.tag.position.set(0, 2.6, 0);
+    model.root.add(rc.tag);
     this.remote.set(p.peer, rc);
     return rc;
   }
@@ -397,4 +402,32 @@ export class Friends {
   stopRace() {
     this.#clearRemote();
   }
+}
+
+// Schild über dem Auto eines Freundes: Profilbild (oder Farbkreis) + Name, immer zur Kamera gedreht
+function nameTag(name, av, color) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 96;
+  const ctx = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const draw = (img) => {
+    ctx.clearRect(0, 0, 256, 96);
+    ctx.fillStyle = 'rgba(10,14,26,.78)';
+    ctx.beginPath(); ctx.roundRect(4, 14, 248, 68, 34); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.arc(48, 48, 30, 0, Math.PI * 2); ctx.closePath();
+    ctx.fillStyle = color; ctx.fill(); ctx.clip();
+    if (img) ctx.drawImage(img, 18, 18, 60, 60);
+    ctx.restore();
+    ctx.lineWidth = 4; ctx.strokeStyle = color; ctx.beginPath(); ctx.arc(48, 48, 30, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '700 30px system-ui, sans-serif'; ctx.textBaseline = 'middle';
+    ctx.fillText(name, 90, 50, 156);
+    tex.needsUpdate = true;
+  };
+  draw(null);
+  if (av) { const img = new Image(); img.onload = () => draw(img); img.src = av; }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  sp.scale.set(4.2, 1.575, 1);
+  sp.renderOrder = 10;
+  return sp;
 }

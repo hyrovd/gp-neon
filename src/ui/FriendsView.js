@@ -1,3 +1,4 @@
+import { validAvatar } from '../utils/avatar.js';
 import { icon } from './icons.js';
 import { TRACK_LAYOUTS } from '../track/TrackLayouts.js';
 import { TIMES, WEATHER } from '../world/Environment.js';
@@ -101,7 +102,9 @@ export class FriendsView {
         if (!seen || seen.key !== key) { this.emoSeen.set(p.peer, { key, at: Date.now() }); clearTimeout(this.emoTimer); this.emoTimer = setTimeout(() => this.game.inMenu && this.game.menu.view === 'friends' && this.game.menu.render(), 3100); }
         if (Date.now() - this.emoSeen.get(p.peer).at < 3000) bubble = `<span class="lu-emo">${pr.emo}</span>`;
       }
+      const av = validAvatar(pr.av);
       return `<div class="lu-tag ${p.sameTab ? 'me' : ''} ${rd ? 'ready' : ''}" data-slot="${i}">${bubble}
+        ${av ? `<img class="avatar lu-av" src="${av}" alt="">` : ''}
         <b>${isH ? icon('crown', 'inl') + ' ' : ''}${esc(pr.name || 'Spieler')}${p.sameTab ? ' <em>Du</em>' : ''}</b>
         <small>#${Number(pr.num) || 1} · ${esc(pr.car || '')}</small>
         <span class="lu-st">${pr.state === 'race' ? 'fährt noch' : isH ? 'Host' : rd ? '✓ Bereit' : 'Nicht bereit'}</span>

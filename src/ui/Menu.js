@@ -1,3 +1,4 @@
+import { validAvatar, makeAvatar } from '../utils/avatar.js';
 import { canSpin, shopResetIn } from '../progress/Cosmetics.js';
 import { icon } from './icons.js';
 import { TEAMS, CAR_MODELS, modelById } from '../config.js';
@@ -240,7 +241,12 @@ export class Menu {
       <div class="m-profile">
         <section class="panel">
           <div class="pf-head">
-            <span class="helmet big" style="--h:${safeColor(p.helmet)};--h2:${safeColor(p.helmet2, '#0A0E1A')}"></span>
+            <div class="pf-av">
+              ${validAvatar(p.avatar) ? `<img class="avatar big" src="${validAvatar(p.avatar)}" alt="Profilbild">` : `<span class="helmet big" style="--h:${safeColor(p.helmet)};--h2:${safeColor(p.helmet2, '#0A0E1A')}"></span>`}
+              <label class="btn small cyan pf-av-btn">Bild wählen<input type="file" accept="image/*" id="pf-avatar" hidden></label>
+              ${p.avatar ? '<button class="btn small ghost" data-pfavdel>Entfernen</button>' : ''}
+              <small class="pf-av-err muted"></small>
+            </div>
             <div>
               <label class="label" for="pf-name">Fahrername</label>
               <input id="pf-name" maxlength="16" value="${esc(p.name)}" autocomplete="off">
@@ -248,6 +254,7 @@ export class Menu {
               <input id="pf-num" type="number" min="1" max="99" value="${p.number}">
             </div>
           </div>
+          <div class="pf-team"><span class="label">Dein Team</span><b>${esc(TEAMS[this.save.profile.team]?.name || '–')}</b><button class="btn small ghost" data-pfteam>Team wechseln</button></div>
           <div class="label">Helmfarbe</div>
           <div class="swatches">${HELMET_COLORS.map((c) => `<button class="sw ${c === p.helmet ? 'on' : ''}" style="background:${c}" data-helmet="${c}" aria-label="Helmfarbe ${c}"></button>`).join('')}</div>
           <div class="label">Helm-Zweitfarbe</div>
@@ -311,6 +318,8 @@ export class Menu {
       return;
     }
     if (d.teampick) { this.teamPick = d.teampick === '1'; return this.render(); }
+    if ('pfteam' in d) { this.teamPick = true; return this.show('cars'); }
+    if ('pfavdel' in d) { delete this.save.profile.avatar; writeSave(this.save); this.game.friends?.refreshInfo?.(); return this.render(); }
     if (d.team) {
       const old = this.save.profile.team, s2 = this.save;
       if (old && old !== d.team && s2.tuning?.[old]) { s2.tuning[d.team] = s2.tuning[old]; delete s2.tuning[old]; }
@@ -374,6 +383,15 @@ export class Menu {
 
   #input(e, committed) {
     const t = e.target;
+    if (t.id === 'pf-avatar' && committed && t.files?.[0]) {
+      makeAvatar(t.files[0]).then((a) => {
+        this.save.profile.avatar = a;
+        writeSave(this.save);
+        this.game.friends?.refreshInfo?.();
+        this.render();
+      }).catch((err) => { const el = this.root.querySelector('.pf-av-err'); if (el) el.textContent = err.message; });
+      return;
+    }
     if (t.id === 'pf-name') {
       this.save.profile.name = t.value.trim().slice(0, 16) || 'Rookie';
       writeSave(this.save);

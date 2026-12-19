@@ -77,7 +77,7 @@ function makeState(myId) {
   };
 }
 
-const safePresence = (p) => (p && typeof p === 'object' && JSON.stringify(p).length <= 4096 ? p : null);
+const safePresence = (p) => (p && typeof p === 'object' && JSON.stringify(p).length <= 8192 ? p : null);
 
 // ------------------------------------------------------------ Host (= Server)
 

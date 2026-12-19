@@ -968,3 +968,13 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 .sh-wheel span.it { font-size: 13px; letter-spacing: .03em; }
 .sh-wheel.spinning { box-shadow: 0 0 60px rgba(255,200,61,.6), inset 0 0 30px rgba(0,0,0,.5); }
 @media (max-height: 520px) { .sh-wheel span.it { font-size: 10px; } }
+
+/* ===== Profilbild ===== */
+.avatar { border-radius: 50%; object-fit: cover; border: 3px solid var(--cyan, #00E5FF); background: #0a0e1a; }
+.avatar.big { width: 84px; height: 84px; }
+.pf-av { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.pf-av-btn { cursor: pointer; }
+.pf-av-err { color: #ff6b6b; max-width: 120px; text-align: center; }
+.pf-team { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; flex-wrap: wrap; }
+.pf-team .label { margin: 0; }
+.lu-av { width: 46px; height: 46px; margin-bottom: 2px; }

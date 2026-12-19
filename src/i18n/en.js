@@ -308,6 +308,7 @@ export default {
   'SELTEN': 'RARE', 'EPISCH': 'EPIC', 'LEGENDÄR': 'LEGEND', 'Gratis drehen!': 'Free spin!', 'Nochmal drehen': 'Spin again', 'Glücksrad-Drehung': 'Wheel spin', 'Gratis-Drehung wieder in': 'Free spin again in',
   'Einmal am Tag gratis drehen. Gewinne Coins oder Items – auf den bunten Feldern gibt es ein Item dieser Seltenheit!': 'One free spin a day. Win coins or items – the coloured fields give an item of that rarity!',
   'Gilt für Tastatur und Touch. Weniger = sanfter und langsamer lenken.': 'Applies to keyboard and touch. Lower = gentler, slower steering.',
-  'Lenkhilfe': 'Steering assist', 'Hilft in Kurven mitzulenken und verhindert Dreher. Für Profis ausschalten.': 'Helps you steer through corners and prevents spins. Turn off for pros.',
+  'Lenkhilfe': 'Steering assist', 'Lenkt in Kurven ein bisschen mit und verhindert Dreher.': 'Helps a little in corners and prevents spins.', 'Leicht': 'Light', 'Stark': 'Strong',
+  'Bild wählen': 'Choose picture', 'Entfernen': 'Remove', 'Dein Team': 'Your team', 'Das ist kein Bild.': 'That is not a picture.', 'Bild konnte nicht geladen werden.': 'Could not load the picture.', 'Bild ist zu groß.': 'Picture is too big.',
   'Ruhe': 'Quiet', 'Rookie': 'Rookie',
 };

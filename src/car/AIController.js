@@ -35,8 +35,11 @@ export class AIController {
       if (ds > tr.length / 2) ds -= tr.length;
       const lat = o.proj.offset - myOff;
       // Sichtweite wächst mit der Annäherungsgeschwindigkeit (schnell auf langsames Auto -> früher planen)
-      const reach = 30 + Math.max(0, v - o.physics.speed) * 1.8;
-      if (ds > 0 && ds < reach && Math.abs(lat) < 2.4 && ds < blockDist) {
+      const reach = 30 + Math.max(0, v - o.physics.speed) * 2.4;
+      // Beim Spieler mehr Sicherheitsabstand (Bots sollen dir nicht hinten reinfahren)
+      const isPlayer = !!o.isPlayer || o.controller?.constructor?.name === 'PlayerController';
+      const width = isPlayer ? 3.3 : 2.8;
+      if (ds > 0 && ds < reach && Math.abs(lat) < width && ds < blockDist) {
         blocked = o;
         blockDist = ds;
       }
@@ -119,10 +122,12 @@ export class AIController {
     // Abstand halten: kein Auffahren auf den Vordermann (beim Überholen nur, solange man noch dahinter ist)
     if (blocked && !(this.attack === blocked && Math.abs(blocked.proj.offset - myOff) > 2.7)) {
       // Bremsweg-gerecht folgen: so schnell, dass man bis 9 m dahinter auf sein Tempo kommt
-      const follow = blocked.physics.speed + (blockDist - 10) * 0.6;
-      if (blockDist < 26) vmax = Math.min(vmax, Math.max(0, follow));
-      // weit hinten, aber viel schneller: rechtzeitig vom Gas, falls kein Platz zum Vorbeifahren
-      else if (!this.attack) vmax = Math.min(vmax, Math.sqrt(blocked.physics.speed ** 2 + 2 * 12 * (blockDist - 10)));
+      // Bremsweg-gerecht: auch wenn der Vordermann plötzlich voll bremst, bleibt genug Platz
+      const isP = blocked.controller?.constructor?.name === 'PlayerController';
+      const gap = (isP ? 12 : 9) + v * 0.12;
+      const vo = Math.max(0, blocked.physics.speed - (isP ? 4 : 1));
+      vmax = Math.min(vmax, Math.sqrt(vo * vo + 2 * 11 * Math.max(0, blockDist - gap)));
+      if (blockDist < gap * 0.6) vmax = Math.min(vmax, vo * 0.85);   // viel zu dicht: deutlich langsamer
     }
     // Verteidigen: Auto dicht hinter mir? Einmal auf die Innenseite ziehen (kein Schlangenfahren)
     if (!blocked && this.defendCooldown <= 0) {
