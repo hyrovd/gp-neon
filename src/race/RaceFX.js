@@ -57,6 +57,35 @@ export class SkidMarks {
   }
 }
 
+// Rauch-Textur: mehrere weiche Kugeln übereinander -> wolkiger Puff statt glatter Scheibe
+let puffTex = null;
+function puffTexture() {
+  if (puffTex) return puffTex;
+  const S = 128, c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d');
+  for (let k = 0; k < 22; k++) {
+    const a = Math.random() * Math.PI * 2, r = Math.random() * S * 0.22, x = S / 2 + Math.cos(a) * r, y = S / 2 + Math.sin(a) * r;
+    const rad = S * (0.14 + Math.random() * 0.16);
+    const grd = g.createRadialGradient(x, y, 0, x, y, rad);
+    grd.addColorStop(0, 'rgba(255,255,255,0.32)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, S, S);
+  }
+  // zum Rand hin sicher auf 0 (keine Kanten)
+  const img = g.getImageData(0, 0, S, S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const d = Math.hypot(x - S / 2 + 0.5, y - S / 2 + 0.5) / (S / 2);
+    img.data[(y * S + x) * 4 + 3] *= Math.max(0, 1 - d * d);
+  }
+  g.putImageData(img, 0, 0);
+  puffTex = new THREE.CanvasTexture(c);
+  return puffTex;
+}
+
+// Reifenqualm: echte, zur Kamera gedrehte Rauchwolken (Instanzen), drehen sich langsam,
+// laufen zum Boden hin weich aus (keine harte Kante, wo der Rauch den Asphalt schneidet)
 export class Smoke {
   constructor(scene) {
     this.pos = new Float32Array(MAX_SMOKE * 3);
@@ -64,49 +93,67 @@ export class Smoke {
     this.life = new Float32Array(MAX_SMOKE);
     this.size = new Float32Array(MAX_SMOKE);
     this.op = new Float32Array(MAX_SMOKE);
+    this.rot = new Float32Array(MAX_SMOKE);
+    this.ground = new Float32Array(MAX_SMOKE);
     this.col = new Float32Array(MAX_SMOKE * 3).fill(0.82);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('col', new THREE.BufferAttribute(this.col, 3));
-    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
-    g.setAttribute('size', new THREE.BufferAttribute(this.size, 1));
-    g.setAttribute('op', new THREE.BufferAttribute(this.op, 1));
-    const c = document.createElement('canvas');
-    c.width = c.height = 64;
-    const ctx = c.getContext('2d');
-    const grd = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-    grd.addColorStop(0, 'rgba(255,255,255,0.9)');
-    grd.addColorStop(0.5, 'rgba(255,255,255,0.35)');
-    grd.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = grd;
-    ctx.fillRect(0, 0, 64, 64);
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    const inst = (arr, n) => new THREE.InstancedBufferAttribute(arr, n).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('iPos', inst(this.pos, 3));
+    g.setAttribute('iSize', inst(this.size, 1));
+    g.setAttribute('iOp', inst(this.op, 1));
+    g.setAttribute('iCol', inst(this.col, 3));
+    g.setAttribute('iRot', inst(this.rot, 1));
+    g.setAttribute('iGround', inst(this.ground, 1));
+    g.instanceCount = MAX_SMOKE;
     const mat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: new THREE.CanvasTexture(c) }, uScale: { value: 400 } },
-      transparent: true, depthWrite: false,
-      vertexShader: `attribute float size; attribute float op; attribute vec3 col; varying float vOp; varying vec3 vCol;
-        uniform float uScale;
-        void main(){ vOp = op; vCol = col; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = size * uScale / -mv.z; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform sampler2D map; varying float vOp; varying vec3 vCol;
-        void main(){ vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(vCol, t.a * vOp); }`,
+      uniforms: { map: { value: puffTexture() } },
+      transparent: true, depthWrite: false, fog: false,
+      vertexShader: `attribute vec3 iPos, iCol; attribute float iSize, iOp, iRot, iGround;
+        varying vec2 vUv; varying float vOp, vH, vTop; varying vec3 vCol;
+        void main(){
+          vUv = uv; vOp = iOp; vCol = iCol;
+          float c = cos(iRot), s = sin(iRot);
+          vec2 off = vec2(c * position.x - s * position.y, s * position.x + c * position.y) * iSize;
+          vec4 mv = viewMatrix * vec4(iPos, 1.0);
+          mv.xy += off;
+          // Weltposition dieser Ecke (für das weiche Auslaufen am Boden)
+          vec3 w = iPos + transpose(mat3(viewMatrix)) * vec3(off, 0.0);
+          vH = w.y - iGround;
+          vTop = position.y + 0.5;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying float vOp, vH, vTop; varying vec3 vCol;
+        void main(){
+          float a = texture2D(map, vUv).a * vOp * smoothstep(0.0, 0.9, vH);
+          if (a < 0.003) discard;
+          gl_FragColor = vec4(vCol * (0.82 + 0.25 * vTop), a);
+        }`,
     });
-    this.points = new THREE.Points(g, mat);
+    this.points = new THREE.Mesh(g, mat);
     this.points.frustumCulled = false;
+    this.points.renderOrder = 3;
     scene.add(this.points);
     this.next = 0;
   }
 
   emit(p, vel, amount = 1, color = null) {
     const i = this.next;
-    if (color) this.col.set([color.r, color.g, color.b], i * 3); else this.col.set([0.82, 0.82, 0.82], i * 3);
+    if (color) this.col.set([color.r, color.g, color.b], i * 3); else this.col.set([0.86, 0.86, 0.87], i * 3);
     this.next = (this.next + 1) % MAX_SMOKE;
-    this.pos.set([p.x + (Math.random() - 0.5) * 0.4, 0.35, p.z + (Math.random() - 0.5) * 0.4], i * 3);
+    const gy = p.y || 0;
+    this.pos.set([p.x + (Math.random() - 0.5) * 0.4, gy + 0.35, p.z + (Math.random() - 0.5) * 0.4], i * 3);
     this.vel.set([vel.x * 0.25 + (Math.random() - 0.5), 0.6 + Math.random() * 0.8, vel.z * 0.25 + (Math.random() - 0.5)], i * 3);
+    this.ground[i] = gy + 0.05;
+    this.rot[i] = Math.random() * Math.PI * 2;
     this.life[i] = 1.6 + Math.random() * 0.8;
-    this.size[i] = 0.8;
-    this.op[i] = 0.5 * amount;
+    this.size[i] = 1.1;
+    this.op[i] = 0.55 * amount;
   }
 
-  update(dt, viewportH) {
-    this.points.material.uniforms.uScale.value = viewportH * 0.9;
+  update(dt) {
     for (let i = 0; i < MAX_SMOKE; i++) {
       if (this.life[i] <= 0) { this.op[i] = 0; continue; }
       this.life[i] -= dt;
@@ -115,11 +162,12 @@ export class Smoke {
       this.pos[i * 3 + 2] += this.vel[i * 3 + 2] * dt;
       this.vel[i * 3] *= 0.96;
       this.vel[i * 3 + 2] *= 0.96;
-      this.size[i] += dt * 2.6;
+      this.rot[i] += dt * 0.4 * (i % 2 ? 1 : -1);
+      this.size[i] += dt * 3.2;
       this.op[i] = Math.max(0, this.op[i] - dt * 0.28);
     }
     const a = this.points.geometry.attributes;
-    a.position.needsUpdate = a.size.needsUpdate = a.op.needsUpdate = a.col.needsUpdate = true;
+    a.iPos.needsUpdate = a.iSize.needsUpdate = a.iOp.needsUpdate = a.iCol.needsUpdate = a.iRot.needsUpdate = a.iGround.needsUpdate = true;
   }
 
   dispose(scene) {

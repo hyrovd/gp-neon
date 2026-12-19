@@ -59,7 +59,7 @@ float roadRub;`)
     // Splitt: einzelne hellere Steinchen (fein, nur nah sichtbar dank Mipmaps/Abstand)
     float camD = length(vViewPosition);
     float chip = step(0.93, rH(floor(m * 55.0))) * (1.0 - smoothstep(4.0, 18.0, camD));
-    grain *= 1.0 + chip * 0.6;
+    grain *= 1.0 + chip * 0.22;
     // große Flecken: Ausbesserungen, ältere/neuere Asphalt-Abschnitte
     float macro = rF(m * vec2(0.09, 0.03));
     float patchy = smoothstep(0.62, 0.66, rN(m * vec2(0.05, 0.012) + 11.0));

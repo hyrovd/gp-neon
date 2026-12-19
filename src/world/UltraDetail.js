@@ -97,6 +97,59 @@ function barrierAtlas() {
   return barrierCache;
 }
 
+// Bremspunkt-Schilder: 150 / 100 / 50 (weiß mit rotem Rand, schwarze Zahl)
+function boardAtlas() {
+  const W = 256, c = document.createElement('canvas'); c.width = W * 3; c.height = 192;
+  const g = c.getContext('2d');
+  ['150', '100', '50'].forEach((t, i) => {
+    const x = i * W;
+    g.fillStyle = '#d4202c'; g.fillRect(x, 0, W, 192);
+    g.fillStyle = '#f5f5f3'; g.fillRect(x + 14, 14, W - 28, 164);
+    g.fillStyle = '#111'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '900 120px "Arial Black", Arial, sans-serif';
+    g.fillText(t, x + W / 2, 100);
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+// Schild an der Tribünen-Dachkante: Sponsoren nebeneinander
+function signTexture() {
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#0d111c'; g.fillRect(0, 0, 2048, 64);
+  const names = [['APEX RUSH', '#ff2e88'], ['TURBO COLA', '#ffffff'], ['GRAND PRIX', '#00e5ff'], ['VOLTEX', '#ffffff'], ['HYPER FUEL', '#f4c20d']];
+  g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = 'italic 900 40px "Arial Black", Arial, sans-serif';
+  names.forEach(([t, col], i) => { g.fillStyle = col; g.fillText(t, (i + 0.5) * 2048 / names.length, 34); });
+  g.fillStyle = '#ff2e88'; g.fillRect(0, 60, 2048, 4);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+// Wellblech: senkrechte Rippen (Farbe + Normalenkarte), u wiederholt sich
+let ribCache = null;
+function ribTexture() {
+  if (ribCache) return ribCache;
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const g = c.getContext('2d');
+  const hc = document.createElement('canvas'); hc.width = 64; hc.height = 64;
+  const hg = hc.getContext('2d');
+  for (let x = 0; x < 64; x++) {
+    const v = 0.5 + 0.5 * Math.sin((x / 64) * Math.PI * 2 * 4);
+    const l = Math.round(150 + v * 40);
+    g.fillStyle = `rgb(${l},${l + 4},${l + 10})`; g.fillRect(x, 0, 1, 64);
+    const h = Math.round(v * 255); hg.fillStyle = `rgb(${h},${h},${h})`; hg.fillRect(x, 0, 1, 64);
+  }
+  const color = new THREE.CanvasTexture(c); color.colorSpace = THREE.SRGBColorSpace; color.wrapS = color.wrapT = THREE.RepeatWrapping;
+  const normal = new THREE.CanvasTexture(normalFromHeight(hc, 4)); normal.wrapS = normal.wrapT = THREE.RepeatWrapping;
+  ribCache = { color, normal };
+  return ribCache;
+}
+
 // Maschendraht (Rauten), Alpha = Draht
 let fenceCache = null;
 function fenceTexture() {
@@ -284,6 +337,8 @@ export class UltraDetail {
     this.#barriers();
     this.#fence();
     this.#gravel(decor);
+    this.#stands(decor);
+    this.#brakeBoards();
     if (scenery !== 'desert' && scenery !== 'city' && scenery !== 'polar' && scenery !== 'harbor') this.#grass(decor, scenery);
     if (!env.isNight) this.#flare();
     scene.add(this.group);
@@ -386,6 +441,115 @@ export class UltraDetail {
       im.castShadow = true;
       this.group.add(im);
     }
+  }
+
+  // Tribünen wie echt: Werbebande vorne, Stahlträger unter dem Dach, Sponsor-Schild an der Dachkante,
+  // Wellblech-Rückwand. Je Material ein Zeichen-Auftrag pro Bereich (Instanzen).
+  #stands(decor) {
+    const list = decor?.grandstands;
+    if (!list?.length) return;
+    const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+    const plane = (w, h, x, y, z, ry = 0, u0 = 0, u1 = 1) => {
+      const g = new THREE.PlaneGeometry(w, h);
+      const uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setX(i, u0 + uv.getX(i) * (u1 - u0));
+      return g.rotateY(ry).translate(x, y, z);
+    };
+    const merge = (arr) => mergeSimple(arr);
+    // Stahl: Querträger unter dem Dach + Längsträger + schräge Streben
+    const steel = [];
+    for (let k = 0; k <= 6; k++) steel.push(box(0.22, 0.55, 11, -15 + k * 5, 10.5, -3.5));
+    steel.push(box(31, 0.35, 0.25, 0, 10.55, 1.6), box(31, 0.35, 0.25, 0, 10.55, -3.5), box(31, 0.35, 0.25, 0, 10.55, -8.2));
+    for (let k = 0; k <= 6; k++) { const g = new THREE.BoxGeometry(0.12, 4.2, 0.12); g.rotateX(-0.85); g.translate(-15 + k * 5, 8.6, -6.6); steel.push(g); }
+    const steelMat = new THREE.MeshStandardMaterial({ color: '#8b9099', roughness: 0.45, metalness: 0.75 });
+    // Werbebande vorne (gleicher Atlas wie die Streckenmauer)
+    const ads = barrierAtlas();
+    const adTex = ads.color.clone(); adTex.needsUpdate = true; adTex.repeat.set(1, 1);
+    const fascia = plane(30, 1.25, 0, 0.82, 0.215, 0);   // 30 m = 2,5 Felder à 12 m (u unten umgerechnet)
+    const fasciaMat = new THREE.MeshStandardMaterial({ map: adTex, roughness: 0.5 });
+    adTex.repeat.set(1, 0.7); adTex.offset.set(0, 0.3);   // nur der Werbeteil (obere 70 %)
+    { const uv = fascia.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * (2.5 / 8)); }
+    // Sponsor-Schild an der Dachkante
+    const signTex = signTexture();
+    const sign = plane(31, 0.75, 0, 10.75, 2.03, 0);
+    const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.4, emissive: '#ffffff', emissiveMap: signTex, emissiveIntensity: this.env.isNight ? 0.9 : 0.05 });
+    // Wellblech-Rückwand oben (zwischen Sitzen und Dach), innen sichtbar
+    const ribTex = ribTexture();
+    const back = plane(30.6, 4.9, 0, 8.45, -8.05, 0, 0, 12);
+    const backMat = new THREE.MeshStandardMaterial({ map: ribTex.color, normalMap: ribTex.normal, roughness: 0.5, metalness: 0.55, side: THREE.DoubleSide });
+    const parts = [
+      { geometry: merge(steel), material: steelMat, shadow: true },
+      { geometry: fascia, material: fasciaMat },
+      { geometry: sign, material: signMat },
+      { geometry: back, material: backMat, shadow: true },
+    ];
+    const up = new THREE.Vector3(0, 1, 0), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+    const cells = new Map();
+    for (const gs of list) { const k = `${Math.floor(gs.pos.x / 320)},${Math.floor(gs.pos.z / 320)}`; (cells.get(k) || cells.set(k, []).get(k)).push(gs); }
+    for (const arr of cells.values()) {
+      for (const p of parts) {
+        const im = new THREE.InstancedMesh(p.geometry, p.material, arr.length);
+        arr.forEach((gs, i) => im.setMatrixAt(i, m4.compose(gs.pos, q.setFromAxisAngle(up, gs.yaw), one)));
+        im.computeBoundingSphere();
+        im.castShadow = !!p.shadow;
+        im.receiveShadow = true;
+        this.group.add(im);
+      }
+    }
+  }
+
+  // Bremspunkt-Schilder (150 / 100 / 50 m) vor jeder starken Kurve, auf der Außenseite – wie an echten Strecken
+  #brakeBoards() {
+    const tr = this.track, v = tr.speedProfile, n = tr.samples.length;
+    if (!v) return;
+    const spots = [];
+    let lastS = -1e9;
+    for (let i = 0; i < n; i++) {
+      // Bremsbeginn: hier fällt die Wunschgeschwindigkeit deutlich ab und das Minimum danach ist tief
+      const a = v[i], b = v[(i + 1) % n];
+      if (!(a - b > 0.05 && v[(i - 1 + n) % n] - a < 0.02)) continue;
+      let k = i, min = a;
+      while (k < i + n && v[(k + 1) % n] <= v[k % n] + 0.001) { k++; min = Math.min(min, v[k % n]); }
+      if (a - min < a * 0.3) continue;   // nur echte Bremszonen
+      const smp = tr.samples[i];
+      if (smp.s - lastS < 250) continue;
+      lastS = smp.s;
+      const apex = tr.samples[k % n];
+      const sign = apex.curvature > 0 ? -1 : 1;
+      spots.push({ s: smp.s, sign });
+    }
+    if (!spots.length) return;
+    const atlas = boardAtlas();
+    const post = new THREE.CylinderGeometry(0.04, 0.04, 1.1, 6).translate(0, 0.55, 0);
+    const postMat = new THREE.MeshStandardMaterial({ color: '#cfd2d6', roughness: 0.5, metalness: 0.6 });
+    const up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), m4 = new THREE.Matrix4();
+    const boards = [[], [], []], posts = [];
+    for (const { s: s0, sign } of spots) {
+      [100, 50, 0].forEach((back, j) => {
+        const p = tr.pointAt(s0 - back);
+        const pos = p.pos.clone().addScaledVector(p.side, sign * (tr.halfWidth + 3.2));
+        const face = p.tangent.clone().negate();   // schaut den ankommenden Autos entgegen
+        const yaw = Math.atan2(face.x, face.z);
+        boards[j].push(m4.compose(pos.clone().setY(pos.y + 1.15), q.setFromAxisAngle(up, yaw), one).clone());
+        posts.push(m4.compose(pos.clone().addScaledVector(p.side, -0.35), q.setFromAxisAngle(up, yaw), one).clone(), m4.compose(pos.clone().addScaledVector(p.side, 0.35), q, one).clone());
+      });
+    }
+    boards.forEach((list, j) => {
+      const g = new THREE.PlaneGeometry(1.0, 0.75);
+      const uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setX(i, (j + uv.getX(i)) / 3);
+      const mat = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.5, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: atlas, emissiveIntensity: this.env.isNight ? 0.5 : 0 });
+      const im = new THREE.InstancedMesh(g, mat, list.length);
+      list.forEach((x, i) => im.setMatrixAt(i, x));
+      im.computeBoundingSphere();
+      im.castShadow = true;
+      this.group.add(im);
+    });
+    const pim = new THREE.InstancedMesh(post, postMat, posts.length);
+    posts.forEach((x, i) => pim.setMatrixAt(i, x));
+    pim.computeBoundingSphere();
+    pim.castShadow = true;
+    this.group.add(pim);
   }
 
   // Kiesbett: echte Kiesel (hell-grau/beige, mit Schatten zwischen den Steinen)

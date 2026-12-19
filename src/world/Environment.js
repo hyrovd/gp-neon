@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261220000410';
-import { RENDER } from '../config.js?v=20261220000410';
-import { ultraFog } from './UltraAtmosphere.js?v=20261220000410';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261220001538';
+import { RENDER } from '../config.js?v=20261220001538';
+import { ultraFog } from './UltraAtmosphere.js?v=20261220001538';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
 
@@ -20,7 +20,7 @@ const GROUND_NOISE = `
 const GRASS_PHOTO = { tex: { value: null }, on: { value: 0 } };
 let grassPhotoLoading = null;
 function loadGrassPhoto() {
-  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261220000410').then((m) => {
+  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261220001538').then((m) => {
     const img = new Image();
     img.onload = () => {
       const t = new THREE.Texture(img);
@@ -128,6 +128,11 @@ export class Environment {
         this.scene.fog.near *= 1.3; this.scene.fog.far *= 1.55;
         this.scene.fog.color.lerp(new THREE.Color().setRGB(0.42, 0.55, 0.74, THREE.SRGBColorSpace), 0.35);
       }
+      // Berge: Dunst in derselben Farbe wie die Luft (bläulich statt grau-weiß), etwas weniger dicht
+      this.hillGroup?.children.forEach((m, i) => {
+        m.material.uniforms.uFog.value = this.scene.fog.color.clone();
+        if (this.weather === 'clear' && !this.time.night) m.material.uniforms.uHaze.value = 0.1 + i * 0.22;
+      });
     }
   }
 
@@ -441,6 +446,7 @@ export class Environment {
       group.add(m);
     }
     this.scene.add(group);
+    this.hillGroup = group;
   }
 
   #hills() {
