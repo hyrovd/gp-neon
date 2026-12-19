@@ -338,6 +338,11 @@ export class Audio {
     else if (kind === 'truck') { T(155, 0.9, { type: 'sawtooth', vol: 0.12 }); T(196, 0.9, { type: 'sawtooth', vol: 0.09 }); }
     else if (kind === 'clown') { T(700, 0.12, { type: 'triangle', slide: 980 }); T(500, 0.18, { type: 'triangle', slide: 360, delay: 0.16 }); }
     else if (kind === 'air') [392, 392, 392, 523].forEach((f, i) => T(f, i === 3 ? 0.55 : 0.13, { type: 'sawtooth', vol: 0.1, delay: i * 0.17 }));
+    else if (kind === 'duck') { T(900, 0.14, { type: 'square', vol: 0.06, slide: 620 }); T(900, 0.14, { type: 'square', vol: 0.06, slide: 620, delay: 0.2 }); }
+    else if (kind === 'retro') [523, 659, 784, 1046, 784].forEach((f, i) => T(f, 0.08, { type: 'square', vol: 0.07, delay: i * 0.08 }));
+    else if (kind === 'ship') { T(98, 1.4, { type: 'sawtooth', vol: 0.13 }); T(147, 1.4, { type: 'sawtooth', vol: 0.08 }); }
+    else if (kind === 'champ') [523, 523, 523, 659, 784, 659, 784, 1046].forEach((f, i) => T(f, i === 7 ? 0.6 : 0.14, { type: 'triangle', vol: 0.11, delay: i * 0.15 }));
+    else if (kind === 'laser') { T(2400, 0.35, { type: 'sawtooth', vol: 0.07, slide: 140 }); T(1800, 0.3, { type: 'square', vol: 0.05, slide: 90, delay: 0.12 }); T(2600, 0.4, { type: 'sawtooth', vol: 0.06, slide: 120, delay: 0.3 }); }
     else if (kind === 'siren') { T(650, 0.45, { type: 'triangle', slide: 1100 }); T(1100, 0.45, { type: 'triangle', slide: 650, delay: 0.45 }); }
   }
 

@@ -524,7 +524,7 @@ export class Game {
   // Unterboden-Licht ab Tuning-Rang Bronze (Durchschnitt aller Teile)
   #glow() {
     const cg = equipped(this.save, 'glow');
-    if (cg) return { glow: cg.color === 'rainbow' ? '#ff2e88' : cg.color, glowStrength: 1.3 };
+    if (cg) return { glow: cg.color.startsWith('#') ? cg.color : '#' + fxColor(cg.color, 0).getHexString(), glowStrength: 1.3 };
     const avg = totalLevel(this.save, this.save.selectedCar) / TUNING_PARTS.length;
     if (avg < 10) return {};
     return { glow: tierOf(avg).color, glowStrength: avg / 50 };
@@ -681,7 +681,7 @@ export class Game {
     const tr = equipped(this.save, 'trail'), sm = equipped(this.save, 'smoke'), gl = equipped(this.save, 'glow');
     this.trails = tr ? [new LightTrail(this.scene, tr.color, -0.6), new LightTrail(this.scene, tr.color, 0.6)] : null;
     this.fxSmoke = sm ? sm.color : null;
-    this.fxGlowRainbow = gl?.color === 'rainbow';
+    this.fxGlowRainbow = gl && !gl.color.startsWith('#') ? gl.color : null;
     document.querySelector('#horn-btn')?.classList.toggle('hidden', !equipped(this.save, 'horn'));
     // Lenkrad für die Cockpit-Kamera
     this.wheel = new SteeringWheel(this.playerCarInfo().colors.primary || '#FF2E88');
@@ -2005,7 +2005,7 @@ export class Game {
     this.trails?.forEach((t) => t.update(dt, ph));
     if (this.fxGlowRainbow) {
       const ug = this.player.object.getObjectByName('Underglow');
-      if (ug) fxColor('rainbow', performance.now() / 1000, ug.material.color);
+      if (ug) fxColor(this.fxGlowRainbow, performance.now() / 1000, ug.material.color);
     }
     this.cheer = Math.max(0, this.cheer - dt * 0.4);
     this.decor.update(dt, ph.position, this.cheer);

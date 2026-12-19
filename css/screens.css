@@ -947,3 +947,24 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
   .sh-wheel-wrap { gap: 16px; flex-wrap: nowrap; }
 }
 @media (max-width: 700px) and (orientation: portrait) { .sh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sh-wheel-wrap { flex-wrap: wrap; justify-content: center; } }
+
+/* ===== Seltenheiten im Item-Shop ===== */
+.sh-rar { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; margin: 2px 0 10px; color: rgba(255,255,255,.7); }
+.sh-rar span { display: inline-flex; align-items: center; gap: 5px; }
+.sh-rar i { width: 9px; height: 9px; border-radius: 3px; background: var(--rc); box-shadow: 0 0 8px var(--rc); }
+.sh-rar b { color: var(--rc); font-weight: 800; }
+.sh-rar .mythic i { animation: myth-hue 2.4s linear infinite; }
+.sh-myth-banner { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; font-weight: 900; letter-spacing: .08em; font-size: 13px; text-align: center; color: #fff;
+  background: linear-gradient(90deg, #ff3b3b, #ff2eff, #00e5ff, #ff3b3b); background-size: 300% 100%; animation: myth-slide 4s linear infinite; text-shadow: 0 1px 6px rgba(0,0,0,.5); }
+.sh-card.mythic { border: 2px solid transparent; background:
+  linear-gradient(180deg, #2a0a1a, #0a0e1a 70%) padding-box,
+  linear-gradient(120deg, #ff3b3b, #ff2eff, #00e5ff, #ffc83d, #ff3b3b) border-box; background-size: 100% 100%, 300% 300%; animation: myth-slide 5s linear infinite;
+  box-shadow: 0 0 26px rgba(255, 46, 255, .35); }
+.sh-card.mythic small { background: linear-gradient(90deg, #ff3b3b, #ff2eff, #00e5ff); -webkit-background-clip: text; background-clip: text; color: transparent !important; }
+.sh-card.legend { box-shadow: 0 0 18px rgba(255, 200, 61, .22); }
+@keyframes myth-slide { to { background-position: 0 0, 300% 0; } }
+@keyframes myth-hue { to { filter: hue-rotate(360deg); } }
+.sh-myth-banner { background-position: 0 0; }
+.sh-wheel span.it { font-size: 13px; letter-spacing: .03em; }
+.sh-wheel.spinning { box-shadow: 0 0 60px rgba(255,200,61,.6), inset 0 0 30px rgba(0,0,0,.5); }
+@media (max-height: 520px) { .sh-wheel span.it { font-size: 10px; } }

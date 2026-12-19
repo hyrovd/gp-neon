@@ -172,6 +172,11 @@ const _fx = new THREE.Color();
 export function fxColor(spec, t, out = _fx) {
   if (spec === 'rainbow') return out.setHSL((t * 0.35) % 1, 1, 0.55);
   if (spec === 'fire') return out.setHSL(0.02 + 0.09 * (0.5 + 0.5 * Math.sin(t * 9)), 1, 0.5 + 0.08 * Math.sin(t * 23));
+  if (spec === 'ice') return out.setHSL(0.53 + 0.04 * Math.sin(t * 3), 0.9, 0.72 + 0.12 * Math.sin(t * 11));
+  if (spec === 'toxic') return out.setHSL(0.28 + 0.06 * Math.sin(t * 2.5), 1, 0.5 + 0.1 * Math.sin(t * 7));
+  if (spec === 'aurora') return out.setHSL(0.38 + 0.22 * (0.5 + 0.5 * Math.sin(t * 1.3)), 1, 0.55);
+  if (spec === 'galaxy') { const k = 0.5 + 0.5 * Math.sin(t * 1.7); return Math.sin(t * 37) > 0.93 ? out.set('#ffffff') : out.setHSL(0.72 + 0.16 * k, 1, 0.42 + 0.12 * k); }
+  if (spec === 'plasma') return out.setHSL((0.55 + 0.35 * (0.5 + 0.5 * Math.sin(t * 4))) % 1, 1, 0.55 + 0.15 * Math.sin(t * 19));
   if (spec === 'storm') return Math.sin(t * 31) > 0.6 ? out.set('#ffffff') : out.set('#4d8bff');
   return out.set(spec);
 }

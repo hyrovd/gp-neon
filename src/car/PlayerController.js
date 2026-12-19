@@ -11,8 +11,12 @@ export class PlayerController {
     if (i.analogSteer != null) steer = i.analogSteer;
     else {
       // Digitales Lenken weich machen (fühlt sich besser an als sofort volle Lenkung)
-      const target = (i.isDown('right') ? 1 : 0) - (i.isDown('left') ? 1 : 0);
-      const rate = target === 0 ? 9 : Math.sign(target) !== Math.sign(this.steer) ? 11 : 6.5;
+      // Empfindlichkeit (Einstellung, 10–200 %): weniger = langsamer einlenken und weniger Ausschlag
+      const sens = this.settings?.data.touch?.sensitivity ?? 1;
+      const maxLock = Math.min(1, 0.25 + 0.75 * sens);
+      const target = ((i.isDown('right') ? 1 : 0) - (i.isDown('left') ? 1 : 0)) * maxLock;
+      const speedK = Math.pow(sens, 0.8);
+      const rate = target === 0 ? 9 : Math.sign(target) !== Math.sign(this.steer) ? 11 * Math.max(0.5, speedK) : 6.5 * speedK;
       this.steer += Math.max(-rate * dt, Math.min(rate * dt, target - this.steer));
       // kleine Ausschläge feiner, volle Lenkung bleibt gleich -> präziser in schnellen Kurven
       steer = Math.sign(this.steer) * Math.abs(this.steer) ** 1.35;

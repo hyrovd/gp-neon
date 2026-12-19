@@ -10,7 +10,7 @@ import { resolveCollisions } from '../race/Collisions.js';
 // Zeit vom Startsignal bis "Ampel aus": Kameraflug (~4 s) + Startampel (5,6 s)
 export const LIGHTS_SEQ = 5.6;
 export const EMOTES = ['👍', '🔥', '😂', '😎', '🏁', '👋'];
-const HORNS = ['classic', 'beep', 'truck', 'clown', 'air', 'siren'];
+const HORNS = ['classic', 'beep', 'truck', 'clown', 'air', 'siren', 'duck', 'retro', 'ship', 'champ', 'laser'];
 const START_DELAY = 9800;
 
 // Einstellungen vom Host nie blind übernehmen: nur bekannte Werte, sonst Standard

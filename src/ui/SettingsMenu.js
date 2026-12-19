@@ -5,11 +5,11 @@ const TABS = [
   { id: 'controls', name: 'Steuerung', rows: [
     { type: 'choice', path: 'lang', label: 'Sprache', options: [['de', 'Deutsch'], ['en', 'English']] },
     { type: 'device', label: 'Modus', hint: 'PC = Tastatur, Handy = Touch-Knöpfe. Jederzeit umschaltbar.' },
+    { type: 'range', path: 'touch.sensitivity', label: 'Lenk-Empfindlichkeit', hint: 'Gilt für Tastatur und Touch. Weniger = sanfter und langsamer lenken.', min: 0.1, max: 2, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
     { type: 'keys' },
   ] },
   { id: 'touch', name: 'Touch', rows: [
     { type: 'choice', path: 'touch.steering', label: 'Lenken', options: [['buttons', 'Tasten'], ['slider', 'Schieber'], ['tilt', 'Kippen']] },
-    { type: 'range', path: 'touch.sensitivity', label: 'Lenk-Empfindlichkeit', min: 0.5, max: 2, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
     { type: 'range', path: 'touch.size', label: 'Knopfgröße', min: 0.7, max: 1.4, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
     { type: 'range', path: 'touch.opacity', label: 'Sichtbarkeit', min: 0.3, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   ] },
@@ -157,7 +157,7 @@ export class SettingsMenu {
     }
     if (r.type === 'range') {
       const pct = ((v - r.min) / (r.max - r.min)) * 100;
-      return `<div class="row"><span class="row-label">${r.label}</span><span class="row-ctl range"><input type="range" min="${r.min}" max="${r.max}" step="${r.step}" value="${v}" data-range="${r.path}" style="--p:${pct}%"><output>${r.fmt(v)}</output></span></div>`;
+      return `<div class="row"><span class="row-label">${r.label}${r.hint ? `<small>${r.hint}</small>` : ''}</span><span class="row-ctl range"><input type="range" min="${r.min}" max="${r.max}" step="${r.step}" value="${v}" data-range="${r.path}" style="--p:${pct}%"><output>${r.fmt(v)}</output></span></div>`;
     }
     return '';
   }

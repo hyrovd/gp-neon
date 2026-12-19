@@ -300,5 +300,13 @@ export default {
   'Stadion-Fanfare': 'Stadium Fanfare',
   'Sirene': 'Siren',
   'Langstrecken-Bonus': 'Distance bonus', 'Coins': 'Coins', 'im Ziel – Langstrecken-Bonus': 'at the finish – distance bonus', 'Mehr Runden am Stück = mehr Coins im Ziel': 'More laps in one go = more coins at the finish',
+  'Mythisch': 'Mythic', 'sehr selten': 'very rare', 'MYTHISCHES ITEM IM SHOP – nur heute!': 'MYTHIC ITEM IN THE SHOP – today only!',
+  'Schneeweiß': 'Snow White', 'Papaya-Rauch': 'Papaya Smoke', 'Roter Rauch': 'Red Smoke', 'Feuer-Rauch': 'Fire Smoke', 'Frost-Rauch': 'Frost Smoke', 'Säure-Wolke': 'Acid Cloud', 'Galaxie-Rauch': 'Galaxy Smoke',
+  'Neon-Spur Grün': 'Neon Trail Green', 'Weiße Spur': 'White Trail', 'Lila Spur': 'Purple Trail', 'Rote Spur': 'Red Trail', 'Eisspur': 'Ice Trail', 'Polarlicht-Spur': 'Aurora Trail', 'Plasma-Spur': 'Plasma Trail',
+  'Unterboden Weiß': 'Underglow White', 'Unterboden Rot': 'Underglow Red', 'Lava-Unterboden': 'Lava Underglow', 'Gewitter-Unterboden': 'Thunder Underglow', 'Polarlicht-Unterboden': 'Aurora Underglow', 'Galaxie-Unterboden': 'Galaxy Underglow',
+  'Gummi-Ente': 'Rubber Duck', '8-Bit-Hupe': '8-Bit Horn', 'Schiffshorn': 'Ship Horn', 'Siegerhymne': 'Victory Anthem', 'Laser-Kanone': 'Laser Cannon',
+  'SELTEN': 'RARE', 'EPISCH': 'EPIC', 'LEGENDÄR': 'LEGEND', 'Gratis drehen!': 'Free spin!', 'Nochmal drehen': 'Spin again', 'Glücksrad-Drehung': 'Wheel spin', 'Gratis-Drehung wieder in': 'Free spin again in',
+  'Einmal am Tag gratis drehen. Gewinne Coins oder Items – auf den bunten Feldern gibt es ein Item dieser Seltenheit!': 'One free spin a day. Win coins or items – the coloured fields give an item of that rarity!',
+  'Gilt für Tastatur und Touch. Weniger = sanfter und langsamer lenken.': 'Applies to keyboard and touch. Lower = gentler, slower steering.',
   'Ruhe': 'Quiet', 'Rookie': 'Rookie',
 };

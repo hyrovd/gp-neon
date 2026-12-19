@@ -1,5 +1,5 @@
 // Item-Shop: tägliche Angebote, Spind (gekaufte Sachen ausrüsten) und Glücksrad.
-import { COS_TYPES, RARITY, COSMETICS, cosById, cosState, equipped, shopToday, shopResetIn, WHEEL, canSpin, spin } from '../progress/Cosmetics.js';
+import { COS_TYPES, RARITY, RARITY_ODDS, COSMETICS, cosById, cosState, equipped, shopToday, shopResetIn, WHEEL, EXTRA_SPIN_COST, canSpin, spin } from '../progress/Cosmetics.js';
 import { writeSave } from '../utils/storage.js';
 import { esc } from './Menu.js';
 import { icon } from './icons.js';
@@ -8,6 +8,12 @@ const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stro
 
 // kleines Vorschaubild je Item (reines CSS)
 function swatch(c) {
+  const SPECIAL = {
+    ice: 'linear-gradient(135deg,#bff6ff,#3ec9ff,#e8fbff)', toxic: 'radial-gradient(circle,#c8ff3d,#1fd655 60%,#0a5)',
+    aurora: 'linear-gradient(160deg,#39ff88,#00e5ff 50%,#9b5cff)', galaxy: 'radial-gradient(circle at 35% 35%,#fff 2%,transparent 4%),radial-gradient(circle at 70% 60%,#fff 1.5%,transparent 3%),linear-gradient(135deg,#2a0a6b,#9b2cff 50%,#ff2e88)',
+    plasma: 'conic-gradient(#00e5ff,#ff2eff,#ffffff,#00e5ff)',
+  };
+  if (SPECIAL[c.color]) return `<span class="sh-sw ${c.type}" style="--sw:${SPECIAL[c.color]}"></span>`;
   const col = c.color === 'rainbow' ? 'conic-gradient(#ff2e88,#ffc83d,#39ff88,#00e5ff,#9b5cff,#ff2e88)'
     : c.color === 'fire' ? 'linear-gradient(0deg,#ff3d00,#ffc83d)' : c.color === 'storm' ? 'linear-gradient(135deg,#4d8bff 40%,#fff 50%,#4d8bff 60%)' : c.color;
   if (c.type === 'horn') return `<span class="sh-sw horn">${icon('music')}</span>`;
@@ -30,6 +36,8 @@ export class ShopView {
     let body = '';
     if (this.tab === 'shop') {
       body = `<div class="sh-head"><span>Neue Angebote in <b>${shopResetIn()}</b></span><span class="muted">${cs.owned.length} / ${COSMETICS.length} gesammelt</span></div>
+        <div class="sh-rar">${Object.entries(RARITY).map(([k, r]) => `<span style="--rc:${r.color}" class="${k}"><i></i>${r.name} <b>${k === 'mythic' ? 'sehr selten' : RARITY_ODDS[k] + ' %'}</b></span>`).join('')}</div>
+        ${shopToday().some((c) => c.rarity === 'mythic') ? '<div class="sh-myth-banner">MYTHISCHES ITEM IM SHOP – nur heute!</div>' : ''}
         <div class="sh-grid">${shopToday().map((c, i) => this.#card(c, i)).join('')}</div>`;
     } else if (this.tab === 'locker') {
       body = Object.entries(COS_TYPES).map(([type, t]) => {
@@ -43,17 +51,19 @@ export class ShopView {
     } else {
       const total = WHEEL.length, seg = 360 / total;
       const grad = WHEEL.map((w, i) => `${w.color} ${i * seg}deg ${(i + 1) * seg}deg`).join(',');
-      const labels = WHEEL.map((w, i) => `<span style="--r:${i * seg + seg / 2}deg">${w.label}</span>`).join('');
+      const labels = WHEEL.map((w, i) => `<span class="${w.item ? 'it' : ''}" style="--r:${i * seg + seg / 2}deg">${w.label}</span>`).join('');
       const can = canSpin(save);
       body = `<div class="sh-wheel-wrap">
           <div class="sh-wheel-box"><i class="sh-pin"></i>
-            <div class="sh-wheel" style="background:conic-gradient(${grad});transform:rotate(${this.wheelAngle}deg)">${labels}</div>
+            <div class="sh-wheel ${this.spinning ? 'spinning' : ''}" style="background:conic-gradient(${grad});transform:rotate(${this.shownAngle ?? 0}deg)">${labels}</div>
             <div class="sh-hub">${icon('coin')}</div></div>
           <div class="sh-wheel-side panel">
             <h3>Glücksrad</h3>
-            <p class="muted">Einmal am Tag gratis drehen. Gewinne Coins oder ein zufälliges Item!</p>
+            <p class="muted">Einmal am Tag gratis drehen. Gewinne Coins oder Items – auf den bunten Feldern gibt es ein Item dieser Seltenheit!</p>
             ${this.lastWin ? `<div class="sh-win">${this.lastWin}</div>` : ''}
-            <button class="btn ${can ? 'gold' : 'ghost'}" data-shspin ${can && !this.spinning ? '' : 'disabled'}>${this.spinning ? 'Dreht …' : can ? 'Jetzt drehen!' : `Wieder in ${shopResetIn()}`}</button>
+            ${can ? `<button class="btn gold" data-shspin ${this.spinning ? 'disabled' : ''}>${this.spinning ? 'Dreht …' : 'Gratis drehen!'}</button>`
+              : `<button class="btn ${save.coins >= EXTRA_SPIN_COST ? 'gold' : 'ghost'}" data-shspin="paid" ${this.spinning || save.coins < EXTRA_SPIN_COST ? 'disabled' : ''}>${this.spinning ? 'Dreht …' : `Nochmal drehen · <span class="coin-icon small"></span> ${EXTRA_SPIN_COST}`}</button>
+                 <small class="muted">Gratis-Drehung wieder in ${shopResetIn()}</small>`}
           </div></div>`;
     }
     return `
@@ -111,16 +121,25 @@ export class ShopView {
       if (d.shoff === 'glow') g.showPlayerCar();
       return menu.render();
     }
-    if ('shspin' in d && !this.spinning && canSpin(save)) {
-      const res = spin(save);
+    if ('shspin' in d && !this.spinning) {
+      const paid = d.shspin === 'paid';
+      if (paid ? save.coins < EXTRA_SPIN_COST : !canSpin(save)) return;
+      if (paid) g.wallet.add(-EXTRA_SPIN_COST, 'Glücksrad-Drehung');
+      const res = spin(save, paid);
       if (!res) return;
       this.spinning = true;
       this.lastWin = null;
       const seg = 360 / WHEEL.length;
       // Zeiger oben: Feld idx muss nach oben -> Rad so drehen, dass seine Mitte bei 0° landet
       const target = 360 - (res.idx * seg + seg / 2) + (Math.random() - 0.5) * seg * 0.6;
-      this.wheelAngle = this.wheelAngle - (this.wheelAngle % 360) + 360 * 6 + target;
+      const from = this.wheelAngle;
+      this.wheelAngle = from - (from % 360) + 360 * 6 + target;
+      this.shownAngle = from;
       menu.render();
+      // Erst mit dem alten Winkel zeichnen, dann im nächsten Bild den Zielwinkel setzen -> CSS dreht sichtbar
+      const el = document.querySelector('.sh-wheel');
+      if (el) { void el.getBoundingClientRect(); el.style.transform = `rotate(${this.wheelAngle}deg)`; }   // Reflow erzwingen -> Übergang startet
+      this.shownAngle = this.wheelAngle;
       g.audio.unlock?.();
       let k = 0;
       const tick = setInterval(() => { g.audio.click?.(); if (++k > 24) clearInterval(tick); }, 150);
@@ -129,7 +148,7 @@ export class ShopView {
         if (res.item) {
           cs.eq[res.item.type] ||= res.item.id;
           writeSave(save);
-          this.lastWin = `Gewonnen: <b>${esc(res.item.name)}</b> (${COS_TYPES[res.item.type].name})`;
+          this.lastWin = `Gewonnen: <b style="color:${RARITY[res.item.rarity].color}">${esc(res.item.name)}</b> (${RARITY[res.item.rarity].name} · ${COS_TYPES[res.item.type].name})`;
           g.celebrate(res.item.name, 'aus dem Glücksrad');
         } else {
           g.wallet.add(res.coins, 'Glücksrad');
