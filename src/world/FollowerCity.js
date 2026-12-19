@@ -12,7 +12,7 @@ export function preloadFollowerCity() {
     const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
     const loader = new GLTFLoader().setDRACOLoader(draco);
     // Stadt liegt als JS-Modul vor (funktioniert auf GitHub und claude.ai) und wird erst bei Bedarf geladen
-    cache = import('../../assets/follower/stadt.model.js?v=20261219132503')
+    cache = import('../../assets/follower/stadt.model.js?v=20261219133121')
       .then((m) => {
         const bin = atob(m.default);
         const buf = new Uint8Array(bin.length);
@@ -128,7 +128,7 @@ export function buildFollowerCity(scenery) {
   const tex = fenceTexture();
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(1, 1);
-  const fenceMat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.5 });
+  const fenceMat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.25, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.5 });
   const posts = [];
   for (const sign of [1, -1]) {
     const off = (s) => sign * ((sign > 0 ? s.wallPlus : s.wallMinus) + 0.35);
@@ -267,19 +267,21 @@ varying vec3 vCutP; uniform vec3 uCutC[${N}]; uniform vec3 uCutH[${N}];`)
 }
 
 function fenceTexture() {
+  // Maschendraht: feine Rauten (≈ 20 cm) aus dünnem, verzinktem Draht – man sieht gut hindurch
   const c = document.createElement('canvas');
-  c.width = c.height = 64;
+  c.width = c.height = 128;
   const g = c.getContext('2d');
-  g.strokeStyle = 'rgba(220,226,235,1)';
-  g.lineWidth = 2.2;
-  for (let i = -64; i < 128; i += 12) {
-    g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 64, 64); g.stroke();
-    g.beginPath(); g.moveTo(i + 64, 0); g.lineTo(i, 64); g.stroke();
+  g.strokeStyle = 'rgba(150,157,166,1)';
+  g.lineWidth = 1.15;
+  for (let i = -128; i < 256; i += 8) {
+    g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 128, 128); g.stroke();
+    g.beginPath(); g.moveTo(i + 128, 0); g.lineTo(i, 128); g.stroke();
   }
-  g.fillStyle = 'rgba(200,206,215,1)';
-  g.fillRect(0, 0, 64, 3); g.fillRect(0, 61, 64, 3);
+  g.fillStyle = 'rgba(175,181,190,1)';
+  g.fillRect(0, 0, 128, 3); g.fillRect(0, 125, 128, 3);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
   return t;
 }
 

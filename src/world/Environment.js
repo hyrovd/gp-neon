@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261219132503';
-import { RENDER } from '../config.js?v=20261219132503';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261219133121';
+import { RENDER } from '../config.js?v=20261219133121';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
 
