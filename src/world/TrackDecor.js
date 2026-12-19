@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { ultraTreeParts } from './UltraTrees.js?v=20261219115910';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadModel } from '../utils/models.js?v=20261219113341';
-import { gravelTexture, adTexture } from '../utils/textures.js?v=20261219113341';
+import { loadModel } from '../utils/models.js?v=20261219115910';
+import { gravelTexture, adTexture } from '../utils/textures.js?v=20261219115910';
 
 // Streckenbauten aus blender/build_props.py automatisch entlang der Strecke platzieren:
 // Start-Brücke, Boxengebäude, Tribünen mit Publikum, Kiesbetten, Reifenstapel, Werbetafeln, Flutlicht, Bäume.
@@ -43,6 +44,7 @@ export class TrackDecor {
   constructor(track, opts = {}) {
     this.track = track;
     this.scenery = opts.scenery || null;   // Landschaft bestimmt, welche Bäume passen
+    this.ultra = !!opts.ultra;
     this.group = new THREE.Group();
     this.group.name = 'Decor';
     this.occupied = [];        // belegte Flächen: { x, z, r }
@@ -128,7 +130,7 @@ export class TrackDecor {
 
   // Viele gleiche Objekte effizient zeichnen: ein Draw-Call je Material UND je Bereich der Strecke.
   // Bereiche außerhalb des Bildes werden von Three.js gar nicht gezeichnet (Frustum Culling).
-  instance(name, transforms, { shadows = true, parts = null, cell = 0 } = {}) {
+  instance(name, transforms, { shadows = true, parts = null, cell = 0, tint = false } = {}) {
     const meshes = [];
     if (parts) meshes.push(...parts);
     else {
@@ -146,6 +148,10 @@ export class TrackDecor {
           const mat = new THREE.Matrix4().compose(t.pos, new THREE.Quaternion().setFromAxisAngle(up, t.yaw), new THREE.Vector3().setScalar(t.scale || 1));
           inst.setMatrixAt(i, m.local ? mat.multiply(m.local) : mat);
         });
+        if (tint) {
+          const c = new THREE.Color();
+          cell.forEach((t, i) => { const a = Math.sin(t.pos.x * 0.13 + t.pos.z * 0.07), b = Math.sin(t.pos.x * 0.31 - t.pos.z * 0.19); inst.setColorAt(i, c.setRGB(0.9 + a * 0.1 + b * 0.08, 0.94 + b * 0.1, 0.82 + a * 0.12)); });
+        }
         inst.computeBoundingSphere();
         inst.castShadow = shadows;
         inst.receiveShadow = true;
@@ -393,6 +399,14 @@ export class TrackDecor {
       (Math.random() < (this.scenery === 'coast' || this.scenery === 'harbor' ? 0.25 : this.scenery === 'mountain' ? 0.85 : 0.6) ? pine : round).push(t);
       this.occupy(pos, 3);
     }
+    if (this.ultra) {
+      // Ultra: detaillierte Bäume, jeder Baum mit leicht anderer Farbe, nach Bereichen getrennt (Culling)
+      const u = ultraTreeParts();
+      this.treeWind = u.wind;
+      if (pine.length) this.instance('TreePine', pine, { parts: u.pine, cell: 140, tint: true });
+      if (round.length) this.instance('TreeRound', round, { parts: u.round, cell: 140, tint: true });
+      return;
+    }
     if (pine.length) this.instance('TreePine', pine);
     if (round.length) this.instance('TreeRound', round);
   }
@@ -402,6 +416,7 @@ export class TrackDecor {
   // Publikum hüpft, wenn ein Auto in der Nähe vorbeifährt
   update(dt, carPos, cheer = 0) {
     this.time += dt;
+    if (this.treeWind) this.treeWind.uTime.value = this.time;
     if (!this.crowdUniforms) return;
     this.crowdUniforms.uTime.value = this.time;
     this.crowdUniforms.uCar.value.copy(carPos);

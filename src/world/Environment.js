@@ -1,10 +1,51 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261219113341';
-import { RENDER } from '../config.js?v=20261219113341';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261219115910';
+import { RENDER } from '../config.js?v=20261219115910';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
+
+// Ultra-Boden: bricht das Kachelmuster und macht den Rasen echt –
+// gemähte Streifen (wie an echten Rennstrecken), große Farbflecken, zweite Textur-Ebene in anderem Maßstab.
+const GROUND_NOISE = `
+  float gHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float gNoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(gHash(i), gHash(i + vec2(1, 0)), f.x), mix(gHash(i + vec2(0, 1)), gHash(i + vec2(1, 1)), f.x), f.y);
+  }
+  float gFbm(vec2 p) { return gNoise(p) * 0.55 + gNoise(p * 2.13) * 0.28 + gNoise(p * 4.37) * 0.17; }`;
+function realGround(mat, kind) {
+  const grass = !kind || kind === 'park' || kind === 'coast' || kind === 'mountain' || kind === 'grass';
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGW;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGW;' + GROUND_NOISE)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        {
+          vec2 w = vGW.xz;
+          float camD = length(vGW - cameraPosition);
+          // zweite Ebene der Textur in ganz anderem Maßstab -> kein sichtbares Kachelmuster
+          vec3 det = texture2D(map, w * 0.021 + 0.37).rgb;
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * det * 1.9, 0.4);
+          // große, weiche Farbflecken (trockenere / sattere Stellen)
+          float big = gFbm(w * 0.011), mid = gFbm(w * 0.06);
+          ${grass
+            ? 'diffuseColor.rgb *= vec3(0.50, 0.56, 0.40) * mix(vec3(0.80, 0.88, 0.72), vec3(1.12, 1.06, 0.84), big) * mix(0.88, 1.07, mid);'
+            : 'diffuseColor.rgb *= 0.78 * mix(0.84, 1.1, big) * mix(0.93, 1.05, mid);'}
+          ${grass ? `
+          // gemähte Streifen, die in der Ferne weich verschwinden (sonst flimmert es)
+          float st = smoothstep(0.46, 0.54, fract(dot(w, vec2(0.866, 0.5)) / 11.0));
+          float fade = 1.0 - smoothstep(180.0, 700.0, camD);
+          diffuseColor.rgb *= mix(1.0, mix(0.78, 1.16, st), fade);` : ''}
+          // in der Ferne etwas dunkler und blauer (Luft zwischen Auge und Boden)
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.86, 0.92, 1.0), smoothstep(300.0, 1600.0, camD) * 0.6);
+        }`);
+  };
+  mat.customProgramCacheKey = () => 'realGround' + (grass ? 1 : 0);
+}
 
 // Tageszeiten: Sonnenstand, Himmel, Licht, Nebel
 export const TIMES = {
@@ -184,7 +225,9 @@ export class Environment {
     g.rotateX(-Math.PI / 2);
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 1 });
     if (this.opts.grass && kind !== 'desert' && kind !== 'city' && kind !== 'harbor' && kind !== 'polar') mat.color.set(this.opts.grass);
+    if (this.opts.ultra) realGround(mat, kind);
     const ground = new THREE.Mesh(g, mat);
+    ground.name = 'Ground';
     ground.position.copy(this.center).setY(-0.02);
     ground.receiveShadow = true;
     this.scene.add(ground);
@@ -215,7 +258,85 @@ export class Environment {
   }
 
   // Hügelkette rund um die Strecke
+  // Ultra: echte Bergketten statt flacher Silhouetten – Grate und Täler aus Rauschen, Sonnenlicht von der Seite
+  // (eine Flanke hell, eine im Schatten), Wald unten, Fels oben, Schnee auf hohen Gipfeln, Dunst in der Ferne.
+  #hillsUltra() {
+    const segA = 540, segV = 14, R = 1450;
+    const hs = this.opts.hillHeight ?? 1;
+    const dim = this.time.night ? 0.12 : this.time === TIMES.sunset ? 0.7 : this.weather === 'rain' ? 0.72 : 1;
+    const near = new THREE.Color(this.opts.hillNear || '#55784a'), far = new THREE.Color(this.opts.hillFar || '#9fb3c8');
+    const fogC = new THREE.Color(this.time.fog);
+    const n1 = (a, k) => Math.sin(a * 3 + k) * 0.5 + Math.sin(a * 7.3 + k * 2.1) * 0.28 + Math.sin(a * 17.1 + k * 0.7) * 0.13 + Math.sin(a * 41.7 + k) * 0.06 + Math.sin(a * 97.3 + k * 3) * 0.03;
+    const group = new THREE.Group();
+    group.name = 'Hills';
+    for (let ring = 0; ring < 3; ring++) {
+      const pos = [], idx = [], uvh = [];
+      const radius = R + ring * 420;
+      for (let i = 0; i <= segA; i++) {
+        const a = (i / segA) * Math.PI * 2;
+        const peak = Math.max(30, (95 + ring * 85 + 95 * n1(a, ring * 1.7)) * hs);
+        for (let v = 0; v <= segV; v++) {
+          const t = v / segV;
+          // Profil: unten breit, oben schmaler Grat; Grat leicht gezackt
+          const y = -6 + peak * Math.pow(t, 0.85) * (1 + Math.sin(a * 211 + v) * 0.012 * t);
+          const r = radius + (1 - t) * (-260 - ring * 60) + Math.sin(a * 23 + t * 5) * 18;
+          pos.push(this.center.x + Math.cos(a) * r, y, this.center.z + Math.sin(a) * r);
+          uvh.push(y / Math.max(1, 330 * hs), ring);
+          if (i > 0 && v > 0) {
+            const b = i * (segV + 1) + v, p = (i - 1) * (segV + 1) + v;
+            idx.push(p - 1, b - 1, p, b - 1, b, p);
+          }
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('aH', new THREE.Float32BufferAttribute(uvh, 2));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      const base = near.clone().lerp(far, ring / 2);
+      const mat = new THREE.ShaderMaterial({
+        side: THREE.DoubleSide, fog: false,
+        uniforms: {
+          uBase: { value: base }, uFog: { value: fogC }, uSun: { value: this.sunDir.clone() }, uDim: { value: dim },
+          uHaze: { value: 0.18 + ring * 0.27 }, uSnow: { value: this.opts.snow ? 1 : 0 }, uCenter: { value: this.center.clone() },
+        },
+        vertexShader: `attribute vec2 aH; varying vec2 vH; varying vec3 vW;
+          void main() { vH = aH; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+        fragmentShader: `uniform vec3 uBase, uFog, uSun, uCenter; uniform float uDim, uHaze, uSnow; varying vec2 vH; varying vec3 vW;
+          float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+          float nz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+          float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += nz(p) * a; p *= 2.07; a *= 0.5; } return s; }
+          void main() {
+            // Flächen-Normale aus der Geometrie + feine Rinnen/Grate aus Rauschen
+            vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
+            vec2 q = vec2(atan(vW.z - uCenter.z, vW.x - uCenter.x) * 260.0, vW.y * 0.09);
+            float gul = fbm(q * vec2(0.35, 1.0));
+            n = normalize(n + vec3(gul - 0.5) * 0.9);
+            float sun = clamp(dot(n, normalize(uSun)) * 0.6 + 0.55, 0.25, 1.25);
+            float h = vH.x;
+            vec3 forest = uBase * vec3(0.62, 0.8, 0.6) * (0.75 + fbm(q * 2.0) * 0.5);
+            vec3 rock = mix(vec3(0.42, 0.42, 0.44), vec3(0.58, 0.55, 0.5), fbm(q * 3.0));
+            float rockK = smoothstep(0.32, 0.6, h + (gul - 0.5) * 0.25);
+            vec3 c = mix(forest, rock, rockK);
+            float snowK = uSnow * smoothstep(0.52, 0.66, h + (gul - 0.5) * 0.2);
+            c = mix(c, vec3(0.93, 0.95, 1.0), snowK);
+            c *= sun * uDim;
+            // Luftperspektive: je weiter weg und je höher, desto mehr Dunst
+            c = mix(c, uFog * uDim * 1.05, clamp(uHaze + h * 0.15, 0.0, 0.92));
+            gl_FragColor = vec4(c, 1.0);
+            #include <colorspace_fragment>
+          }`,
+      });
+      const m = new THREE.Mesh(g, mat);
+      m.name = 'Hills';
+      group.add(m);
+    }
+    this.scene.add(group);
+  }
+
   #hills() {
+    if (this.opts.ultra) return this.#hillsUltra();
     const seg = 180, R = 1500;
     const pos = [], col = [], idx = [];
     const near = new THREE.Color(this.opts.hillNear || '#6f9a63'), far = new THREE.Color(this.opts.hillFar || '#a9bfd4');
