@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261219131319';
-import { RENDER } from '../config.js?v=20261219131319';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261219132218';
+import { RENDER } from '../config.js?v=20261219132218';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
 
@@ -47,6 +47,14 @@ function realGround(mat, kind) {
   mat.customProgramCacheKey = () => 'realGround' + (grass ? 1 : 0);
 }
 
+// Himmelsfotos für Ultra (Poly Haven, CC0): Lage der Sonne im Bild (u = links→rechts, v = oben→unten)
+// und Farbe am Horizont (für den Nebel). Die Sonne im Spiel wird genau dorthin gedreht.
+const SKY_PHOTO = {
+  day:    { sunU: 0.604, sunV: 0.2367, horizon: [0.601, 0.618, 0.677], bright: 1.0 },
+  sunset: { sunU: 0.6457, sunV: 0.457, horizon: [0.58, 0.527, 0.48], bright: 1.0 },
+};
+const skyCache = {};
+
 // Tageszeiten: Sonnenstand, Himmel, Licht, Nebel
 export const TIMES = {
   day:    { name: 'Tag',          elevation: 32, azimuth: 135, turbidity: 6,  rayleigh: 1.6, sun: ['#fff1dd', 2.6], hemi: ['#cfe3ff', '#3a5a2a', 0.6], fog: '#b9c8dc', exposure: 0.9, env: 1 },
@@ -72,13 +80,69 @@ export class Environment {
     this.weather = opts.weather || 'clear';
     this.opts = opts;
     this.sunDir = new THREE.Vector3();
+    this.photoSkyOn = !!opts.ultra && !this.time.night && (this.weather === 'clear' || this.weather === 'cloudy');
     this.#sky(renderer);
+    if (this.photoSkyOn) this.#photoSun();
     this.#lights();
     this.#ground();
     this.#hills();
     this.#clouds();
     if (this.weather === 'rain') this.#rain();
     if (opts.ultra) this.#photoSky(renderer);
+    if (this.photoSkyOn) this.#skyDome();
+  }
+
+  // Sonne im Spiel = Sonne im Foto (gleiche Formel wie three.js für Panoramabilder) + Nebel in Horizontfarbe
+  #photoSun() {
+    const meta = SKY_PHOTO[this.time === TIMES.sunset ? 'sunset' : 'day'];
+    const a = (meta.sunU - 0.5) * Math.PI * 2, e = Math.PI * (0.5 - meta.sunV);
+    this.sunDir.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)).normalize();
+    this.photoFog = new THREE.Color().setRGB(...meta.horizon, THREE.SRGBColorSpace);
+    if (this.weather === 'cloudy') this.photoFog.lerp(new THREE.Color('#9aa3ad'), 0.3);
+    this.scene.fog.color.copy(this.photoFog);
+  }
+
+  // Ultra: echtes Himmelsfoto als Kuppel (statt gerechnetem Himmel). Sonne/Schatten passen zum Foto.
+  #skyDome() {
+    const which = this.time === TIMES.sunset ? 'sunset' : 'day', meta = SKY_PHOTO[which];
+    const fog = this.photoFog;
+    const myScene = this.scene;
+    skyCache[which] ||= import(`../../assets/hdri/${which}.sky.js`).then((m) => new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => { const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; res(t); };
+      img.onerror = rej;
+      img.src = 'data:image/jpeg;base64,' + m.default;
+    }));
+    skyCache[which].then((tex) => {
+      if (this.scene !== myScene || this.disposed) return;
+      const mat = new THREE.ShaderMaterial({
+        depthWrite: false, side: THREE.BackSide, fog: false,
+        uniforms: { uMap: { value: tex }, uFog: { value: fog.clone() }, uBright: { value: meta.bright * (this.weather === 'cloudy' ? 0.85 : 1) }, uGrey: { value: this.weather === 'cloudy' ? 0.35 : 0 } },
+        vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`,
+        fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog; uniform float uBright, uGrey; varying vec3 vDir;
+          void main(){
+            vec3 d = normalize(vDir);
+            float u = atan(d.z, d.x) * 0.15915494 + 0.5;
+            float v = asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5;    // 1 = oben, 0.5 = Horizont
+            float tv = (v - 0.45) / 0.55;                                  // Bild enthält nur v 0.45 … 1
+            vec3 c = texture2D(uMap, vec2(u, clamp(tv, 0.002, 0.998))).rgb * uBright;
+            c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), uGrey);
+            // unten in die Nebelfarbe übergehen (kein harter Rand hinter den Hügeln)
+            c = mix(uFog, c, smoothstep(0.47, 0.52, v));
+            gl_FragColor = vec4(c, 1.0);
+            #include <colorspace_fragment>
+          }`,
+      });
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), mat);
+      dome.name = 'SkyPhoto';
+      dome.frustumCulled = false;
+      dome.renderOrder = -10;
+      dome.onBeforeRender = (r, sc, cam) => { dome.position.copy(cam.position); dome.scale.setScalar(cam.far * 0.9); dome.updateMatrixWorld(); };
+      this.scene.add(dome);
+      this.skyDome = dome;
+      if (this.skyMesh) this.skyMesh.visible = false;
+      if (this.clouds) this.clouds.visible = false;
+    }).catch((e) => console.warn('Himmelsfoto nicht geladen', e));
   }
 
   // Ultra: echtes Himmelsfoto (HDRI, Poly Haven, CC0) als Licht- und Spiegelquelle.
@@ -154,6 +218,7 @@ export class Environment {
   #sky(renderer) {
     const T = this.time, wet = this.weather !== 'clear';
     const sky = new Sky();
+    this.skyMesh = sky;
     sky.scale.setScalar(10000);
     const u = sky.material.uniforms;
     u.turbidity.value = wet ? 18 : T.turbidity;

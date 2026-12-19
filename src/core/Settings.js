@@ -1,4 +1,4 @@
-import { CONTROLS } from '../config.js?v=20261219131319';
+import { CONTROLS } from '../config.js?v=20261219132218';
 
 // Alle Einstellungen des Spielers. Werden im Browser gespeichert.
 // settings.get('camera.distance'), settings.set('camera.distance', 1.2), settings.onChange(fn)
