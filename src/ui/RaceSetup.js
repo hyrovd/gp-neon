@@ -1,8 +1,8 @@
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261219115910';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261219115910';
-import { formatTime } from '../utils/format.js?v=20261219115910';
-import { trackSvg } from './trackSvg.js?v=20261219115910';
-import { COMPOUNDS, lapMultiplier } from '../config.js?v=20261219115910';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261219131319';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261219131319';
+import { formatTime } from '../utils/format.js?v=20261219131319';
+import { trackSvg } from './trackSvg.js?v=20261219131319';
+import { COMPOUNDS, lapMultiplier } from '../config.js?v=20261219131319';
 
 // Erklärung zum Flügel-Setup (wie beim echten Renningenieur)
 function wingHint(w, rec, auto) {
@@ -70,6 +70,7 @@ export class RaceSetupView {
           <div class="opt"><div class="label">Startplatz</div>${segS('race.grid', { quali: 'Qualifying', back: 'Hinten', middle: 'Mitte', front: 'Pole' }, rs.grid)}</div>` : `<div class="opt muted">Im Zeitfahren fährst du gegen dein Geister-Auto (deine Bestzeit) – oder gegen einen Medaillen-Geist.</div>
           ${TRACK_LAYOUTS[sel.track].medals ? `<div class="opt"><div class="label">Medaillen</div><div class="md-list">${[2, 1, 0].map((k) => `<span class="${(g.save.medals?.[sel.track] || 0) >= 3 - k ? 'got' : ''}"><i class="md md${3 - k}"></i>${['Gold', 'Silber', 'Bronze'][k]} <b>${formatTime(TRACK_LAYOUTS[sel.track].medals[k])}</b></span>`).join('')}</div></div>
           <div class="opt"><div class="label">Medaillen-Geist</div>${seg('medalGhost', { 0: 'Aus', 1: 'Bronze', 2: 'Silber', 3: 'Gold' })}</div>` : ''}`}
+          ${this.mode === 'drift' ? `<button class="btn ghost tut-btn" data-starttut>🎓 Drift-Tutorial</button>` : ''}
           <button class="btn go-btn" data-startrace>Los geht's</button>
         </div>
       </div>`;
@@ -83,6 +84,9 @@ export class RaceSetupView {
       const v = d.setting === 'race.laps' || d.setting === 'race.opponents' ? +d.val : d.val;
       this.game.settings.set(d.setting, v);
       return menu.render();
+    }
+    if ('starttut' in d) {
+      return this.game.startFromMenu('drift', { track: this.sel.track, time: 'day', weather: 'clear', tyre: this.sel.tyre, wing: 0, tutorial: true });
     }
     if ('startrace' in d) {
       const t = TRACK_LAYOUTS[this.sel.track].theme || {};

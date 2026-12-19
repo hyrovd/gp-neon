@@ -40,9 +40,9 @@ export class SkidMarks {
     if (prev.distanceToSquared(p) < 0.25 || prev.distanceToSquared(p) > 16) return;
     const w = 0.17, i = this.next;
     this.next = (this.next + 1) % MAX_MARKS;
-    const y = 0.075;
-    const quad = [prev.x - side.x * w, y, prev.z - side.z * w, prev.x + side.x * w, y, prev.z + side.z * w,
-      p.x - side.x * w, y, p.z - side.z * w, p.x + side.x * w, y, p.z + side.z * w];
+    const y0 = 0.075 + (prev.y || 0), y1 = 0.075 + (p.y || 0);   // Höhe der Fahrbahn (Rampen/Brücken)
+    const quad = [prev.x - side.x * w, y0, prev.z - side.z * w, prev.x + side.x * w, y0, prev.z + side.z * w,
+      p.x - side.x * w, y1, p.z - side.z * w, p.x + side.x * w, y1, p.z + side.z * w];
     this.pos.set(quad, i * 12);
     const a = Math.min(0.75, 0.25 + strength * 0.6);
     this.alpha.set([a, a, a, a], i * 4);

@@ -112,7 +112,7 @@ export class AIController {
 
     // --- Tempo: Profil der Strecke, angepasst an Auto und Können
     const grip = (ph.stats.grip / 13) * ph.gripFactor;
-    let vmax = tr.targetSpeed(s, v, grip) * this.pace;
+    let vmax = tr.targetSpeed(s, v, grip) * this.pace * (tr.layout.aiPace || 1);   // enge Stadtkurse: etwas vorsichtiger
     if (car.speedCap) vmax = Math.min(vmax, car.speedCap);   // Virtuelles Safety Car
     if (car.blueFlag > 0) vmax *= 0.93;
     // abseits der Ideallinie ist die Kurve enger/schmutziger -> etwas früher bremsen

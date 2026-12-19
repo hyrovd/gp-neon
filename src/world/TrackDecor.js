@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261219115910';
+import { ultraTreeParts } from './UltraTrees.js?v=20261219131319';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadModel } from '../utils/models.js?v=20261219115910';
-import { gravelTexture, adTexture } from '../utils/textures.js?v=20261219115910';
+import { loadModel } from '../utils/models.js?v=20261219131319';
+import { gravelTexture, adTexture } from '../utils/textures.js?v=20261219131319';
 
 // Streckenbauten aus blender/build_props.py automatisch entlang der Strecke platzieren:
 // Start-Brücke, Boxengebäude, Tribünen mit Publikum, Kiesbetten, Reifenstapel, Werbetafeln, Flutlicht, Bäume.
@@ -98,6 +98,8 @@ export class TrackDecor {
 
   // Ist an dieser Stelle Platz? (kein anderes Streckenstück und kein anderes Bauwerk zu nah)
   isFree(points, margin = 4) {
+    // auf Strecken mit Höhen: nichts neben Rampen/Hochstraßen bauen (stünde sonst in der Luft oder darunter)
+    if (this.track.hasHeights && points.some((pt) => this.track.project(pt).sample.h > 1.5)) return false;
     for (const pt of points) {
       const pr = this.track.project(pt);
       if (Math.abs(pr.offset) < this.track.layout.wallDistance + margin) return false;

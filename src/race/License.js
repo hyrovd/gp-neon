@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { formatTime } from '../utils/format.js?v=20261219115910';
-import { writeSave } from '../utils/storage.js?v=20261219115910';
+import { formatTime } from '../utils/format.js?v=20261219131319';
+import { writeSave } from '../utils/storage.js?v=20261219131319';
 
 // Fahrschule: kurze Lizenz-Prüfungen mit Bronze / Silber / Gold.
 // Jede Prüfung: Strecke, Startpunkt, Ziel, Bewertung. Zielwerte sind aus KI-Fahrten berechnet.

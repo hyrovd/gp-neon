@@ -1,73 +1,73 @@
 import * as THREE from 'three';
-import { RENDER, TRACK, PLAYER, TEAMS, COINS, CAR_MODELS, modelById, lapMultiplier } from '../config.js?v=20261219115910';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261219115910';
-import { Track } from '../track/Track.js?v=20261219115910';
-import { Environment } from '../world/Environment.js?v=20261219115910';
-import { TrackDecor, loadProps } from '../world/TrackDecor.js?v=20261219115910';
-import { Scenery } from '../world/Scenery.js?v=20261219115910';
-import { PostFX } from './PostFX.js?v=20261219115910';
-import { UltraDetail } from '../world/UltraDetail.js?v=20261219115910';
-import { Radio } from '../ui/Radio.js?v=20261219115910';
-import { ReplayRecorder, ReplayPlayer } from '../race/Replay.js?v=20261219115910';
-import { Podium } from '../race/Podium.js?v=20261219115910';
-import { Challenges } from '../progress/Challenges.js?v=20261219115910';
-import { PitCrew } from '../race/PitCrew.js?v=20261219115910';
-import { simulateQualifying, showQualiResults, teamInfo, recordLaps } from '../race/Qualifying.js?v=20261219115910';
-import { ChallengesView } from '../ui/ChallengesView.js?v=20261219115910';
-import { EditorView } from '../ui/EditorView.js?v=20261219115910';
-import { LicenseView } from '../ui/LicenseView.js?v=20261219115910';
-import { News } from '../ui/News.js?v=20261219115910';
-import { LicenseTest, testById } from '../race/License.js?v=20261219115910';
-import { registerCustomTracks } from '../track/CustomTracks.js?v=20261219115910';
-import { countRace } from '../online/Counter.js?v=20261219115910';
-import { CockpitMirrors } from '../car/CockpitMirrors.js?v=20261219115910';
-import { SteeringWheel } from '../car/SteeringWheel.js?v=20261219115910';
-import { COMPOUNDS } from '../config.js?v=20261219115910';
-import { SkidMarks, Smoke, computeSlipstream, rearWheels, frontWheels, LightTrail, fxColor } from '../race/RaceFX.js?v=20261219115910';
-import { equipped } from '../progress/Cosmetics.js?v=20261219115910';
-import { Sparks } from '../world/Sparks.js?v=20261219115910';
-import { loadCarTemplate, setCarDetail } from '../car/CarModel.js?v=20261219115910';
-import { Car } from '../car/Car.js?v=20261219115910';
-import { PlayerController } from '../car/PlayerController.js?v=20261219115910';
-import { AIController } from '../car/AIController.js?v=20261219115910';
-import { resolveCollisions } from '../race/Collisions.js?v=20261219115910';
-import { RaceManager } from '../race/RaceManager.js?v=20261219115910';
-import { Wallet } from '../race/Wallet.js?v=20261219115910';
-import { ChaseCamera } from './ChaseCamera.js?v=20261219115910';
-import { Input } from './Input.js?v=20261219115910';
-import { Audio } from './Audio.js?v=20261219115910';
-import { Hud } from '../ui/Hud.js?v=20261219115910';
-import { Settings } from './Settings.js?v=20261219115910';
-import { SettingsMenu } from '../ui/SettingsMenu.js?v=20261219115910';
-import { TouchControls } from '../ui/TouchControls.js?v=20261219115910';
-import { Minimap } from '../ui/Minimap.js?v=20261219115910';
-import { CoinDisplay } from '../ui/CoinDisplay.js?v=20261219115910';
-import { formatTime } from '../utils/format.js?v=20261219115910';
-import { loadSave, writeSave, levelInfo } from '../utils/storage.js?v=20261219115910';
-import { Showroom } from '../world/Showroom.js?v=20261219115910';
-import { Menu } from '../ui/Menu.js?v=20261219115910';
-import { Online } from '../online/Online.js?v=20261219115910';
-import { GarageView } from '../ui/Garage.js?v=20261219115910';
-import { BuilderView } from '../ui/Builder.js?v=20261219115910';
-import { ShopView } from '../ui/ShopView.js?v=20261219115910';
-import { MusicView } from '../ui/MusicView.js?v=20261219115910';
-import { Music } from '../audio/Music.js?v=20261219115910';
-import { Friends, LIGHTS_SEQ } from '../online/Friends.js?v=20261219115910';
-import { FriendsView } from '../ui/FriendsView.js?v=20261219115910';
-import { TransferView } from '../ui/TransferView.js?v=20261219115910';
-import { RaceSetupView } from '../ui/RaceSetup.js?v=20261219115910';
-import { ChampionshipView } from '../ui/ChampionshipView.js?v=20261219115910';
-import { Daily } from '../progress/Daily.js?v=20261219115910';
-import { ACHIEVEMENTS, checkAchievements } from '../progress/Achievements.js?v=20261219115910';
-import { addRound, standings, CHAMPION_BONUS, CALENDAR } from '../progress/Championship.js?v=20261219115910';
-import { esc } from '../ui/Menu.js?v=20261219115910';
-import { Ghost, MedalGhost } from '../race/Ghost.js?v=20261219115910';
-import { PhotoMode } from '../ui/PhotoMode.js?v=20261219115910';
-import { Onboarding } from '../ui/Onboarding.js?v=20261219115910';
-import { setLang } from '../i18n/i18n.js?v=20261219115910';
-import { RIMS, customBonus as partsBonus, customShape, DEFAULT_CUSTOM, normalizeCustom } from '../progress/Parts.js?v=20261219115910';
-import { tuningBonus, totalLevel, tierOf, TUNING_PARTS } from '../progress/Tuning.js?v=20261219115910';
-import { computeStats } from '../car/Car.js?v=20261219115910';
+import { RENDER, TRACK, PLAYER, TEAMS, COINS, CAR_MODELS, modelById, lapMultiplier } from '../config.js?v=20261219131319';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261219131319';
+import { Track } from '../track/Track.js?v=20261219131319';
+import { Environment } from '../world/Environment.js?v=20261219131319';
+import { TrackDecor, loadProps } from '../world/TrackDecor.js?v=20261219131319';
+import { Scenery } from '../world/Scenery.js?v=20261219131319';
+import { PostFX } from './PostFX.js?v=20261219131319';
+import { UltraDetail } from '../world/UltraDetail.js?v=20261219131319';
+import { Radio } from '../ui/Radio.js?v=20261219131319';
+import { ReplayRecorder, ReplayPlayer } from '../race/Replay.js?v=20261219131319';
+import { Podium } from '../race/Podium.js?v=20261219131319';
+import { Challenges } from '../progress/Challenges.js?v=20261219131319';
+import { PitCrew } from '../race/PitCrew.js?v=20261219131319';
+import { simulateQualifying, showQualiResults, teamInfo, recordLaps } from '../race/Qualifying.js?v=20261219131319';
+import { ChallengesView } from '../ui/ChallengesView.js?v=20261219131319';
+import { EditorView } from '../ui/EditorView.js?v=20261219131319';
+import { LicenseView } from '../ui/LicenseView.js?v=20261219131319';
+import { News } from '../ui/News.js?v=20261219131319';
+import { LicenseTest, testById } from '../race/License.js?v=20261219131319';
+import { registerCustomTracks } from '../track/CustomTracks.js?v=20261219131319';
+import { countRace } from '../online/Counter.js?v=20261219131319';
+import { CockpitMirrors } from '../car/CockpitMirrors.js?v=20261219131319';
+import { SteeringWheel } from '../car/SteeringWheel.js?v=20261219131319';
+import { COMPOUNDS } from '../config.js?v=20261219131319';
+import { SkidMarks, Smoke, computeSlipstream, rearWheels, frontWheels, LightTrail, fxColor } from '../race/RaceFX.js?v=20261219131319';
+import { equipped } from '../progress/Cosmetics.js?v=20261219131319';
+import { Sparks } from '../world/Sparks.js?v=20261219131319';
+import { loadCarTemplate, setCarDetail } from '../car/CarModel.js?v=20261219131319';
+import { Car } from '../car/Car.js?v=20261219131319';
+import { PlayerController } from '../car/PlayerController.js?v=20261219131319';
+import { AIController } from '../car/AIController.js?v=20261219131319';
+import { resolveCollisions } from '../race/Collisions.js?v=20261219131319';
+import { RaceManager } from '../race/RaceManager.js?v=20261219131319';
+import { Wallet } from '../race/Wallet.js?v=20261219131319';
+import { ChaseCamera } from './ChaseCamera.js?v=20261219131319';
+import { Input } from './Input.js?v=20261219131319';
+import { Audio } from './Audio.js?v=20261219131319';
+import { Hud } from '../ui/Hud.js?v=20261219131319';
+import { Settings } from './Settings.js?v=20261219131319';
+import { SettingsMenu } from '../ui/SettingsMenu.js?v=20261219131319';
+import { TouchControls } from '../ui/TouchControls.js?v=20261219131319';
+import { Minimap } from '../ui/Minimap.js?v=20261219131319';
+import { CoinDisplay } from '../ui/CoinDisplay.js?v=20261219131319';
+import { formatTime } from '../utils/format.js?v=20261219131319';
+import { loadSave, writeSave, levelInfo } from '../utils/storage.js?v=20261219131319';
+import { Showroom } from '../world/Showroom.js?v=20261219131319';
+import { Menu } from '../ui/Menu.js?v=20261219131319';
+import { Online } from '../online/Online.js?v=20261219131319';
+import { GarageView } from '../ui/Garage.js?v=20261219131319';
+import { BuilderView } from '../ui/Builder.js?v=20261219131319';
+import { ShopView } from '../ui/ShopView.js?v=20261219131319';
+import { MusicView } from '../ui/MusicView.js?v=20261219131319';
+import { Music } from '../audio/Music.js?v=20261219131319';
+import { Friends, LIGHTS_SEQ } from '../online/Friends.js?v=20261219131319';
+import { FriendsView } from '../ui/FriendsView.js?v=20261219131319';
+import { TransferView } from '../ui/TransferView.js?v=20261219131319';
+import { RaceSetupView } from '../ui/RaceSetup.js?v=20261219131319';
+import { ChampionshipView } from '../ui/ChampionshipView.js?v=20261219131319';
+import { Daily } from '../progress/Daily.js?v=20261219131319';
+import { ACHIEVEMENTS, checkAchievements } from '../progress/Achievements.js?v=20261219131319';
+import { addRound, standings, CHAMPION_BONUS, CALENDAR } from '../progress/Championship.js?v=20261219131319';
+import { esc } from '../ui/Menu.js?v=20261219131319';
+import { Ghost, MedalGhost } from '../race/Ghost.js?v=20261219131319';
+import { PhotoMode } from '../ui/PhotoMode.js?v=20261219131319';
+import { Onboarding } from '../ui/Onboarding.js?v=20261219131319';
+import { setLang } from '../i18n/i18n.js?v=20261219131319';
+import { RIMS, customBonus as partsBonus, customShape, DEFAULT_CUSTOM, normalizeCustom } from '../progress/Parts.js?v=20261219131319';
+import { tuningBonus, totalLevel, tierOf, TUNING_PARTS } from '../progress/Tuning.js?v=20261219131319';
+import { computeStats } from '../car/Car.js?v=20261219131319';
 
 const FIXED_DT = 1 / 120;
 // Grafikspeicher einer Gruppe freigeben (Formen, Materialien, Texturen). Bereits geteilte Teile werden
@@ -473,7 +473,11 @@ export class Game {
     this.menu.hide();
     this.inMenu = false;
     document.body.classList.remove('in-menu');
-    if (mode === 'drift') return this.startRace({ ...extra, mode: 'timetrial', gridOrder: null, laps: 99, medalGhost: 0, driftChallenge: true });
+    if (mode === 'drift') {
+      // beim allerersten Mal zuerst das Tutorial
+      const tut = extra.tutorial || !this.save.driftTutDone;
+      return this.startRace({ ...extra, mode: 'timetrial', gridOrder: null, laps: 99, medalGhost: 0, driftChallenge: !tut, driftTutorial: tut });
+    }
     const quali = (mode === 'race' || mode === 'championship') && this.settings.data.race.grid === 'quali' && !extra.gridOrder;
     if (quali) return this.startQualifying(mode, { ...extra, driftChallenge: false });
     this.startRace({ mode, gridOrder: null, driftChallenge: false, ...extra });
@@ -719,6 +723,9 @@ export class Game {
     this.raceOptions = { ...(this.raceOptions || {}), ...options };
     const ro = this.raceOptions;
     this.driftChallenge = ro.driftChallenge ? { total: 0, left: 60, done: false } : null;
+    this.driftTut = ro.driftTutorial ? { step: 0, t: 0, hold: 0, ok: 0 } : null;
+    document.querySelector('#dtut')?.remove();
+    document.querySelectorAll('.tut-glow').forEach((e) => e.classList.remove('tut-glow'));
     this.drift = null;
     if (this.weatherDirty) this.worldKey = null;   // Regen aus dem letzten Rennen zurücksetzen
     this.buildWorld(ro.track || TRACK, { time: ro.time, weather: ro.weather });
@@ -1560,7 +1567,8 @@ export class Game {
     document.body.classList.add('replay-mode');
     this.wheel && (this.wheel.group.visible = false);
     if (this.mirrors) this.mirrors.group.visible = false;
-    this.drift = null; this.driftChallenge = null;
+    this.drift = null; this.driftChallenge = null; this.driftTut = null;
+    document.querySelector('#dtut')?.remove(); document.querySelectorAll('.tut-glow').forEach((e) => e.classList.remove('tut-glow'));
     const dh = document.querySelector('#drift-hud'); if (dh) dh.className = '';
     if (this.camera.near !== 0.3) { this.camera.near = 0.3; this.camera.updateProjectionMatrix(); }
     this.replay = new ReplayPlayer(this, this.recorder);
@@ -1601,6 +1609,60 @@ export class Game {
         this.radio?.say('Zu viel Gas am Start, die Räder drehen durch.');
       }
     }
+  }
+
+  // Drift-Tutorial: Schritt für Schritt mit Anzeige; jeder Schritt wird grün, sobald er geschafft ist.
+  #driftTutorialTick(dt, ph) {
+    const tu = this.driftTut;
+    if (!tu) return;
+    const touch = this.settings.touchMode;
+    const K = (pc, t) => (touch ? t : pc);
+    const steps = [
+      { t: 'Gib Gas!', s: K('Halte <kbd>W</kbd> gedrückt, bis du über 100 km/h fährst.', 'Halte das <b>Gas-Pedal</b> gedrückt, bis du über 100 km/h fährst.'), glow: ['.t-gas'], done: () => ph.kmh > 100 },
+      { t: 'Bremsen + voll lenken!', s: K('Halte <kbd>S</kbd> <b>und</b> <kbd>A</kbd> oder <kbd>D</kbd> gleichzeitig – bis das Heck ausbricht.', 'Halte die <b>Bremse</b> und lenke <b>ganz</b> zur Seite – bis das Heck ausbricht.'), glow: ['.t-brake', '.t-steer', '.t-left', '.t-right'], done: () => ph.drifting || !!this.drift },
+      { t: 'Gas + gegenlenken!', s: K('Lass <kbd>S</kbd> los, drück <kbd>W</kbd> und lenke <b>leicht in die andere Richtung</b>. Halte den Drift 2 Sekunden!', 'Lass die Bremse los, gib <b>Gas</b> und lenke <b>leicht in die andere Richtung</b>. Halte den Drift 2 Sekunden!'), glow: ['.t-gas', '.t-steer', '.t-left', '.t-right'], done: () => (this.drift?.t || 0) >= 2 },
+      { t: 'Lenkung loslassen', s: 'Lass die Lenkung los – das Auto fängt sich, und deine Drift-Punkte werden zu Coins.', glow: [], done: () => !ph.drifting && !this.drift },
+    ];
+    let el = document.querySelector('#dtut');
+    if (!el) { el = document.createElement('div'); el.id = 'dtut'; document.body.appendChild(el); }
+    if (this.race.state !== 'racing' || this.paused) return;
+    if (tu.step < steps.length) {
+      const st = steps[tu.step];
+      // wenn der Drift in Schritt 3 abbricht, zurück zu Schritt 2
+      if (tu.step === 2 && !ph.drifting && !this.drift && tu.t > 0.3) { tu.step = 1; tu.t = 0; }
+      tu.t += dt;
+      if (st.done() && tu.t > 0.4) { tu.ok = 1.1; tu.step++; tu.t = 0; this.audio.coin?.(); }
+    }
+    tu.ok = Math.max(0, tu.ok - dt);
+    const glowKey = this.settings.touchMode && tu.step < steps.length ? steps[tu.step].glow.join(',') : '';
+    if (glowKey !== tu.glowKey) {
+      tu.glowKey = glowKey;
+      document.querySelectorAll('.tut-glow').forEach((e) => e.classList.remove('tut-glow'));
+      if (glowKey) steps[tu.step].glow.forEach((q) => document.querySelectorAll(q).forEach((e) => e.classList.add('tut-glow')));
+    }
+    if (tu.step >= steps.length) {
+      if (!tu.finished) {
+        tu.finished = true;
+        if (!this.save.driftTutDone) { this.save.driftTutDone = true; this.wallet.add(150, 'Drift-Tutorial'); writeSave(this.save); }
+        el.innerHTML = `<div class="dt-card done"><b>Geschafft! 🎉</b><span>Du kannst driften. Jetzt hol dir Gold in der Drift-Challenge!</span>
+          <div class="dt-btns"><button class="btn gold" data-dt="go">Drift-Challenge starten</button><button class="btn ghost" data-dt="again">Weiter üben</button></div></div>`;
+        el.onclick = (e) => {
+          const b = e.target.closest('[data-dt]');
+          if (!b) return;
+          if (b.dataset.dt === 'go') this.startRace({ driftTutorial: false, driftChallenge: true });
+          else { tu.step = 0; tu.t = 0; tu.finished = false; el.onclick = null; }
+        };
+      }
+      return;
+    }
+    const st = steps[tu.step];
+    const html = `<div class="dt-card${tu.ok > 0 ? ' ok' : ''}">
+        <div class="dt-steps">${steps.map((_, i) => `<i class="${i < tu.step ? 'done' : i === tu.step ? 'now' : ''}"></i>`).join('')}</div>
+        <small>DRIFT-TUTORIAL · SCHRITT ${tu.step + 1}/${steps.length}</small>
+        <b>${st.t}</b><span>${st.s}</span>
+        ${tu.step === 1 && ph.kmh < 80 ? '<em>Zu langsam – erst wieder Gas geben!</em>' : ''}
+      </div>`;
+    if (html !== tu.html) { tu.html = html; el.innerHTML = html; }
   }
 
   // Drift-Challenge: 60 Sekunden so viele Drift-Punkte wie möglich, dann Medaille + Coins
@@ -2146,6 +2208,7 @@ export class Game {
     this.trails?.forEach((t) => t.update(dt, ph));
     this.#driftScore(dt, ph);
     this.#driftChallengeTick(dt);
+    this.#driftTutorialTick(dt, ph);
     if (this.fxGlowRainbow) {
       const ug = this.player.object.getObjectByName('Underglow');
       if (ug) fxColor(this.fxGlowRainbow, performance.now() / 1000, ug.material.color);

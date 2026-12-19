@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SURFACES } from '../config.js?v=20261219115910';
+import { SURFACES } from '../config.js?v=20261219131319';
 
 // Fahrphysik im Stil eines F1-Autos (zugänglich, aber mit echten Effekten):
 // Traktion/Leistung, 8 Gänge mit Schaltpausen, Abtrieb, Bremsen mit Abtrieb, Reibungskreis, Übersteuern am Kurvenausgang.
@@ -168,6 +168,8 @@ export class CarPhysics {
       // was quer abgebaut wird, schiebt mit Gas zum Teil nach vorne (Drift kostet nicht zu viel Tempo)
       vLong += (Math.abs(latBefore) - Math.abs(vLat)) * (0.08 + 0.17 * controls.throttle) * Math.sign(vLong || 1);
     }
+    // Steigung: bergauf bremst die Schwerkraft, bergab schiebt sie (nur Strecken mit Höhen)
+    if (this.slope) vLong -= 9.81 * Math.sin(Math.atan(this.slope)) * Math.sign(Math.cos(this.yaw - (this.trackYaw ?? this.yaw)) || 1) * dt;
     this.velocity.copy(f2).multiplyScalar(vLong).addScaledVector(r2, vLat);
     this.position.addScaledVector(this.velocity, dt);
     this.speed = vLong;
@@ -193,6 +195,12 @@ export class CarPhysics {
         }
         this.speed = this.velocity.dot(this.forward);
       }
+      // Höhe der Fahrbahn übernehmen (Rampen, Brücken); Steigung für den nächsten Schritt merken
+      if (track.hasHeights) {
+        this.position.y = track.heightAt(p.s);
+        this.slope = p.sample.slope;
+        this.trackYaw = Math.atan2(p.sample.tangent.x, p.sample.tangent.z);
+      } else if (this.position.y) { this.position.y = 0; this.slope = 0; }
       return p;
     }
   }

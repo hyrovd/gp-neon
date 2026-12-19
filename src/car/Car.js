@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261219115910';
-import { CarPhysics } from './CarPhysics.js?v=20261219115910';
-import { createCarModel, bakeStatic } from './CarModel.js?v=20261219115910';
+import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261219131319';
+import { CarPhysics } from './CarPhysics.js?v=20261219131319';
+import { createCarModel, bakeStatic } from './CarModel.js?v=20261219131319';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Werte eines Autos aus Team-Multiplikatoren und Tuning/Bau-Boni zusammenrechnen.
@@ -190,7 +190,9 @@ export class Car {
     this.#heatDiscs(dt);
     this.object.position.copy(ph.position);
     this.object.rotation.y = ph.yaw;
-    const pitch = THREE.MathUtils.clamp(-ph.longAccel * 0.0012, -0.025, 0.02);
+    // Neigung: Bremsen/Beschleunigen + Steigung der Fahrbahn (in Fahrtrichtung)
+    const hill = ph.slope ? -Math.atan(ph.slope) * Math.sign(Math.cos(ph.yaw - (ph.trackYaw ?? ph.yaw)) || 1) : 0;
+    const pitch = THREE.MathUtils.clamp(-ph.longAccel * 0.0012, -0.025, 0.02) + hill;
     const roll = THREE.MathUtils.clamp(ph.yawRate * ph.speed * 0.0006, -0.03, 0.03);
     const k = Math.min(1, dt * 8);
     this.body.rotation.x += (pitch - this.body.rotation.x) * k;

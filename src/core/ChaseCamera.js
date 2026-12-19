@@ -37,7 +37,7 @@ export class ChaseCamera {
     for (let s = 30; s < track.length - 60; s += 150, i++) {
       const p = track.pointAt(s);
       const side = i % 2 ? 1 : -1;
-      const pos = p.pos.clone().addScaledVector(p.side, side * (track.halfWidth + 16)).setY(6 + (i % 3) * 2);
+      const pos = p.pos.clone().addScaledVector(p.side, side * (track.halfWidth + 16)).setY(p.pos.y + 6 + (i % 3) * 2);
       this.tvList.push({ s, pos });
     }
     return this.tvList;

@@ -12,7 +12,7 @@ export function preloadFollowerCity() {
     const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
     const loader = new GLTFLoader().setDRACOLoader(draco);
     // Stadt liegt als JS-Modul vor (funktioniert auf GitHub und claude.ai) und wird erst bei Bedarf geladen
-    cache = import('../../assets/follower/stadt.model.js?v=20261219115910')
+    cache = import('../../assets/follower/stadt.model.js?v=20261219131319')
       .then((m) => {
         const bin = atob(m.default);
         const buf = new Uint8Array(bin.length);
@@ -106,7 +106,11 @@ export function buildFollowerCity(scenery) {
   holder.scale.setScalar(S);
   holder.position.y = -0.1 * S;
   group.add(holder);
-  preloadFollowerCity().then((city) => { holder.add(city.clone()); }).catch((e) => console.warn('Follower City konnte nicht geladen werden', e));
+  preloadFollowerCity().then((city) => {
+    const c = city.clone();
+    holder.add(c);
+    if (L.clipZones?.length) clipCity(c, L.clipZones);
+  }).catch((e) => console.warn('Follower City konnte nicht geladen werden', e));
 
   // Damm unter der Strecke: Beton von Leitplanke zu Leitplanke, mit Seitenwand bis ins Wasser
   const all = track.samples.map((s) => s.i);
@@ -117,7 +121,7 @@ export function buildFollowerCity(scenery) {
   const sideMat = new THREE.MeshStandardMaterial({ color: '#6d7078', roughness: 1, side: THREE.DoubleSide });
   for (const sign of [1, -1]) {
     const off = (s) => sign * ((sign > 0 ? s.wallPlus : s.wallMinus) + 1.5);
-    group.add(new THREE.Mesh(track.ribbon(all, off, off, (s, k) => (k ? -0.06 : -1.6), 30, true), sideMat));
+    group.add(new THREE.Mesh(track.ribbon(all, off, off, (s, k) => (k ? -0.06 : s.h > 2.5 ? -1.0 : -1.6 - s.h), 30, true), sideMat));
   }
 
   // Fangzaun über den Leitplanken (Maschendraht, durchsichtig) mit Pfosten
@@ -136,18 +140,38 @@ export function buildFollowerCity(scenery) {
     for (let s = 0; s < track.length; s += 7) {
       const smp = track.at(Math.round(s / track.ds));
       const o = off(smp);
-      posts.push(new THREE.Matrix4().makeTranslation(smp.pos.x + smp.side.x * o, 2.85, smp.pos.z + smp.side.z * o));
+      posts.push(new THREE.Matrix4().makeTranslation(smp.pos.x + smp.side.x * o, 2.85 + smp.h, smp.pos.z + smp.side.z * o));
     }
   }
   const post = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.07, 3.6, 6), new THREE.MeshStandardMaterial({ color: '#c9ced6', metalness: 0.6, roughness: 0.4 }), posts.length);
   posts.forEach((m, i) => post.setMatrixAt(i, m));
   group.add(post);
 
+  // Hochstraße: Betonpfeiler unter allen Abschnitten, die höher als 2,5 m liegen
+  if (track.hasHeights) {
+    const pil = [], q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    for (let s = 0; s < track.length; s += 16) {
+      const smp = track.at(Math.round(s / track.ds));
+      if (smp.h < 2.5) continue;
+      const hgt = smp.h - 1.6 + 3;                 // von 3 m unter Wasser bis unter die Fahrbahnplatte
+      for (const o of [-(smp.wallMinus * 0.55), smp.wallPlus * 0.55]) {
+        q.setFromAxisAngle(up, Math.atan2(smp.tangent.x, smp.tangent.z));
+        pil.push(new THREE.Matrix4().compose(new THREE.Vector3(smp.pos.x + smp.side.x * o, -3 + hgt / 2, smp.pos.z + smp.side.z * o), q, new THREE.Vector3(1, hgt, 1)));
+      }
+    }
+    if (pil.length) {
+      const pm = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 1, 2.6), new THREE.MeshStandardMaterial({ color: '#8d9098', roughness: 0.95 }), pil.length);
+      pil.forEach((m, i) => pm.setMatrixAt(i, m));
+      pm.castShadow = true; pm.receiveShadow = true;
+      group.add(pm);
+    }
+  }
+
   // Willkommens-Schild hoch über der Startgeraden (nach dem Start sichtbar)
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(36, 9), new THREE.MeshBasicMaterial({ map: welcomeTexture(), transparent: true, side: THREE.DoubleSide }));
   const smp = track.at(Math.round(330 / track.ds));
   const o = smp.wallPlus + 4;
-  sign.position.set(smp.pos.x + smp.side.x * o, 13, smp.pos.z + smp.side.z * o);
+  sign.position.set(smp.pos.x + smp.side.x * o, 13 + smp.h, smp.pos.z + smp.side.z * o);
   sign.lookAt(smp.pos.x - smp.tangent.x * 80, 11, smp.pos.z - smp.tangent.z * 80);
   group.add(sign);
   const poleGeo = new THREE.CylinderGeometry(0.25, 0.25, 9, 8).translate(0, 4.5, 0);
@@ -164,17 +188,82 @@ export function buildFollowerCity(scenery) {
     const platMat = new THREE.MeshStandardMaterial({ color: '#7f8289', roughness: 1 });
     const box = new THREE.Box3(), size = new THREE.Vector3(), c = new THREE.Vector3();
     decor.group.updateMatrixWorld(true);
+    // Kästen aller Bauten sammeln (gebündelte Tribünen = viele Exemplare in einem InstancedMesh)
+    const boxes = [];
+    const im = new THREE.Matrix4();
+    decor.group.traverse((ch) => {
+      if (ch.isInstancedMesh) {
+        if (!ch.geometry.boundingBox) ch.geometry.computeBoundingBox();
+        for (let i = 0; i < ch.count; i++) {
+          ch.getMatrixAt(i, im);
+          boxes.push(ch.geometry.boundingBox.clone().applyMatrix4(im.premultiply(ch.matrixWorld)));
+        }
+      }
+    });
     for (const ch of decor.group.children) {
-      box.setFromObject(ch);
-      if (box.isEmpty()) continue;
-      box.getSize(size); box.getCenter(c);
-      if (size.y < 2.5 || size.x * size.z < 20 || size.x > 400 || size.z > 400) continue;
+      if (ch.isInstancedMesh) continue;
+      let inst = false;
+      ch.traverse((o) => { if (o.isInstancedMesh) inst = true; });
+      if (inst) continue;
+      boxes.push(new THREE.Box3().setFromObject(ch));
+    }
+    for (const bx of boxes) {
+      if (bx.isEmpty()) continue;
+      bx.getSize(size); bx.getCenter(c);
+      if (size.y < 2.5 || size.x * size.z < 20 || size.x > 120 || size.z > 120) continue;
       const pl = new THREE.Mesh(new THREE.BoxGeometry(size.x + 3, 1.6, size.z + 3), platMat);
       pl.position.set(c.x, -0.82, c.z);
       pl.receiveShadow = true;
       group.add(pl);
     }
   }
+}
+
+// Stadt-Teile im Fahrkorridor ausblenden (Shader verwirft Pixel in den Kästen).
+// Tunnel-Kästen: betroffene Teile beidseitig zeichnen, damit man innen die Wände sieht.
+function clipCity(root, zones) {
+  const N = 4, z = zones.slice(0, N);
+  const C = [], Hs = [];
+  for (let i = 0; i < N; i++) {
+    const q = z[i];
+    C.push(q ? new THREE.Vector3(q[0], (q[4] + q[5]) / 2, q[1]) : new THREE.Vector3(0, -999, 0));
+    Hs.push(q ? new THREE.Vector3(q[2], (q[5] - q[4]) / 2, q[3]) : new THREE.Vector3(0, 0, 0));
+  }
+  const uniforms = { uCutC: { value: C }, uCutH: { value: Hs } };
+  const patched = new Map();
+  const box = new THREE.Box3(), zb = new THREE.Box3();
+  (root.parent || root).updateMatrixWorld(true);
+  root.traverse((m) => {
+    if (!m.isMesh || !m.material) return;
+    box.setFromObject(m);
+    let hit = false, tunnel = false;
+    z.forEach((q, i) => {
+      zb.min.set(q[0] - q[2], q[4], q[1] - q[3]); zb.max.set(q[0] + q[2], q[5], q[1] + q[3]);
+      if (box.intersectsBox(zb)) { hit = true; if (q[6]) tunnel = true; }
+    });
+    if (!hit) return;
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    const out = mats.map((mat) => {
+      const key = mat.uuid + (tunnel ? 't' : '');
+      if (!patched.has(key)) {
+        const nm = mat.clone();
+        if (tunnel) nm.side = THREE.DoubleSide;
+        nm.onBeforeCompile = (sh) => {
+          Object.assign(sh.uniforms, uniforms);
+          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCutP;')
+            .replace('#include <project_vertex>', '#include <project_vertex>\nvCutP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vCutP; uniform vec3 uCutC[${N}]; uniform vec3 uCutH[${N}];`)
+            .replace('void main() {', `void main() {
+  for (int i = 0; i < ${N}; i++) { vec3 d = abs(vCutP - uCutC[i]) - uCutH[i]; if (max(d.x, max(d.y, d.z)) < 0.0) discard; }`);
+        };
+        nm.customProgramCacheKey = () => 'fcclip' + (tunnel ? 't' : '');
+        patched.set(key, nm);
+      }
+      return patched.get(key);
+    });
+    m.material = Array.isArray(m.material) ? out : out[0];
+  });
 }
 
 function fenceTexture() {

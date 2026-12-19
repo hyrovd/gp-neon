@@ -314,5 +314,7 @@ export default {
   'Drift-Challenge': 'Drift Challenge', 'DRIFT-CHALLENGE': 'DRIFT CHALLENGE', 'Punkte': 'Points', 'Keine Medaille': 'No medal', 'Neuer Rekord!': 'New record!', 'Rekord:': 'Record:', 'Nochmal': 'Again',
   '60 Sekunden: Bremsen + Lenken = Drift!': '60 seconds: brake + steer = drift!', '60 Sekunden – so viele Drift-Punkte wie möglich!': '60 seconds – as many drift points as possible!',
   'Rekord hier:': 'Record here:',
+  '🎓 Drift-Tutorial': '🎓 Drift tutorial', 'Gib Gas!': 'Full throttle!', 'Bremsen + voll lenken!': 'Brake + full steering!', 'Gas + gegenlenken!': 'Throttle + countersteer!', 'Lenkung loslassen': 'Let go of the steering',
+  'Geschafft! 🎉': 'Done! 🎉', 'Drift-Challenge starten': 'Start Drift Challenge', 'Weiter üben': 'Keep practising', 'Zu langsam – erst wieder Gas geben!': 'Too slow – speed up first!',
   'Ruhe': 'Quiet', 'Rookie': 'Rookie',
 };

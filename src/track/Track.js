@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { BASE_CAR_STATS } from '../config.js?v=20261219115910';
-import { asphaltTexture, curbTexture, barrierTexture, checkerTexture } from '../utils/textures.js?v=20261219115910';
+import { BASE_CAR_STATS } from '../config.js?v=20261219131319';
+import { asphaltTexture, curbTexture, barrierTexture, checkerTexture } from '../utils/textures.js?v=20261219131319';
 
 const SAMPLE_SPACING = 2; // Meter zwischen zwei Streckenpunkten
 const CURB_WIDTH = 1.6;
@@ -41,6 +41,7 @@ export class Track {
       const side = new THREE.Vector3(-tangent.z, 0, tangent.x); // seitliche Richtung
       this.samples.push({ i, s: i * this.ds, pos, tangent, side, curvature: 0, wallPlus: 0, wallMinus: 0, curb: false });
     }
+    this.#heights();
     // Krümmung: positiv = Kurve geht Richtung +side
     for (const smp of this.samples) {
       const next = this.at(smp.i + 1), prev = this.at(smp.i - 1);
@@ -74,6 +75,47 @@ export class Track {
         if (Math.abs(o.curvature) > 1 / 140) { smp.gravel = o.curvature > 0 ? -1 : 1; break; }
       }
     }
+  }
+
+  // Höhen (optional): Punkte dürfen eine dritte Zahl haben = Höhe in Metern.
+  // Zwischen den Punkten weich (S-Kurve) verbunden; daraus Steigung je Abtastpunkt.
+  #heights() {
+    const pts = this.layout.points, n = this.samples.length;
+    this.hasHeights = pts.some((p) => p[2]);
+    for (const smp of this.samples) { smp.h = 0; smp.slope = 0; }
+    if (!this.hasHeights) return;
+    // Abtastpunkt, der jedem Kontrollpunkt am nächsten liegt
+    const keys = pts.map(([x, z, h = 0]) => {
+      let best = 0, bd = Infinity;
+      for (const smp of this.samples) { const d = (smp.pos.x - x) ** 2 + (smp.pos.z - z) ** 2; if (d < bd) { bd = d; best = smp.i; } }
+      return { i: best, h };
+    }).sort((a, b) => a.i - b.i);
+    for (let k = 0; k < keys.length; k++) {
+      const a = keys[k], b = keys[(k + 1) % keys.length];
+      const span = ((b.i - a.i + n) % n) || n;
+      for (let j = 0; j <= span; j++) {
+        const t = j / span, e = t * t * (3 - 2 * t);
+        this.at(a.i + j).h = a.h + (b.h - a.h) * e;
+      }
+    }
+    // leicht glätten, dann Steigung
+    for (let pass = 0; pass < 3; pass++) {
+      const hs = this.samples.map((smp) => smp.h);
+      for (let i = 0; i < n; i++) this.samples[i].h = (hs[(i - 1 + n) % n] + hs[i] * 2 + hs[(i + 1) % n]) / 4;
+    }
+    for (let i = 0; i < n; i++) this.samples[i].slope = (this.at(i + 1).h - this.at(i - 1).h) / (2 * this.ds);
+  }
+
+  // Höhe und Steigung der Fahrbahn bei Streckenmeter s
+  heightAt(s) {
+    if (!this.hasHeights) return 0;
+    const f = (((s % this.length) + this.length) % this.length) / this.ds;
+    const i = Math.floor(f), t = f - i;
+    return this.at(i).h * (1 - t) + this.at(i + 1).h * t;
+  }
+  slopeAt(s) {
+    if (!this.hasHeights) return 0;
+    return this.at(Math.round(s / this.ds)).slope;
   }
 
   // Ideallinie: Mittellinie so lange glätten, wie die Fahrbahn es erlaubt (≈ minimale Krümmung)
@@ -204,7 +246,9 @@ export class Track {
     const i = Math.floor(f), t = f - i;
     const a = this.at(i), b = this.at(i + 1);
     const tangent = a.tangent.clone().lerp(b.tangent, t).normalize();
-    return { pos: a.pos.clone().lerp(b.pos, t), tangent, side: new THREE.Vector3(-tangent.z, 0, tangent.x) };
+    const pos = a.pos.clone().lerp(b.pos, t);
+    if (this.hasHeights) pos.y = a.h * (1 - t) + b.h * t;   // Rampen/Brücken
+    return { pos, tangent, side: new THREE.Vector3(-tangent.z, 0, tangent.x) };
   }
 
   // Projiziert eine Weltposition auf die Strecke. `hint` = letzter Index (schnelle lokale Suche).
@@ -252,8 +296,8 @@ export class Track {
       const smp = this.at(i);
       const a = typeof offA === 'function' ? offA(smp) : offA;
       const b = typeof offB === 'function' ? offB(smp) : offB;
-      const ya = typeof y === 'function' ? y(smp, 0) : y;
-      const yb = typeof y === 'function' ? y(smp, 1) : y;
+      const ya = (typeof y === 'function' ? y(smp, 0) : y) + smp.h;
+      const yb = (typeof y === 'function' ? y(smp, 1) : y) + smp.h;
       pos.push(smp.pos.x + smp.side.x * a, ya, smp.pos.z + smp.side.z * a);
       pos.push(smp.pos.x + smp.side.x * b, yb, smp.pos.z + smp.side.z * b);
       const v = (closed && k === list.length - 1 ? this.length : smp.s) / vScale;
@@ -324,7 +368,7 @@ export class Track {
         const smp = this.at(i);
         const o = off(smp);
         const x = smp.pos.x + smp.side.x * o, z = smp.pos.z + smp.side.z * o;
-        pos.push(x, 0, z, x, H, z);
+        pos.push(x, smp.h, z, x, smp.h + H, z);
         const u = (k === list.length - 1 ? this.length : smp.s) / 12;
         uv.push(u, 0, u, 1);
         if (k > 0) {
@@ -356,7 +400,7 @@ export class Track {
       c.set(braking ? '#ff2a4a' : coast ? '#ffd23d' : '#2bff88');
       for (const w of [-0.5, 0.5]) {
         const o = smp.line + w;
-        pos.push(smp.pos.x + smp.side.x * o, 0.1, smp.pos.z + smp.side.z * o);
+        pos.push(smp.pos.x + smp.side.x * o, 0.1 + smp.h, smp.pos.z + smp.side.z * o);
         col.push(c.r, c.g, c.b);
       }
       if (k > 0) { const p = (k - 1) * 2; idx.push(p, p + 1, p + 2, p + 1, p + 3, p + 2); }
@@ -376,7 +420,7 @@ export class Track {
     geo.rotateX(-Math.PI / 2);
     const mat = new THREE.MeshStandardMaterial({ map: checkerTexture(16, 2), roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4 });
     const line = new THREE.Mesh(geo, mat);
-    line.position.copy(p.pos).setY(0.075);
+    line.position.copy(p.pos).setY(0.075 + this.heightAt(0));
     line.rotation.y = Math.atan2(p.tangent.x, p.tangent.z);
     line.receiveShadow = true;
     this.group.add(line);

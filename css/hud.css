@@ -419,3 +419,26 @@ body.flyover-mode #coin-feed, body.flyover-mode #coins, body.flyover-mode #slip-
 #dc-result .new-record { color: #39ff88; font-weight: 900; }
 #dc-result .dc-btns { display: flex; gap: 10px; margin-top: 10px; }
 @media (max-height: 520px) { #dc-hud b { font-size: 22px; } #dc-result .panel { padding: 14px 20px; } #dc-result .dc-pts { font-size: 40px; } }
+
+/* ===== Drift-Tutorial ===== */
+#dtut { position: fixed; left: 50%; top: 12%; transform: translateX(-50%); z-index: 35; width: min(520px, 92vw); }
+#dtut .dt-card { background: rgba(10,14,26,.86); border: 1px solid rgba(0,229,255,.4); border-radius: 18px; padding: 14px 20px; text-align: center;
+  display: flex; flex-direction: column; gap: 4px; box-shadow: 0 12px 40px rgba(0,0,0,.45); transition: border-color .2s, transform .2s; }
+#dtut .dt-card.ok { border-color: #39ff88; transform: scale(1.04); }
+#dtut .dt-card.done { border-color: #FFC83D; pointer-events: auto; }
+#dtut small { color: #00E5FF; letter-spacing: .15em; font-weight: 800; font-size: 11px; }
+#dtut b { font-size: 26px; font-weight: 900; font-style: italic; color: #fff; }
+#dtut span { color: #c9d3e6; font-size: 15px; line-height: 1.35; }
+#dtut em { color: #ff6b81; font-style: normal; font-weight: 800; font-size: 13px; }
+#dtut kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6px; background: #FFC83D; color: #0A0E1A; font-weight: 900; font-family: inherit; }
+#dtut .dt-steps { display: flex; gap: 6px; justify-content: center; margin-bottom: 4px; }
+#dtut .dt-steps i { width: 34px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.18); }
+#dtut .dt-steps i.done { background: #39ff88; } #dtut .dt-steps i.now { background: #00E5FF; animation: dc-blink .6s infinite alternate; }
+#dtut .dt-btns { display: flex; gap: 10px; justify-content: center; margin-top: 8px; }
+#dtut { pointer-events: none; } #dtut .dt-btns { pointer-events: auto; }
+.tut-glow { box-shadow: 0 0 0 4px #FFC83D, 0 0 28px 8px rgba(255,200,61,.75) !important; animation: tutpulse .7s infinite alternate; }
+@keyframes tutpulse { to { box-shadow: 0 0 0 2px #FFC83D, 0 0 12px 3px rgba(255,200,61,.4) !important; } }
+@media (max-height: 520px) { #dtut { top: 4%; } #dtut b { font-size: 19px; } #dtut span { font-size: 13px; } }
+.tut-btn { margin-bottom: 8px; }
+#dtut .dt-btns .btn { padding: 9px 18px; font-size: 15px; min-height: 0; }
+@media (max-height: 520px) { #dtut .dt-btns .btn { padding: 7px 14px; font-size: 13px; } #dtut .dt-card { padding: 10px 14px; } }
