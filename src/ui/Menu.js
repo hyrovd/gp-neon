@@ -1,14 +1,15 @@
-import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261219101856';
-import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261219101856';
-import { icon } from './icons.js?v=20261219101856';
-import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261219101856';
-import { PUBLIC } from '../brand.js?v=20261219101856';
-import { levelInfo, writeSave } from '../utils/storage.js?v=20261219101856';
-import { formatTime } from '../utils/format.js?v=20261219101856';
-import { CALENDAR } from '../progress/Championship.js?v=20261219101856';
-import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261219101856';
-import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261219101856';
-import { findTrack } from '../audio/MusicTracks.js?v=20261219101856';
+import { getCounts } from '../online/Counter.js?v=20261219103707';
+import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261219103707';
+import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261219103707';
+import { icon } from './icons.js?v=20261219103707';
+import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261219103707';
+import { PUBLIC } from '../brand.js?v=20261219103707';
+import { levelInfo, writeSave } from '../utils/storage.js?v=20261219103707';
+import { formatTime } from '../utils/format.js?v=20261219103707';
+import { CALENDAR } from '../progress/Championship.js?v=20261219103707';
+import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261219103707';
+import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261219103707';
+import { findTrack } from '../audio/MusicTracks.js?v=20261219103707';
 
 // Menüs: Hauptmenü, Autohaus (Autos kaufen/wählen), Profil, Online.
 // Weitere Bildschirme (Garage, Baukasten, Meisterschaft) melden sich über `registerView` an.
@@ -282,8 +283,11 @@ export class Menu {
     const data = await this.game.online.summary(this.game.track.id);
     if (!box.isConnected) return;
     if (!data) {
+      const c = PUBLIC ? await getCounts() : null;
+      if (!box.isConnected) return;
       box.innerHTML = PUBLIC
-        ? '<div class="muted">Deine Zeiten werden auf diesem Gerät gespeichert. Fordere deine Freunde im <b>Freunde-Modus</b> heraus!</div>'
+        ? (c ? `<div class="pf-stats small"><div><b>${c.players.toLocaleString('de-DE')}</b><span>Spieler</span></div><div><b>${c.visits.toLocaleString('de-DE')}</b><span>Besuche</span></div><div><b>${c.races.toLocaleString('de-DE')}</b><span>Rennen</span></div></div>` : '')
+          + '<div class="muted">Deine Zeiten werden auf diesem Gerät gespeichert. Fordere deine Freunde im <b>Freunde-Modus</b> heraus!</div>'
         : '<div class="muted">Online-Zähler und Bestenliste gibt es nur in der Online-Version auf claude.ai.</div>';
       return;
     }
@@ -368,7 +372,7 @@ export class Menu {
     if ('daily' in d) return g.daily.show();
     if ('drivercard' in d) {
       b.disabled = true;
-      import('./DriverCard.js?v=20261219101856').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
+      import('./DriverCard.js?v=20261219103707').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
       return;
     }
     if (d.helmet || d.helmet2) {

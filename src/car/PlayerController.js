@@ -26,7 +26,8 @@ export class PlayerController {
     // Lenkhilfe an/aus (sanft)
     const assist = this.settings?.data.race.assistSteer !== false, k = 0.10;
     car.physics.assist = assist;
-    if (assist && car.proj && car.track.samples) {
+    car.physics.canDrift = true;    // Bremsen + voll einlenken = Drift (nur der Spieler)
+    if (assist && !car.physics.drifting && car.proj && car.track.samples) {
       const tr = car.track, ph = car.physics, n = tr.samples.length;
       const ahead = Math.round((10 + Math.max(0, ph.speed) * 0.55) / tr.ds);
       const smp = tr.samples[(car.proj.index + ahead) % n];

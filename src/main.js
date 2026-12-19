@@ -1,10 +1,12 @@
-import './i18n/i18n.js?v=20261219101856';
-import { Game } from './core/Game.js?v=20261219101856';
+import './i18n/i18n.js?v=20261219103707';
+import { Game } from './core/Game.js?v=20261219103707';
+import { countVisit } from './online/Counter.js?v=20261219103707';
 
 // Einstiegspunkt: Spiel laden, Ladebalken zeigen, Rennen starten.
 const bar = document.querySelector('#loading .bar i');
 const game = new Game(document.body);
 window.game = game; // zum Ausprobieren in der Browser-Konsole
+countVisit();
 
 game.load((p) => (bar.style.width = `${Math.round(p * 100)}%`))
   .then(() => {

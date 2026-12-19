@@ -388,3 +388,14 @@ body.flyover-mode #coin-feed, body.flyover-mode #coins, body.flyover-mode #slip-
   animation: fo-blink 1.6s infinite; }
 @keyframes fo-blink { 50% { opacity: .35; } }
 @media (max-height: 520px) { .fo-title { bottom: 60px; } .fo-hint { bottom: 46px; } #flyover { box-shadow: inset 0 40px 0 -6px rgba(0,0,0,.85), inset 0 -40px 0 -6px rgba(0,0,0,.85); } }
+
+/* ===== Drift-Anzeige ===== */
+#drift-hud { position: fixed; left: 50%; top: 22%; transform: translateX(-50%) scale(.8); opacity: 0; pointer-events: none; z-index: 30;
+  display: flex; align-items: baseline; gap: 10px; font-family: var(--font-display, inherit); font-style: italic; text-shadow: 0 3px 14px rgba(0,0,0,.6); transition: opacity .25s, transform .25s; }
+#drift-hud.on, #drift-hud.done, #drift-hud.lost { opacity: 1; transform: translateX(-50%) scale(1); }
+#drift-hud small { font-size: 16px; letter-spacing: .2em; color: #00E5FF; font-weight: 900; }
+#drift-hud b { font-size: 44px; font-weight: 900; color: #fff; }
+#drift-hud i { font-size: 26px; font-weight: 900; color: #FFC83D; }
+#drift-hud.done b { color: #39ff88; }
+#drift-hud.lost b { color: #ff3b5c; font-size: 34px; }
+@media (max-height: 520px) { #drift-hud { top: 16%; } #drift-hud b { font-size: 30px; } #drift-hud i { font-size: 18px; } }

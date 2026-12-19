@@ -310,5 +310,6 @@ export default {
   'Gilt für Tastatur und Touch. Weniger = sanfter und langsamer lenken.': 'Applies to keyboard and touch. Lower = gentler, slower steering.',
   'Lenkhilfe': 'Steering assist', 'Lenkt in Kurven ein bisschen mit und verhindert Dreher.': 'Helps a little in corners and prevents spins.', 'Leicht': 'Light', 'Stark': 'Strong',
   'Bild wählen': 'Choose picture', 'Entfernen': 'Remove', 'Dein Team': 'Your team', 'Das ist kein Bild.': 'That is not a picture.', 'Bild konnte nicht geladen werden.': 'Could not load the picture.', 'Bild ist zu groß.': 'Picture is too big.',
+  'DRIFT VERLOREN': 'DRIFT LOST', 'Drift': 'Drift',
   'Ruhe': 'Quiet', 'Rookie': 'Rookie',
 };

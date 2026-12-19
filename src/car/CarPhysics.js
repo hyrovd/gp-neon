@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SURFACES } from '../config.js?v=20261219101856';
+import { SURFACES } from '../config.js?v=20261219103707';
 
 // Fahrphysik im Stil eines F1-Autos (zugänglich, aber mit echten Effekten):
 // Traktion/Leistung, 8 Gänge mit Schaltpausen, Abtrieb, Bremsen mit Abtrieb, Reibungskreis, Übersteuern am Kurvenausgang.
@@ -115,6 +115,24 @@ export class CarPhysics {
 
     // --- Drehung: Einspurmodell, begrenzt durch Haftung (Abtrieb steigt mit Tempo).
     // Reibungskreis: wer hart bremst oder beschleunigt, hat weniger Haftung für die Kurve.
+    // --- Drift (nur Spieler): bei Tempo kräftig bremsen + voll einlenken -> Heck bricht aus.
+    // Gas + Gegenlenken hält den Drift, Lenkung loslassen -> Auto fängt sich.
+    if (this.canDrift && !this.drifting) {
+      if (controls.brake > 0.5 && Math.abs(controls.steer) > 0.7 && v > 22 && this.surface === 'road') {
+        this.driftHold = (this.driftHold || 0) + dt;
+        if (this.driftHold > 0.25) {
+          this.drifting = true; this.driftT = 0; this.driftDir = Math.sign(controls.steer);
+          this.yawRate += -this.driftDir * 0.9;          // Heck kickt raus
+        }
+      } else this.driftHold = 0;
+    }
+    if (this.drifting) {
+      this.driftT += dt;
+      const beta = Math.atan2(vLat, Math.max(1, Math.abs(vLong)));
+      if (!this.canDrift || v < 12 || (this.driftT > 0.5 && Math.abs(beta) < 0.07) || this.surface !== 'road' && this.surface !== 'curb') this.drifting = false;
+    }
+    this.driftAngle = this.drifting ? Math.atan2(vLat, Math.max(1, Math.abs(vLong))) : 0;
+
     const maxLatBase = st.grip * surf.grip * df;
     const longUse = Math.min(0.9, (braking + drive * 0.6) / Math.max(1, maxLatBase * 1.15));
     const maxLat = maxLatBase * Math.sqrt(1 - longUse * longUse);
@@ -126,7 +144,13 @@ export class CarPhysics {
     const steerFrac = Math.abs(this.steer) / Math.max(0.01, st.maxSteerLow);
     this.slide = THREE.MathUtils.clamp(this.wheelspin * steerFrac * 1.4, 0, 1);
     const kick = this.slide * 0.55 * Math.sign(this.steer) * Math.min(1, v / 8);
-    this.yawRate += (-desired - kick - this.yawRate) * Math.min(1, 12 * dt); // rechts lenken = negatives yaw
+    if (this.drifting) {
+      // Im Drift steuert die Lenkung die Drehung; zu quer (> 43°) -> Auto dreht sich von selbst zurück (kein Dreher)
+      const beta = this.driftAngle, lim = 0.75;
+      let target = -controls.steer * 1.25 * Math.min(1, v / 25);
+      if (Math.abs(beta) > lim) target -= (beta - Math.sign(beta) * lim) * 6;
+      this.yawRate += (target - this.yawRate) * Math.min(1, 5 * dt);
+    } else this.yawRate += (-desired - kick - this.yawRate) * Math.min(1, 12 * dt); // rechts lenken = negatives yaw
     this.yaw += this.yawRate * dt;
 
     // --- Seitliches Rutschen abbauen
@@ -135,6 +159,15 @@ export class CarPhysics {
 
     // neue Geschwindigkeit in der neuen Fahrtrichtung
     const f2 = this.forward, r2 = this.right;
+    if (this.drifting) {
+      // Drift: das Auto dreht sich, aber die Fahrtrichtung zieht nur langsam nach -> es rutscht quer
+      const w = fwd.clone().multiplyScalar(vLong).addScaledVector(right, vLat / Math.exp(-latFric * dt));
+      vLong = w.dot(f2);
+      const latBefore = w.dot(r2);
+      vLat = latBefore * Math.exp(-(1.5 + controls.throttle * 0.6) * dt);
+      // was quer abgebaut wird, schiebt mit Gas zum Teil nach vorne (Drift kostet nicht zu viel Tempo)
+      vLong += (Math.abs(latBefore) - Math.abs(vLat)) * (0.08 + 0.17 * controls.throttle) * Math.sign(vLong || 1);
+    }
     this.velocity.copy(f2).multiplyScalar(vLong).addScaledVector(r2, vLat);
     this.position.addScaledVector(this.velocity, dt);
     this.speed = vLong;
