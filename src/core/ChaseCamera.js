@@ -97,7 +97,9 @@ export class ChaseCamera {
       this.g.y += (lonG - this.g.y) * Math.min(1, dt * 5);
       targetPos.addScaledVector(side, this.g.x * 0.012).addScaledVector(fwd, -this.g.y * 0.01);
       targetPos.y -= Math.abs(this.g.y) * 0.004;
-      targetLook.addScaledVector(side, -(ph.steer || 0) * 9);
+      // in die Kurve schauen – weich, damit es nicht zittert
+      this.lookSteer = (this.lookSteer || 0) + ((ph.steer || 0) - (this.lookSteer || 0)) * Math.min(1, dt * 4);
+      targetLook.addScaledVector(side, -this.lookSteer * 9);
       // Vibrationen: Motor bei Drehzahl, Curbs und Kies deutlich
       const t = performance.now() / 1000;
       const vib = (ph.surface === 'curb' ? 0.012 : ph.surface && ph.surface !== 'road' ? 0.02 : 0.0015 + 0.002 * speedFrac) * (cs.shake ? 1 : 0);
@@ -106,12 +108,18 @@ export class ChaseCamera {
     }
     const stiff = m.rigid ? m.stiff : m.stiff * cs.smooth;
     const k = this.first ? 1 : 1 - Math.exp(-stiff * dt);
-    this.pos.lerp(targetPos, k);
-    this.look.lerp(targetLook, this.first ? 1 : 1 - Math.exp(-stiff * 1.5 * dt));
+    if (m.fpv) {
+      // Cockpit: Kamera sitzt fest im Auto (kein Nachziehen -> kein Blick ins eigene Auto, kein Ruckeln)
+      this.pos.copy(targetPos);
+      this.look.copy(targetLook);
+    } else {
+      this.pos.lerp(targetPos, k);
+      this.look.lerp(targetLook, this.first ? 1 : 1 - Math.exp(-stiff * 1.5 * dt));
+    }
     this.first = false;
 
     this.shake = Math.max(this.shake * Math.exp(-6 * dt), ph.surface !== 'road' ? 0.04 * speedFrac : 0, speedFrac > 0.85 ? 0.01 : 0);
-    const s = cs.shake ? this.shake : 0;
+    const s = !cs.shake ? 0 : m.fpv ? (this.shake > 0.08 ? this.shake * 0.5 : 0) : this.shake;   // Cockpit: nur bei Einschlägen wackeln
     this.camera.position.copy(this.pos).add(new THREE.Vector3((Math.random() - 0.5) * s, (Math.random() - 0.5) * s, 0));
     this.camera.lookAt(this.look);
     if (m.fpv && this.roll) this.camera.rotateZ(this.roll);   // Kopf neigt sich in der Kurve

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadModel } from '../utils/models.js?v=20261219100408';
+import { loadModel } from '../utils/models.js?v=20261219101856';
 
 // Lädt das Auto-Modell aus Blender einmal und erzeugt daraus beliebig viele lackierte Kopien.
 // Die Lackier-Slots heißen wie die Materialien in blender/build_car.py.
@@ -91,6 +91,8 @@ export function createCarModel(livery, opts = {}) {
   }
   for (const n of ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR']) parts[n].rotation.order = 'YXZ';
   parts.Halo = root.getObjectByName('Halo') || null;   // Fahrer-Sicht: ausblendbar
+  parts.Mirrors = root.getObjectByName('Mirrors') || null;
+  parts.Driver = root.getObjectByName('Driver') || null;   // Helm: in der Fahrer-Sicht ausblenden
   if (opts.shape || opts.extras) applyShape(root, parts, opts.shape || {}, opts.extras || [], cache);
   if (opts.engine) addEngine(root, opts.engine, cache);
   const missing = new Set(opts.missing || []);
@@ -161,7 +163,7 @@ export function bakeStatic(model) {
   const { root, parts } = model;
   root.updateMatrixWorld(true);
   // FrontWing bleibt beweglich: bei Schaden hängt er sichtbar herunter
-  const movingRoots = ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR', 'RearWingFlap', 'FrontWing', 'Halo'].map((n) => parts[n]).filter(Boolean);
+  const movingRoots = ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR', 'RearWingFlap', 'FrontWing', 'Halo', 'Mirrors', 'Driver'].map((n) => parts[n]).filter(Boolean);
   const moving = new Set();
   for (const r of movingRoots) r.traverse((o) => moving.add(o));
   const skip = (o) => !o.isMesh || o.userData.holo || o.material.map || o.material.transparent;
