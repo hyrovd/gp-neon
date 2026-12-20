@@ -357,6 +357,7 @@ export class UltraDetail {
 
   update(dt) {
     this.uni.uTime.value += dt;
+    (this.track.timeU ||= { value: 0 }).value += dt;   // Regentropfen-Ringe in den Pfützen
   }
 
   dispose() {

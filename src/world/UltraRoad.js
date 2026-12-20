@@ -54,13 +54,14 @@ export function ultraRoad(track) {
     mat.normalScale = new THREE.Vector2(0.7, 0.7);
     lineAttributes(track);
     track.wetU ||= { value: track.wetK || 0 };
-    const uniforms = { uWet: track.wetU, uDetail: { value: diff }, uRep: { value: new THREE.Vector2(across, along) }, uWidth: { value: track.layout.width } };
+    track.timeU ||= { value: 0 };
+    const uniforms = { uWet: track.wetU, uRoadTime: track.timeU, uDetail: { value: diff }, uRep: { value: new THREE.Vector2(across, along) }, uWidth: { value: track.layout.width } };
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, uniforms);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRoadUv; attribute float aLine, aBrake; varying float vLine, vBrake;')
         .replace('#include <uv_vertex>', '#include <uv_vertex>\nvRoadUv = uv; vLine = aLine; vBrake = aBrake;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D uDetail; uniform vec2 uRep; uniform float uWidth, uWet; float roadPuddle; varying vec2 vRoadUv; varying float vLine, vBrake;
+uniform sampler2D uDetail; uniform vec2 uRep; uniform float uWidth, uWet, uRoadTime; float roadPuddle; vec2 roadM; varying vec2 vRoadUv; varying float vLine, vBrake;
 float rH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float rN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(rH(i), rH(i + vec2(1, 0)), f.x), mix(rH(i + vec2(0, 1)), rH(i + vec2(1, 1)), f.x), f.y); }
@@ -117,7 +118,7 @@ float roadRub;`)
     asph *= grain;
     diffuseColor.rgb = mix(asph * diffuse * 1.25, diffuseColor.rgb, line);
     // Pfützen bei Regen: in Senken (Rauschen) und am Rand, wo das Wasser hinläuft – spiegelglatt, dunkler
-    roadPuddle = 0.0;
+    roadPuddle = 0.0; roadM = m;
     if (uWet > 0.01) {
       float pn = rF(m * vec2(0.22, 0.09) + 3.7);
       float pud = smoothstep(0.6, 0.66, pn + edge * 0.18 - roadRub * 0.08);
@@ -129,7 +130,26 @@ float roadRub;`)
   roughnessFactor = clamp(roughnessFactor - roadRub * 0.12, 0.05, 1.0);
   roughnessFactor = mix(roughnessFactor, 0.03, roadPuddle);`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-  normal = normalize(mix(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), roadPuddle * 0.9));`);
+  if (roadPuddle > 0.01) {
+    // Regentropfen: in jeder 40-cm-Zelle schlägt regelmäßig ein Tropfen ein -> sich ausbreitender Ring
+    vec3 wn = vec3(0.0, 1.0, 0.0);
+    float camD = length(vViewPosition);
+    if (camD < 45.0) {
+      for (int k = 0; k < 2; k++) {
+        vec2 q = roadM * 2.5 + float(k) * 0.37;
+        vec2 cell = floor(q), f = fract(q) - 0.5;
+        vec2 c0 = vec2(rH(cell + float(k) * 7.0), rH(cell + 3.1 + float(k))) - 0.5;
+        float t = fract(uRoadTime * 1.1 + rH(cell + 9.7 + float(k)));
+        vec2 d = f - c0 * 0.6;
+        float r = length(d), rad = t * 0.45;
+        float ring = exp(-pow((r - rad) / 0.022, 2.0)) * (1.0 - t) * (1.0 - t) * smoothstep(0.02, 0.08, rad);
+        wn.xz += (r > 0.001 ? d / r : vec2(0.0)) * ring * 0.35;
+      }
+      wn = normalize(wn);
+    }
+    vec3 wv = normalize((viewMatrix * vec4(wn, 0.0)).xyz);
+    normal = normalize(mix(normal, wv, roadPuddle * 0.9));
+  }`);
     };
     mat.customProgramCacheKey = () => 'ultraRoad';
     mat.needsUpdate = true;
