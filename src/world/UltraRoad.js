@@ -20,6 +20,28 @@ function loadTex(mod, srgb) {
   }));
 }
 
+// Pro Fahrbahn-Ecke: wo liegt die Ideallinie (0..1 quer) und wie stark wird hier gebremst (0..1)?
+function lineAttributes(track) {
+  const road = track.group?.children.find((o) => o.name === 'Road');
+  if (!road || road.geometry.attributes.aLine) return;
+  const smp = track.samples, n = smp.length, hw = track.halfWidth, v = track.speedProfile;
+  const cnt = road.geometry.attributes.position.count;
+  const line = new Float32Array(cnt), brake = new Float32Array(cnt);
+  const bk = new Float32Array(n);
+  if (v) {
+    const look = Math.max(1, Math.round(60 / track.ds));
+    for (let i = 0; i < n; i++) { const dv = v[i] - v[(i + look) % n]; bk[i] = Math.max(0, Math.min(1, (dv / Math.max(10, v[i]) - 0.08) * 3)); }
+    for (let pass = 0; pass < 3; pass++) for (let i = 0; i < n; i++) bk[i] = (bk[(i - 1 + n) % n] + bk[i] * 2 + bk[(i + 1) % n]) / 4;
+  }
+  for (let k = 0; k < cnt / 2; k++) {
+    const i = k % n, u = 0.5 - (smp[i].line || 0) / (2 * hw);
+    line[k * 2] = line[k * 2 + 1] = u;
+    brake[k * 2] = brake[k * 2 + 1] = bk[i];
+  }
+  road.geometry.setAttribute('aLine', new THREE.BufferAttribute(line, 1));
+  road.geometry.setAttribute('aBrake', new THREE.BufferAttribute(brake, 1));
+}
+
 export function ultraRoad(track) {
   cache ||= Promise.all([loadTex('../../assets/tex/asphalt_diff.js', true), loadTex('../../assets/tex/asphalt_nor.js', false)]);
   return cache.then(([diff, nor]) => {
@@ -30,13 +52,14 @@ export function ultraRoad(track) {
     const n = nor.clone(); n.needsUpdate = true; n.repeat.set(across, along);
     mat.normalMap = n;
     mat.normalScale = new THREE.Vector2(0.7, 0.7);
+    lineAttributes(track);
     const uniforms = { uDetail: { value: diff }, uRep: { value: new THREE.Vector2(across, along) }, uWidth: { value: track.layout.width } };
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, uniforms);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRoadUv;')
-        .replace('#include <uv_vertex>', '#include <uv_vertex>\nvRoadUv = uv;');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRoadUv; attribute float aLine, aBrake; varying float vLine, vBrake;')
+        .replace('#include <uv_vertex>', '#include <uv_vertex>\nvRoadUv = uv; vLine = aLine; vBrake = aBrake;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D uDetail; uniform vec2 uRep; uniform float uWidth; varying vec2 vRoadUv;
+uniform sampler2D uDetail; uniform vec2 uRep; uniform float uWidth; varying vec2 vRoadUv; varying float vLine, vBrake;
 float rH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float rN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(rH(i), rH(i + vec2(1, 0)), f.x), mix(rH(i + vec2(0, 1)), rH(i + vec2(1, 1)), f.x), f.y); }
@@ -63,17 +86,32 @@ float roadRub;`)
     // große Flecken: Ausbesserungen, ältere/neuere Asphalt-Abschnitte
     float macro = rF(m * vec2(0.09, 0.03));
     float patchy = smoothstep(0.62, 0.66, rN(m * vec2(0.05, 0.012) + 11.0));
-    // Ideallinie: in der Mitte dunkler (Gummi), mit längs gezogenen Reifenspuren
-    float wander = (rN(vec2(m.y * 0.006, 3.0)) - 0.5) * 0.35;
-    float band = 1.0 - smoothstep(0.1, 0.32, abs(u - 0.5 - wander * 0.5));
+    // Ideallinie (echte Linie der Strecke: außen – innen – außen) dunkler vom Gummi, mit längs gezogenen Reifenspuren
+    float wander = (rN(vec2(m.y * 0.006, 3.0)) - 0.5) * 0.08;
+    float dl = (u - vLine - wander) * uWidth;                      // Meter neben der Ideallinie
+    float band = 1.0 - smoothstep(0.9, 2.6, abs(dl));
     float streak = rF(vec2(m.x * 3.2, m.y * 0.05));
-    roadRub = clamp(band * (0.55 + 0.6 * streak) , 0.0, 1.0);
+    roadRub = clamp(band * (0.55 + 0.6 * streak), 0.0, 1.0);
+    // Bremszonen: schwarze Blockier-Spuren (Reifenpaare ~1,6 m auseinander), einzelne Striche unterschiedlich lang
+    float skid = 0.0;
+    if (vBrake > 0.02) {
+      for (int k = 0; k < 3; k++) {
+        float fk = float(k);
+        float off = (rN(vec2(m.y * 0.015, fk * 7.0)) - 0.5) * 1.6;
+        float tyre = exp(-pow((abs(dl - off) - 0.8) / 0.11, 2.0));
+        float on = smoothstep(0.55, 0.62, rN(vec2(m.y * 0.04 + fk * 31.0, fk)));
+        skid += tyre * on;
+      }
+      skid = clamp(skid * vBrake, 0.0, 1.0);
+      roadRub = max(roadRub, skid);
+    }
     // Ränder: staubig und heller (dort fährt keiner)
     float edge = smoothstep(0.16, 0.03, min(u, 1.0 - u));
     vec3 asph = vec3(0.052, 0.054, 0.058);
     asph *= 0.8 + 0.4 * macro;
     asph *= mix(1.0, 0.84, patchy);
     asph *= 1.0 - 0.38 * roadRub;
+    asph *= 1.0 - 0.45 * skid;
     asph = mix(asph, vec3(0.11, 0.104, 0.096), edge * 0.6);
     asph *= grain;
     diffuseColor.rgb = mix(asph * diffuse * 1.25, diffuseColor.rgb, line);
