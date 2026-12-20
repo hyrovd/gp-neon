@@ -1156,3 +1156,4 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 .pp-busy { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 13px; color: var(--cyan, #00E5FF); }
 .view-main .party-pop .fl-head { display: none; }
 .view-main .m-car-info { display: none; }
+.fr-choice.one { grid-template-columns: minmax(0, 420px); justify-content: center; }

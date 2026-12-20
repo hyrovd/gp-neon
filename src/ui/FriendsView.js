@@ -1,12 +1,12 @@
-import { validAvatar } from '../utils/avatar.js?v=20261220195531';
-import { icon } from './icons.js?v=20261220195531';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220195531';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261220195531';
-import { trackSvg } from './trackSvg.js?v=20261220195531';
-import { normalizeCode, EMOTES } from '../online/Friends.js?v=20261220195531';
-import { esc } from './Menu.js?v=20261220195531';
-import { normFriendCode, fmtFriendCode, friendStateText, friendRank } from '../online/FriendList.js?v=20261220195531';
-import { friendQrSvg, openQrScanner } from './QrScan.js?v=20261220195531';
+import { validAvatar } from '../utils/avatar.js?v=20261220200133';
+import { icon } from './icons.js?v=20261220200133';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220200133';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261220200133';
+import { trackSvg } from './trackSvg.js?v=20261220200133';
+import { normalizeCode, EMOTES } from '../online/Friends.js?v=20261220200133';
+import { esc } from './Menu.js?v=20261220200133';
+import { normFriendCode, fmtFriendCode, friendStateText, friendRank } from '../online/FriendList.js?v=20261220200133';
+import { friendQrSvg, openQrScanner } from './QrScan.js?v=20261220200133';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const QR_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm8-2h3v3h-3zm3 3h2v2h-2zm2-3h3v3h-3zm-5 5h3v3h-3zm5 0h3v3h-3z"/><path d="M6 6h2v2H6zm10 0h2v2h-2zM6 16h2v2H6z"/></svg>';
@@ -54,17 +54,11 @@ export class FriendsView {
     }
     if (!f.inRoom) return head + `
       <div class="friends">
-        <div class="fr-choice">
-          <div class="fr-card panel">
-            <div class="fr-big">${icon('flag')}</div>
-            <b>Race erstellen</b>
-            <p>Du bekommst einen Code. Schick ihn deinen Freunden.</p>
-            <button class="btn" data-frcreate ${this.busy ? 'disabled' : ''}>Race erstellen</button>
-          </div>
+        <div class="fr-choice one">
           <div class="fr-card panel">
             <div class="fr-big">${icon('key')}</div>
             <b>Beitreten</b>
-            <p>Gib den Code von deinem Freund ein.</p>
+            <p>Gib den Race-Code von deinem Freund ein. Eigene Lobby: auf der Startseite neben deinem Auto auf <b>+</b> drücken.</p>
             <input id="fr-code" class="fr-code-in" maxlength="5" placeholder="CODE" value="${esc(this.codeInput)}" autocomplete="off" autocapitalize="characters" spellcheck="false">
             <button class="btn cyan" data-frjoin ${this.busy || this.codeInput.length !== 5 ? 'disabled' : ''}>${this.busy ? 'Verbinde … (bis 40 s)' : 'Beitreten'}</button>
           </div>
