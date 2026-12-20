@@ -1,5 +1,6 @@
-import { icon } from './icons.js?v=20261220125021';
-import { RANK_TIERS, RANK_STEPS, RANKED_OPPONENTS, RANKED_LAPS, rankOf, rankedState, rankedBots, botStrengthPct, rpChange } from '../race/Ranked.js?v=20261220125021';
+import { icon } from './icons.js?v=20261220125211';
+import { esc } from './Menu.js?v=20261220125211';
+import { RANK_TIERS, RANK_STEPS, RANKED_OPPONENTS, RANKED_LAPS, rankOf, rankedState, rankedBots, botStrengthPct, rpChange } from '../race/Ranked.js?v=20261220125211';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -66,7 +67,27 @@ export class RankedView {
           </div>
         </div>
         <div class="rk-ladder">${ladder}</div>
+        ${this.#friendBoard(st)}
       </div>`;
+  }
+
+  // Rangliste mit Freunden (Rang kommt über die Freundesliste mit)
+  #friendBoard(st) {
+    const fl = this.game.friendList;
+    if (!fl?.friends.length) return '';
+    const rows = [{ name: this.game.save.profile?.name || 'Du', step: st.played ? rankOf(st.rp).step : -1, me: true }];
+    for (const f of fl.friends) {
+      const s = fl.info(f.code);
+      rows.push({ name: f.name || 'Freund', step: s?.rank ?? -1, on: fl.isOnline(f.code) });
+    }
+    rows.sort((a, b) => b.step - a.step);
+    return `<div class="panel rk-board"><b>Freunde-Rangliste</b>
+      ${rows.map((r, i) => {
+        const rk = r.step >= 0 ? rankOf(r.step * 100) : null;
+        return `<div class="rk-brow ${r.me ? 'me' : ''}" style="--rk:${rk ? rk.tier.color : '#59607a'}"><em>${i + 1}</em>${rk ? rankBadge(rk, 'small') : '<span class="rk-none">–</span>'}
+          <span>${esc(r.name)}${r.me ? ' (Du)' : ''}${r.on ? ' <i class="fl-dot inl"></i>' : ''}</span><b>${rk ? rk.name : 'noch kein Ranked'}</b></div>`;
+      }).join('')}
+      <small class="muted">Den Rang deiner Freunde siehst du, sobald sie einmal online waren.</small></div>`;
   }
 
   click(b) {

@@ -1,4 +1,4 @@
-import { PUBLIC, REAL_NAMES } from './brand.js?v=20261220125021';
+import { PUBLIC, REAL_NAMES } from './brand.js?v=20261220125211';
 // Zentrale Einstellungen des Spiels. Fast alles, was man anpassen möchte, steht hier.
 
 export const PALETTE = {

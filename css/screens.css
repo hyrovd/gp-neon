@@ -1062,3 +1062,9 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 #rankup.out { opacity: 0; transition: opacity .5s; }
 @keyframes ru-in { from { opacity: 0; } }
 @keyframes ru-pop { from { transform: scale(.3) rotate(-20deg); opacity: 0; } }
+.rk-board { padding: 14px 18px; display: flex; flex-direction: column; gap: 6px; }
+.rk-brow { display: grid; grid-template-columns: 24px 46px 1fr auto; align-items: center; gap: 10px; padding: 4px 8px; border-radius: 10px; }
+.rk-brow.me { background: color-mix(in srgb, var(--rk) 14%, transparent); }
+.rk-brow em { font: 800 16px var(--font); color: var(--muted); font-style: normal; }
+.rk-brow > b { color: var(--rk); font: 800 14px var(--font); text-transform: uppercase; }
+.rk-none { text-align: center; color: var(--muted); }
