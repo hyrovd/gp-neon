@@ -1045,3 +1045,10 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 #invite-toast small { display: block; color: var(--muted); font-size: 12px; }
 @keyframes it-in { from { opacity: 0; transform: translate(-50%, -20px); } }
 @media (max-width: 620px) { .fl-me { grid-template-columns: 1fr; } #invite-toast { width: calc(100vw - 24px); flex-wrap: wrap; } }
+/* Freunde-Seite kompakter, damit die Freundesliste ohne Scrollen sichtbar ist */
+.friends:not(.lobby) .fr-card { padding: 14px 18px; gap: 6px; grid-template-columns: auto 1fr; align-items: center; column-gap: 14px; }
+.friends:not(.lobby) .fr-card .fr-big { font-size: 30px; grid-row: span 2; }
+.friends:not(.lobby) .fr-card b { font-size: 21px; }
+.friends:not(.lobby) .fr-card p { font-size: 13px; grid-column: 2; }
+.friends:not(.lobby) .fr-card .btn, .friends:not(.lobby) .fr-card input { grid-column: 1 / -1; margin-top: 2px; }
+.friends:not(.lobby) .fr-card .fr-code-in { padding: 6px 10px; font-size: 22px; }
