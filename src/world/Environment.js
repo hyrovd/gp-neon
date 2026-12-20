@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261220010710';
-import { RENDER } from '../config.js?v=20261220010710';
-import { ultraFog } from './UltraAtmosphere.js?v=20261220010710';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261220012028';
+import { RENDER } from '../config.js?v=20261220012028';
+import { ultraFog } from './UltraAtmosphere.js?v=20261220012028';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
 
@@ -20,7 +20,7 @@ const GROUND_NOISE = `
 const GRASS_PHOTO = { tex: { value: null }, on: { value: 0 } };
 let grassPhotoLoading = null;
 function loadGrassPhoto() {
-  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261220010710').then((m) => {
+  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261220012028').then((m) => {
     const img = new Image();
     img.onload = () => {
       const t = new THREE.Texture(img);
@@ -457,15 +457,22 @@ export class Environment {
             // Flächen-Normale aus der Geometrie + feine Rinnen/Grate aus Rauschen
             vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
             vec2 q = vec2(atan(vW.z - uCenter.z, vW.x - uCenter.x) * 260.0, vW.y * 0.09);
-            float gul = fbm(q * vec2(0.35, 1.0));
-            n = normalize(n + vec3(gul - 0.5) * 0.9);
+            // Erosionsrinnen: senkrecht gestreckt (Wasser läuft den Hang hinunter)
+            float gul = fbm(q * vec2(0.5, 0.16));
+            float rid = 1.0 - abs(fbm(q * vec2(1.1, 0.3) + 4.0) * 2.0 - 1.0);   // scharfe Grate
+            n = normalize(n + vec3(gul - 0.5, 0.0, rid - 0.5) * 0.9);
             float sun = clamp(dot(n, normalize(uSun)) * 0.6 + 0.55, 0.25, 1.25);
             float h = vH.x;
-            vec3 forest = uBase * vec3(0.62, 0.8, 0.6) * (0.75 + fbm(q * 2.0) * 0.5);
+            // Wald: viele einzelne Baumkronen (helle Kuppen, dunkle Lücken), Lichtungen dazwischen
+            float crowns = fbm(q * vec2(5.0, 1.6));
+            float glade = smoothstep(0.58, 0.68, fbm(q * vec2(0.25, 0.08) + 9.0));
+            vec3 forest = uBase * vec3(0.5, 0.68, 0.5) * (0.55 + crowns * 0.75);
+            forest = mix(forest, uBase * vec3(0.95, 1.0, 0.72), glade * 0.6);
             vec3 rock = mix(vec3(0.42, 0.42, 0.44), vec3(0.58, 0.55, 0.5), fbm(q * 3.0));
             float rockK = smoothstep(0.32, 0.6, h + (gul - 0.5) * 0.25);
             vec3 c = mix(forest, rock, rockK);
-            float snowK = uSnow * smoothstep(0.52, 0.66, h + (gul - 0.5) * 0.2);
+            // Schnee bleibt in den Rinnen länger liegen als auf den Graten
+            float snowK = uSnow * smoothstep(0.5, 0.6, h + (gul - 0.5) * 0.35 - rid * 0.08);
             c = mix(c, vec3(0.93, 0.95, 1.0), snowK);
             c *= sun * uDim;
             // Luftperspektive: je weiter weg und je höher, desto mehr Dunst

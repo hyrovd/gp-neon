@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { createCarModel } from '../car/CarModel.js?v=20261220010710';
-import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261220010710';
-import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261220010710';
+import { createCarModel } from '../car/CarModel.js?v=20261220012028';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261220012028';
+import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261220012028';
 
 // Weicher Schatten direkt unter dem Auto (Reifen stehen auf dem Boden statt zu schweben)
 let contactTex = null;

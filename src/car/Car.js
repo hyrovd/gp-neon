@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261220010710';
-import { CarPhysics } from './CarPhysics.js?v=20261220010710';
-import { createCarModel, bakeStatic } from './CarModel.js?v=20261220010710';
+import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261220012028';
+import { CarPhysics } from './CarPhysics.js?v=20261220012028';
+import { createCarModel, bakeStatic } from './CarModel.js?v=20261220012028';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Werte eines Autos aus Team-Multiplikatoren und Tuning/Bau-Boni zusammenrechnen.
@@ -213,6 +213,8 @@ export class Car {
     this.body.rotation.z += (roll - this.body.rotation.z) * k;
     this.body.position.y = ph.surface === 'curb' ? Math.sin(performance.now() * 0.09) * 0.012 * Math.min(1, ph.kmh / 80) : 0;
     this.wheelSpin += (ph.speed / 0.36) * dt;
+    // Ultra: Felge + Reifenschrift verwischen bei Tempo (Drehwinkel während einer halben Bildzeit)
+    if (this.wheelBlur) this.wheelBlur.value = Math.min(Math.PI * 2, (Math.abs(ph.speed) / 0.36) * (1 / 60) * 0.5);
     for (const n of ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR']) {
       const w = this.parts[n];
       w.rotation.x = this.wheelSpin;

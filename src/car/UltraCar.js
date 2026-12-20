@@ -100,6 +100,27 @@ export function tyreText(car) {
   car.body.traverse((o) => { if (o.isMesh && !compound) for (const m of [].concat(o.material)) if (m?.name === 'Compound') compound = m.color; });
   const hex = '#' + (compound ? compound.getHexString() : 'ffd400');
   const mat = new THREE.MeshStandardMaterial({ map: wheelTexture(hex), transparent: true, alphaTest: 0.3, roughness: 0.45, metalness: 0.5 });
+  // Drehunschärfe: die Textur wird über den Winkel verschmiert, den das Rad in einer halben Bildzeit dreht
+  const blur = { value: 0 };
+  car.wheelBlur = blur;
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uBlur = blur;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uBlur;')
+      .replace('#include <map_fragment>', `
+        vec4 sampledDiffuseColor;
+        if (uBlur < 0.02) sampledDiffuseColor = texture2D(map, vMapUv);
+        else {
+          vec2 c = vMapUv - 0.5; sampledDiffuseColor = vec4(0.0);
+          for (int i = 0; i < 12; i++) {
+            float a = uBlur * (float(i) / 11.0 - 0.5), cs = cos(a), sn = sin(a);
+            sampledDiffuseColor += texture2D(map, 0.5 + vec2(cs * c.x - sn * c.y, sn * c.x + cs * c.y));
+          }
+          sampledDiffuseColor /= 12.0;
+        }
+        diffuseColor *= sampledDiffuseColor;`);
+  };
+  mat.customProgramCacheKey = () => 'wheelBlur';
   for (const n of ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR']) {
     const w = car.parts?.[n];
     if (!w) continue;
