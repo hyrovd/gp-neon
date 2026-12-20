@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261220050733';
+import { ultraTreeParts } from './UltraTrees.js?v=20261220051653';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFollowerCity } from './FollowerCity.js?v=20261220050733';
-import { sandTexture } from '../utils/textures.js?v=20261220050733';
+import { buildFollowerCity } from './FollowerCity.js?v=20261220051653';
+import { sandTexture } from '../utils/textures.js?v=20261220051653';
 
 // Eigene Landschaft je Strecke: Stadt, Küste, Wüste, Berge, Park.
 // Alles aus einfachen Formen gebaut und pro Typ als InstancedMesh gezeichnet (schnell).
@@ -51,9 +51,10 @@ function facadeTexture(r, base, lit) {
 // Ultra: echter Felsbrocken – unregelmäßig (Rauschen in mehreren Stufen), flache Bruchflächen,
 // dunklere Spalten und hellere Kanten (Vertex-Farben), Unterseite flach (liegt auf dem Boden)
 const rockCache = {};
-function ultraRock(seed = 1) {
-  if (rockCache[seed]) return rockCache[seed];
-  let g = new THREE.IcosahedronGeometry(1, 5);
+function ultraRock(seed = 1, detail = 3) {
+  const key = seed + '_' + detail;
+  if (rockCache[key]) return rockCache[key];
+  let g = new THREE.IcosahedronGeometry(1, detail);   // 3 = 1280 Dreiecke (kleine Steine), 4 = 5120 (große Felsen)
   g.deleteAttribute('normal'); g.deleteAttribute('uv');
   g = mergeVertices(g);   // gemeinsame Ecken -> weiche Schattierung statt Dreiecks-Facetten
   const p = g.attributes.position, n = p.count;
@@ -87,7 +88,7 @@ function ultraRock(seed = 1) {
     col.set([c.r, c.g, c.b], i * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  rockCache[seed] = g;
+  rockCache[key] = g;
   return g;
 }
 
@@ -783,7 +784,7 @@ export class Scenery {
       const p = this.spot(8, 300, 5);
       if (p) { const s = 2 + r() * 6; rocks.push(mtx(p.x, s * 0.2, p.z, r() * 6, s, s * 0.7, s)); }
     }
-    if (this.ultra) this.instanced(ultraRock(7), rockMaterial('#74767c'), rocks);
+    if (this.ultra) this.instanced(ultraRock(7, 4), rockMaterial('#74767c'), rocks);
     else this.instanced(rock, new THREE.MeshStandardMaterial({ color: '#7d8088', roughness: 1, flatShading: true }), rocks);
     // Berghütte mit Satteldach
     const hp = this.spot(30, 120, 12);
