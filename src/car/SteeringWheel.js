@@ -52,13 +52,48 @@ export class SteeringWheel {
     col.rotation.x = Math.PI / 2;
     col.position.z = -0.13;
     this.group.add(this.spin, col);
-    // Handschuhe
-    const glove = new THREE.MeshStandardMaterial({ color: new THREE.Color(teamColor).lerp(new THREE.Color('#111318'), 0.55), roughness: 0.85 });
+    // Hände: Handrücken, vier Finger die den Griff umschließen, Daumen am Knopf, Bündchen + Unterarm im Rennanzug
+    const glove = new THREE.MeshStandardMaterial({ color: '#1c1e24', roughness: 0.8 });
+    const gloveAcc = new THREE.MeshStandardMaterial({ color: new THREE.Color(teamColor).multiplyScalar(0.85), roughness: 0.6 });
+    const suit = new THREE.MeshStandardMaterial({ color: new THREE.Color(teamColor).lerp(new THREE.Color('#202228'), 0.25), roughness: 0.75 });
     for (const x of [-1, 1]) {
-      const h = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 10), glove);
-      h.scale.set(1, 1.35, 0.85);
-      h.position.set(x * 0.168, -0.01, 0.028);
-      this.spin.add(h);
+      const hand = new THREE.Group();
+      hand.position.set(x * 0.165, -0.01, 0.005);
+      hand.rotation.z = x * 0.18;
+      // Finger: Ringstücke um den Griff (Griff-Achse = y)
+      for (let k = 0; k < 4; k++) {
+        const f = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.0105 - k * 0.0007, 6, 12, Math.PI * 1.25), glove);
+        f.rotation.x = Math.PI / 2;
+        f.rotation.z = x > 0 ? -0.35 : Math.PI + 0.35 - Math.PI * 0.25;
+        f.position.y = 0.032 - k * 0.021;
+        hand.add(f);
+      }
+      // Handrücken (zum Fahrer, außen am Griff)
+      const back = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 10), glove);
+      back.scale.set(0.75, 1.45, 0.62);
+      back.position.set(x * 0.014, 0.0, 0.024);
+      hand.add(back);
+      // Klettverschluss-Streifen über dem Handgelenk (Teamfarbe)
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.014, 0.012), gloveAcc);
+      strap.position.set(x * 0.014, -0.042, 0.036);
+      strap.rotation.x = 0.3;
+      hand.add(strap);
+      // Daumen: zeigt nach innen oben zu den Knöpfen
+      const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.0105, 0.035, 4, 8), glove);
+      th.position.set(-x * 0.03, 0.03, 0.02);
+      th.rotation.z = x * 0.9;
+      hand.add(th);
+      // Bündchen + Unterarm (geht nach unten/hinten zum Fahrer)
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.034, 0.03, 14), glove);
+      cuff.position.set(x * 0.02, -0.07, 0.045);
+      cuff.rotation.x = 0.7;
+      hand.add(cuff);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.045, 0.34, 14, 1, true), suit);
+      arm.geometry.translate(0, -0.17, 0);
+      arm.position.set(x * 0.02, -0.08, 0.055);
+      arm.rotation.set(0.95, 0, x * 0.35);
+      hand.add(arm);
+      this.spin.add(hand);
     }
     this.group.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
     this.acc = 0;

@@ -10,17 +10,29 @@ export class CockpitMirrors {
     this.group = new THREE.Group();
     this.group.name = 'CockpitMirrors';
     this.group.visible = false;
-    const frameMat = new THREE.MeshStandardMaterial({ color: '#15171c', roughness: 0.5 });
+    const frameMat = new THREE.MeshStandardMaterial({ color: '#15171c', roughness: 0.35, metalness: 0.3 });
     for (const side of [-1, 1]) {
       // jeder Spiegel zeigt seine Hälfte des Rückblicks, seitenverkehrt wie ein echter Spiegel
       const geo = new THREE.PlaneGeometry(0.2, 0.085);
       const uv = geo.attributes.uv;
       for (let i = 0; i < uv.count; i++) uv.setX(i, (side < 0 ? 0.5 : 1) - uv.getX(i) * 0.5);
       const glass = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: this.rt.texture, toneMapped: false }));
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.11, 0.03), frameMat);
+      // Gehäuse: abgerundeter Rahmen + tropfenförmige Schale nach vorne + schmaler Halter
+      const rr = new THREE.Shape(), w = 0.118, h = 0.054, r = 0.022;
+      rr.moveTo(-w + r, -h); rr.lineTo(w - r, -h); rr.quadraticCurveTo(w, -h, w, -h + r); rr.lineTo(w, h - r); rr.quadraticCurveTo(w, h, w - r, h);
+      rr.lineTo(-w + r, h); rr.quadraticCurveTo(-w, h, -w, h - r); rr.lineTo(-w, -h + r); rr.quadraticCurveTo(-w, -h, -w + r, -h);
+      const frame = new THREE.Mesh(new THREE.ExtrudeGeometry(rr, { depth: 0.012, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2, curveSegments: 6 }), frameMat);
+      frame.position.z = -0.02;
+      const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), frameMat);
+      shell.scale.set(0.118, 0.045, 0.054);
+      shell.rotation.x = Math.PI / 2;
+      shell.position.z = 0.0;
+      const stalk = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.07, 0.03), frameMat);
+      stalk.position.set(side * 0.02, -0.085, 0.02);
+      stalk.rotation.z = side * 0.35;
       const holder = new THREE.Group();
-      holder.add(frame);
-      glass.position.z = -0.016;
+      holder.add(frame, shell, stalk);
+      glass.position.z = -0.0245;
       glass.rotation.y = Math.PI;      // zeigt zum Fahrer
       holder.add(glass);
       holder.position.set(side * 0.5, 0.78, 0.56);
