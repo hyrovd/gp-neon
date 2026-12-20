@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261220075148';
+import { ultraTreeParts } from './UltraTrees.js?v=20261220080100';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFollowerCity } from './FollowerCity.js?v=20261220075148';
-import { sandTexture } from '../utils/textures.js?v=20261220075148';
+import { buildFollowerCity } from './FollowerCity.js?v=20261220080100';
+import { sandTexture } from '../utils/textures.js?v=20261220080100';
 
 // Eigene Landschaft je Strecke: Stadt, Küste, Wüste, Berge, Park.
 // Alles aus einfachen Formen gebaut und pro Typ als InstancedMesh gezeichnet (schnell).
@@ -1099,7 +1099,12 @@ export class Scenery {
     else this.instanced(rock, new THREE.MeshStandardMaterial({ color: '#7d8088', roughness: 1, flatShading: true }), rocks);
     // Berghütte mit Satteldach
     const hp = this.spot(30, 120, 12);
-    if (hp) {
+    if (hp && this.ultra) {
+      const hut = ultraChalet();
+      hut.position.copy(hp);
+      hut.rotation.y = r() * Math.PI;
+      this.group.add(hut);
+    } else if (hp) {
       const hut = new THREE.Group();
       const body = new THREE.Mesh(new THREE.BoxGeometry(12, 6, 9), new THREE.MeshStandardMaterial({ color: '#7a4b2a', roughness: 0.9 }));
       body.position.y = 3;
@@ -1480,4 +1485,86 @@ export class Scenery {
     }
     this.instanced(tent, new THREE.MeshStandardMaterial({ color: '#f2f4f8', roughness: 0.7 }), tents);
   }
+}
+
+// Ultra: Alpen-Chalet – Steinsockel, Balkenwände, Satteldach mit Überstand, Fenster mit Läden, Balkon, Kamin
+function ultraChalet() {
+  const g = new THREE.Group();
+  g.name = 'UltraChalet';
+  const W = 12, D = 9, base = 1.6, wall = 4.6, top = base + wall, ridge = 4.2, over = 1.3;
+  const mat = (color, roughness = 0.9, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
+  const add = (geo, m, x = 0, y = 0, z = 0, shadow = true) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = shadow; o.receiveShadow = true; g.add(o); return o; };
+  // Steinsockel (Bruchstein über Vertex-Farben je Dreieck)
+  const stone = new THREE.BoxGeometry(W + 0.3, base, D + 0.3, 12, 3, 9).toNonIndexed();
+  const sp = stone.attributes.position, sc = new Float32Array(sp.count * 3);
+  for (let i = 0; i < sp.count; i += 3) {
+    const v = 0.1 + Math.random() * 0.09;
+    for (let k = 0; k < 3; k++) { sc[(i + k) * 3] = v; sc[(i + k) * 3 + 1] = v * 0.97; sc[(i + k) * 3 + 2] = v * 0.92; }
+  }
+  stone.setAttribute('color', new THREE.BufferAttribute(sc, 3));
+  add(stone, mat('#ffffff', 0.95, { vertexColors: true }), 0, base / 2);
+  // Holzwände: waagerechte Balken (abwechselnd etwas heller/dunkler)
+  const logs = [], n = 10, lh = wall / n;
+  for (let i = 0; i < n; i++) {
+    const y = base + lh * (i + 0.5);
+    const shade = i % 2 ? 1 : 0.88;
+    for (const [w, d, x, z] of [[W, lh * 0.95, 0, D / 2], [W, lh * 0.95, 0, -D / 2], [lh * 0.95, D, W / 2, 0], [lh * 0.95, D, -W / 2, 0]]) {
+      const b = new THREE.BoxGeometry(w + 0.5, lh * 0.92, d).translate(x, y, z).toNonIndexed();
+      const c = new Float32Array(b.attributes.position.count * 3);
+      for (let k = 0; k < c.length; k += 3) { c[k] = 0.2 * shade; c[k + 1] = 0.095 * shade; c[k + 2] = 0.04 * shade; }
+      b.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      logs.push(b);
+    }
+  }
+  // Giebel-Dreiecke (vorne/hinten)
+  const gable = new THREE.BufferGeometry();
+  const gp = [];
+  for (const z of [D / 2, -D / 2]) gp.push(-W / 2, top, z, W / 2, top, z, 0, top + ridge, z);
+  gable.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3));
+  gable.setAttribute('color', new THREE.Float32BufferAttribute(new Array(18).fill(0).map((_, i) => [0.16, 0.08, 0.035][i % 3]), 3));
+  gable.computeVertexNormals();
+  logs.push(gable);
+  add(mergeGeometries(logs.map((b) => { b.deleteAttribute('uv'); return b; })), mat('#ffffff', 0.85, { vertexColors: true, side: THREE.DoubleSide }));
+  // Satteldach: zwei Platten mit Überstand, dunkle Holzschindeln + Schneedecke obendrauf
+  const slope = Math.atan2(ridge, W / 2), len = Math.hypot(W / 2, ridge) + over;
+  const roofM = mat('#3b2a20', 0.8);
+  for (const sgn of [1, -1]) {
+    const cx = sgn * (len / 2 - over) * Math.cos(slope), cy = top + ridge - (len / 2 - over) * Math.sin(slope);
+    const pl = add(new THREE.BoxGeometry(len, 0.35, D + over * 2), roofM, sgn * (W / 4 + over * 0.35), 0, 0);
+    pl.position.set(sgn * Math.cos(slope) * (len / 2 - over * 0.2), top + ridge - Math.sin(slope) * (len / 2 - over * 0.2) + 0.1, 0);
+    pl.rotation.z = -sgn * slope;
+    void cx; void cy;
+  }
+  // Fenster mit Läden + Blumenkasten (beide Längsseiten), warmes Licht innen
+  const glass = mat('#1b2430', 0.1, { metalness: 0.3, emissive: '#ffb860', emissiveIntensity: 0.25 });
+  const frame = mat('#efe6d4', 0.7), shut = mat('#2f5a3a', 0.75), box = mat('#5a3a22', 0.9), flower = mat('#c8323a', 0.8);
+  for (const z of [D / 2 + 0.2, -D / 2 - 0.2]) for (const x of [-3.6, 0, 3.6]) {
+    const y = base + wall * 0.55, zs = Math.sign(z);
+    add(new THREE.BoxGeometry(1.5, 1.4, 0.1), frame, x, y, z);
+    add(new THREE.BoxGeometry(1.25, 1.15, 0.12), glass, x, y, z + zs * 0.02, false);
+    add(new THREE.BoxGeometry(0.06, 1.15, 0.14), frame, x, y, z + zs * 0.03, false);
+    add(new THREE.BoxGeometry(0.7, 1.4, 0.08), shut, x - 1.15, y, z + zs * 0.05);
+    add(new THREE.BoxGeometry(0.7, 1.4, 0.08), shut, x + 1.15, y, z + zs * 0.05);
+    add(new THREE.BoxGeometry(1.5, 0.3, 0.35), box, x, y - 0.85, z + zs * 0.2);
+    add(new THREE.BoxGeometry(1.4, 0.18, 0.3), flower, x, y - 0.62, z + zs * 0.2, false);
+  }
+  // Balkon an der Giebelseite mit Geländer aus Brettern
+  const bx = W / 2 + 1.1, by = base + wall * 0.72;
+  add(new THREE.BoxGeometry(2.2, 0.2, D * 0.8), box, bx, by, 0);
+  const rails = [];
+  for (let i = 0; i <= 16; i++) rails.push(new THREE.BoxGeometry(0.08, 1.0, 0.22).translate(bx + 1.05, by + 0.6, -D * 0.4 + (D * 0.8 * i) / 16));
+  rails.push(new THREE.BoxGeometry(0.14, 0.12, D * 0.8).translate(bx + 1.05, by + 1.12, 0));
+  add(mergeGeometries(rails), mat('#6a4428', 0.85));
+  for (const z of [-D * 0.38, D * 0.38]) add(new THREE.BoxGeometry(0.2, by - base, 0.2), box, bx + 0.9, base + (by - base) / 2, z);
+  // Tür mit Vordach
+  add(new THREE.BoxGeometry(0.1, 2.3, 1.3), mat('#3c2616', 0.8), -W / 2 - 0.22, base + 1.15, 1.6);
+  add(new THREE.BoxGeometry(0.9, 0.12, 2.0), roofM, -W / 2 - 0.6, base + 2.7, 1.6);
+  // Kamin (Stein) mit Schneehaube
+  add(new THREE.BoxGeometry(0.9, 2.4, 0.9), mat('#6d6862', 0.95), W * 0.22, top + ridge * 0.6 + 0.9, -D * 0.2);
+  add(new THREE.BoxGeometry(1.15, 0.18, 1.15), roofM, W * 0.22, top + ridge * 0.6 + 2.2, -D * 0.2, false);
+  // Brennholz-Stapel an der Wand
+  const wood = [];
+  for (let i = 0; i < 18; i++) wood.push(new THREE.CylinderGeometry(0.16, 0.16, 1.1, 6).rotateX(Math.PI / 2).translate(-2 + (i % 6) * 0.34, base * 0 + 0.2 + Math.floor(i / 6) * 0.3, -D / 2 - 0.9));
+  add(mergeGeometries(wood.map((w) => w.toNonIndexed())), mat('#8a6440', 0.95));
+  return g;
 }
