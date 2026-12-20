@@ -78,6 +78,7 @@ function hit(ray, meshes, from, dir) {
   const h = ray.intersectObjects(meshes, false)[0];
   if (!h || !h.face) return null;
   const n = h.face.normal.clone().transformDirection(h.object.matrixWorld);
+  if (n.dot(dir) > 0) n.negate();   // Normale muss zum Strahl-Start zeigen (sonst klebt das Logo spiegelverkehrt)
   return { p: h.point, n };
 }
 
@@ -105,8 +106,9 @@ export function addSponsorDecals(car, livery, physical = false) {
     const spots = [];
     // Seitenkästen links/rechts (Strahl von der Seite, auf halber Höhe der Seitenkästen)
     for (const side of [1, -1]) {
-      const h = hit(ray, meshes, new THREE.Vector3(side * (W + 2), box.min.y + size.y * 0.33, ctr.z - L * 0.06), new THREE.Vector3(-side, 0, 0));
-      if (h) spots.push({ ...h, w: L * 0.2, hgt: L * 0.05, k: pick(0), up: new THREE.Vector3(0, 1, 0) });
+      // (oberhalb der breitesten Stelle: darunter ist der Seitenkasten eingezogen -> Schrift würde verzerrt)
+      const h = hit(ray, meshes, new THREE.Vector3(side * (W + 2), box.min.y + size.y * 0.415, ctr.z - L * 0.03), new THREE.Vector3(-side, 0, 0));
+      if (h) spots.push({ ...h, w: L * 0.16, hgt: L * 0.036, k: pick(0), up: new THREE.Vector3(0, 1, 0) });
     }
     // Motorabdeckung (von oben, hinter dem Fahrer), Schrift entlang der Länge
     {
@@ -125,7 +127,8 @@ export function addSponsorDecals(car, livery, physical = false) {
     }
     // Seitlich am Cockpit (unter dem Halo)
     for (const side of [1, -1]) {
-      const h = hit(ray, meshes, new THREE.Vector3(side * (W + 2), box.min.y + size.y * 0.5, ctr.z + L * 0.12), new THREE.Vector3(-side, 0, 0));
+      // (vor den Spiegeln – sonst landet die Schrift halb auf Spiegel und Strebe)
+      const h = hit(ray, meshes, new THREE.Vector3(side * (W + 2), box.min.y + size.y * 0.47, ctr.z + L * 0.19), new THREE.Vector3(-side, 0, 0));
       if (h && Math.abs(h.p.x) < W * 0.32) spots.push({ ...h, w: L * 0.09, hgt: L * 0.024, k: pick(3), up: new THREE.Vector3(0, 1, 0) });
     }
     if (!spots.length) return;
