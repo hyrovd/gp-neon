@@ -496,5 +496,24 @@ export function ultraTreeParts() {
     round: [part(broadleaf(), leafTex, 0.06, 'ultraTreeLeaf', broadleaf(true))],
     palm: [part(palm(), frondTex, 0.05, 'ultraTreeFrond')],
   };
+  // verschneite Tanne (Polar): gleiche Form, Schnee liegt oben auf den Zweigen
+  const ps = part(cache.pine[0].geometry, needleTex, 0.015, 'ultraTreeNeedleSnow', cache.pine[0].far);
+  const base = ps.material.onBeforeCompile;
+  ps.material.onBeforeCompile = (sh, r) => {
+    base(sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `
+      if (!isBark) {
+        vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+        // fleckig: weiche 3D-Flecken (Schneebatzen auf den Zweigen), nur wo die Krone nach oben schaut
+        vec3 q = vBark * 1.6; vec3 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f);
+        #define SH(o) fract(sin(dot(i + o, vec3(127.1, 311.7, 74.7))) * 43758.5453)
+        float nz = mix(mix(mix(SH(vec3(0,0,0)), SH(vec3(1,0,0)), f.x), mix(SH(vec3(0,1,0)), SH(vec3(1,1,0)), f.x), f.y),
+                       mix(mix(SH(vec3(0,0,1)), SH(vec3(1,0,1)), f.x), mix(SH(vec3(0,1,1)), SH(vec3(1,1,1)), f.x), f.y), f.z);
+        float sn = smoothstep(0.3, 0.75, dot(normal, upV)) * smoothstep(0.42, 0.62, nz);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.91, 0.97), sn * 0.9);
+      }
+      #include <emissivemap_fragment>`);
+  };
+  cache.pineSnow = [ps];
   return cache;
 }

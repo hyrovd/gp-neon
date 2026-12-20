@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261220072250';
+import { ultraTreeParts } from './UltraTrees.js?v=20261220073008';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFollowerCity } from './FollowerCity.js?v=20261220072250';
-import { sandTexture } from '../utils/textures.js?v=20261220072250';
+import { buildFollowerCity } from './FollowerCity.js?v=20261220073008';
+import { sandTexture } from '../utils/textures.js?v=20261220073008';
 
 // Eigene Landschaft je Strecke: Stadt, Küste, Wüste, Berge, Park.
 // Alles aus einfachen Formen gebaut und pro Typ als InstancedMesh gezeichnet (schnell).
@@ -1252,8 +1252,15 @@ export class Scenery {
       pines.push(mtx(p.x, 0, p.z, r() * 6, sc, sc * (0.9 + r() * 0.4), sc));
       colors.push(c.setHSL(0.38 + r() * 0.05, 0.35, 0.13 + r() * 0.07).clone());
     }
-    this.instanced(tree, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9 }), pines, { colors });
-    this.instanced(caps, snowMat, pines, { shadow: false });
+    if (this.ultra && this.decor?.instance) {
+      // Ultra: echte Tannen mit Nadel-Zweigen, Schnee liegt oben auf den Ästen
+      const pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), e = new THREE.Euler();
+      const list = pines.map((m) => { m.decompose(pos, q, sc); e.setFromQuaternion(q); return { pos: pos.clone(), yaw: e.y, scale: sc.x * 1.05 }; });
+      this.decor.instance('TreePineSnow', list, { parts: ultraTreeParts().pineSnow, cell: 160, tint: true });
+    } else {
+      this.instanced(tree, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9 }), pines, { colors });
+      this.instanced(caps, snowMat, pines, { shadow: false });
+    }
     // Schneehügel (weiche Haufen)
     const heap = new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
     const heaps = [];
