@@ -371,4 +371,10 @@ export class Audio {
     this.#tone(1650, 0.07, { vol: 0.06, type: 'square', delay: 0.04 });
   }
   click() { this.#tone(1800, 0.05, { vol: 0.08, type: 'square' }); }
+  // Einladung von einem Freund: freundlicher Drei-Ton-Gong
+  invite() {
+    this.#tone(880, 0.18, { vol: 0.14, type: 'triangle' });
+    this.#tone(1109, 0.18, { vol: 0.14, type: 'triangle', delay: 0.12 });
+    this.#tone(1319, 0.4, { vol: 0.14, type: 'triangle', delay: 0.24 });
+  }
 }

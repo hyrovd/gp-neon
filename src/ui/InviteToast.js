@@ -1,5 +1,5 @@
 // Einladung von einem Freund: kleine Meldung oben (auch mitten im Rennen) mit "Beitreten" / "Später"
-import { esc } from './Menu.js?v=20261220130517';
+import { esc } from './Menu.js?v=20261220131031';
 
 export class InviteToast {
   constructor(game) {
@@ -26,7 +26,7 @@ export class InviteToast {
       this.shownAt = inv.at;
       this.el.innerHTML = `<span class="it-ic">🏁</span><div><b>${esc(inv.name)}</b> lädt dich ein!<small>Race-Code ${esc(inv.room)}</small></div>
         <button class="btn small cyan" data-inv="join">Beitreten</button><button class="btn small ghost" data-inv="later">Später</button>`;
-      this.game.audio?.click?.();
+      this.game.audio?.invite?.();
       clearTimeout(this.hideT);
       this.hideT = setTimeout(() => this.game.friendList.dismissInvite(), 45000);
     }
