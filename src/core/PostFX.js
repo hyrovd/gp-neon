@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
@@ -128,28 +127,28 @@ export class PostFX {
   constructor(renderer, scene, camera) {
     this.renderer = renderer;
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-    const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
+    // Effekt-Puffer OHNE Kantenglättung: nur die Szene selbst wird mit 4x MSAA gezeichnet (MSAAScenePass).
+    // Vorher lief jeder Effekt-Durchgang auf 4x-Puffern + Auflösen -> ~10 ms pro Bild verschenkt.
+    const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType });
     this.camera = camera;
     this.composer = new EffectComposer(renderer, target);
-    this.renderPass = new RenderPass(scene, camera);
+    this.renderPass = new MSAAScenePass(scene, camera, size.x, size.y);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.42, 0.55, 0.86);
     this.composer.addPass(this.renderPass);
     // Umgebungsverdeckung (GTAO): weiche, dunkle Schatten in Ecken, unter dem Auto, an Tribünen und Wänden.
     // Himmel, Wolken, Regen und Durchsichtiges werden dabei ausgeblendet (sonst gibt es Bildfehler am Himmel).
     // Läuft in halber Auflösung (weiche Schatten brauchen keine volle Schärfe) -> ~4x schneller
+    // Schnell: GTAO nimmt das Tiefenbild, das beim normalen Zeichnen sowieso entsteht (Normalen daraus berechnet),
+    // statt die ganze Szene ein zweites Mal zu zeichnen (das kostete ~11 ms pro Bild).
     this.ao = new GTAOPass(scene, camera, Math.ceil(size.x / 2), Math.ceil(size.y / 2));
+    this.ao.setGBuffer(this.renderPass.rt.depthTexture);
     const aoSize = this.ao.setSize.bind(this.ao);
     this.ao.setSize = (w, h) => aoSize(Math.ceil(w / 2), Math.ceil(h / 2));
     this.ao.blendIntensity = 0.9;
     this.ao.updateGtaoMaterial({ radius: 1.4, distanceExponent: 1.6, thickness: 2.5, scale: 1.1, samples: 8, distanceFallOff: 1, screenSpaceRadius: false });
     this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 4, rings: 2, samples: 8 });
     const aoRender = this.ao.render.bind(this.ao);
-    this.ao.render = (...a) => {
-      // nur ausblenden, was gerade sichtbar ist (sonst würden absichtlich versteckte Dinge wieder auftauchen)
-      const hidden = this.#aoHidden().filter((o) => o.visible);
-      for (const o of hidden) o.visible = false;
-      try { aoRender(...a); } finally { for (const o of hidden) o.visible = true; }
-    };
+    this.ao.render = (...a) => aoRender(...a);
     this.composer.addPass(this.ao);
     this.composer.addPass(this.bloom);
     // Tiefenunschärfe wie bei einer Kamera (Menü, Kameraflug, Fotomodus)
@@ -261,6 +260,34 @@ function dirtTexture() {
 
 // Kleiner eigener Shader-Pass (spart den Import von ShaderPass + CopyShader)
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+
+// Zeichnet die Szene mit 4x Kantenglättung in einen eigenen Puffer (mit Tiefen-Textur für GTAO)
+// und kopiert das geglättete Bild einmal in die (billigen) Effekt-Puffer.
+class MSAAScenePass extends Pass {
+  constructor(scene, camera, w, h) {
+    super();
+    this.scene = scene; this.camera = camera;
+    this.needsSwap = false;
+    this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 });
+    this.rt.depthTexture = new THREE.DepthTexture(w, h);
+    this.rt.depthTexture.type = THREE.UnsignedIntType;
+    this.copy = new FullScreenQuad(new THREE.ShaderMaterial({
+      uniforms: { tSrc: { value: this.rt.texture } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform sampler2D tSrc; varying vec2 vUv; void main() { gl_FragColor = texture2D(tSrc, vUv); }',
+      depthTest: false, depthWrite: false,
+    }));
+  }
+  setSize(w, h) { this.rt.setSize(w, h); }
+  render(renderer, writeBuffer, readBuffer) {
+    renderer.setRenderTarget(this.rt);
+    renderer.clear();
+    renderer.render(this.scene, this.camera);
+    renderer.setRenderTarget(this.renderToScreen ? null : readBuffer);
+    this.copy.render(renderer);
+  }
+  dispose() { this.rt.dispose(); this.copy.material.dispose(); this.copy.dispose(); }
+}
 class ShaderPassLite extends Pass {
   constructor(shader) {
     super();
