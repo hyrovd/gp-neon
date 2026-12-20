@@ -1068,3 +1068,9 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 .rk-brow em { font: 800 16px var(--font); color: var(--muted); font-style: normal; }
 .rk-brow > b { color: var(--rk); font: 800 14px var(--font); text-transform: uppercase; }
 .rk-none { text-align: center; color: var(--muted); }
+/* Freunde-Kachel: Untertitel unter das Wort statt daneben (sonst abgeschnitten) */
+.m-start .m-friends { flex-wrap: wrap; row-gap: 0; align-content: center; }
+.m-start .m-friends > span { flex-basis: 100%; }
+.m-start .m-friends > small { order: 2; }
+.m-start .m-friends > b { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); }
+@media (max-width: 700px), (max-height: 520px) { .m-start .m-friends > small { display: block !important; font-size: 11px; } }
