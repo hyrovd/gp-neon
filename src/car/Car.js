@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261220025525';
-import { CarPhysics } from './CarPhysics.js?v=20261220025525';
-import { createCarModel, bakeStatic } from './CarModel.js?v=20261220025525';
+import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261220031727';
+import { CarPhysics } from './CarPhysics.js?v=20261220031727';
+import { createCarModel, bakeStatic } from './CarModel.js?v=20261220031727';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Werte eines Autos aus Team-Multiplikatoren und Tuning/Bau-Boni zusammenrechnen.
@@ -164,18 +164,20 @@ export class Car {
 
   // Glühende Bremsscheiben: orange Ringe in den Felgen, nur sichtbar wenn heiß (kostet sonst nichts)
   #brakeDiscs() {
-    const geo = Car.discGeo ||= new THREE.RingGeometry(0.15, 0.205, 24).rotateY(Math.PI / 2);
-    this.discMats = [0, 1].map(() => new THREE.MeshBasicMaterial({ color: '#ff5a14', transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+    // Radabdeckung (seit 2022) verdeckt die Scheibe: die Glut sieht man nur im schmalen Spalt zwischen Abdeckung und Felgenrand
+    Car.discGeos ||= {};
+    this.discMats = [0, 1].map(() => new THREE.MeshBasicMaterial({ color: '#ff5a14', transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
     this.discs = [];
     this.heat = [0, 0];
     for (const n of ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR']) {
       const w = this.parts[n];
       if (!w) continue;
       const front = n[6] === 'F' ? 0 : 1;
-      const m = new THREE.Mesh(geo, this.discMats[front]);
-      // auf die Außenseite der Felge (Hinterreifen sind breiter)
       const sx = Math.sign(w.position.x || 1);
       const box = new THREE.Box3().setFromObject(w);
+      const rad = Math.round(Math.max(0.2, Math.min(0.45, (box.max.y - box.min.y) / 2)) * 100) / 100;
+      const geo = Car.discGeos[rad] ||= new THREE.RingGeometry(rad * 0.6, rad * 0.675, 40).rotateY(Math.PI / 2);
+      const m = new THREE.Mesh(geo, this.discMats[front]);
       const half = sx > 0 ? box.max.x - w.getWorldPosition(new THREE.Vector3()).x : w.getWorldPosition(new THREE.Vector3()).x - box.min.x;
       m.position.x = sx * (isFinite(half) && half > 0.05 && half < 0.4 ? half + 0.004 : 0.165);
       m.visible = false;
@@ -193,7 +195,7 @@ export class Car {
       // Vorne bremst stärker -> heißer; kühlt im Fahrtwind ab
       this.heat[i] = Math.max(0, Math.min(1, this.heat[i] + load * dt * (i ? 0.9 : 1.4) - dt * (0.18 + Math.max(0, ph.speed) * 0.004)));
       const h = this.heat[i];
-      this.discMats[i].opacity = Math.min(0.9, Math.max(0, h - 0.15) * 1.2);
+      this.discMats[i].opacity = Math.min(0.85, Math.max(0, h - 0.15) * 1.1);
       this.discMats[i].color.setRGB(1, 0.18 + h * 0.22, 0.02 + h * 0.05);
     }
     for (const d of this.discs) d.m.visible = this.heat[d.front] > 0.17;

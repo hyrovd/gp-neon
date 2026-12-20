@@ -5,10 +5,10 @@ import * as THREE from 'three';
 // Damit es nicht ruckelt, wird pro Bild nur EINE Würfelseite neu gezeichnet (alle 6 Bilder ist der Würfel neu).
 // Die Seiten schauen nur 90° weit, also zeichnet jede nur einen kleinen Teil der Strecke.
 export class LiveReflections {
-  constructor(size = 128) {
+  constructor(size = 64) {   // 64 reicht für Lack (wird eh weichgezeichnet) – das Weichzeichnen (PMREM) kostet mit 128 doppelt
     // (weiche/scharfe Spiegelstufen rechnet three.js daraus selbst – keine Mipmaps nötig)
     this.rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: false, minFilter: THREE.LinearFilter });
-    this.cube = new THREE.CubeCamera(0.5, 12000, this.rt);
+    this.cube = new THREE.CubeCamera(0.5, 900, this.rt);   // weiter weg ist im Lack eh nur Himmel/Dunst
     this.face = 0;
     this.mats = new Set();
   }
@@ -37,9 +37,12 @@ export class LiveReflections {
   }
 
   // Jedes Bild: eine Seite des Würfels neu zeichnen
-  update(renderer, scene) {
+  // hide: Dinge, die im 128-Pixel-Spiegelbild nicht zu erkennen sind, aber viel kosten (Zuschauer, Grashalme, Laub)
+  update(renderer, scene, hide = []) {
     const car = this.car;
     if (!car || !car.object.parent) return;
+    if (this.frozen && this.full) return;   // Automatik spart: letzter ganzer Würfel bleibt stehen
+    if ((this.tick = (this.tick || 0) + 1) % 2) return;   // jedes 2. Bild eine Seite (ganzer Würfel 5x pro Sekunde) – spart ~1,5 ms
     const cam = this.cube;
     if (cam.coordinateSystem !== renderer.coordinateSystem) { cam.coordinateSystem = renderer.coordinateSystem; cam.updateCoordinateSystem(); }
     cam.position.copy(car.object.position).setY(car.object.position.y + 0.7);
@@ -49,13 +52,16 @@ export class LiveReflections {
     renderer.xr.enabled = false;
     renderer.shadowMap.autoUpdate = false;   // Schatten sind schon fürs Hauptbild berechnet
     car.object.visible = false;               // das Auto soll sich nicht selbst spiegeln
+    const vis = hide.map((o) => o.visible);
+    for (const o of hide) o.visible = false;
     renderer.setRenderTarget(this.rt, this.face);
     renderer.render(scene, faceCam);
+    hide.forEach((o, i) => (o.visible = vis[i]));
     car.object.visible = true;
     renderer.setRenderTarget(prevRT);
     renderer.shadowMap.autoUpdate = shadow;
     renderer.xr.enabled = prevXr;
-    if (this.face === 5) this.rt.texture.needsPMREMUpdate = true;   // three.js macht daraus weiche/scharfe Spiegelstufen
+    if (this.face === 5) { this.rt.texture.needsPMREMUpdate = true; this.full = true; }   // three.js macht daraus weiche/scharfe Spiegelstufen
     this.face = (this.face + 1) % 6;
   }
 
