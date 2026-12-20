@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261220071123';
-import { RENDER } from '../config.js?v=20261220071123';
-import { ultraFog } from './UltraAtmosphere.js?v=20261220071123';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261220072250';
+import { RENDER } from '../config.js?v=20261220072250';
+import { ultraFog } from './UltraAtmosphere.js?v=20261220072250';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
 
@@ -20,7 +20,7 @@ const GROUND_NOISE = `
 const GRASS_PHOTO = { tex: { value: null }, on: { value: 0 } };
 let grassPhotoLoading = null;
 function loadGrassPhoto() {
-  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261220071123').then((m) => {
+  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261220072250').then((m) => {
     const img = new Image();
     img.onload = () => {
       const t = new THREE.Texture(img);
@@ -37,6 +37,7 @@ function loadGrassPhoto() {
 
 function realGround(mat, kind) {
   const grass = !kind || kind === 'park' || kind === 'coast' || kind === 'mountain' || kind === 'grass';
+  const snow = kind === 'polar';
   if (grass) loadGrassPhoto();
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uGrassPhoto = GRASS_PHOTO.tex;
@@ -73,9 +74,38 @@ function realGround(mat, kind) {
           }` : ''}
           // in der Ferne etwas dunkler und blauer (Luft zwischen Auge und Boden)
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.86, 0.92, 1.0), smoothstep(300.0, 1600.0, camD) * 0.6);
+          ${snow ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.89, 0.93), 0.55);   // Schnee: hell, leicht kühl' : ''}
         }`);
+    if (snow) {
+      // Schnee: Verwehungen (große Wellen) + vom Wind geformte Riffel (nah), Licht/Schatten daraus;
+      // funkelnde Eiskristalle in der Nähe (wechseln, wenn sich die Kamera bewegt)
+      sh.fragmentShader = sh.fragmentShader
+        .replace('float gFbm(vec2 p) { return gNoise(p) * 0.55 + gNoise(p * 2.13) * 0.28 + gNoise(p * 4.37) * 0.17; }', `float gFbm(vec2 p) { return gNoise(p) * 0.55 + gNoise(p * 2.13) * 0.28 + gNoise(p * 4.37) * 0.17; }
+          float snowH(vec2 w, float nearK) {
+            float h = gFbm(w * 0.045) * 1.6 + gFbm(w * 0.17 + 3.0) * 0.25;
+            h += sin(dot(w, vec2(0.8, 0.6)) * 2.4 + gFbm(w * 0.35) * 6.0) * 0.035 * nearK;
+            return h;
+          }`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          {
+            vec2 w = vGW.xz; float camD = length(vGW - cameraPosition);
+            float nearK = 1.0 - smoothstep(20.0, 70.0, camD);
+            float e = 0.25 + camD * 0.004;
+            float h0 = snowH(w, nearK), hx = snowH(w + vec2(e, 0.0), nearK), hz = snowH(w + vec2(0.0, e), nearK);
+            vec3 nW = normalize(vec3(-(hx - h0) / e, 1.0, -(hz - h0) / e));
+            normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);
+          }`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+          {
+            vec2 w = vGW.xz; float camD = length(vGW - cameraPosition);
+            vec2 cell = floor(w * 14.0);
+            float sp = step(0.985, gHash(cell + floor(cameraPosition.xz * 0.7)));
+            sp *= smoothstep(0.32, 0.12, length(fract(w * 14.0) - 0.5));
+            totalEmissiveRadiance += vec3(0.9, 0.95, 1.0) * sp * (1.0 - smoothstep(6.0, 28.0, camD)) * 2.5;
+          }`);
+    }
   };
-  mat.customProgramCacheKey = () => 'realGround' + (grass ? 1 : 0);
+  mat.customProgramCacheKey = () => 'realGround' + (grass ? 1 : 0) + (snow ? 's' : '');
 }
 
 // Himmelsfotos für Ultra (Poly Haven, CC0): Lage der Sonne im Bild (u = links→rechts, v = oben→unten)
