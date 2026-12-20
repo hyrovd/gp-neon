@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261220064749';
+import { ultraTreeParts } from './UltraTrees.js?v=20261220065944';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFollowerCity } from './FollowerCity.js?v=20261220064749';
-import { sandTexture } from '../utils/textures.js?v=20261220064749';
+import { buildFollowerCity } from './FollowerCity.js?v=20261220065944';
+import { sandTexture } from '../utils/textures.js?v=20261220065944';
 
 // Eigene Landschaft je Strecke: Stadt, Küste, Wüste, Berge, Park.
 // Alles aus einfachen Formen gebaut und pro Typ als InstancedMesh gezeichnet (schnell).
@@ -251,6 +251,136 @@ function realFacadeTexture(r, base, night) {
     g.fillStyle = 'rgba(0,0,0,0.35)';
     for (let x = 0; x < w; x += cw) g.fillRect(x, 0, 2, h);
   });
+}
+
+// Ultra: Mittelmeer-Fassade (Hafen) – heller Putz mit Flecken, Fenster mit farbigen Holzläden (Lamellen),
+// manche Läden zu, Balkone mit Eisengeländer, Geschossgesimse; unten (letztes Viertel) Erdgeschoss mit
+// Ladenfenstern und gestreiften Markisen. 8 Achsen à 3 m breit, 3 Etagen à 3 m + Erdgeschoss 3 m.
+// Liefert Farb- und Leucht-Textur (abends sind manche Fenster und die Läden erleuchtet).
+function medFacadeTextures(r, litShare) {
+  const W = 1024, H = 512, B = 128, F = 128;    // Achse 128 px = 3 m, Etage 128 px = 3 m
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const e = document.createElement('canvas'); e.width = W; e.height = H;
+  const g = c.getContext('2d'), ge = e.getContext('2d');
+  ge.fillStyle = '#000'; ge.fillRect(0, 0, W, H);
+  // Putz: fast weiß (wird pro Haus mit der Pastellfarbe multipliziert), Flecken und Schmutzfahnen
+  g.fillStyle = '#f4efe6'; g.fillRect(0, 0, W, H);
+  for (let k = 0; k < 2600; k++) {
+    const x = r() * W, y = r() * H, rr = 1 + r() * 5;
+    g.fillStyle = `rgba(${r() < 0.5 ? '120,100,80' : '255,255,250'},${0.03 + r() * 0.05})`;
+    g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill();
+  }
+  const shutters = ['#3f6b52', '#456a86', '#6b4e36', '#5c7a6a', '#7c8a5a', '#3b5872'];
+  for (let fl = 0; fl < 3; fl++) {
+    const y0 = fl * F;
+    // Gesims unter jeder Etage
+    g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(0, y0 + F - 8, W, 5);
+    g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, y0 + F - 3, W, 3);
+    for (let b = 0; b < W / B; b++) {
+      const x0 = b * B, cx = x0 + B / 2;
+      const ww = 40, wh = 72, wy = y0 + 26;
+      const sc = shutters[(r() * shutters.length) | 0];
+      const closed = r() < 0.28, balcony = r() < 0.3;
+      // Schmutzfahne unter dem Fensterbrett
+      const gr = g.createLinearGradient(0, wy + wh, 0, wy + wh + 40);
+      gr.addColorStop(0, 'rgba(90,75,60,0.16)'); gr.addColorStop(1, 'rgba(90,75,60,0)');
+      g.fillStyle = gr; g.fillRect(cx - ww / 2 + 4, wy + wh, ww - 8, 40);
+      // Fensterrahmen + Glas (dunkel, oben etwas Himmel gespiegelt)
+      g.fillStyle = '#e9e4da'; g.fillRect(cx - ww / 2 - 4, wy - 4, ww + 8, wh + 8);
+      const gl = g.createLinearGradient(0, wy, 0, wy + wh);
+      gl.addColorStop(0, '#6d7d8e'); gl.addColorStop(0.35, '#2c3540'); gl.addColorStop(1, '#1d242c');
+      g.fillStyle = gl; g.fillRect(cx - ww / 2, wy, ww, wh);
+      g.fillStyle = '#e9e4da'; g.fillRect(cx - 1.5, wy, 3, wh); g.fillRect(cx - ww / 2, wy + wh * 0.42, ww, 3);
+      const lit = !closed && r() < litShare;
+      if (lit) {
+        const col = r() < 0.7 ? '#ffcf8a' : '#fff0d0';
+        ge.fillStyle = col; ge.fillRect(cx - ww / 2, wy, ww, wh);
+        ge.fillStyle = 'rgba(0,0,0,0.35)'; ge.fillRect(cx - ww / 2, wy, ww, 10);
+      }
+      // Läden: offen links/rechts neben dem Fenster oder zu (über dem Fenster)
+      const louver = (x, y, w, h) => {
+        g.fillStyle = sc; g.fillRect(x, y, w, h);
+        g.fillStyle = 'rgba(0,0,0,0.22)';
+        for (let ly = y + 3; ly < y + h - 2; ly += 5) g.fillRect(x + 2, ly, w - 4, 2);
+        g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 1.5; g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      };
+      if (closed) { louver(cx - ww / 2, wy, ww / 2, wh); louver(cx, wy, ww / 2, wh); }
+      else { louver(cx - ww / 2 - 4 - 22, wy - 2, 22, wh + 4); louver(cx + ww / 2 + 4, wy - 2, 22, wh + 4); }
+      // Fensterbank
+      g.fillStyle = '#efe9df'; g.fillRect(cx - ww / 2 - 7, wy + wh + 3, ww + 14, 5);
+      if (balcony) {
+        // Balkonplatte + Eisengeländer (senkrechte Stäbe)
+        g.fillStyle = '#d9d3c8'; g.fillRect(cx - 40, wy + wh + 2, 80, 7);
+        g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(cx - 40, wy + wh + 9, 80, 3);
+        g.fillStyle = '#2a2a2c';
+        g.fillRect(cx - 40, wy + wh - 26, 80, 3);
+        for (let x = cx - 39; x <= cx + 39; x += 6) g.fillRect(x, wy + wh - 26, 1.6, 28);
+        // Blumentopf
+        if (r() < 0.6) { g.fillStyle = '#b5603e'; g.fillRect(cx - 34, wy + wh - 10, 10, 10); g.fillStyle = '#4f8a3a'; g.beginPath(); g.arc(cx - 29, wy + wh - 13, 8, 0, 7); g.fill(); g.fillStyle = '#d04a6a'; g.beginPath(); g.arc(cx - 26, wy + wh - 16, 3, 0, 7); g.fill(); }
+      }
+    }
+  }
+  // Erdgeschoss (unterstes Viertel): Sockel, Ladenfenster, Markisen
+  const y0 = 3 * F;
+  g.fillStyle = '#d8cfbf'; g.fillRect(0, y0, W, F);
+  g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, y0 + F - 14, W, 14);
+  const awn = [['#b8352f', '#f1ece2'], ['#2f6b4a', '#f1ece2'], ['#2d4f7c', '#f1ece2'], ['#c98a2e', '#f6efe0']];
+  for (let b = 0; b < W / B; b += 2) {
+    const x0 = b * B + 14, w = 2 * B - 28;
+    // Schaufenster / Tür (leicht gerundet)
+    const gl = g.createLinearGradient(0, y0 + 40, 0, y0 + F - 14);
+    gl.addColorStop(0, '#4a5868'); gl.addColorStop(1, '#1a2129');
+    g.fillStyle = '#3a3a3a'; g.fillRect(x0 - 3, y0 + 37, w + 6, F - 48);
+    g.fillStyle = gl; g.fillRect(x0, y0 + 40, w, F - 54);
+    g.fillStyle = '#3a3a3a'; for (let x = x0 + w / 3; x < x0 + w - 4; x += w / 3) g.fillRect(x, y0 + 40, 3, F - 54);
+    if (r() < 0.6) {
+      // Laden-Licht: warm, nach unten heller (Auslage), nicht flächig grell
+      const lg = ge.createLinearGradient(0, y0 + 40, 0, y0 + F - 14);
+      lg.addColorStop(0, 'rgba(150,105,60,1)'); lg.addColorStop(1, r() < 0.5 ? 'rgba(220,160,95,1)' : 'rgba(200,170,130,1)');
+      ge.fillStyle = lg; ge.fillRect(x0, y0 + 40, w, F - 54);
+      ge.fillStyle = '#000'; for (let x = x0 + w / 3; x < x0 + w - 4; x += w / 3) ge.fillRect(x, y0 + 40, 3, F - 54);
+    }
+    // gestreifte Markise mit Schatten darunter
+    const [a1, a2] = awn[(r() * awn.length) | 0];
+    for (let x = x0 - 8, i = 0; x < x0 + w + 8; x += 12, i++) { g.fillStyle = i % 2 ? a2 : a1; g.fillRect(x, y0 + 12, 12, 24); }
+    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x0 - 8, y0 + 36, w + 16, 6);
+    for (let x = x0 - 8, i = 0; x < x0 + w + 8; x += 12, i++) { g.fillStyle = i % 2 ? a2 : a1; g.beginPath(); g.arc(x + 6, y0 + 36, 6, 0, Math.PI); g.fill(); }
+  }
+  const map = new THREE.CanvasTexture(c), emis = new THREE.CanvasTexture(e);
+  for (const t of [map, emis]) { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
+  return { map, emis };
+}
+
+function medFacadeMaterial(r, litShare, glow) {
+  const { map, emis } = medFacadeTextures(r, litShare);
+  const m = new THREE.MeshStandardMaterial({ map, emissiveMap: emis, emissive: '#ffffff', emissiveIntensity: glow, roughness: 0.85 });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHW, vHN;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        { mat4 mm = modelMatrix;
+          #ifdef USE_INSTANCING
+            mm = modelMatrix * instanceMatrix;
+          #endif
+          vHW = (mm * vec4(position, 1.0)).xyz; vHN = normalize(mat3(mm) * normal); }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHW, vHN; vec2 hUv, hDx, hDy; float hWall;')
+      .replace('#include <map_fragment>', `
+        {
+          vec3 an = abs(vHN);
+          hWall = 1.0 - step(0.5, an.y);
+          float along = an.x > an.z ? vHW.z : vHW.x;
+          // jedes Haus beginnt woanders im Muster (Position als Versatz)
+          float off = fract(sin(dot(floor(vHW.xz / 40.0), vec2(12.9898, 78.233))) * 43758.5453);
+          vec2 raw = vec2(along / 24.0 + off, vHW.y / 12.0);
+          float y = max(vHW.y, 0.0);
+          hUv = vec2(fract(raw.x), y < 3.0 ? (y / 3.0) * 0.25 : 0.25 + fract((y - 3.0) / 9.0) * 0.75);
+          hDx = dFdx(raw); hDy = dFdy(raw);
+          vec4 tc = textureGrad(map, hUv, hDx, hDy);
+          diffuseColor *= mix(vec4(0.9, 0.87, 0.82, 1.0), tc, hWall);
+        }`)
+      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance *= textureGrad(emissiveMap, hUv, hDx, hDy).rgb * hWall;`);
+  };
+  m.customProgramCacheKey = () => 'medFacade';
+  return m;
 }
 
 // Neon-Schild mit Text
@@ -688,10 +818,14 @@ export class Scenery {
     const lit = ['#ffd88a', '#ffe9b8', '#ffc870'];
     const geo = new THREE.BoxGeometry(1, 1, 1);
     geo.translate(0, 0.5, 0);
-    const tex = facadeTexture(r, '#bfa58a', lit);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(2, 2);
-    const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: 0.18, roughness: 0.8 });
+    let mat;
+    if (this.ultra) mat = medFacadeMaterial(r, this.night ? 0.45 : 0.22, this.night ? 1.4 : 0.9);
+    else {
+      const tex = facadeTexture(r, '#bfa58a', lit);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2, 2);
+      mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: 0.18, roughness: 0.8 });
+    }
     const list = [], cols = [];
     const c = new THREE.Color();
     for (let k = 0; k < 110; k++) {

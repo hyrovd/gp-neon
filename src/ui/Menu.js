@@ -1,15 +1,15 @@
-import { getCounts } from '../online/Counter.js?v=20261220064749';
-import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261220064749';
-import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261220064749';
-import { icon } from './icons.js?v=20261220064749';
-import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261220064749';
-import { PUBLIC } from '../brand.js?v=20261220064749';
-import { levelInfo, writeSave } from '../utils/storage.js?v=20261220064749';
-import { formatTime } from '../utils/format.js?v=20261220064749';
-import { CALENDAR } from '../progress/Championship.js?v=20261220064749';
-import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261220064749';
-import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261220064749';
-import { findTrack } from '../audio/MusicTracks.js?v=20261220064749';
+import { getCounts } from '../online/Counter.js?v=20261220065944';
+import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261220065944';
+import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261220065944';
+import { icon } from './icons.js?v=20261220065944';
+import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261220065944';
+import { PUBLIC } from '../brand.js?v=20261220065944';
+import { levelInfo, writeSave } from '../utils/storage.js?v=20261220065944';
+import { formatTime } from '../utils/format.js?v=20261220065944';
+import { CALENDAR } from '../progress/Championship.js?v=20261220065944';
+import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261220065944';
+import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261220065944';
+import { findTrack } from '../audio/MusicTracks.js?v=20261220065944';
 
 // Menüs: Hauptmenü, Autohaus (Autos kaufen/wählen), Profil, Online.
 // Weitere Bildschirme (Garage, Baukasten, Meisterschaft) melden sich über `registerView` an.
@@ -373,7 +373,7 @@ export class Menu {
     if ('daily' in d) return g.daily.show();
     if ('drivercard' in d) {
       b.disabled = true;
-      import('./DriverCard.js?v=20261220064749').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
+      import('./DriverCard.js?v=20261220065944').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
       return;
     }
     if (d.helmet || d.helmet2) {
