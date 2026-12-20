@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261220043806';
+import { ultraTreeParts } from './UltraTrees.js?v=20261220045309';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFollowerCity } from './FollowerCity.js?v=20261220043806';
-import { sandTexture } from '../utils/textures.js?v=20261220043806';
+import { buildFollowerCity } from './FollowerCity.js?v=20261220045309';
+import { sandTexture } from '../utils/textures.js?v=20261220045309';
 
 // Eigene Landschaft je Strecke: Stadt, Küste, Wüste, Berge, Park.
 // Alles aus einfachen Formen gebaut und pro Typ als InstancedMesh gezeichnet (schnell).
@@ -446,11 +446,57 @@ export class Scenery {
     const r = this.r, b = this.box;
     // Meer im Süden der Strecke: großer Wasserspiegel mit Wellen (Shader)
     const shoreZ = b.max.z + 70;
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(6000, 3000, 60, 30), new THREE.MeshStandardMaterial({ color: "#1d6f95", roughness: 0.12, metalness: 0.15 }));
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(6000, 3000, 60, 30), this.ultra
+      ? new THREE.MeshPhysicalMaterial({ color: '#0a3a55', roughness: 0.08, metalness: 0.0, envMapIntensity: 0.8, specularIntensity: 0.6 })
+      : new THREE.MeshStandardMaterial({ color: "#1d6f95", roughness: 0.12, metalness: 0.15 }));
     water.rotation.x = -Math.PI / 2;
     water.position.set(this.center.x, 0.06, shoreZ + 1500);
     const uni = { uTime: { value: 0 } };
-    water.material.onBeforeCompile = (sh) => {
+    if (this.ultra) water.material.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = uni.uTime;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vWp; uniform float uTime; float uShoreFoam;
+        // Wellen: Summe gerichteter Wellen (Ableitung -> Normale), feine Kräusel nur in der Nähe (sonst Flimmern)
+        vec2 wave(vec2 p, vec2 d, float k, float a, float sp) { float ph = dot(p, d) * k + uTime * sp; return d * cos(ph) * k * a; }
+        float wh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float wn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(wh(i), wh(i + vec2(1, 0)), f.x), mix(wh(i + vec2(0, 1)), wh(i + vec2(1, 1)), f.x), f.y); }`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          {
+            float dist = length(vWp - cameraPosition);
+            float nearK = 1.0 - smoothstep(60.0, 260.0, dist);
+            vec2 p = vWp.xz, g = vec2(0.0);
+            g += wave(p, normalize(vec2(0.2, 1.0)), 0.045, 0.55, 1.1);
+            g += wave(p, normalize(vec2(-0.6, 1.0)), 0.083, 0.28, 1.6);
+            g += wave(p, normalize(vec2(0.9, 0.7)), 0.14, 0.14, 2.1);
+            g += wave(p, normalize(vec2(-1.0, 0.25)), 0.23, 0.08, 2.9) * (0.4 + nearK * 0.6);
+            g += wave(p, normalize(vec2(0.4, -0.9)), 0.41, 0.045, 3.7) * nearK;
+            // Kräusel (Wind): Rauschen-Gradient
+            vec2 rp = p * 1.3 + vec2(uTime * 0.7, uTime * 0.4);
+            float e = 0.15, r0 = wn(rp), rx = wn(rp + vec2(e, 0.0)), rz = wn(rp + vec2(0.0, e));
+            g += vec2(rx - r0, rz - r0) / e * 0.05 * nearK;
+            vec3 wnrm = normalize(vec3(-g.x, 1.0, -g.y));
+            normal = normalize((viewMatrix * vec4(wnrm, 0.0)).xyz);
+          }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          {
+            float off = vWp.z - ${shoreZ.toFixed(1)};
+            float shore = smoothstep(0.0, 90.0, off);
+            // flach am Ufer: türkis + Sand schimmert durch; weiter draußen tiefes Blau
+            diffuseColor.rgb = mix(vec3(0.07, 0.36, 0.38), diffuseColor.rgb, shore);
+            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.7, 0.85), smoothstep(200.0, 1200.0, off));
+            // Schaum an der Uferlinie: Brandung läuft rein und raus
+            float surf = 6.0 + sin(uTime * 0.6 + vWp.x * 0.02) * 3.0;
+            float foam = (1.0 - smoothstep(surf - 4.0, surf, off)) * smoothstep(0.4, 0.75, wn(vWp.xz * 0.6 + uTime * 0.3));
+            foam += (1.0 - smoothstep(0.0, 2.5, off)) * 0.7;
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.86, 0.88), clamp(foam, 0.0, 1.0));
+            uShoreFoam = clamp(foam, 0.0, 1.0);
+          }`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.8, uShoreFoam);');
+    };
+    else water.material.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = uni.uTime;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
