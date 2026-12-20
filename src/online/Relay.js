@@ -51,7 +51,7 @@ function packet(type, body) {
   return out;
 }
 
-export function mqttConnect(url, timeoutMs = 12000) {   // Mosquitto braucht manchmal ~7 s
+export function mqttConnect(url, timeoutMs = 20000) {   // Mosquitto braucht manchmal ~9 s
   return new Promise((resolve) => {
     let ws;
     try { ws = new WebSocket(url, 'mqtt'); } catch { resolve(null); return; }
@@ -115,48 +115,103 @@ export function mqttConnect(url, timeoutMs = 12000) {   // Mosquitto braucht man
   });
 }
 
-// ------------------------------------------------------------ Raum-Kanäle
-// Host: hört auf allen erreichbaren Servern (Mitspieler nehmen den ersten, der bei ihnen klappt)
-export async function relayHost(code, onMsg) {
-  const c = await codeCrypto(code);
-  const links = [];
-  let closed = false;
-  BROKERS.forEach(async (url) => {
-    const m = await mqttConnect(url);
-    if (!m) return;
-    if (closed) { m.close(); return; }
-    m.subscribe(c.topic + '/up', async (bytes) => { const msg = await c.open(bytes); if (msg && typeof msg.from === 'string') onMsg(msg); });
-    links.push(m);
-  });
-  return {
-    async send(obj) {
-      const open = links.filter((l) => l.open);
-      if (!open.length) return;
-      const bytes = await c.seal(obj);
-      for (const l of open) l.publish(c.topic + '/down', bytes);
-    },
-    close() { closed = true; for (const l of links) l.close(); },
+// ------------------------------------------------------------ Ausfallsicher: alle Server gleichzeitig
+// Jede Nachricht geht über ALLE erreichbaren Server. Fällt einer aus, läuft alles über die anderen weiter,
+// und der ausgefallene verbindet sich im Hintergrund von selbst neu.
+// Weil dieselbe Nachricht so mehrfach (und evtl. in falscher Reihenfolge) ankommt, bekommt jede eine
+// laufende Nummer: doppelte und veraltete werden beim Empfang verworfen.
+function stamper() {
+  const k = Math.random().toString(36).slice(2, 10);
+  let n = 0;
+  return (obj) => ({ ...obj, _k: k, _s: ++n });
+}
+function freshFilter() {
+  const last = new Map();   // Absender-Kennung -> höchste gesehene Nummer
+  return (msg) => {
+    if (!msg || typeof msg !== 'object') return null;
+    const { _k: k, _s: n } = msg;
+    if (typeof k === 'string' && Number.isFinite(n)) {
+      if (n <= (last.get(k) || 0)) return null;
+      if (last.size > 300) last.clear();
+      last.set(k, n);
+    }
+    delete msg._k; delete msg._s;
+    return msg;
   };
 }
 
-// Mitspieler: alle Server gleichzeitig anfragen, der schnellste gewinnt (der Host hört auf allen)
+// setup(client) wird für jede (neue) Verbindung aufgerufen, z. B. zum Abonnieren.
+// onAllDown: alle Server sind länger als graceMs weg.
+export function brokerPool(setup, { onAllDown = null, graceMs = 10000, urls = BROKERS } = {}) {
+  const links = new Map();   // url -> client
+  let closed = false, pending = urls.length, downT = null, resolveFirst;
+  const first = new Promise((r) => (resolveFirst = r));
+  const lost = () => {
+    if (closed || links.size || downT) return;
+    downT = setTimeout(() => { downT = null; if (!closed && !links.size) onAllDown?.(); }, graceMs);
+  };
+  const connect = async (url, retryMs, initial) => {
+    if (closed) return;
+    const m = await mqttConnect(url);
+    if (closed) { m?.close(); return; }
+    if (initial && --pending === 0 && !m && !links.size) resolveFirst(false);
+    if (!m) { if (!initial || !links.size) lost(); setTimeout(() => connect(url, Math.min(60000, retryMs * 2), false), retryMs); return; }
+    links.set(url, m);
+    clearTimeout(downT); downT = null;
+    try { setup(m); } catch (e) { console.warn('MQTT setup', e); }
+    resolveFirst(true);
+    m.onClose = () => {
+      if (links.get(url) === m) links.delete(url);
+      lost();
+      setTimeout(() => connect(url, 5000, false), 1500);
+    };
+  };
+  urls.forEach((u) => connect(u, 5000, true));
+  return {
+    first,                                    // true, sobald ein Server verbunden ist; false, wenn keiner beim Start klappt
+    get open() { for (const l of links.values()) if (l.open) return true; return false; },
+    get count() { return [...links.values()].filter((l) => l.open).length; },
+    each(fn) { for (const l of links.values()) if (l.open) fn(l); },
+    close() { closed = true; clearTimeout(downT); for (const l of links.values()) l.close(); links.clear(); },
+  };
+}
+
+// ------------------------------------------------------------ Raum-Kanäle
+// Host: hört und sendet auf allen Servern
+export async function relayHost(code, onMsg) {
+  const c = await codeCrypto(code);
+  const stamp = stamper(), fresh = freshFilter();
+  const pool = brokerPool((m) => {
+    m.subscribe(c.topic + '/up', async (bytes) => { const msg = fresh(await c.open(bytes)); if (msg && typeof msg.from === 'string') onMsg(msg); });
+  });
+  return {
+    get open() { return pool.open; },
+    async send(obj) {
+      if (!pool.open) return;
+      const bytes = await c.seal(stamp(obj));
+      pool.each((l) => l.publish(c.topic + '/down', bytes));
+    },
+    close() { pool.close(); },
+  };
+}
+
+// Mitspieler: ebenfalls auf allen Servern (der Host hört auf allen) – fällt einer aus, geht's über die anderen weiter
 export async function relayClient(code, onMsg) {
   const c = await codeCrypto(code);
-  const m = await new Promise((resolve) => {
-    let left = BROKERS.length, won = null;
-    for (const url of BROKERS) mqttConnect(url).then((x) => {
-      left--;
-      if (x && !won) { won = x; resolve(x); }
-      else if (x) x.close();
-      if (!left && !won) resolve(null);
-    });
-  });
-  if (!m) return null;
-  m.subscribe(c.topic + '/down', async (bytes) => { const msg = await c.open(bytes); if (msg) onMsg(msg); });
+  const stamp = stamper(), fresh = freshFilter();
+  let onClose = null;
+  const pool = brokerPool((m) => {
+    m.subscribe(c.topic + '/down', async (bytes) => { const msg = fresh(await c.open(bytes)); if (msg) onMsg(msg); });
+  }, { onAllDown: () => onClose?.() });
+  if (!(await pool.first)) { pool.close(); return null; }
   return {
-    get open() { return m.open; },
-    set onClose(fn) { m.onClose = fn; },
-    async send(obj) { if (m.open) m.publish(c.topic + '/up', await c.seal(obj)); },
-    close() { m.close(); },
+    get open() { return pool.open; },
+    set onClose(fn) { onClose = fn; },
+    async send(obj) {
+      if (!pool.open) return;
+      const bytes = await c.seal(stamp(obj));
+      pool.each((l) => l.publish(c.topic + '/up', bytes));
+    },
+    close() { pool.close(); },
   };
 }

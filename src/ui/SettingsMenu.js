@@ -1,4 +1,4 @@
-import { ACTION_NAMES, keyName, DEFAULT_SETTINGS } from '../core/Settings.js?v=20261220201319';
+import { ACTION_NAMES, keyName, DEFAULT_SETTINGS } from '../core/Settings.js?v=20261220205913';
 
 // Einstellungs-Menü mit Reitern. Jede Zeile ist in TABS beschrieben – neue Einstellungen einfach dort ergänzen.
 const TABS = [
@@ -36,6 +36,7 @@ const TABS = [
     { type: 'toggle', path: 'graphics.crowd', label: 'Zuschauer' },
     { type: 'toggle', path: 'graphics.speedEffects', label: 'Tempo-Effekte' },
     { type: 'toggle', path: 'graphics.fps', label: 'FPS anzeigen' },
+    { type: 'toggle', path: 'graphics.ms', label: 'ms anzeigen' },
   ] },
   { id: 'hud', name: 'Anzeige', rows: [
     { type: 'toggle', path: 'hud.radio', label: 'Team-Funk' },

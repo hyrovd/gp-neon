@@ -4,9 +4,9 @@
 //   Freundes-Code berechnet wird. Nur wer meinen Code kennt, findet und entschlüsselt ihn.
 // - Einladungen landen in meinem "Briefkasten" (ebenfalls aus meinem Code berechnet).
 // Datenschutz: Erst wenn man mindestens einen Freund eingetragen hat, verbindet sich das Spiel überhaupt.
-import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261220201319';
-import { writeSave } from '../utils/storage.js?v=20261220201319';
-import { rankOf } from '../race/Ranked.js?v=20261220201319';
+import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261220205913';
+import { writeSave } from '../utils/storage.js?v=20261220205913';
+import { rankOf } from '../race/Ranked.js?v=20261220205913';
 
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BEAT_MS = 25000;        // "bin online" alle 25 s
@@ -192,7 +192,7 @@ export class FriendList {
     const me = await this.#crypt(this.myCode);
     BROKERS.forEach(async (url) => {
       const l = await mqttConnect(url);
-      if (!l) return;
+      if (!l) { setTimeout(() => this.#reconnect(url), 15000); return; }   // Server gerade weg -> später nochmal
       this.links.push(l);
       l.onClose = () => { this.links = this.links.filter((x) => x !== l); setTimeout(() => this.#reconnect(url), 5000); };
       l.subscribe(me.topic + '/i', (b) => this.#onInvite(b, me));
