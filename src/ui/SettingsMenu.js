@@ -1,4 +1,4 @@
-import { ACTION_NAMES, keyName, DEFAULT_SETTINGS } from '../core/Settings.js?v=20261220110956';
+import { ACTION_NAMES, keyName, DEFAULT_SETTINGS } from '../core/Settings.js?v=20261220111755';
 
 // Einstellungs-Menü mit Reitern. Jede Zeile ist in TABS beschrieben – neue Einstellungen einfach dort ergänzen.
 const TABS = [
