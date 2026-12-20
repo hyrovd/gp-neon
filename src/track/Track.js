@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { BASE_CAR_STATS } from '../config.js?v=20261220045309';
-import { asphaltTexture, curbTexture, barrierTexture, checkerTexture } from '../utils/textures.js?v=20261220045309';
+import { BASE_CAR_STATS } from '../config.js?v=20261220050034';
+import { asphaltTexture, curbTexture, barrierTexture, checkerTexture } from '../utils/textures.js?v=20261220050034';
 
 const SAMPLE_SPACING = 2; // Meter zwischen zwei Streckenpunkten
 const CURB_WIDTH = 1.6;
@@ -230,6 +230,14 @@ export class Track {
     if (ns) {
       if (this.nsVec !== ns) { this.nsVec = ns; this.nsBase = ns.x; }   // Ultra ersetzt den Vektor -> neu merken
       ns.setScalar(this.nsBase * (1 - 0.8 * k));
+    }
+    // Pfützen (Ultra-Asphalt liest diesen Wert) + nasse, glänzende Curbs
+    (this.wetU ||= { value: 0 }).value = k;
+    const c = this.curbMat;
+    if (c) {
+      if (c.userData.dryRough === undefined || c.userData.dryMap !== c.map) { c.userData.dryRough = c.roughness; c.userData.dryMap = c.map; c.userData.dryCol = c.color.clone(); }
+      c.roughness = c.userData.dryRough * (1 - 0.6 * k);
+      c.color.copy(c.userData.dryCol).multiplyScalar(1 - 0.18 * k);
     }
   }
 

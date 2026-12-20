@@ -53,13 +53,14 @@ export function ultraRoad(track) {
     mat.normalMap = n;
     mat.normalScale = new THREE.Vector2(0.7, 0.7);
     lineAttributes(track);
-    const uniforms = { uDetail: { value: diff }, uRep: { value: new THREE.Vector2(across, along) }, uWidth: { value: track.layout.width } };
+    track.wetU ||= { value: track.wetK || 0 };
+    const uniforms = { uWet: track.wetU, uDetail: { value: diff }, uRep: { value: new THREE.Vector2(across, along) }, uWidth: { value: track.layout.width } };
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, uniforms);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRoadUv; attribute float aLine, aBrake; varying float vLine, vBrake;')
         .replace('#include <uv_vertex>', '#include <uv_vertex>\nvRoadUv = uv; vLine = aLine; vBrake = aBrake;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D uDetail; uniform vec2 uRep; uniform float uWidth; varying vec2 vRoadUv; varying float vLine, vBrake;
+uniform sampler2D uDetail; uniform vec2 uRep; uniform float uWidth, uWet; float roadPuddle; varying vec2 vRoadUv; varying float vLine, vBrake;
 float rH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float rN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(rH(i), rH(i + vec2(1, 0)), f.x), mix(rH(i + vec2(0, 1)), rH(i + vec2(1, 1)), f.x), f.y); }
@@ -115,9 +116,20 @@ float roadRub;`)
     asph = mix(asph, vec3(0.11, 0.104, 0.096), edge * 0.6);
     asph *= grain;
     diffuseColor.rgb = mix(asph * diffuse * 1.25, diffuseColor.rgb, line);
+    // Pfützen bei Regen: in Senken (Rauschen) und am Rand, wo das Wasser hinläuft – spiegelglatt, dunkler
+    roadPuddle = 0.0;
+    if (uWet > 0.01) {
+      float pn = rF(m * vec2(0.22, 0.09) + 3.7);
+      float pud = smoothstep(0.6, 0.66, pn + edge * 0.18 - roadRub * 0.08);
+      roadPuddle = pud * uWet;
+      diffuseColor.rgb *= 1.0 - 0.35 * roadPuddle;
+    }
   }`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-  roughnessFactor = clamp(roughnessFactor - roadRub * 0.12, 0.05, 1.0);`);
+  roughnessFactor = clamp(roughnessFactor - roadRub * 0.12, 0.05, 1.0);
+  roughnessFactor = mix(roughnessFactor, 0.03, roadPuddle);`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  normal = normalize(mix(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), roadPuddle * 0.9));`);
     };
     mat.customProgramCacheKey = () => 'ultraRoad';
     mat.needsUpdate = true;
