@@ -1074,3 +1074,8 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 .m-start .m-friends > small { order: 2; }
 .m-start .m-friends > b { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); }
 @media (max-width: 700px), (max-height: 520px) { .m-start .m-friends > small { display: block !important; font-size: 11px; } }
+@media (max-height: 520px) {
+  .friends:not(.lobby) .fr-card p { display: none; }
+  .friends:not(.lobby) .fr-card { padding: 10px 14px; }
+  .friends:not(.lobby) .fr-card .fr-big { grid-row: auto; font-size: 22px; }
+}
