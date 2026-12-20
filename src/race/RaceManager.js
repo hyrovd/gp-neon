@@ -1,4 +1,4 @@
-import { LapTracker } from './LapTracker.js?v=20261220042641';
+import { LapTracker } from './LapTracker.js?v=20261220043806';
 
 // Ablauf eines Rennens: Startampel -> Rennen -> Ziel. Kennt Positionen, Abstände und DRS-Freigaben.
 export class RaceManager {

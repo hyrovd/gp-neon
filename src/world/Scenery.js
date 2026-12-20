@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261220042641';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFollowerCity } from './FollowerCity.js?v=20261220042641';
-import { sandTexture } from '../utils/textures.js?v=20261220042641';
+import { ultraTreeParts } from './UltraTrees.js?v=20261220043806';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildFollowerCity } from './FollowerCity.js?v=20261220043806';
+import { sandTexture } from '../utils/textures.js?v=20261220043806';
 
 // Eigene Landschaft je Strecke: Stadt, Küste, Wüste, Berge, Park.
 // Alles aus einfachen Formen gebaut und pro Typ als InstancedMesh gezeichnet (schnell).
@@ -46,6 +46,69 @@ function facadeTexture(r, base, lit) {
       }
     }
   });
+}
+
+// Ultra: echter Felsbrocken – unregelmäßig (Rauschen in mehreren Stufen), flache Bruchflächen,
+// dunklere Spalten und hellere Kanten (Vertex-Farben), Unterseite flach (liegt auf dem Boden)
+const rockCache = {};
+function ultraRock(seed = 1) {
+  if (rockCache[seed]) return rockCache[seed];
+  let g = new THREE.IcosahedronGeometry(1, 5);
+  g.deleteAttribute('normal'); g.deleteAttribute('uv');
+  g = mergeVertices(g);   // gemeinsame Ecken -> weiche Schattierung statt Dreiecks-Facetten
+  const p = g.attributes.position, n = p.count;
+  const h = (x, y, z) => { const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + seed * 19.3) * 43758.5453; return v - Math.floor(v); };
+  // ein paar zufällige "Bruchebenen" schneiden den Stein an (kantig wie echter Fels)
+  const planes = [];
+  for (let k = 0; k < 7; k++) {
+    const d = new THREE.Vector3(h(k, 1, 2) - 0.5, (h(k, 3, 4) - 0.5) * 0.8, h(k, 5, 6) - 0.5).normalize();
+    planes.push([d, 0.72 + h(k, 7, 8) * 0.2]);
+  }
+  const v = new THREE.Vector3(), col = new Float32Array(n * 3), disp = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(p, i);
+    const dir = v.clone().normalize();
+    let r = 1 + 0.18 * (Math.sin(dir.x * 3.1 + seed) * Math.sin(dir.y * 2.7 + 1.3) * Math.sin(dir.z * 3.3 + seed * 2)) + 0.06 * Math.sin(dir.x * 9 + dir.z * 7 + seed) + 0.03 * Math.sin(dir.y * 21 + dir.x * 17);
+    // zerklüftet: "Grat-Rauschen" (|sin|) in zwei Stufen -> Risse und Kanten statt Kartoffel-Form
+    const rg = (f, o) => 1 - Math.abs(Math.sin(dir.x * f + o) + Math.sin(dir.y * f * 1.3 + o * 2) * 0.7 + Math.sin(dir.z * f * 0.9 + o * 3) * 0.6) / 2.3;
+    r += (rg(5.0, seed) - 0.5) * 0.12 + (rg(13.0, seed * 1.7) - 0.5) * 0.06;
+    for (const [pd, dist] of planes) { const k = dir.dot(pd); if (k > 0) r = Math.min(r, dist / k); }
+    v.copy(dir).multiplyScalar(r);
+    if (v.y < -0.35) v.y = -0.35 + (v.y + 0.35) * 0.15;   // flache Unterseite
+    p.setXYZ(i, v.x, v.y, v.z);
+    disp[i] = r;
+  }
+  g.computeVertexNormals();
+  const nm = g.attributes.normal, c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const up = nm.getY(i), k = disp[i];
+    // Spalten (eingedrückt) dunkler, Oberseite heller (Staub/Licht), leichte Fleckigkeit
+    c.setScalar(Math.max(0.25, 0.62 + (k - 0.95) * 1.8 + up * 0.1));
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  rockCache[seed] = g;
+  return g;
+}
+
+// Fels-Material: feine Körnung + dunkle Flecken/Flechten aus 3D-Rauschen (keine Textur nötig)
+function rockMaterial(color) {
+  const m = new THREE.MeshStandardMaterial({ color, vertexColors: true, roughness: 0.92 });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vRP;
+      float rh(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      float rn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(rh(i), rh(i + vec3(1,0,0)), f.x), mix(rh(i + vec3(0,1,0)), rh(i + vec3(1,1,0)), f.x), f.y),
+                   mix(mix(rh(i + vec3(0,0,1)), rh(i + vec3(1,0,1)), f.x), mix(rh(i + vec3(0,1,1)), rh(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      { float n1 = rn(vRP * 6.0), n2 = rn(vRP * 23.0), n3 = rn(vRP * 2.2 + 7.0);
+        diffuseColor.rgb *= 0.78 + n1 * 0.25 + n2 * 0.14;
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.6, 0.5), smoothstep(0.62, 0.72, n3) * 0.6); }`);
+  };
+  m.customProgramCacheKey = () => 'ultraRock';
+  return m;
 }
 
 // Ultra: Tafelberg wie im Monument Valley – Geröllhang unten, steile Wand mit Erosionsrinnen und Simsen,
@@ -637,7 +700,8 @@ export class Scenery {
       const p = this.spot(3, 220, 1);
       if (p) { const s = 0.4 + r() * 2.2; stones.push(mtx(p.x, s * 0.3, p.z, r() * 6, s, s * 0.6, s)); }
     }
-    this.instanced(stone, new THREE.MeshStandardMaterial({ color: '#a77a55', roughness: 1, flatShading: true }), stones);
+    if (this.ultra) this.instanced(ultraRock(3), rockMaterial('#a87a52'), stones);
+    else this.instanced(stone, new THREE.MeshStandardMaterial({ color: '#a77a55', roughness: 1, flatShading: true }), stones);
   }
 
   // ------------------------------------------------------------ Berge
@@ -673,7 +737,8 @@ export class Scenery {
       const p = this.spot(8, 300, 5);
       if (p) { const s = 2 + r() * 6; rocks.push(mtx(p.x, s * 0.2, p.z, r() * 6, s, s * 0.7, s)); }
     }
-    this.instanced(rock, new THREE.MeshStandardMaterial({ color: '#7d8088', roughness: 1, flatShading: true }), rocks);
+    if (this.ultra) this.instanced(ultraRock(7), rockMaterial('#74767c'), rocks);
+    else this.instanced(rock, new THREE.MeshStandardMaterial({ color: '#7d8088', roughness: 1, flatShading: true }), rocks);
     // Berghütte mit Satteldach
     const hp = this.spot(30, 120, 12);
     if (hp) {
