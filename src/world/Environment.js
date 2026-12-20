@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261220012028';
-import { RENDER } from '../config.js?v=20261220012028';
-import { ultraFog } from './UltraAtmosphere.js?v=20261220012028';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261220014926';
+import { RENDER } from '../config.js?v=20261220014926';
+import { ultraFog } from './UltraAtmosphere.js?v=20261220014926';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
 
@@ -20,7 +20,7 @@ const GROUND_NOISE = `
 const GRASS_PHOTO = { tex: { value: null }, on: { value: 0 } };
 let grassPhotoLoading = null;
 function loadGrassPhoto() {
-  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261220012028').then((m) => {
+  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261220014926').then((m) => {
     const img = new Image();
     img.onload = () => {
       const t = new THREE.Texture(img);
@@ -452,23 +452,24 @@ export class Environment {
           float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
           float nz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
             return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
-          float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += nz(p) * a; p *= 2.07; a *= 0.5; } return s; }
+          float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += nz(p) * a; p *= 2.07; a *= 0.5; } return s + 0.03; }
+          float fb2(vec2 p) { return nz(p) * 0.62 + nz(p * 2.07 + 5.3) * 0.38; }
           void main() {
             // Flächen-Normale aus der Geometrie + feine Rinnen/Grate aus Rauschen
             vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
             vec2 q = vec2(atan(vW.z - uCenter.z, vW.x - uCenter.x) * 260.0, vW.y * 0.09);
             // Erosionsrinnen: senkrecht gestreckt (Wasser läuft den Hang hinunter)
             float gul = fbm(q * vec2(0.5, 0.16));
-            float rid = 1.0 - abs(fbm(q * vec2(1.1, 0.3) + 4.0) * 2.0 - 1.0);   // scharfe Grate
+            float rid = 1.0 - abs(fb2(q * vec2(1.1, 0.3) + 4.0) * 2.0 - 1.0);   // scharfe Grate
             n = normalize(n + vec3(gul - 0.5, 0.0, rid - 0.5) * 0.9);
             float sun = clamp(dot(n, normalize(uSun)) * 0.6 + 0.55, 0.25, 1.25);
             float h = vH.x;
             // Wald: viele einzelne Baumkronen (helle Kuppen, dunkle Lücken), Lichtungen dazwischen
-            float crowns = fbm(q * vec2(5.0, 1.6));
-            float glade = smoothstep(0.58, 0.68, fbm(q * vec2(0.25, 0.08) + 9.0));
+            float crowns = fb2(q * vec2(5.0, 1.6));
+            float glade = smoothstep(0.58, 0.68, fb2(q * vec2(0.25, 0.08) + 9.0));
             vec3 forest = uBase * vec3(0.5, 0.68, 0.5) * (0.55 + crowns * 0.75);
             forest = mix(forest, uBase * vec3(0.95, 1.0, 0.72), glade * 0.6);
-            vec3 rock = mix(vec3(0.42, 0.42, 0.44), vec3(0.58, 0.55, 0.5), fbm(q * 3.0));
+            vec3 rock = mix(vec3(0.42, 0.42, 0.44), vec3(0.58, 0.55, 0.5), fb2(q * 3.0));
             float rockK = smoothstep(0.32, 0.6, h + (gul - 0.5) * 0.25);
             vec3 c = mix(forest, rock, rockK);
             // Schnee bleibt in den Rinnen länger liegen als auf den Graten

@@ -226,7 +226,7 @@ class Cards {
 
 const L0 = (x, z) => x === 0 && z === 0;   // Mittel-Büschel (innen, braucht weniger Karten)
 
-function broadleaf() {
+function broadleaf(lite = false) {
   rnd = 11;
   const bark = new THREE.Color('#6b5640');
   // Krone aus Büscheln: [x, y, z, Radius] – unterer Kranz, oberer Kranz, Spitze, Mitte.
@@ -240,7 +240,7 @@ function broadleaf() {
   // Stamm (leicht krumm) + ein Ast zu jedem Büschel
   const wood = [limb([[0, -0.3, 0], [0.08, 1.6, 0.05], [-0.06, 3.2, 0.1], [0.12, 4.8, -0.05], [0.05, 7.4, 0]], 0.36, 0.08, 7, 8, bark, 0.7)];
   for (const [i, l] of lobes.entries()) {
-    if (i === 0) continue;
+    if (i === 0 || (lite && i > 5)) continue;
     const s = new THREE.Vector3(0.05, Math.min(6.4, 3.2 + i * 0.32), 0), e = new THREE.Vector3(l[0] * 0.78, l[1] - 0.25, l[2] * 0.78);
     const m = s.clone().lerp(e, 0.5).add(new THREE.Vector3(rr(-0.3, 0.3), 0.4, rr(-0.3, 0.3)));
     wood.push(limb([s.toArray(), m.toArray(), e.toArray()], i < 6 ? 0.14 : 0.1, 0.035, 3, 5, bark));
@@ -252,7 +252,8 @@ function broadleaf() {
   const t = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const corner = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
   for (const [x, y, z, r] of lobes) {
-    const L = new THREE.Vector3(x, y, z), count = Math.round(r * r * (L0(x, z) ? 7 : 15));
+    // Fern-Version: weniger, dafür größere Karten (gleich dichte Krone, viel weniger Arbeit)
+    const L = new THREE.Vector3(x, y, z), count = Math.round(r * r * (L0(x, z) ? 7 : 15) * (lite ? 0.4 : 1));
     for (let i = 0; i < count; i++) {
       // Punkt im Büschel, eher außen (dort sieht man die Blätter)
       d.set(rr(-1, 1), rr(-0.8, 1), rr(-1, 1)).normalize();
@@ -261,7 +262,7 @@ function broadleaf() {
       n.copy(p).sub(C).normalize().add(v.set(rr(-1, 1), rr(-1, 1), rr(-1, 1)).multiplyScalar(0.9)).normalize();
       t.crossVectors(n, Math.abs(n.y) > 0.9 ? v.set(1, 0, 0) : up).normalize();
       b.crossVectors(n, t);
-      const rot = rand() * Math.PI * 2, s = rr(0.8, 1.1) * (0.5 + r * 0.25);
+      const rot = rand() * Math.PI * 2, s = rr(0.8, 1.1) * (0.5 + r * 0.25) * (lite ? 1.45 : 1);
       const T = t.clone().multiplyScalar(Math.cos(rot)).addScaledVector(b, Math.sin(rot)).multiplyScalar(s);
       const B = b.clone().multiplyScalar(Math.cos(rot)).addScaledVector(t, -Math.sin(rot)).multiplyScalar(s);
       const P = [], N = [], Col = [];
@@ -287,7 +288,7 @@ function broadleaf() {
 
 // ------------------------------------------------------------ Tanne
 
-function pine() {
+function pine(lite = false) {
   rnd = 7;
   const bark = new THREE.Color('#4d3e33');
   const H = 10.6;
@@ -297,7 +298,7 @@ function pine() {
   const woodGeo = mergeGeometries(wood.map(strip));
 
   const cards = new Cards(), up = new THREE.Vector3(0, 1, 0);
-  const whorls = 16;
+  const whorls = lite ? 9 : 16;   // Fern-Version: weniger Etagen, je Zweig nur eine Karte
   let y = 1.5;
   for (let w = 0; w < whorls; w++) {
     const t = w / (whorls - 1);
@@ -306,13 +307,13 @@ function pine() {
     const off = rand() * Math.PI * 2;
     for (let k = 0; k < nb; k++) {
       const a = off + (k / nb) * Math.PI * 2 + rr(-0.3, 0.3);
-      const L = Lmax * rr(0.82, 1.12), droop = L * rr(0.25, 0.38), W = L * 0.7 + 0.4;
+      const L = Lmax * rr(0.82, 1.12), droop = L * rr(0.25, 0.38), W = (L * 0.7 + 0.4) * (lite ? 1.25 : 1);
       const dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), side = new THREE.Vector3().crossVectors(dir, up);
       const yy = y + rr(-0.12, 0.12);
       // Zweig: 3 Abschnitte, erst leicht hoch, dann hängend, Spitze wieder etwas hoch
       const st = [0, 0.33, 0.66, 1].map((s) => new THREE.Vector3(0, yy, 0).addScaledVector(dir, 0.12 + L * s).addScaledVector(up, L * (0.18 * s) - droop * s * s * (1.4 - s * 0.6)));
       // zwei Karten je Zweig: eine fast waagrecht (sieht man von oben), eine fast senkrecht (von der Seite)
-      for (const roll of [0.3 * (k % 2 ? 1 : -1), 1.25 * (k % 2 ? -1 : 1)]) {
+      for (const roll of lite ? [0.75 * (k % 2 ? 1 : -1)] : [0.3 * (k % 2 ? 1 : -1), 1.25 * (k % 2 ? -1 : 1)]) {
         const wv = side.clone().multiplyScalar(Math.cos(roll)).addScaledVector(up, Math.sin(roll)).multiplyScalar(W / 2);
         for (let s = 0; s < 3; s++) {
           const P = [st[s].clone().sub(wv), st[s].clone().add(wv), st[s + 1].clone().add(wv), st[s + 1].clone().sub(wv)];
@@ -328,7 +329,7 @@ function pine() {
         }
       }
     }
-    y += lerp(0.66, 0.44, t);
+    y += lerp(0.66, 0.44, t) * (lite ? 16 / 9 : 1);
   }
   // Spitze: zwei gekreuzte senkrechte Karten
   for (const a of [0, Math.PI / 2]) {
@@ -487,11 +488,12 @@ export function ultraTreeParts() {
   const wind = { uTime: { value: 0 } };
   const leafTex = leafTexture(), needleTex = needleTexture(), frondTex = frondTexture();
   // je Baum-Art ein Teil: { Modell, Material, Schatten-Material }
-  const part = (geometry, tex, flutter, key) => ({ geometry, material: treeMaterial(tex, wind, flutter, key), customDepthMaterial: treeDepth(tex, wind, flutter, key + 'Depth') });
+  // far = einfachere Fern-Version (gleiches Material), wird ab ~130 m statt der vollen gezeigt
+  const part = (geometry, tex, flutter, key, far = null) => ({ geometry, far, material: treeMaterial(tex, wind, flutter, key), customDepthMaterial: treeDepth(tex, wind, flutter, key + 'Depth') });
   cache = {
     wind,
-    pine: [part(pine(), needleTex, 0.025, 'ultraTreeNeedle')],
-    round: [part(broadleaf(), leafTex, 0.06, 'ultraTreeLeaf')],
+    pine: [part(pine(), needleTex, 0.025, 'ultraTreeNeedle', pine(true))],
+    round: [part(broadleaf(), leafTex, 0.06, 'ultraTreeLeaf', broadleaf(true))],
     palm: [part(palm(), frondTex, 0.05, 'ultraTreeFrond')],
   };
   return cache;

@@ -155,6 +155,7 @@ export function ultraPersonGeometry() {
 // Material: Lambert (günstig), Farben + Bewegung im Shader
 export function ultraCrowdMaterial(uniforms) {
   const mat = new THREE.MeshLambertMaterial();
+  mat.userData.noAO = true;   // in der Verdeckungs-Berechnung weglassen (dort ohne Bewegung, kostet viel)
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader

@@ -127,6 +127,8 @@ export class Smoke {
           vH = w.y - iGround;
           vTop = position.y + 0.5;
           gl_Position = projectionMatrix * mv;
+          // erloschene Wolke: gar nicht zeichnen (sonst kostet jede unsichtbare Riesen-Wolke Rechenzeit)
+          if (iOp < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         }`,
       fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying float vOp, vH, vTop; varying vec3 vCol;
         void main(){
@@ -178,8 +180,10 @@ export class Smoke {
   }
 
   update(dt) {
+    let hi = -1;
     for (let i = 0; i < MAX_SMOKE; i++) {
       if (this.life[i] <= 0) { this.op[i] = 0; continue; }
+      hi = i;
       this.life[i] -= dt;
       this.pos[i * 3] += this.vel[i * 3] * dt;
       this.pos[i * 3 + 1] += this.vel[i * 3 + 1] * dt;
@@ -190,6 +194,9 @@ export class Smoke {
       this.size[i] += dt * this.grow[i];
       this.op[i] = Math.max(0, this.op[i] - dt * this.fade[i]);
     }
+    // nur bis zur letzten lebenden Wolke zeichnen
+    this.points.geometry.instanceCount = hi + 1;
+    this.points.visible = hi >= 0;
     const a = this.points.geometry.attributes;
     a.iPos.needsUpdate = a.iSize.needsUpdate = a.iOp.needsUpdate = a.iCol.needsUpdate = a.iRot.needsUpdate = a.iGround.needsUpdate = true;
   }

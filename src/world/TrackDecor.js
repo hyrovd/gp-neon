@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261220012028';
-import { buildUltraCrowd } from './UltraCrowd.js?v=20261220012028';
+import { ultraTreeParts } from './UltraTrees.js?v=20261220014926';
+import { buildUltraCrowd } from './UltraCrowd.js?v=20261220014926';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadModel } from '../utils/models.js?v=20261220012028';
-import { gravelTexture, adTexture } from '../utils/textures.js?v=20261220012028';
+import { loadModel } from '../utils/models.js?v=20261220014926';
+import { gravelTexture, adTexture } from '../utils/textures.js?v=20261220014926';
 
 // Streckenbauten aus blender/build_props.py automatisch entlang der Strecke platzieren:
 // Start-Brücke, Boxengebäude, Tribünen mit Publikum, Kiesbetten, Reifenstapel, Werbetafeln, Flutlicht, Bäume.
@@ -194,6 +194,23 @@ export class TrackDecor {
         inst.receiveShadow = true;
         if (m.customDepthMaterial) inst.customDepthMaterial = m.customDepthMaterial;
         this.group.add(inst);
+        if (m.far) {
+          // Fern-Version für diesen Bereich (gleiche Plätze und Farben), umgeschaltet nach Kamera-Abstand
+          const far = new THREE.InstancedMesh(m.far, m.material, cell.length);
+          far.instanceMatrix.copy(inst.instanceMatrix);
+          if (inst.instanceColor) far.instanceColor = inst.instanceColor;
+          far.computeBoundingSphere();
+          far.castShadow = shadows; far.receiveShadow = true;
+          if (m.customDepthMaterial) far.customDepthMaterial = m.customDepthMaterial;
+          far.visible = false;
+          this.group.add(far);
+          const c = new THREE.Vector3();
+          cell.forEach((t) => c.add(t.pos));
+          c.divideScalar(cell.length);
+          let r = 0;
+          cell.forEach((t) => { r = Math.max(r, Math.hypot(t.pos.x - c.x, t.pos.z - c.z)); });
+          (this.treeLod ||= []).push({ near: inst, far, c, r });
+        }
       }
     }
   }
@@ -296,6 +313,7 @@ export class TrackDecor {
     head.translate(0, 0.76, 0);
     const geo = mergeGeometries([body, head]);
     const mat = new THREE.MeshLambertMaterial();
+    mat.userData.noAO = true;
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.crowdUniforms);
       sh.vertexShader = sh.vertexShader
@@ -483,6 +501,14 @@ export class TrackDecor {
   update(dt, carPos, cheer = 0, camPos = carPos) {
     this.time += dt;
     if (this.treeWind) this.treeWind.uTime.value = this.time;
+    // Bäume: nahe Bereiche voll, ferne Bereiche einfach (alle ~0,2 s prüfen)
+    if (this.treeLod && (this.lodT = (this.lodT || 0) + dt) > 0.2) {
+      this.lodT = 0;
+      for (const l of this.treeLod) {
+        const near = Math.hypot(l.c.x - camPos.x, l.c.z - camPos.z) - l.r < 130;
+        l.near.visible = near; l.far.visible = !near;
+      }
+    }
     if (!this.crowdUniforms) return;
     this.crowdUniforms.uTime.value = this.time;
     this.crowdUniforms.uCar.value.copy(carPos);

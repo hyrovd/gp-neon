@@ -131,8 +131,8 @@ export class PostFX {
     const aoSize = this.ao.setSize.bind(this.ao);
     this.ao.setSize = (w, h) => aoSize(Math.ceil(w / 2), Math.ceil(h / 2));
     this.ao.blendIntensity = 0.9;
-    this.ao.updateGtaoMaterial({ radius: 1.4, distanceExponent: 1.6, thickness: 2.5, scale: 1.1, samples: 10, distanceFallOff: 1, screenSpaceRadius: false });
-    this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 4, rings: 2, samples: 12 });
+    this.ao.updateGtaoMaterial({ radius: 1.4, distanceExponent: 1.6, thickness: 2.5, scale: 1.1, samples: 8, distanceFallOff: 1, screenSpaceRadius: false });
+    this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 4, rings: 2, samples: 8 });
     const aoRender = this.ao.render.bind(this.ao);
     this.ao.render = (...a) => {
       // nur ausblenden, was gerade sichtbar ist (sonst würden absichtlich versteckte Dinge wieder auftauchen)
@@ -164,8 +164,8 @@ export class PostFX {
     if (this.aoList && this.aoScene === this.renderPass.scene && now - this.aoT < 8000) return this.aoList;
     this.aoScene = this.renderPass.scene; this.aoT = now;
     const list = [];
+    // (auch gerade versteckte Dinge sammeln: z. B. Zuschauer-Detailstufen werden später sichtbar)
     this.aoScene.traverse((o) => {
-      if (!o.visible) return;
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
       if (o.isPoints || o.isSprite || o.isLine || (m && (m.transparent || m.isShaderMaterial || m.depthWrite === false || m.alphaTest > 0 || m.userData.noAO)) || /sky|cloud|rain/i.test(o.name || '')) list.push(o);
     });
