@@ -31,6 +31,59 @@ export function ultraPaint(root) {
   });
 }
 
+// Ultra: Helm mit Design + Visier mit schillernder Beschichtung (Regenbogen-Schimmer wie bei echten Visieren).
+// Die Auto-Teile sind pro Material zusammengefasst (ohne UV) -> das Helm-Muster wird im Shader aus der
+// Richtung vom Helm-Mittelpunkt berechnet: heller Kuppel-Streifen, Welle an der Seite, dunkler Kinnbereich.
+export function ultraHelmet(root) {
+  const done = new Map();
+  root.traverse((o) => {
+    if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+    const m = o.material, n = m.name || '';
+    if (/Helmet/.test(n) && !m.userData.helmet) {
+      o.geometry.computeBoundingSphere();
+      const c = o.geometry.boundingSphere.center.clone();
+      const key = n + c.toArray().map((x) => x.toFixed(2)).join();
+      if (!done.has(key)) {
+        const h = m.clone();
+        h.userData.helmet = true;
+        const base = m.color.clone(), hsl = {};
+        base.getHSL(hsl);
+        const light = hsl.l > 0.55 ? new THREE.Color('#15171d') : new THREE.Color('#f2f2ee');
+        const dark = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.1), hsl.l * 0.3);
+        h.color.set('#ffffff');
+        h.onBeforeCompile = (sh) => {
+          sh.uniforms.uHC = { value: c }; sh.uniforms.uBase = { value: base }; sh.uniforms.uLight = { value: light }; sh.uniforms.uDark = { value: dark };
+          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHP;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHP = position;');
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHP; uniform vec3 uHC, uBase, uLight, uDark;')
+            .replace('#include <color_fragment>', `#include <color_fragment>
+            { vec3 d = normalize(vHP - uHC);
+              float az = atan(d.x, d.z);
+              vec3 col = uBase;
+              float wave = 0.12 + 0.08 * sin(az * 2.0);
+              col = mix(col, uLight, smoothstep(0.035, 0.02, abs(d.y - wave)));
+              col = mix(col, uDark, smoothstep(0.012, 0.004, abs(d.y - wave + 0.05)));
+              col = mix(col, uLight, smoothstep(0.83, 0.85, d.y));
+              col = mix(col, uDark, smoothstep(0.80, 0.81, d.y) * (1.0 - smoothstep(0.82, 0.83, d.y)));
+              col = mix(col, uDark * 0.6, smoothstep(-0.25, -0.45, d.y));
+              diffuseColor.rgb *= col; }`);
+        };
+        h.customProgramCacheKey = () => 'helmet';
+        done.set(key, h);
+      }
+      o.material = done.get(key);
+    } else if (/Visor/.test(n) && !m.userData.visor) {
+      if (!done.has('visor')) {
+        const v = new THREE.MeshPhysicalMaterial({ name: n, color: '#0a0a0c', roughness: 0.04, metalness: 0.6, clearcoat: 1, clearcoatRoughness: 0.02,
+          iridescence: 1, iridescenceIOR: 1.6, iridescenceThicknessRange: [250, 650], envMapIntensity: 1.6 });
+        v.userData.visor = true;
+        done.set('visor', v);
+      }
+      o.material = done.get('visor');
+    }
+  });
+}
+
 // Ultra: echte Felge + Schrift an der Reifenflanke (wie bei echten Rennreifen, in der Farbe der Reifenmischung).
 // Felge und Schrift liegen auf EINER Scheibe je Seite; beide Seiten eines Rades sind ein Teil
 // -> 4 Zeichen-Aufträge pro Auto (nur in der Nähe sichtbar, wie die Startnummer).
