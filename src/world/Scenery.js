@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261220065944';
+import { ultraTreeParts } from './UltraTrees.js?v=20261220071123';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFollowerCity } from './FollowerCity.js?v=20261220065944';
-import { sandTexture } from '../utils/textures.js?v=20261220065944';
+import { buildFollowerCity } from './FollowerCity.js?v=20261220071123';
+import { sandTexture } from '../utils/textures.js?v=20261220071123';
 
 // Eigene Landschaft je Strecke: Stadt, Küste, Wüste, Berge, Park.
 // Alles aus einfachen Formen gebaut und pro Typ als InstancedMesh gezeichnet (schnell).
@@ -381,6 +381,93 @@ function medFacadeMaterial(r, litShare, glow) {
   };
   m.customProgramCacheKey = () => 'medFacade';
   return m;
+}
+
+// Ultra: Boote – Rumpf als Spanten-Loft (spitzer Bug, V-Form unter Wasser, Deckssprung zum Bug hin),
+// Farben pro Dreieck (scharfe Kanten): Antifouling unten, Wasserpass-Streifen, weißer Rumpf, Teakdeck,
+// Aufbau mit dunklem Fensterband. kind 'motor' = Motoryacht, 'sail' = Segelboot mit Mast und Baum. Bug = +z.
+const boatCache = {};
+function ultraBoat(kind) {
+  if (boatCache[kind]) return boatCache[kind];
+  const sail = kind === 'sail';
+  const L = sail ? 10 : 14, W = sail ? 3.2 : 4.2, D = sail ? 0.9 : 1.5;
+  const N = 24, pos = [], idx = [];
+  const sec = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, z = -L / 2 + t * L;
+    const w = (W / 2) * (t < 0.55 ? 0.9 + 0.1 * Math.sin((t / 0.55) * Math.PI / 2) : Math.pow(Math.cos(((t - 0.55) / 0.45) * Math.PI / 2), 0.75)) + 0.02;
+    const top = D + Math.pow(Math.max(0, t - 0.45) / 0.55, 2) * 0.5;
+    const bot = -0.7 + Math.max(0, t - 0.7) / 0.3 * 0.9;
+    const pts = [[0, bot], [0.62 * w, bot * 0.45 + 0.02], [0.93 * w, 0.05], [0.985 * w, 0.28], [w, top]];
+    sec.push({ z, pts, top });
+  }
+  const P = 5;
+  const vid = (i, k, side) => (i * P * 2) + (side > 0 ? k : P + k);
+  for (let i = 0; i <= N; i++) for (const side of [1, -1]) for (const [x, y] of sec[i].pts) pos.push(side * x, y, sec[i].z);
+  for (let i = 0; i < N; i++) {
+    for (let k = 0; k < P - 1; k++) {
+      const a = vid(i, k, 1), b = vid(i, k + 1, 1), c = vid(i + 1, k + 1, 1), d = vid(i + 1, k, 1);
+      idx.push(a, d, c, a, c, b);
+      const a2 = vid(i, k, -1), b2 = vid(i, k + 1, -1), c2 = vid(i + 1, k + 1, -1), d2 = vid(i + 1, k, -1);
+      idx.push(a2, b2, c2, a2, c2, d2);
+    }
+    // Deck: von Bordwand zu Bordwand
+    const l0 = vid(i, P - 1, -1), r0 = vid(i, P - 1, 1), l1 = vid(i + 1, P - 1, -1), r1 = vid(i + 1, P - 1, 1);
+    idx.push(l0, r0, r1, l0, r1, l1);
+  }
+  // Heckspiegel
+  for (let k = 0; k < P - 1; k++) { idx.push(vid(0, k, 1), vid(0, k + 1, 1), vid(0, k + 1, -1), vid(0, k, 1), vid(0, k + 1, -1), vid(0, k, -1)); }
+  let hull = new THREE.BufferGeometry();
+  hull.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  hull.setIndex(idx);
+  hull = hull.toNonIndexed();
+  hull.computeVertexNormals();
+  const parts = [hull];
+  const deckY = sec[Math.round(N * 0.4)].top;
+  if (sail) {
+    const cab = new THREE.BoxGeometry(W * 0.5, 0.6, L * 0.3, 1, 3, 1).translate(0, deckY + 0.3, -L * 0.06);
+    parts.push(cab.toNonIndexed());
+    parts.push(new THREE.CylinderGeometry(0.07, 0.09, 13, 6).translate(0, deckY + 6.5, L * 0.12).toNonIndexed());          // Mast
+    parts.push(new THREE.CylinderGeometry(0.06, 0.06, L * 0.42, 5).rotateX(Math.PI / 2).translate(0, deckY + 1.6, L * 0.12 - L * 0.21).toNonIndexed());   // Baum
+    parts.push(new THREE.CylinderGeometry(0.2, 0.16, L * 0.38, 7).rotateX(Math.PI / 2).translate(0, deckY + 1.85, L * 0.12 - L * 0.2).toNonIndexed());   // eingerolltes Segel (Persenning)
+  } else {
+    const cab = new THREE.BoxGeometry(W * 0.66, 1.5, L * 0.42, 1, 3, 1);
+    const cp = cab.attributes.position;
+    for (let i = 0; i < cp.count; i++) if (cp.getY(i) > 0 && cp.getZ(i) > 0) cp.setZ(i, cp.getZ(i) - 0.9);   // schräge Front
+    cab.translate(0, deckY + 0.75, -L * 0.06);
+    parts.push(cab.toNonIndexed());
+    const fly = new THREE.BoxGeometry(W * 0.5, 0.12, L * 0.24).translate(0, deckY + 1.6, -L * 0.12);   // Flybridge-Dach
+    parts.push(fly.toNonIndexed());
+  }
+  for (const g of parts) if (g.attributes.uv) g.deleteAttribute('uv');
+  const geo = mergeGeometries(parts);
+  geo.computeVertexNormals();
+  // Farben pro Dreieck
+  const p = geo.attributes.position, n = geo.attributes.normal, col = new Float32Array(p.count * 3);
+  const C = (h) => new THREE.Color(h).convertSRGBToLinear();
+  const anti = C('#2a3346'), stripe = C(sail ? '#1d3a6e' : '#18264a'), white = C('#f2f4f6'), teak = C('#a3774e'), glass = C('#1a2230'), metal = C('#c9ced6'), cover = C('#22345c');
+  const hullTris = hull.attributes.position.count / 3;
+  for (let t = 0; t < p.count / 3; t++) {
+    let cx = 0, cy = 0, cz = 0, ny = 0;
+    for (let j = 0; j < 3; j++) { cx += p.getX(t * 3 + j) / 3; cy += p.getY(t * 3 + j) / 3; cz += p.getZ(t * 3 + j) / 3; ny += n.getY(t * 3 + j) / 3; }
+    let c = white;
+    if (t < hullTris) {
+      if (Math.abs(ny) > 0.8 && cy > 0.5) c = teak;   // (Deck-Normale kann je nach Umlaufsinn nach unten zeigen)
+      else if (cy < 0.06) c = anti;
+      else if (cy < 0.3) c = stripe;
+    } else {
+      const rel = cy - deckY;
+      if (sail) {
+        if (Math.abs(cx) < 0.12 && rel > 2.2) c = metal;                 // Mast
+        else if (rel > 1.4 && rel < 2.2) c = Math.abs(cx) > 0.08 || rel > 1.7 ? cover : metal;
+        else if (rel > 0.25 && rel < 0.5 && Math.abs(ny) < 0.5) c = glass; // Bullaugen-Band
+      } else if (rel > 0.55 && rel < 1.15 && Math.abs(ny) < 0.6) c = glass;  // Fensterband
+      else if (ny > 0.3 && ny < 0.9 && rel > 0.3 && rel < 1.5) c = glass;    // schräge Frontscheibe
+    }
+    for (let j = 0; j < 3; j++) col.set([c.r, c.g, c.b], (t * 3 + j) * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return (boatCache[kind] = geo);
 }
 
 // Neon-Schild mit Text
@@ -769,8 +856,10 @@ export class Scenery {
     const cabin = new THREE.BoxGeometry(3, 1.6, 6).translate(0, 2, -1.5);
     const yachts = [];
     for (let k = 0; k < 9; k++) yachts.push(mtx(this.center.x + (r() - 0.5) * 1100, 0, shoreZ + 60 + r() * 380, r() * Math.PI * 2, 1 + r() * 0.6, 1, 1 + r() * 0.6));
-    const hm = this.instanced(hull, new THREE.MeshStandardMaterial({ color: '#f4f6fa', roughness: 0.35 }), yachts, { shadow: false });
-    const cm = this.instanced(cabin, new THREE.MeshStandardMaterial({ color: '#2a3550', roughness: 0.2, metalness: 0.5 }), yachts, { shadow: false });
+    // Ultra: ein echtes Boot statt Rumpf-Kiste + Kabinen-Kiste (gleichmäßig skaliert, nicht verzerrt)
+    if (this.ultra) yachts.forEach((m) => { const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(); m.decompose(p, q, sc); m.compose(p, q, new THREE.Vector3(1, 1, 1).multiplyScalar(0.9 + (sc.x - 1) * 0.6)); });
+    const hm = this.instanced(this.ultra ? ultraBoat('motor') : hull, this.ultra ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ color: '#f4f6fa', roughness: 0.35 }), yachts, { shadow: false });
+    const cm = this.ultra ? { setMatrixAt() {}, instanceMatrix: {} } : this.instanced(cabin, new THREE.MeshStandardMaterial({ color: '#2a3550', roughness: 0.2, metalness: 0.5 }), yachts, { shadow: false });
     let tt = 0;
     const base = yachts.map((m) => m.clone());
     const tmp = new THREE.Matrix4();
@@ -791,8 +880,10 @@ export class Scenery {
     const stripes = canvasTex(4, 64, (g) => { for (let y = 0; y < 64; y += 16) { g.fillStyle = '#d8323a'; g.fillRect(0, y, 4, 8); g.fillStyle = '#f4f4f4'; g.fillRect(0, y + 8, 4, 8); } });
     const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.4, 26, 16), new THREE.MeshStandardMaterial({ map: stripes, roughness: 0.6 }));
     tower.position.y = 13;
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(10, 0), new THREE.MeshStandardMaterial({ color: '#6b6a66', roughness: 1, flatShading: true }));
-    rock.scale.set(1.4, 0.5, 1.2);
+    const rock = this.ultra
+      ? new THREE.Mesh(ultraRock(11, 4), rockMaterial('#77746e'))
+      : new THREE.Mesh(new THREE.DodecahedronGeometry(10, 0), new THREE.MeshStandardMaterial({ color: '#6b6a66', roughness: 1, flatShading: true }));
+    if (this.ultra) { rock.scale.set(14, 7, 12); rock.position.y = -1.5; } else rock.scale.set(1.4, 0.5, 1.2);
     const lamp = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 2.5, 12), new THREE.MeshBasicMaterial({ color: '#fff4c0', toneMapped: false }));
     lamp.position.y = 27.5;
     const beam = new THREE.Mesh(new THREE.ConeGeometry(6, 70, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#fff4c0', transparent: true, opacity: this.night ? 0.12 : 0.04, depthWrite: false, side: THREE.DoubleSide }));
@@ -862,10 +953,19 @@ export class Scenery {
       if (r() < 0.25) continue;
       boats.push(mtx(x + (r() - 0.5) * 2, 0, shoreZ + 14 + r() * 22, (r() - 0.5) * 0.15, 0.8 + r() * 0.6, 1, 0.8 + r() * 0.6));
     }
-    this.instanced(hull, new THREE.MeshStandardMaterial({ color: '#f4f6fa', roughness: 0.3 }), boats, { shadow: false });
-    // Masten der Segelboote
-    const mast = new THREE.CylinderGeometry(0.08, 0.08, 14, 5).translate(0, 7, 0);
-    this.instanced(mast, new THREE.MeshStandardMaterial({ color: '#d8dde6' }), boats.filter((_, i) => i % 2 === 0), { shadow: false });
+    if (this.ultra) {
+      // Ultra: abwechselnd Segelboote und Motoryachten, gleichmäßig skaliert, Bug zum Meer
+      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, side: THREE.DoubleSide });
+      const sails = [], motors = [];
+      boats.forEach((m, i) => { const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(); m.decompose(p, q, sc); m.compose(p, q, new THREE.Vector3(1, 1, 1).multiplyScalar(0.85 + (sc.x - 0.8) * 0.4)); (i % 2 ? motors : sails).push(m); });
+      this.instanced(ultraBoat('sail'), mat, sails, { shadow: false });
+      this.instanced(ultraBoat('motor'), mat, motors, { shadow: false });
+    } else {
+      this.instanced(hull, new THREE.MeshStandardMaterial({ color: '#f4f6fa', roughness: 0.3 }), boats, { shadow: false });
+      // Masten der Segelboote
+      const mast = new THREE.CylinderGeometry(0.08, 0.08, 14, 5).translate(0, 7, 0);
+      this.instanced(mast, new THREE.MeshStandardMaterial({ color: '#d8dde6' }), boats.filter((_, i) => i % 2 === 0), { shadow: false });
+    }
   }
 
   // Tunnel über einem Teil der Strecke: Wände, Decke und Leuchtbänder (innen wird es dunkel durch den Schatten)
