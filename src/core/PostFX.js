@@ -26,9 +26,10 @@ const GradeShader = {
     // heiße Abgase: flimmernde Luft über/hinter dem Auspuff (nach oben ausgezogen)
     vec2 heat(vec2 uv, vec4 h, float t) {
       if (h.w < 0.01) return vec2(0.0);
-      vec2 d = (uv - h.xy) / h.z; d.x *= uAspect; d.y -= 0.9;           // Wolke sitzt etwas über dem Auspuff
-      float w = exp(-(d.x * d.x * 1.6 + d.y * d.y * 0.45)) * h.w;
-      return vec2(sin(uv.y * 420.0 / h.z * 0.02 + t * 23.0), cos(uv.x * 380.0 / h.z * 0.02 + t * 17.0)) * h.z * 0.07 * w;
+      vec2 d = (uv - h.xy) / h.z; d.x *= uAspect; d.y -= 1.2;           // Wolke sitzt über dem Heck (nicht auf dem Auto)
+      float w = exp(-(d.x * d.x * 2.5 + d.y * d.y * 1.2)) * h.w;
+      // feines, schnelles Flirren statt großer Wellen
+      return vec2(sin(uv.y * 1400.0 + t * 31.0), cos(uv.x * 1100.0 + t * 23.0)) * h.z * 0.012 * w;
     }
     float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
     // Regentropfen auf der Kameralinse: Raster aus Zellen, in jeder ein Tropfen, der langsam herunterläuft
@@ -58,6 +59,10 @@ const GradeShader = {
       // Hitzeflimmern über heißem Asphalt (Wüste): nur im Streifen um den Horizont
       if (uHaze > 0.01) {
         float band = smoothstep(0.36, 0.5, uv.y) * smoothstep(0.66, 0.52, uv.y);
+        if (uHasDepth > 0.5) {                                    // nur Fernes flimmert (Autos/Mauern in der Nähe bleiben ruhig)
+          float hd = texture2D(tDepth, uv).x;
+          band *= smoothstep(40.0, 90.0, uNear * uFar / (uFar - hd * (uFar - uNear)));
+        }
         uv.x += sin(uv.y * 260.0 + uTime * 7.0) * 0.0013 * band * uHaze;
         uv.y += cos(uv.x * 190.0 + uTime * 5.0) * 0.0007 * band * uHaze;
       }
