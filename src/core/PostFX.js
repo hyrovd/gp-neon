@@ -70,6 +70,7 @@ const GradeShader = {
         float d = texture2D(tDepth, uv).x;
         float z = uNear * uFar / (uFar - d * (uFar - uNear));     // Abstand in Metern
         edge *= clamp(30.0 / max(z, 1.0), 0.0, 1.0);               // Bewegungsunschärfe ~ 1/Abstand
+        edge *= smoothstep(2.2, 4.0, z);                           // eigenes Auto/Cockpit fährt mit der Kamera mit -> scharf
       }
       float moving = clamp(uSpeed * edge * 3.0, 0.0, 1.0);   // wo verwischt wird: nicht schärfen, keine Farbsäume (sonst Geisterbilder)
       if (uSpeed > 0.01) {
