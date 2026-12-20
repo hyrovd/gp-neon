@@ -1115,3 +1115,32 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 .qs-hint { margin: 0; font-size: 13px; color: var(--muted); text-align: center; }
 .qs-photo { align-self: center; cursor: pointer; }
 @media (max-width: 900px), (max-height: 520px) { .lu-side.is-fl { width: min(300px, calc(100vw - 20px)); max-height: 58vh; } .lu-tabs button { font-size: 11px; padding: 6px 4px; } .fl-qr-svg { width: 150px; } }
+
+/* Nach Ranked: Abzeichen mit RP-Ring (wie in Fortnite) */
+#rankprog { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--rk) 22%, rgba(3,5,12,.82)), rgba(3,5,12,.9) 60%);
+  opacity: 0; transition: opacity .35s; cursor: pointer; }
+#rankprog.in { opacity: 1; } #rankprog.out { opacity: 0; }
+.rp-card { display: flex; flex-direction: column; align-items: center; gap: 6px; transform: scale(.9); transition: transform .45s cubic-bezier(.2,1.4,.4,1); }
+#rankprog.in .rp-card { transform: none; }
+.rp-top { font: 800 16px var(--font); letter-spacing: .35em; text-transform: uppercase; color: var(--rk); margin-bottom: 4px; }
+.rp-emblem { position: relative; width: min(280px, 46vh); aspect-ratio: 1; display: grid; place-items: center; }
+.rp-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.rp-ring circle { fill: none; stroke-width: 7; }
+.rp-track { stroke: rgba(255,255,255,.1); }
+.rp-fill { stroke: var(--rk); stroke-linecap: round; stroke-dasharray: 100 100; stroke-dashoffset: 100; filter: drop-shadow(0 0 6px var(--rk)); transition: stroke .3s; }
+.rp-ticks { stroke: rgba(3,5,12,.85); stroke-width: 9; stroke-dasharray: .7 9.3; }
+.rp-badge .rk-badge.big { width: min(170px, 28vh); height: min(170px, 28vh); }
+.rp-delta { position: absolute; left: 50%; bottom: -6px; transform: translate(-50%, 10px); padding: 4px 14px; border-radius: 99px; font: italic 900 22px var(--font); background: rgba(3,5,12,.9); border: 1px solid currentColor; opacity: 0; transition: opacity .3s, transform .3s; }
+.rp-delta.show { opacity: 1; transform: translate(-50%, 0); }
+.rp-delta.plus { color: #39ff88; } .rp-delta.minus { color: #ff5470; }
+.rp-name { margin-top: 10px; font: italic 900 46px var(--font); text-transform: uppercase; color: #fff; text-shadow: 0 0 26px var(--rk); }
+.rp-pts { font: 800 18px var(--font); color: var(--rk); letter-spacing: .06em; }
+.rp-next { font-size: 14px; color: var(--muted); }
+.rp-go { margin-top: 14px; opacity: 0; pointer-events: none; transition: opacity .3s; }
+#rankprog.rp-done .rp-go { opacity: 1; pointer-events: auto; }
+#rankprog.rp-up .rp-badge { animation: ru-pop .7s cubic-bezier(.2,1.6,.4,1); }
+#rankprog.rp-up .rp-emblem::after { content: ''; position: absolute; inset: -10%; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--rk) 60%, transparent), transparent 65%); animation: rp-flash .9s ease-out forwards; pointer-events: none; }
+#rankprog.rp-down .rp-badge { animation: rp-shake .5s; }
+@keyframes rp-flash { from { opacity: 1; transform: scale(.6); } to { opacity: 0; transform: scale(1.4); } }
+@keyframes rp-shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+@media (max-height: 520px) { .rp-name { font-size: 30px; margin-top: 4px; } .rp-go { margin-top: 6px; } .rp-top { margin: 0; } }
