@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261220005455';
+import { ultraTreeParts } from './UltraTrees.js?v=20261220010710';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFollowerCity } from './FollowerCity.js?v=20261220005455';
+import { buildFollowerCity } from './FollowerCity.js?v=20261220010710';
+import { sandTexture } from '../utils/textures.js?v=20261220010710';
 
 // Eigene Landschaft je Strecke: Stadt, Küste, Wüste, Berge, Park.
 // Alles aus einfachen Formen gebaut und pro Typ als InstancedMesh gezeichnet (schnell).
@@ -329,7 +330,16 @@ export class Scenery {
     this.group.add(water);
     this.animated.push((dt) => { uni.uTime.value += dt; });
     // Strand
-    const sand = new THREE.Mesh(new THREE.PlaneGeometry(6000, 80, 60, 1), new THREE.MeshStandardMaterial({ color: '#e6d3a3', roughness: 1 }));
+    const sandMat = new THREE.MeshStandardMaterial({ color: '#e6d3a3', roughness: 1 });
+    if (this.ultra) {
+      // Ultra: Sand mit Körnung und Wellen, warmer Farbton (sonst wirkt der Strand wie Schnee)
+      const tex = sandTexture();
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(600, 8);
+      sandMat.map = tex;
+      sandMat.color.set('#ffffff');
+    }
+    const sand = new THREE.Mesh(new THREE.PlaneGeometry(6000, 80, 60, 1), sandMat);
     sand.rotation.x = -Math.PI / 2;
     sand.position.set(this.center.x, 0.03, shoreZ - 20);
     sand.receiveShadow = true;
@@ -358,8 +368,15 @@ export class Scenery {
       const s = 0.85 + r() * 0.5;
       palms.push(mtx(p.x, 0, p.z, r() * Math.PI * 2, s, s, s));
     }
-    this.instanced(trunkGeo, new THREE.MeshStandardMaterial({ color: '#8a6a45', roughness: 0.9 }), palms);
-    this.instanced(leafGeo, new THREE.MeshStandardMaterial({ color: '#3f9a45', roughness: 0.7, side: THREE.DoubleSide }), palms);
+    if (this.ultra && this.decor) {
+      // Ultra: echte Palmen (gebogener Stamm mit Ringen, gefiederte, hängende Wedel)
+      const pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), e = new THREE.Euler();
+      const list = palms.map((m) => { m.decompose(pos, q, sc); e.setFromQuaternion(q); return { pos: pos.clone(), yaw: e.y, scale: sc.x }; });
+      this.decor.instance('TreePalm', list, { parts: ultraTreeParts().palm, cell: 200, tint: true });
+    } else {
+      this.instanced(trunkGeo, new THREE.MeshStandardMaterial({ color: '#8a6a45', roughness: 0.9 }), palms);
+      this.instanced(leafGeo, new THREE.MeshStandardMaterial({ color: '#3f9a45', roughness: 0.7, side: THREE.DoubleSide }), palms);
+    }
 
     // Yachten auf dem Wasser (schaukeln leicht)
     const hull = mergeGeometries([

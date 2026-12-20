@@ -129,6 +129,41 @@ function needleTexture() {
   return toTexture(cv, [30, 58, 34]);
 }
 
+// Palmwedel: Mittelrippe von unten (Stiel) nach oben (Spitze), links und rechts viele schmale
+// Fiederblätter, die zur Spitze hin kürzer werden. Breites Bild 256 x 1024.
+function frondTexture() {
+  rnd = 13;
+  const W = 256, H = 1024, cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.lineCap = 'round';
+  const cx = W / 2;
+  const n = 70;
+  for (let i = 0; i < n; i++) {
+    const t = i / n;                       // 0 = Stiel unten, 1 = Spitze oben
+    if (t < 0.08) continue;                // nackter Stiel
+    const y = H - 20 - t * (H - 40);
+    const len = (W / 2 - 8) * Math.pow(Math.sin(Math.PI * Math.min(1, (t - 0.05) / 0.98)), 0.55) * rr(0.82, 1.0);
+    for (const sd of [-1, 1]) {
+      if (rand() < 0.06) continue;         // ab und zu fehlt ein Blatt
+      const ang = rr(0.42, 0.6);           // Fiedern zeigen schräg nach vorne (zur Spitze)
+      const ex = cx + sd * Math.cos(ang) * len, ey = y - Math.sin(ang) * len * 0.9;
+      const hue = rr(92, 118), lit = rr(17, 25) + t * 5;
+      g.strokeStyle = `hsl(${hue},${rr(30, 44)}%,${lit}%)`;
+      g.lineWidth = rr(5, 8) * (1 - t * 0.4);
+      g.beginPath(); g.moveTo(cx, y); g.quadraticCurveTo(cx + sd * len * 0.5, y - len * 0.25, ex, ey + rr(2, 14)); g.stroke();
+      // helle Mittelader auf dem Fiederblatt
+      g.strokeStyle = `hsla(${hue - 10},40%,${lit + 16}%,0.55)`;
+      g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(cx, y); g.quadraticCurveTo(cx + sd * len * 0.5, y - len * 0.25, ex, ey + 8); g.stroke();
+    }
+  }
+  // Mittelrippe
+  g.strokeStyle = '#6f7040'; g.lineWidth = 7;
+  g.beginPath(); g.moveTo(cx, H - 4); g.lineTo(cx, 10); g.stroke();
+  return toTexture(cv, [52, 78, 30]);
+}
+
 // ------------------------------------------------------------ Geometrie-Helfer
 
 const strip = (g) => { for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'color') g.deleteAttribute(k); return g.index ? g.toNonIndexed() : g; };
@@ -305,6 +340,57 @@ function pine() {
   return joinTree(woodGeo, cards.geometry());
 }
 
+// ------------------------------------------------------------ Palme
+
+function palm() {
+  rnd = 17;
+  const bark = new THREE.Color('#8a7660');
+  const H = 9.2, lean = 0.9;
+  // schlanker, leicht gebogener Stamm mit Ringen (Narben der alten Wedel)
+  const top = new THREE.Vector3(lean, H, 0.2);
+  const trunk = limb([[0, -0.3, 0], [0.12, 3, 0.05], [0.45, 6, 0.12], [top.x, top.y, top.z]], 0.3, 0.2, 40, 9, bark, 0.6, 1);
+  paint(trunk, (c, x, y) => c.copy(bark).multiplyScalar((0.68 + 0.3 * Math.min(1, y / 5)) * (0.82 + 0.18 * Math.abs(Math.sin(y * 4.2)))));
+  // Krone: dicker, faseriger Kopf
+  const head = paint(new THREE.SphereGeometry(0.36, 10, 8).scale(1, 1.3, 1).translate(top.x, top.y - 0.1, top.z), (c) => c.setRGB(0.32, 0.27, 0.17));
+  const woodGeo = mergeGeometries([strip(trunk), strip(head)]);
+
+  const cards = new Cards(), up = new THREE.Vector3(0, 1, 0);
+  const fronds = 13;
+  for (let k = 0; k < fronds; k++) {
+    const a = (k / fronds) * Math.PI * 2 + rr(-0.2, 0.2);
+    const old = k % 5 === 4;                       // ein paar ältere, hängende Wedel
+    const L = rr(3.8, 4.8) * (old ? 0.9 : 1);
+    const rise = old ? rr(-0.25, 0.0) : rr(0.25, 0.6);   // Anfangs-Steigung
+    const sag = old ? 1.2 : rr(0.85, 1.2);
+    const dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), side = new THREE.Vector3().crossVectors(dir, up).normalize();
+    const SEG = 7;
+    const pt = (t) => top.clone().addScaledVector(dir, L * t * (1 - 0.12 * t)).addScaledVector(up, L * (rise * t - sag * t * t * 0.75) + 0.1);
+    const tint = old ? new THREE.Color(1.0, 0.78, 0.42) : new THREE.Color(1, 1, 1).multiplyScalar(rr(0.9, 1.08));
+    for (let sgm = 0; sgm < SEG; sgm++) {
+      const t0 = sgm / SEG, t1 = (sgm + 1) / SEG;
+      const p0 = pt(t0), p1 = pt(t1);
+      const w = (t) => 1.25 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 0.98 + 0.02)), 0.6) + 0.08;
+      // V-Form: beide Hälften leicht nach oben geklappt (sieht von der Seite nicht flach aus)
+      for (const sd of [-1, 1]) {
+        const fold = (t) => side.clone().multiplyScalar(sd * w(t) * 0.92).addScaledVector(up, w(t) * 0.32 * (old ? -0.6 : 1));
+        const P = [p0.clone(), p1.clone(), p1.clone().add(fold(t1)), p0.clone().add(fold(t0))];
+        const N = [], Col = [];
+        P.forEach((q, i) => {
+          const o = q.clone().sub(top);
+          N.push(new THREE.Vector3(o.x, 0, o.z).normalize().multiplyScalar(0.6).addScaledVector(up, 0.8).normalize());
+          const tt = i === 0 || i === 3 ? t0 : t1;
+          const ao = (0.55 + 0.45 * tt) * (i >= 2 ? 1 : 0.92);
+          Col.push(tint.clone().multiplyScalar(ao));
+        });
+        // Bild: u 0.5 = Mittelrippe, links 0..0.5, rechts 0.5..1; v unten = Stiel
+        const uo = sd < 0 ? 0 : 1;
+        cards.quad(P, N, Col, [[0.5, t0], [0.5, t1], [uo, t1], [uo, t0]]);
+      }
+    }
+  }
+  return joinTree(woodGeo, cards.geometry());
+}
+
 // Holz + Laub zu EINEM Modell zusammenfügen (= nur 1 Draw-Call pro Bereich).
 // Holz bekommt die Textur-Koordinate (-1, -1): daran erkennt der Shader "das ist Rinde, kein Blatt".
 function joinTree(wood, leaves) {
@@ -399,13 +485,14 @@ let cache = null;
 export function ultraTreeParts() {
   if (cache) return cache;
   const wind = { uTime: { value: 0 } };
-  const leafTex = leafTexture(), needleTex = needleTexture();
+  const leafTex = leafTexture(), needleTex = needleTexture(), frondTex = frondTexture();
   // je Baum-Art ein Teil: { Modell, Material, Schatten-Material }
   const part = (geometry, tex, flutter, key) => ({ geometry, material: treeMaterial(tex, wind, flutter, key), customDepthMaterial: treeDepth(tex, wind, flutter, key + 'Depth') });
   cache = {
     wind,
     pine: [part(pine(), needleTex, 0.025, 'ultraTreeNeedle')],
     round: [part(broadleaf(), leafTex, 0.06, 'ultraTreeLeaf')],
+    palm: [part(palm(), frondTex, 0.05, 'ultraTreeFrond')],
   };
   return cache;
 }

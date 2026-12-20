@@ -1,6 +1,6 @@
-import { icon } from './icons.js?v=20261220005455';
-import { LICENSE_TESTS, LICENSE_REWARD, limitsOf } from '../race/License.js?v=20261220005455';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220005455';
+import { icon } from './icons.js?v=20261220010710';
+import { LICENSE_TESTS, LICENSE_REWARD, limitsOf } from '../race/License.js?v=20261220010710';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220010710';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const MEDAL = ['', 'Bronze', 'Silber', 'Gold'];
