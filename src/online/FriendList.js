@@ -4,9 +4,9 @@
 //   Freundes-Code berechnet wird. Nur wer meinen Code kennt, findet und entschlüsselt ihn.
 // - Einladungen landen in meinem "Briefkasten" (ebenfalls aus meinem Code berechnet).
 // Datenschutz: Erst wenn man mindestens einen Freund eingetragen hat, verbindet sich das Spiel überhaupt.
-import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261220131324';
-import { writeSave } from '../utils/storage.js?v=20261220131324';
-import { rankOf } from '../race/Ranked.js?v=20261220131324';
+import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261220150559';
+import { writeSave } from '../utils/storage.js?v=20261220150559';
+import { rankOf } from '../race/Ranked.js?v=20261220150559';
 
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BEAT_MS = 25000;        // "bin online" alle 25 s
@@ -50,13 +50,15 @@ export class FriendList {
   info(code) { return this.status.get(code) || null; }
   get onlineCount() { return this.friends.filter((f) => this.isOnline(f.code)).length; }
 
-  add(raw) {
+  isFriend(code) { return this.friends.some((f) => f.code === code); }
+
+  add(raw, name = '') {
     const code = normFriendCode(raw);
     if (code.length !== 6) throw new Error('Ein Freundes-Code hat 6 Zeichen.');
     if (code === this.myCode) throw new Error('Das ist dein eigener Code.');
     if (this.friends.some((f) => f.code === code)) throw new Error('Den hast du schon hinzugefügt.');
     if (this.friends.length >= MAX_FRIENDS) throw new Error(`Höchstens ${MAX_FRIENDS} Freunde.`);
-    this.friends.push({ code, name: '', added: Date.now() });
+    this.friends.push({ code, name: String(name || '').slice(0, 16), added: Date.now() });
     writeSave(this.game.save);
     if (!this.started) this.#start(); else this.#watch(code).then(() => setTimeout(() => this.#ping([code]), 400));
     this.#changed();
@@ -81,6 +83,20 @@ export class FriendList {
   }
 
   dismissInvite() { this.invite = null; this.#changed(); }
+
+  // Freundschafts-Anfrage von jemandem aus derselben Lobby (kommt über den Raum, nicht über die Server)
+  request(code, name) {
+    code = normFriendCode(code);
+    if (code.length !== 6 || code === this.myCode || this.isFriend(code)) return;
+    this.req = { code, name: String(name || 'Spieler').slice(0, 16), at: Date.now() };
+    this.#changed();
+  }
+  answerRequest(yes) {
+    const r = this.req;
+    this.req = null;
+    if (yes && r && !this.isFriend(r.code)) try { this.add(r.code, r.name); } catch {}
+    this.#changed();
+  }
 
   // vom Spiel aufgerufen, wenn sich mein Zustand ändert (Menü/Rennen/Raum)
   poke() {

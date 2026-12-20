@@ -1,12 +1,12 @@
-import { validAvatar } from '../utils/avatar.js?v=20261220131324';
+import { validAvatar } from '../utils/avatar.js?v=20261220150559';
 import * as THREE from 'three';
-import { createCarModel, bakeStatic } from '../car/CarModel.js?v=20261220131324';
-import { lanRoomService } from './LanRoom.js?v=20261220131324';
-import { p2pRoomService } from './P2PRoom.js?v=20261220131324';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220131324';
-import { registerSharedTrack } from '../track/CustomTracks.js?v=20261220131324';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261220131324';
-import { resolveCollisions } from '../race/Collisions.js?v=20261220131324';
+import { createCarModel, bakeStatic } from '../car/CarModel.js?v=20261220150559';
+import { lanRoomService } from './LanRoom.js?v=20261220150559';
+import { p2pRoomService } from './P2PRoom.js?v=20261220150559';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220150559';
+import { registerSharedTrack } from '../track/CustomTracks.js?v=20261220150559';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261220150559';
+import { resolveCollisions } from '../race/Collisions.js?v=20261220150559';
 
 // Zeit vom Startsignal bis "Ampel aus": Kameraflug (~4 s) + Startampel (5,6 s)
 export const LIGHTS_SEQ = 5.6;
@@ -113,6 +113,7 @@ export class Friends {
       num: g.save.profile.number,
       colors: { primary: c.primary, secondary: c.secondary, accent: c.accent },
       av: validAvatar(g.save.profile.avatar) || null,
+      fc: g.save.friendCode || null,   // Freundes-Code, damit man sich in der Lobby per Knopf als Freund anfragen kann
     };
   }
 
@@ -193,6 +194,12 @@ export class Friends {
     this.r.presence({ emo: e, emoT: Date.now() }).catch(() => {});
   }
 
+  // Freundschafts-Anfrage an einen Spieler im selben Raum (nur sein Freundes-Code, sonst nichts)
+  friendRequest(fc) {
+    if (!this.r || !/^[A-Z0-9]{6}$/.test(fc || '')) return;
+    this.r.presence({ freq: fc, freqT: Date.now() }).catch(() => {});
+  }
+
   // Mein Auto im Raum aktualisieren (z. B. nach Team-/Modellwechsel)
   refreshInfo() {
     if (this.r) this.r.presence(this.#myInfo()).catch(() => {});
@@ -234,6 +241,17 @@ export class Friends {
       const key = String(pr.honkT), old = this.honkSeen.get(p.peer);
       this.honkSeen.set(p.peer, key);
       if (old !== undefined && old !== key && Date.now() - Number(p.updatedAt || 0) < 3000) this.game.honk(pr.honk);
+    }
+    // Freundschafts-Anfragen an mich (je Druck nur einmal)
+    this.freqSeen ??= new Map();
+    const mine = this.game.save.friendCode;
+    for (const p of this.peers) {
+      const pr = p.presence || {};
+      if (p.sameTab || pr.freq !== mine || !/^[A-Z0-9]{6}$/.test(pr.fc || '')) continue;
+      const key = String(pr.freqT);
+      if (this.freqSeen.get(p.peer) === key) continue;
+      this.freqSeen.set(p.peer, key);
+      this.game.friendList?.request?.(pr.fc, String(pr.name || 'Spieler').slice(0, 16));
     }
     this.#changed();
   }

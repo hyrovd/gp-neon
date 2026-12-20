@@ -1,5 +1,5 @@
 // Einladung von einem Freund: kleine Meldung oben (auch mitten im Rennen) mit "Beitreten" / "Später"
-import { esc } from './Menu.js?v=20261220131324';
+import { esc } from './Menu.js?v=20261220150559';
 
 export class InviteToast {
   constructor(game) {
@@ -12,6 +12,7 @@ export class InviteToast {
       const b = e.target.closest('button');
       if (!b) return;
       e.stopPropagation();
+      if (b.dataset.req) { game.friendList.answerRequest(b.dataset.req === 'yes'); game.audio?.click?.(); return; }
       const inv = game.friendList.invite;
       game.friendList.dismissInvite();
       if (b.dataset.inv === 'join' && inv) this.#join(inv.room);
@@ -22,6 +23,19 @@ export class InviteToast {
   render() {
     const inv = this.game.friendList.invite;
     const show = !!inv && !(this.game.friends.inRoom && this.game.friends.code === inv.room);
+    const req = !show && this.game.friendList.req;
+    if (req) {
+      if (this.shownAt !== 'r' + req.at) {
+        this.shownAt = 'r' + req.at;
+        this.el.innerHTML = `<span class="it-ic">🤝</span><div><b>${esc(req.name)}</b> will dein Freund sein!<small>Aus deiner Lobby</small></div>
+          <button class="btn small cyan" data-req="yes">Annehmen</button><button class="btn small ghost" data-req="no">Nein</button>`;
+        this.game.audio?.invite?.();
+        clearTimeout(this.hideT);
+        this.hideT = setTimeout(() => this.game.friendList.req?.at === req.at && this.game.friendList.answerRequest(false), 60000);
+      }
+      this.el.className = '';
+      return;
+    }
     if (show && this.shownAt !== inv.at) {
       this.shownAt = inv.at;
       this.el.innerHTML = `<span class="it-ic">🏁</span><div><b>${esc(inv.name)}</b> lädt dich ein!<small>Race-Code ${esc(inv.room)}</small></div>

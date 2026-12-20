@@ -1,11 +1,11 @@
-import { validAvatar } from '../utils/avatar.js?v=20261220131324';
-import { icon } from './icons.js?v=20261220131324';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220131324';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261220131324';
-import { trackSvg } from './trackSvg.js?v=20261220131324';
-import { normalizeCode, EMOTES } from '../online/Friends.js?v=20261220131324';
-import { esc } from './Menu.js?v=20261220131324';
-import { normFriendCode, fmtFriendCode, friendStateText, friendRank } from '../online/FriendList.js?v=20261220131324';
+import { validAvatar } from '../utils/avatar.js?v=20261220150559';
+import { icon } from './icons.js?v=20261220150559';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220150559';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261220150559';
+import { trackSvg } from './trackSvg.js?v=20261220150559';
+import { normalizeCode, EMOTES } from '../online/Friends.js?v=20261220150559';
+import { esc } from './Menu.js?v=20261220150559';
+import { normFriendCode, fmtFriendCode, friendStateText, friendRank } from '../online/FriendList.js?v=20261220150559';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const safeColor = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#888');
@@ -114,11 +114,18 @@ export class FriendsView {
         if (Date.now() - this.emoSeen.get(p.peer).at < 3000) bubble = `<span class="lu-emo">${pr.emo}</span>`;
       }
       const av = validAvatar(pr.av);
+      // Fremder aus der Lobby: per Knopf als Freund anfragen
+      const fl = this.game.friendList, fc = /^[A-Z0-9]{6}$/.test(pr.fc || '') ? pr.fc : null;
+      this.reqSent ||= new Map();
+      const addBtn = p.sameTab || !fc || fc === fl.myCode ? ''
+        : fl.isFriend(fc) ? `<span class="lu-fr is">${this.reqSent.has(fc) ? '✓ Angefragt' : '✓ Freund'}</span>`
+        : `<button class="lu-fr" data-frreq="${fc}" data-frname="${esc(String(pr.name || ''))}">+ Freund</button>`;
       return `<div class="lu-tag ${p.sameTab ? 'me' : ''} ${rd ? 'ready' : ''}" data-slot="${i}">${bubble}
         ${av ? `<img class="avatar lu-av" src="${av}" alt="">` : ''}
         <b>${isH ? icon('crown', 'inl') + ' ' : ''}${esc(pr.name || 'Spieler')}${p.sameTab ? ' <em>Du</em>' : ''}</b>
         <small>#${Number(pr.num) || 1} · ${esc(pr.car || '')}</small>
         <span class="lu-st">${pr.state === 'race' ? 'fährt noch' : isH ? 'Host' : rd ? '✓ Bereit' : 'Nicht bereit'}</span>
+        ${addBtn}
       </div>`;
     }).join('');
     const tracks = Object.entries(TRACK_LAYOUTS).filter(([, t]) => !t.custom).map(([id, t]) => `
@@ -217,6 +224,14 @@ export class FriendsView {
     const d = b.dataset, f = this.game.friends, fl = this.game.friendList;
     if ('fladd' in d) {
       try { fl.add(this.addInput); this.addInput = ''; this.flMsg = ''; } catch (e) { this.flMsg = e.message; }
+      return menu.render();
+    }
+    if (d.frreq) {
+      // ich trage ihn ein und er bekommt eine Anfrage zum Annehmen
+      try { fl.add(d.frreq, d.frname); } catch {}
+      this.reqSent ||= new Map();
+      this.reqSent.set(d.frreq, Date.now());
+      f.friendRequest(d.frreq);
       return menu.render();
     }
     if (d.flrm) { fl.remove(d.flrm); return menu.render(); }
