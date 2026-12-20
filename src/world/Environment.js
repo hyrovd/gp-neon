@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261220074502';
-import { RENDER } from '../config.js?v=20261220074502';
-import { ultraFog } from './UltraAtmosphere.js?v=20261220074502';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261220075148';
+import { RENDER } from '../config.js?v=20261220075148';
+import { ultraFog } from './UltraAtmosphere.js?v=20261220075148';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
 
@@ -20,7 +20,7 @@ const GROUND_NOISE = `
 const GRASS_PHOTO = { tex: { value: null }, on: { value: 0 } };
 let grassPhotoLoading = null;
 function loadGrassPhoto() {
-  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261220074502').then((m) => {
+  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261220075148').then((m) => {
     const img = new Image();
     img.onload = () => {
       const t = new THREE.Texture(img);
@@ -139,6 +139,11 @@ export class Environment {
     this.center = center;
     this.time = TIMES[opts.time] || TIMES.day;
     this.weather = opts.weather || 'clear';
+    // Nacht-Bergfarben (fast schwarz, z. B. Neon-City) bei Tag durch natürliche ersetzen
+    if (!this.time.night && opts.hillNear) {
+      const c = new THREE.Color(opts.hillNear), lum = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
+      if (lum < 0.05) opts = { ...opts, hillNear: '#56705a', hillFar: '#8c9db2' };
+    }
     this.opts = opts;
     this.sunDir = new THREE.Vector3();
     this.photoSkyOn = !!opts.ultra && !this.time.night && (this.weather === 'clear' || this.weather === 'cloudy');
