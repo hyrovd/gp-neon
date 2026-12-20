@@ -6,7 +6,7 @@
 
 // Mosquitto zuerst: dort ist die Nutzung "für jede Anwendung" ausdrücklich erlaubt.
 // (HiveMQ bewusst nicht: deren Regeln sagen "nicht für Nutzer unter 18".)
-const BROKERS = [
+export const BROKERS = [
   'wss://test.mosquitto.org:8081',
   'wss://broker.emqx.io:8084/mqtt',
 ];
@@ -14,13 +14,14 @@ const PREFIX = 'apexrush-gpneon/v1/';
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 
-// ------------------------------------------------------------ Schlüssel + Thema aus dem Race-Code
-async function roomCrypto(code) {
-  const raw = await crypto.subtle.digest('SHA-256', enc.encode('apexrush-relay|' + code.toUpperCase()));
+// ------------------------------------------------------------ Schlüssel + Thema aus einem Code
+// kind trennt die Verwendungen (Race-Code vs. Freundes-Code), damit gleiche Codes nie dasselbe Thema ergeben
+export async function codeCrypto(code, kind = 'relay') {
+  const raw = await crypto.subtle.digest('SHA-256', enc.encode('apexrush-' + kind + '|' + code.toUpperCase()));
   const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
   // Thema = andere Prüfsumme (aus dem Thema kann man den Code nicht zurückrechnen)
-  const th = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode('apexrush-topic|' + code.toUpperCase())));
-  const topic = PREFIX + [...th.slice(0, 10)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const th = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode('apexrush-' + (kind === 'relay' ? 'topic' : kind + '-topic') + '|' + code.toUpperCase())));
+  const topic = PREFIX + (kind === 'relay' ? '' : kind + '/') + [...th.slice(0, 10)].map((b) => b.toString(16).padStart(2, '0')).join('');
   return {
     topic,
     seal: async (obj) => {
@@ -50,7 +51,7 @@ function packet(type, body) {
   return out;
 }
 
-function mqttConnect(url, timeoutMs = 6000) {
+export function mqttConnect(url, timeoutMs = 12000) {   // Mosquitto braucht manchmal ~7 s
   return new Promise((resolve) => {
     let ws;
     try { ws = new WebSocket(url, 'mqtt'); } catch { resolve(null); return; }
@@ -68,10 +69,16 @@ function mqttConnect(url, timeoutMs = 6000) {
         const id = pid++ & 0xffff || 1;
         send(packet(0x82, new Uint8Array([id >> 8, id & 255, ...str(topic), 0])));
       },
-      publish(topic, bytes) {
+      // retain: Server merkt sich die letzte Nachricht (neue Zuhörer bekommen sie sofort)
+      publish(topic, bytes, retain = false) {
         const t = str(topic), body = new Uint8Array(t.length + bytes.length);
         body.set(t); body.set(bytes, t.length);
-        send(packet(0x30, body));
+        send(packet(retain ? 0x31 : 0x30, body));
+      },
+      unsubscribe(topic) {
+        handlers.delete(topic);
+        const id = pid++ & 0xffff || 1;
+        send(packet(0xa2, new Uint8Array([id >> 8, id & 255, ...str(topic)])));
       },
       close() { clearInterval(ping); try { send(new Uint8Array([0xe0, 0])); ws.close(); } catch {} },
     };
@@ -111,7 +118,7 @@ function mqttConnect(url, timeoutMs = 6000) {
 // ------------------------------------------------------------ Raum-Kanäle
 // Host: hört auf allen erreichbaren Servern (Mitspieler nehmen den ersten, der bei ihnen klappt)
 export async function relayHost(code, onMsg) {
-  const c = await roomCrypto(code);
+  const c = await codeCrypto(code);
   const links = [];
   let closed = false;
   BROKERS.forEach(async (url) => {
@@ -132,20 +139,24 @@ export async function relayHost(code, onMsg) {
   };
 }
 
-// Mitspieler: erster erreichbarer Server (der Reihe nach probiert)
+// Mitspieler: alle Server gleichzeitig anfragen, der schnellste gewinnt (der Host hört auf allen)
 export async function relayClient(code, onMsg) {
-  const c = await roomCrypto(code);
-  for (const url of BROKERS) {
-    const m = await mqttConnect(url);
-    if (!m) continue;
-    m.subscribe(c.topic + '/down', async (bytes) => { const msg = await c.open(bytes); if (msg) onMsg(msg); });
-    const link = {
-      get open() { return m.open; },
-      set onClose(fn) { m.onClose = fn; },
-      async send(obj) { if (m.open) m.publish(c.topic + '/up', await c.seal(obj)); },
-      close() { m.close(); },
-    };
-    return link;
-  }
-  return null;
+  const c = await codeCrypto(code);
+  const m = await new Promise((resolve) => {
+    let left = BROKERS.length, won = null;
+    for (const url of BROKERS) mqttConnect(url).then((x) => {
+      left--;
+      if (x && !won) { won = x; resolve(x); }
+      else if (x) x.close();
+      if (!left && !won) resolve(null);
+    });
+  });
+  if (!m) return null;
+  m.subscribe(c.topic + '/down', async (bytes) => { const msg = await c.open(bytes); if (msg) onMsg(msg); });
+  return {
+    get open() { return m.open; },
+    set onClose(fn) { m.onClose = fn; },
+    async send(obj) { if (m.open) m.publish(c.topic + '/up', await c.seal(obj)); },
+    close() { m.close(); },
+  };
 }

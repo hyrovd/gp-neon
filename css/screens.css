@@ -1014,3 +1014,34 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
   .rk-name { font-size: 26px; } .rk-go { width: 100%; }
   .rk-cols { grid-template-columns: 1fr; } .rk-ladder { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* ---------------------------------------------------------------- Freundesliste + Einladungen */
+.friends:not(.lobby) { overflow-y: auto; padding-bottom: 8px; }
+.fl { padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; }
+.fl-head { display: flex; justify-content: space-between; align-items: baseline; }
+.fl-head b { font: italic 900 20px var(--font); text-transform: uppercase; }
+.fl-me { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: stretch; }
+.fl-mycode { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 14px; border-radius: 10px; border: 1px dashed rgba(0,229,255,.5); background: rgba(0,229,255,.06); color: inherit; cursor: pointer; }
+.fl-mycode b { font: 800 24px var(--font); letter-spacing: .12em; color: var(--cyan); }
+.fl-mycode small { font-size: 11px; color: var(--muted); }
+.fl-add { display: flex; gap: 8px; align-items: center; }
+.fl-add input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.15); background: rgba(0,0,0,.3); color: var(--white); font: 700 18px var(--font); letter-spacing: .1em; text-transform: uppercase; }
+.fl-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.03); }
+.fl-row.on { background: rgba(62,224,143,.07); }
+.fl-dot { width: 10px; height: 10px; border-radius: 50%; background: #59607a; flex: none; display: inline-block; }
+.fl-row.on .fl-dot, .fl-dot.inl { background: #3ee08f; box-shadow: 0 0 8px #3ee08f; }
+.fl-dot.inl { width: 8px; height: 8px; margin-right: 6px; vertical-align: 1px; }
+.fl-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fl-who b { font-size: 15px; } .fl-who small { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl-rm { width: 30px; height: 30px; font-size: 18px; opacity: .6; } .fl-rm:hover { opacity: 1; }
+.fl-empty, .fl-note { margin: 0; font-size: 13px; line-height: 1.4; }
+.fl-note { font-size: 12px; opacity: .8; }
+.fl-inv { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,.08); }
+#invite-toast { position: fixed; top: 84px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+  border-radius: 14px; background: rgba(10,14,26,.94); border: 1px solid rgba(0,229,255,.45); box-shadow: 0 10px 40px rgba(0,0,0,.5), 0 0 24px rgba(0,229,255,.25);
+  color: var(--white); font: 600 15px var(--font); animation: it-in .35s ease-out; }
+#invite-toast.hidden { display: none; }
+#invite-toast .it-ic { font-size: 26px; }
+#invite-toast small { display: block; color: var(--muted); font-size: 12px; }
+@keyframes it-in { from { opacity: 0; transform: translate(-50%, -20px); } }
+@media (max-width: 620px) { .fl-me { grid-template-columns: 1fr; } #invite-toast { width: calc(100vw - 24px); flex-wrap: wrap; } }

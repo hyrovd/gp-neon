@@ -1,16 +1,16 @@
-import { rankOf, rankedState } from '../race/Ranked.js?v=20261220121513';
-import { getCounts } from '../online/Counter.js?v=20261220121513';
-import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261220121513';
-import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261220121513';
-import { icon } from './icons.js?v=20261220121513';
-import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261220121513';
-import { PUBLIC } from '../brand.js?v=20261220121513';
-import { levelInfo, writeSave } from '../utils/storage.js?v=20261220121513';
-import { formatTime } from '../utils/format.js?v=20261220121513';
-import { CALENDAR } from '../progress/Championship.js?v=20261220121513';
-import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261220121513';
-import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261220121513';
-import { findTrack } from '../audio/MusicTracks.js?v=20261220121513';
+import { rankOf, rankedState } from '../race/Ranked.js?v=20261220123437';
+import { getCounts } from '../online/Counter.js?v=20261220123437';
+import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261220123437';
+import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261220123437';
+import { icon } from './icons.js?v=20261220123437';
+import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261220123437';
+import { PUBLIC } from '../brand.js?v=20261220123437';
+import { levelInfo, writeSave } from '../utils/storage.js?v=20261220123437';
+import { formatTime } from '../utils/format.js?v=20261220123437';
+import { CALENDAR } from '../progress/Championship.js?v=20261220123437';
+import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261220123437';
+import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261220123437';
+import { findTrack } from '../audio/MusicTracks.js?v=20261220123437';
 
 // Menüs: Hauptmenü, Autohaus (Autos kaufen/wählen), Profil, Online.
 // Weitere Bildschirme (Garage, Baukasten, Meisterschaft) melden sich über `registerView` an.
@@ -143,7 +143,7 @@ export class Menu {
         ${g.daily?.bannerHtml?.() || ''}
         <div class="m-start">
           <button class="m-race" data-go="play"><span>Fahren</span><small>Rennen · Zeitfahren · Meisterschaft</small><b>${icon('play')}</b></button>
-          <button class="m-race m-friends" data-go="friends"><span>Freunde</span><small>${fr?.inRoom ? `Im Raum ${esc(fr.code)} · ${fr.players().length} Fahrer` : 'Race mit Code'}</small><b>${icon('friends')}</b></button>
+          <button class="m-race m-friends" data-go="friends"><span>Freunde</span><small>${fr?.inRoom ? `Im Raum ${esc(fr.code)} · ${fr.players().length} Fahrer` : g.friendList?.onlineCount ? `<i class="fl-dot inl"></i>${g.friendList.onlineCount} ${g.friendList.onlineCount === 1 ? 'Freund' : 'Freunde'} online` : 'Race mit Code'}</small><b>${icon('friends')}</b></button>
         </div>
         <nav class="m-grid">
           ${tiles.map(([id, ic, name, sub, badge], i) => `
@@ -375,7 +375,7 @@ export class Menu {
     if ('daily' in d) return g.daily.show();
     if ('drivercard' in d) {
       b.disabled = true;
-      import('./DriverCard.js?v=20261220121513').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
+      import('./DriverCard.js?v=20261220123437').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
       return;
     }
     if (d.helmet || d.helmet2) {
