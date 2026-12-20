@@ -1,12 +1,12 @@
-import { validAvatar } from '../utils/avatar.js?v=20261220200133';
-import { icon } from './icons.js?v=20261220200133';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220200133';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261220200133';
-import { trackSvg } from './trackSvg.js?v=20261220200133';
-import { normalizeCode, EMOTES } from '../online/Friends.js?v=20261220200133';
-import { esc } from './Menu.js?v=20261220200133';
-import { normFriendCode, fmtFriendCode, friendStateText, friendRank } from '../online/FriendList.js?v=20261220200133';
-import { friendQrSvg, openQrScanner } from './QrScan.js?v=20261220200133';
+import { validAvatar } from '../utils/avatar.js?v=20261220201319';
+import { icon } from './icons.js?v=20261220201319';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220201319';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261220201319';
+import { trackSvg } from './trackSvg.js?v=20261220201319';
+import { normalizeCode, EMOTES } from '../online/Friends.js?v=20261220201319';
+import { esc } from './Menu.js?v=20261220201319';
+import { normFriendCode, fmtFriendCode, friendStateText, friendRank } from '../online/FriendList.js?v=20261220201319';
+import { friendQrSvg, openQrScanner } from './QrScan.js?v=20261220201319';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const QR_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm8-2h3v3h-3zm3 3h2v2h-2zm2-3h3v3h-3zm-5 5h3v3h-3zm5 0h3v3h-3z"/><path d="M6 6h2v2H6zm10 0h2v2h-2zM6 16h2v2H6z"/></svg>';
@@ -26,7 +26,7 @@ export class FriendsView {
     game.friends.onChange(() => { if (game.inMenu && game.menu.view === 'friends') game.menu.render(); });
     // Freundesliste: Online-Punkte aktualisieren (nicht neu zeichnen, während man tippt)
     game.friendList.onChange(() => {
-      if (!game.inMenu || !(game.menu.view === 'friends' || (game.menu.view === 'main' && this.partyOpen))) return;
+      if (!game.inMenu || !(game.menu.view === 'friends' || (game.menu.view === 'main' && this.partyOpen === 'invite'))) return;
       const a = document.activeElement;
       if (a && (a.id === 'fl-add' || a.id === 'fr-code')) return;
       game.menu.render();
@@ -112,12 +112,31 @@ export class FriendsView {
     const n = f.inRoom ? f.players().length : 1;
     return `<div class="lu-tags">${tags}</div>
       ${f.inRoom ? `<div class="party-bar"><span>Lobby <b>${esc(f.code)}</b> · ${n} ${n === 1 ? 'Fahrer' : 'Fahrer'}</span><button class="btn small ghost" data-frleave>Verlassen</button></div>` : ''}
-      ${this.partyOpen ? `<div class="party-pop panel">
+      ${this.partyOpen === 'settings' && f.inRoom ? `<div class="party-pop panel pp-set">
+        <div class="pp-head"><b>${f.isHost ? 'Race einstellen' : 'Race vom Host'}</b><button class="icon-btn" data-partyclose aria-label="Schließen">×</button></div>
+        ${this.#settings(f)}
+      </div>` : this.partyOpen === 'invite' ? `<div class="party-pop panel">
         <div class="pp-head"><b>Freunde einladen</b><button class="icon-btn" data-partyclose aria-label="Schließen">×</button></div>
         ${this.partyBusy ? '<p class="pp-busy"><span class="eq"><i></i><i></i><i></i><i></i></span> Lobby wird erstellt … (bis 40 s)</p>' : ''}
         ${this.error ? `<div class="fr-error">${esc(this.error)}</div>` : ''}
         ${this.#friendList(true)}
       </div>` : ''}`;
+  }
+
+  // Startseite in einer Lobby mit Freunden: was der Host ausgewählt hat + Bereit/Start
+  mainRace() {
+    const f = this.game.friends, lob = f.lobby || {}, L = TRACK_LAYOUTS[lob.track];
+    const mode = { race: 'Rennen', hotlap: 'Schnellste Runde', knockout: 'Knockout' }[lob.fmode || 'race'];
+    const det = [lob.fmode === 'hotlap' ? `${lob.dur || 3} Min` : lob.fmode === 'knockout' ? 'bis einer übrig ist' : `${lob.laps || 3} ${lob.laps === 1 ? 'Runde' : 'Runden'}`,
+      TIMES[lob.time]?.name, WEATHER[lob.weather]?.name].filter(Boolean).join(' · ');
+    return `<div class="party-race">
+      <button class="pr-card ${this.partyOpen === 'settings' ? 'on' : ''}" data-partyset title="${f.isHost ? 'Strecke und Modus ändern' : 'Einstellungen ansehen'}">
+        <span class="pr-map">${L ? trackSvg(lob.track) : ''}</span>
+        <span class="pr-txt"><small>${esc(mode)}</small><b>${esc(L?.name || '')}</b><em>${esc(det)}</em></span>
+        <span class="pr-edit">${f.isHost ? '✎ Ändern' : 'Host wählt'}</span>
+      </button>
+      ${this.#action(f)}
+    </div>`;
   }
 
   #tags(f, main = false) {
@@ -143,17 +162,16 @@ export class FriendsView {
         ${av ? `<img class="avatar lu-av" src="${av}" alt="">` : ''}
         <b>${isH ? icon('crown', 'inl') + ' ' : ''}${esc(pr.name || 'Spieler')}${p.sameTab ? ' <em>Du</em>' : ''}</b>
         <small>#${Number(pr.num) || 1} · ${esc(pr.car || '')}</small>
-        ${main && !f.inRoom ? '' : `<span class="lu-st">${pr.state === 'race' ? 'fährt noch' : isH ? 'Host' : main ? 'In der Lobby' : rd ? '✓ Bereit' : 'Nicht bereit'}</span>`}
+        ${main && !f.inRoom ? '' : `<span class="lu-st">${pr.state === 'race' ? 'fährt noch' : isH ? 'Host' : rd ? '✓ Bereit' : 'Nicht bereit'}</span>`}
         ${addBtn}
       </div>`;
     }).join('');
   }
 
-  #lobby(f) {
-    const ps = f.players(), host = f.host(), isHost = f.isHost;
-    const lob = f.lobby || {};
-    this.lineup();
-    const tags = this.#tags(f);
+
+  // Lobby-Einstellungen (nur der Host kann sie ändern, alle sehen sie)
+  #settings(f) {
+    const isHost = f.isHost, lob = f.lobby || {};
     const tracks = Object.entries(TRACK_LAYOUTS).filter(([, t]) => !t.custom).map(([id, t]) => `
       <button class="trk small ${id === lob.track ? 'on' : ''}" data-frtrack="${id}" ${isHost ? '' : 'disabled'}>${trackSvg(id)}<b>${t.name}</b></button>`).join('')
       + (isHost ? (this.game.save.customTracks || []).filter((t) => TRACK_LAYOUTS[t.id]).map((t) => `
@@ -162,11 +180,34 @@ export class FriendsView {
       <button class="trk small on" disabled>${trackSvg(lob.track)}<b>${esc(TRACK_LAYOUTS[lob.track].name)}</b><i class="fr-own">Vom Host</i></button>` : '');
     const seg = (key, opts) => `<div class="seg">${Object.entries(opts).map(([v, n]) => `<button class="${String(lob[key]) === v ? 'on' : ''}" data-frset="${key}" data-val="${v}" ${isHost ? '' : 'disabled'}>${n}</button>`).join('')}</div>`;
     const tName = TRACK_LAYOUTS[lob.track]?.name || '';
+    return `
+          <div class="opt"><div class="label">Modus</div>${seg('fmode', { race: 'Rennen', hotlap: 'Schnellste Runde', knockout: 'Knockout' })}</div>
+          <p class="lu-mode-info">${{ race: 'Wer zuerst ins Ziel kommt, gewinnt.', hotlap: 'Fahrt so viele Runden ihr wollt – die schnellste Runde gewinnt. Keine Zusammenstöße.', knockout: 'Nach jeder Runde fliegt der Letzte raus. Wer übrig bleibt, gewinnt.' }[lob.fmode || 'race']}</p>
+          <div class="label">${isHost ? 'Strecke wählen' : `Strecke: ${esc(tName)} (wählt der Host)`}</div>
+          <div class="fr-tracks">${tracks}</div>
+          ${lob.fmode === 'hotlap' ? `<div class="opt"><div class="label">Zeit</div>${seg('dur', { 2: '2 Min', 3: '3 Min', 5: '5 Min' })}</div>`
+            : lob.fmode === 'knockout' ? '' : `<div class="opt"><div class="label">Runden</div>${seg('laps', { 1: '1', 3: '3', 5: '5', 10: '10' })}</div>`}
+          <div class="opt"><div class="label">Tageszeit</div>${seg('time', Object.fromEntries(Object.entries(TIMES).map(([k, v]) => [k, v.name])))}</div>
+          <div class="opt"><div class="label">Wetter</div>${seg('weather', Object.fromEntries(Object.entries(WEATHER).map(([k, v]) => [k, v.name])))}</div>`;
+  }
+
+  // Großer Knopf: Host startet, die anderen drücken "Bereit"
+  #action(f) {
+    const ps = f.players(), host = f.host(), isHost = f.isHost;
     const waiting = ps.filter((p) => p !== host && !p.presence.ready).length;
     const all = f.allReady();
     const action = isHost
       ? `<button class="btn go-btn lu-go" data-frstart ${all ? '' : 'disabled'}>${!all ? `Warte auf ${waiting} ${waiting === 1 ? 'Fahrer' : 'Fahrer'} …` : ps.length < 2 ? 'Allein starten' : `Rennen starten · ${ps.length} Fahrer`}</button>`
       : `<button class="btn go-btn lu-go ${f.myReady ? 'is-ready' : ''}" data-frready>${f.myReady ? '✓ Bereit – warte auf Host' : 'Bereit'}</button>`;
+    return action;
+  }
+
+  #lobby(f) {
+    const ps = f.players(), host = f.host(), isHost = f.isHost;
+    const lob = f.lobby || {};
+    this.lineup();
+    const tags = this.#tags(f);
+    const action = this.#action(f);
     return `
       <div class="lu-tags">${tags}</div>
       <div class="friends lobby lu">
@@ -178,15 +219,7 @@ export class FriendsView {
             <button class="${this.sideTab !== 'friends' ? 'on' : ''}" data-frtab="race">Einstellungen</button>
             <button class="${this.sideTab === 'friends' ? 'on' : ''}" data-frtab="friends">Freunde${this.game.friendList.onlineCount ? ` <i class="fl-dot inl"></i>${this.game.friendList.onlineCount}` : ''}</button>
           </div>
-          ${this.sideTab === 'friends' ? this.#friendList(true) : `
-          <div class="opt"><div class="label">Modus</div>${seg('fmode', { race: 'Rennen', hotlap: 'Schnellste Runde', knockout: 'Knockout' })}</div>
-          <p class="lu-mode-info">${{ race: 'Wer zuerst ins Ziel kommt, gewinnt.', hotlap: 'Fahrt so viele Runden ihr wollt – die schnellste Runde gewinnt. Keine Zusammenstöße.', knockout: 'Nach jeder Runde fliegt der Letzte raus. Wer übrig bleibt, gewinnt.' }[lob.fmode || 'race']}</p>
-          <div class="label">${isHost ? 'Strecke wählen' : `Strecke: ${esc(tName)} (wählt der Host)`}</div>
-          <div class="fr-tracks">${tracks}</div>
-          ${lob.fmode === 'hotlap' ? `<div class="opt"><div class="label">Zeit</div>${seg('dur', { 2: '2 Min', 3: '3 Min', 5: '5 Min' })}</div>`
-            : lob.fmode === 'knockout' ? '' : `<div class="opt"><div class="label">Runden</div>${seg('laps', { 1: '1', 3: '3', 5: '5', 10: '10' })}</div>`}
-          <div class="opt"><div class="label">Tageszeit</div>${seg('time', Object.fromEntries(Object.entries(TIMES).map(([k, v]) => [k, v.name])))}</div>
-          <div class="opt"><div class="label">Wetter</div>${seg('weather', Object.fromEntries(Object.entries(WEATHER).map(([k, v]) => [k, v.name])))}</div>`}
+          ${this.sideTab === 'friends' ? this.#friendList(true) : this.#settings(f)}
         </div>
         <div class="lu-bottom">
           <button class="btn small ghost" data-frleave>Raum verlassen</button>
@@ -255,9 +288,10 @@ export class FriendsView {
     if (d.frtab) { this.sideTab = d.frtab; return menu.render(); }
     if ('partyopen' in d) {
       if (menu.view === 'friends') { this.sideTab = 'friends'; return menu.render(); }
-      this.partyOpen = true; this.error = ''; return menu.render();
+      this.partyOpen = 'invite'; this.error = ''; return menu.render();
     }
     if ('partyclose' in d) { this.partyOpen = false; return menu.render(); }
+    if ('partyset' in d) { this.partyOpen = this.partyOpen === 'settings' ? false : 'settings'; return menu.render(); }
     if ('flqr' in d) { this.showQr = !this.showQr; return menu.render(); }
     if ('flscan' in d) {
       openQrScanner((code) => {

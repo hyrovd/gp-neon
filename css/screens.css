@@ -1157,3 +1157,24 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 .view-main .party-pop .fl-head { display: none; }
 .view-main .m-car-info { display: none; }
 .fr-choice.one { grid-template-columns: minmax(0, 420px); justify-content: center; }
+.menu-screen.re :is(.m-item, .m-tile, .m-race, .m-logo, .tune-card, .trk, .mu-card, .fr-card, .fr-player, .chl-card, .lic-test, .news-item, .play-card, .dl-model, .sh-card, .party-pop) { animation: none !important; }
+
+/* Startseite in der Lobby: Race-Karte (Host wählt) + Bereit/Start */
+.party-race { display: grid; gap: 8px; width: 100%; }
+.pr-card { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 14px; border: 1px solid rgba(0,229,255,.35); border-radius: 12px; background: rgba(8,11,22,.8); color: #fff; cursor: pointer; text-align: left; transition: border-color .15s, background .15s; }
+.pr-card:hover, .pr-card.on { border-color: var(--cyan, #00E5FF); background: rgba(0,229,255,.08); }
+.pr-map { width: 64px; height: 48px; flex: none; display: grid; place-items: center; } .pr-map svg { width: 100%; height: 100%; }
+.pr-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.pr-txt small { font: 800 11px var(--font); letter-spacing: .14em; text-transform: uppercase; color: var(--cyan, #00E5FF); }
+.pr-txt b { font: italic 900 22px var(--font); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-txt em { font-style: normal; font-size: 12px; color: var(--muted); }
+.pr-edit { font: 800 11px var(--font); text-transform: uppercase; letter-spacing: .08em; opacity: .7; white-space: nowrap; }
+.party-race .lu-go { min-width: 0; width: 100%; font-size: 20px; padding: 14px 20px; }
+.pp-set .fr-tracks { grid-template-columns: repeat(2, 1fr); max-height: 240px; overflow: auto; }
+.pp-set .seg { flex-wrap: wrap; }
+.m-start:has(.party-race) { grid-template-columns: 1fr; }
+.m-start:has(.party-race) .m-friends { display: none; }
+.party-race { grid-template-columns: 1.3fr 1fr; align-items: stretch; }
+.party-race .lu-go { height: 100%; }
+@media (max-width: 700px), (max-height: 520px) { .party-race { grid-template-columns: 1fr; } .pr-txt b { font-size: 16px; } }
+.party-race .lu-go { font-size: 16px; padding: 10px 14px; white-space: normal; line-height: 1.15; text-align: center; justify-content: center; }
