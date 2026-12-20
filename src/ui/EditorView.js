@@ -1,8 +1,8 @@
-import { esc } from './Menu.js?v=20261220103242';
-import { icon } from './icons.js?v=20261220103242';
-import { analyze, randomTrack, registerCustomTracks, SCENERIES, MAX_CUSTOM } from '../track/CustomTracks.js?v=20261220103242';
-import { writeSave } from '../utils/storage.js?v=20261220103242';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220103242';
+import { esc } from './Menu.js?v=20261220110956';
+import { icon } from './icons.js?v=20261220110956';
+import { analyze, randomTrack, registerCustomTracks, SCENERIES, MAX_CUSTOM } from '../track/CustomTracks.js?v=20261220110956';
+import { writeSave } from '../utils/storage.js?v=20261220110956';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220110956';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 // Sichtbarer Bereich passt sich der Strecke an (mindestens dieser Bereich in Metern)
