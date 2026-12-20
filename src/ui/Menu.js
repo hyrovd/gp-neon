@@ -1,16 +1,16 @@
-import { rankOf, rankedState } from '../race/Ranked.js?v=20261220193838';
-import { getCounts } from '../online/Counter.js?v=20261220193838';
-import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261220193838';
-import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261220193838';
-import { icon } from './icons.js?v=20261220193838';
-import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261220193838';
-import { PUBLIC } from '../brand.js?v=20261220193838';
-import { levelInfo, writeSave } from '../utils/storage.js?v=20261220193838';
-import { formatTime } from '../utils/format.js?v=20261220193838';
-import { CALENDAR } from '../progress/Championship.js?v=20261220193838';
-import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261220193838';
-import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261220193838';
-import { findTrack } from '../audio/MusicTracks.js?v=20261220193838';
+import { rankOf, rankedState } from '../race/Ranked.js?v=20261220195531';
+import { getCounts } from '../online/Counter.js?v=20261220195531';
+import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261220195531';
+import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261220195531';
+import { icon } from './icons.js?v=20261220195531';
+import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261220195531';
+import { PUBLIC } from '../brand.js?v=20261220195531';
+import { levelInfo, writeSave } from '../utils/storage.js?v=20261220195531';
+import { formatTime } from '../utils/format.js?v=20261220195531';
+import { CALENDAR } from '../progress/Championship.js?v=20261220195531';
+import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261220195531';
+import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261220195531';
+import { findTrack } from '../audio/MusicTracks.js?v=20261220195531';
 
 // Menüs: Hauptmenü, Autohaus (Autos kaufen/wählen), Profil, Online.
 // Weitere Bildschirme (Garage, Baukasten, Meisterschaft) melden sich über `registerView` an.
@@ -79,9 +79,11 @@ export class Menu {
     // Rennauswahl: Strecken oben, Einstellungen rechts -> Auto unten in die Mitte
     if (this.view === 'race' && !portrait && innerWidth >= 700) { g.showroom.offsetX = -0.08; g.showroom.offsetY = -0.24; }
     // Freunde-Lobby: alle Autos nebeneinander (wie in Fortnite)
-    const lu = this.view === 'friends' ? this.views.friends?.lineup?.() : null;
+    const lu = this.view === 'friends' ? this.views.friends?.lineup?.() : this.view === 'main' ? this.views.friends?.lineup?.(true) : null;
     g.showroom.setLineup(lu);
-    if (lu) { g.showroom.offsetX = portrait || innerWidth < 900 ? -0.08 : -0.12; g.showroom.offsetY = portrait ? 0.1 : -0.1; }
+    g.showroom.lineupExtra = lu && this.view === 'main' ? 3.2 : 0;
+    if (lu && this.view === 'main') { g.showroom.offsetX = portrait || innerWidth < 900 ? 0 : 0.24; g.showroom.offsetY = portrait ? 0.12 : -0.02; }
+    else if (lu) { g.showroom.offsetX = portrait || innerWidth < 900 ? -0.08 : -0.12; g.showroom.offsetY = portrait ? 0.1 : -0.1; }
     if (this.view !== 'music') { this.views.music?.leave?.(); g.lobbyMusic?.(); }
     this.views[this.view]?.mounted?.(this);
     if (this.view === 'profile') this.#loadOnline();
@@ -127,6 +129,7 @@ export class Menu {
     const canCar = nextModel && save.coins >= nextModel.price;
     const song = findTrack(save.music?.selected);
     const fr = g.friends;
+    const party = fr?.inRoom ? fr.players().length : 0;
     const tiles = [
       ...(g.challenges ? [['challenges', icon('flag'), 'Tagesaufgaben', `${g.challenges.doneCount} / 3 geschafft`]] : []),
       ...(this.views.garage ? [['garage', icon('wrench'), 'Garage', `Tuning ${tun} / ${tunMax}`, canTune && 'Upgrade möglich']] : []),
@@ -142,7 +145,8 @@ export class Menu {
         <h1 class="neon-title m-logo">Apex Rush</h1>
         ${g.daily?.bannerHtml?.() || ''}
         <div class="m-start">
-          <button class="m-race" data-go="play"><span>Fahren</span><small>Rennen · Zeitfahren · Meisterschaft</small><b>${icon('play')}</b></button>
+          ${party > 1 ? `<button class="m-race" data-go="friends"><span>Fahren</span><small>Mit deiner Lobby · ${party} Fahrer</small><b>${icon('play')}</b></button>`
+            : `<button class="m-race" data-go="play"><span>Fahren</span><small>Rennen · Zeitfahren · Meisterschaft</small><b>${icon('play')}</b></button>`}
           <button class="m-race m-friends" data-go="friends"><span>Freunde</span><small>${fr?.inRoom ? `Im Raum ${esc(fr.code)} · ${fr.players().length} Fahrer` : g.friendList?.onlineCount ? `<i class="fl-dot inl"></i>${g.friendList.onlineCount} online` : 'Race mit Code'}</small><b>${icon('friends')}</b></button>
         </div>
         <nav class="m-grid">
@@ -153,6 +157,7 @@ export class Menu {
             </button>`).join('')}
         </nav>
       </div>
+      ${this.views.friends?.mainParty?.() || ''}
       <div class="m-car-info">
         <div class="label">Dein Auto</div>
         <div class="m-car-name"><i style="background:${team.colors.primary}"></i>${esc(team.name)}</div>
@@ -375,7 +380,7 @@ export class Menu {
     if ('daily' in d) return g.daily.show();
     if ('drivercard' in d) {
       b.disabled = true;
-      import('./DriverCard.js?v=20261220193838').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
+      import('./DriverCard.js?v=20261220195531').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
       return;
     }
     if (d.helmet || d.helmet2) {
@@ -385,6 +390,8 @@ export class Menu {
       g.showPlayerCar();
       return this.render();
     }
+    // Startseite: Party (Autos, "+", Einladen-Fenster) gehört zur Freunde-Ansicht
+    if (this.view === 'main' && b.closest('.lu-tags, .party-pop, .party-bar')) return this.views.friends?.click?.(b, this);
     this.views[this.view]?.click?.(b, this);
   }
 
@@ -415,6 +422,7 @@ export class Menu {
       writeSave(this.save);
       this.render();
     }
+    if (this.view === 'main' && e.target.closest?.('.party-pop')) return this.views.friends?.input?.(e, this, committed);
     this.views[this.view]?.input?.(e, this, committed);
   }
 }

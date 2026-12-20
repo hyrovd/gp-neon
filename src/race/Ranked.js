@@ -1,7 +1,7 @@
 // Ranked: Rennen gegen Bots, die mit deinem Rang immer stärker werden.
 // Rang-Punkte (RP): gute Platzierung = Punkte dazu, schlechte = Punkte weg. 100 RP = eine Stufe höher.
 // Die Bot-Stärke kann man NICHT auswählen – sie hängt nur vom Rang ab.
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220193838';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220195531';
 
 export const RANK_TIERS = [
   { id: 'bronze', name: 'Bronze', color: '#c77b45' },
@@ -68,15 +68,18 @@ export function nextRankedTrack(lastId) {
 }
 
 // Ergebnis eintragen -> was sich geändert hat (für die Anzeige)
-export function applyRankedResult(save, pos, field) {
+// pos = Platz beim Überfahren der Ziellinie; Strafsekunden kosten je 1 RP (statt Plätze),
+// damit ein Sieg auf der Strecke nie Minus-RP gibt
+export function applyRankedResult(save, pos, field, penalty = 0) {
   const st = rankedState(save);
   const before = rankOf(st.rp);
-  const d = rpChange(pos, field, before.step);
+  const base = rpChange(pos, field, before.step);
+  const d = base > 0 ? Math.max(1, base - Math.round(penalty)) : base - Math.round(penalty);
   st.rp = Math.max(0, st.rp + d);
   st.played++;
   if (pos === 1) st.wins++;
   st.streak = pos <= 3 ? Math.max(1, st.streak + 1) : 0;
   st.best = Math.max(st.best, st.rp);
   const after = rankOf(st.rp);
-  return { d, before, after, up: after.step > before.step, down: after.step < before.step, coins: rankedBonus(pos, before.step) };
+  return { d, pos, penalty: Math.round(penalty), before, after, up: after.step > before.step, down: after.step < before.step, coins: rankedBonus(pos, before.step) };
 }

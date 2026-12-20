@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { createCarModel } from '../car/CarModel.js?v=20261220193838';
-import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261220193838';
-import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261220193838';
+import { createCarModel } from '../car/CarModel.js?v=20261220195531';
+import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261220195531';
+import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261220195531';
 
 // Weicher Schatten direkt unter dem Auto (Reifen stehen auf dem Boden statt zu schweben)
 let contactTex = null;
@@ -222,6 +222,7 @@ export class Showroom {
   showCar(livery, opts = {}) {
     if (this.car) this.turntable.remove(this.car.root);
     this.lastCar = { args: [livery, opts], q: this.quality };
+    this.ownRev = (this.ownRev || 0) + 1;   // eigenes Auto geändert -> auch in der Lobby-Reihe neu bauen
     this.car = createCarModel({ ...livery, helmet: opts.helmet || livery.helmet }, opts);
     this.car.root.position.y = 0.12;
     this.turntable.add(this.car.root);
@@ -281,7 +282,8 @@ export class Showroom {
     }
     this.turntable.visible = this.edge.visible = this.pool.visible = false;
     const L = this.lineup;
-    const sig = slots.map((x) => (x ? `${x.key}|${x.livery.primary}|${x.livery.secondary}|${x.livery.accent}|${x.num}|${x.text}` : '-')).join(';');
+    const idOf = (x) => (x.own && this.lastCar ? `own|${this.ownRev}|${this.quality}` : `${x.key}|${x.livery.primary}|${x.livery.secondary}|${x.livery.accent}|${x.num}|${x.text}`);
+    const sig = slots.map((x) => (x ? idOf(x) : '-')).join(';');
     if (sig === L.sig) return;
     L.sig = sig;
     const n = slots.length, gap = 3.1;
@@ -305,14 +307,16 @@ export class Showroom {
       L.group.add(ring, glow);
       L.rings.push(ring, glow);
       if (!sl) return;
-      const id = `${sl.key}|${sl.livery.primary}|${sl.livery.secondary}|${sl.livery.accent}|${sl.num}|${sl.text}`;
+      const id = idOf(sl);
       keep.add(id);
       let m = L.cars.get(id);
       if (!m) {
-        m = createCarModel({ ...sl.livery }, { number: sl.num, text: sl.text });
+        // eigenes Auto: genau das Modell aus der Garage (eigenes Modell, Helm, Glanz …)
+        const [lv, op] = sl.own && this.lastCar ? this.lastCar.args : [{ ...sl.livery }, { number: sl.num, text: sl.text }];
+        m = createCarModel({ ...lv, helmet: op.helmet || lv.helmet }, op);
         L.cars.set(id, m);
         L.group.add(m.root);
-        this.#upgrade(m, sl.livery, -0.008);
+        this.#upgrade(m, lv, -0.008);
       }
       m.root.position.set(p.x, 0.02, p.z);
       m.root.rotation.y = 0.35 * Math.sign(-p.x) * Math.min(1, Math.abs(p.x) / 6);
@@ -345,7 +349,7 @@ export class Showroom {
       const n = this.lineup.pos?.length || 4, t = performance.now() / 1000;
       if (this.car) this.car.root.visible = false;
       const portrait = innerWidth < innerHeight;
-      const dist = (portrait ? 9 : 5.2) + n * (portrait ? 2.6 : 1.55);
+      const dist = (portrait ? 9 : 5.2) + n * (portrait ? 2.6 : 1.55) + (this.lineupExtra || 0);
       this.camera.position.set(Math.sin(t * 0.15) * 0.8, 2.3 + Math.sin(t * 0.3) * 0.1, dist);
       this.camera.lookAt(0, 0.5, -0.6);
       this.camera.setViewOffset(innerWidth, innerHeight, -innerWidth * this.offsetX, innerHeight * this.offsetY, innerWidth, innerHeight);

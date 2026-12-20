@@ -1144,3 +1144,15 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 @keyframes rp-flash { from { opacity: 1; transform: scale(.6); } to { opacity: 0; transform: scale(1.4); } }
 @keyframes rp-shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
 @media (max-height: 520px) { .rp-name { font-size: 30px; margin-top: 4px; } .rp-go { margin-top: 6px; } .rp-top { margin: 0; } }
+
+/* Startseite: Party wie in Fortnite */
+.view-main .lu-tag { z-index: 2; }
+.party-bar { position: fixed; right: clamp(16px, 3vw, 40px); bottom: 22px; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 12px; background: rgba(8,11,22,.8); border: 1px solid rgba(0,229,255,.3); font-size: 13px; }
+.party-bar b { color: var(--cyan, #00E5FF); letter-spacing: .12em; }
+.party-pop { position: fixed; right: clamp(16px, 3vw, 40px); top: 84px; z-index: 6; width: min(380px, calc(100vw - 24px)); max-height: calc(100vh - 110px); overflow: auto; padding: 14px; animation: pp-in .25s ease-out; }
+@keyframes pp-in { from { opacity: 0; transform: translateY(-10px); } }
+.pp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.pp-head b { font: italic 900 20px var(--font); text-transform: uppercase; }
+.pp-busy { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 13px; color: var(--cyan, #00E5FF); }
+.view-main .party-pop .fl-head { display: none; }
+.view-main .m-car-info { display: none; }

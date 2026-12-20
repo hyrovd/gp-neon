@@ -1,6 +1,6 @@
 // Einladung von einem Freund: kleine Meldung oben (auch mitten im Rennen) mit "Beitreten" / "Später"
-import { esc } from './Menu.js?v=20261220193838';
-import { fmtFriendCode } from '../online/FriendList.js?v=20261220193838';
+import { esc } from './Menu.js?v=20261220195531';
+import { fmtFriendCode } from '../online/FriendList.js?v=20261220195531';
 
 export class InviteToast {
   constructor(game) {
@@ -51,7 +51,8 @@ export class InviteToast {
   async #join(room) {
     const g = this.game;
     if (g.friends.inRoom) await g.friends.leave();
-    g.openMenu('friends');
+    // wie in Fortnite: auf der Startseite neben dem Freund stehen
+    if (!g.inMenu || !['main', 'friends'].includes(g.menu.view)) g.openMenu('main');
     g.menu.views.friends?.joinCode?.(room, g.menu);
   }
 }

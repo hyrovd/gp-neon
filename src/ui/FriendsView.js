@@ -1,12 +1,12 @@
-import { validAvatar } from '../utils/avatar.js?v=20261220193838';
-import { icon } from './icons.js?v=20261220193838';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220193838';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261220193838';
-import { trackSvg } from './trackSvg.js?v=20261220193838';
-import { normalizeCode, EMOTES } from '../online/Friends.js?v=20261220193838';
-import { esc } from './Menu.js?v=20261220193838';
-import { normFriendCode, fmtFriendCode, friendStateText, friendRank } from '../online/FriendList.js?v=20261220193838';
-import { friendQrSvg, openQrScanner } from './QrScan.js?v=20261220193838';
+import { validAvatar } from '../utils/avatar.js?v=20261220195531';
+import { icon } from './icons.js?v=20261220195531';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220195531';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261220195531';
+import { trackSvg } from './trackSvg.js?v=20261220195531';
+import { normalizeCode, EMOTES } from '../online/Friends.js?v=20261220195531';
+import { esc } from './Menu.js?v=20261220195531';
+import { normFriendCode, fmtFriendCode, friendStateText, friendRank } from '../online/FriendList.js?v=20261220195531';
+import { friendQrSvg, openQrScanner } from './QrScan.js?v=20261220195531';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const QR_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm8-2h3v3h-3zm3 3h2v2h-2zm2-3h3v3h-3zm-5 5h3v3h-3zm5 0h3v3h-3z"/><path d="M6 6h2v2H6zm10 0h2v2h-2zM6 16h2v2H6z"/></svg>';
@@ -26,7 +26,7 @@ export class FriendsView {
     game.friends.onChange(() => { if (game.inMenu && game.menu.view === 'friends') game.menu.render(); });
     // Freundesliste: Online-Punkte aktualisieren (nicht neu zeichnen, während man tippt)
     game.friendList.onChange(() => {
-      if (!game.inMenu || game.menu.view !== 'friends') return;
+      if (!game.inMenu || !(game.menu.view === 'friends' || (game.menu.view === 'main' && this.partyOpen))) return;
       const a = document.activeElement;
       if (a && (a.id === 'fl-add' || a.id === 'fr-code')) return;
       game.menu.render();
@@ -81,11 +81,13 @@ export class FriendsView {
   }
 
   // Autos für die Lobby-Aufstellung: ich in der Mitte, Freunde links/rechts, freie Plätze mit "+"
-  lineup() {
+  // main = Startseite: auch ohne Raum (nur ich + freie Plätze), 3 Plätze statt 4
+  lineup(main = false) {
     const f = this.game.friends;
-    if (!f.inRoom) return null;
-    const ps = f.players();
-    const n = Math.min(8, Math.max(4, ps.length + 1));
+    if (!f.inRoom && !main) return null;
+    const ps = f.inRoom ? f.players() : [this.#fakeMe()];
+    if (!ps.some((p) => p.sameTab)) ps.unshift(this.#fakeMe());
+    const n = Math.min(8, Math.max(main ? 3 : 4, ps.length + 1));
     const order = [];
     const mid = Math.floor((n - 1) / 2);
     for (let k = 0; order.length < n; k++) { const i = mid + (k % 2 ? (k + 1) / 2 : -k / 2); if (i >= 0 && i < n) order.push(i); }
@@ -97,17 +99,37 @@ export class FriendsView {
     return slots.map((p) => {
       if (!p) return null;
       const c = p.presence.colors || {};
-      return { key: p.peer, livery: { primary: safeColor(c.primary), secondary: safeColor(c.secondary), accent: safeColor(c.accent) },
+      return { own: p.sameTab, key: p.peer, livery: { primary: safeColor(c.primary), secondary: safeColor(c.secondary), accent: safeColor(c.accent) },
         num: Math.max(1, Math.min(99, Math.round(Number(p.presence.num) || 1))), text: String(p.presence.name || '').slice(0, 16), me: p.sameTab };
     });
   }
 
-  #lobby(f) {
-    const ps = f.players(), host = f.host(), isHost = f.isHost;
-    const lob = f.lobby || {};
-    this.lineup();
-    const tags = (this.slotPeers || []).map((p, i) => {
-      if (!p) return `<button class="lu-tag lu-plus" data-slot="${i}" data-frcopy title="Code kopieren und Freunde einladen"><i>+</i><small>${this.copied ? 'Code kopiert!' : 'Einladen'}</small></button>`;
+  // ich selbst, solange ich in keinem Raum bin (für die Startseite)
+  #fakeMe() {
+    const g = this.game, info = g.playerCarInfo(), c = info.livery || info.colors;
+    return { peer: 'me', sameTab: true, presence: { v: 1, name: String(g.save.profile.name || 'Rookie').slice(0, 16), car: String(info.name || '').slice(0, 18),
+      num: g.save.profile.number, colors: { primary: c.primary, secondary: c.secondary, accent: c.accent }, av: validAvatar(g.save.profile.avatar) || null } };
+  }
+
+  // Startseite: Party wie in Fortnite (Autos + Namensschilder + "+"), Einladen-Fenster
+  mainParty() {
+    const f = this.game.friends;
+    const tags = this.#tags(f, true);
+    const n = f.inRoom ? f.players().length : 1;
+    return `<div class="lu-tags">${tags}</div>
+      ${f.inRoom ? `<div class="party-bar"><span>Lobby <b>${esc(f.code)}</b> · ${n} ${n === 1 ? 'Fahrer' : 'Fahrer'}</span><button class="btn small ghost" data-frleave>Verlassen</button></div>` : ''}
+      ${this.partyOpen ? `<div class="party-pop panel">
+        <div class="pp-head"><b>Freunde einladen</b><button class="icon-btn" data-partyclose aria-label="Schließen">×</button></div>
+        ${this.partyBusy ? '<p class="pp-busy"><span class="eq"><i></i><i></i><i></i><i></i></span> Lobby wird erstellt … (bis 40 s)</p>' : ''}
+        ${this.error ? `<div class="fr-error">${esc(this.error)}</div>` : ''}
+        ${this.#friendList(true)}
+      </div>` : ''}`;
+  }
+
+  #tags(f, main = false) {
+    const host = f.inRoom ? f.host() : null;
+    return (this.slotPeers || []).map((p, i) => {
+      if (!p) return `<button class="lu-tag lu-plus" data-slot="${i}" data-partyopen title="Freunde einladen"><i>+</i><small>Einladen</small></button>`;
       const pr = p.presence, isH = p === host, rd = isH || pr.ready;
       // Emote-Blase 3 Sekunden zeigen
       let bubble = '';
@@ -127,10 +149,17 @@ export class FriendsView {
         ${av ? `<img class="avatar lu-av" src="${av}" alt="">` : ''}
         <b>${isH ? icon('crown', 'inl') + ' ' : ''}${esc(pr.name || 'Spieler')}${p.sameTab ? ' <em>Du</em>' : ''}</b>
         <small>#${Number(pr.num) || 1} · ${esc(pr.car || '')}</small>
-        <span class="lu-st">${pr.state === 'race' ? 'fährt noch' : isH ? 'Host' : rd ? '✓ Bereit' : 'Nicht bereit'}</span>
+        ${main && !f.inRoom ? '' : `<span class="lu-st">${pr.state === 'race' ? 'fährt noch' : isH ? 'Host' : main ? 'In der Lobby' : rd ? '✓ Bereit' : 'Nicht bereit'}</span>`}
         ${addBtn}
       </div>`;
     }).join('');
+  }
+
+  #lobby(f) {
+    const ps = f.players(), host = f.host(), isHost = f.isHost;
+    const lob = f.lobby || {};
+    this.lineup();
+    const tags = this.#tags(f);
     const tracks = Object.entries(TRACK_LAYOUTS).filter(([, t]) => !t.custom).map(([id, t]) => `
       <button class="trk small ${id === lob.track ? 'on' : ''}" data-frtrack="${id}" ${isHost ? '' : 'disabled'}>${trackSvg(id)}<b>${t.name}</b></button>`).join('')
       + (isHost ? (this.game.save.customTracks || []).filter((t) => TRACK_LAYOUTS[t.id]).map((t) => `
@@ -186,7 +215,7 @@ export class FriendsView {
       return `<div class="fl-row ${on ? 'on' : ''}">
         <i class="fl-dot"></i>
         <div class="fl-who"><b>${esc(fr.name || 'Neuer Freund')}${rk ? ` <em class="fl-rank" style="--rk:${rk.color}">${esc(rk.name)}</em>` : ''}</b><small>${on ? esc(friendStateText(st)) : st ? 'offline' : 'noch nie online gesehen'} · ${fmtFriendCode(fr.code)}</small></div>
-        ${inLobby ? (on && st?.room !== room.code ? (Date.now() - (this.sentInv.get(fr.code) || 0) < 20000
+        ${inLobby ? (on && (!room.inRoom || st?.room !== room.code) ? (Date.now() - (this.sentInv.get(fr.code) || 0) < 20000
             ? '<button class="btn small ghost" disabled>✓ Eingeladen</button>' : `<button class="btn small cyan" data-flinv="${fr.code}">Einladen</button>`) : '')
           : canJoin ? `<button class="btn small cyan" data-fljoin="${st.room}">Beitreten</button>` : ''}
         <button class="icon-btn fl-rm" data-flrm="${fr.code}" aria-label="Entfernen" title="Entfernen">×</button>
@@ -230,6 +259,11 @@ export class FriendsView {
       return menu.render();
     }
     if (d.frtab) { this.sideTab = d.frtab; return menu.render(); }
+    if ('partyopen' in d) {
+      if (menu.view === 'friends') { this.sideTab = 'friends'; return menu.render(); }
+      this.partyOpen = true; this.error = ''; return menu.render();
+    }
+    if ('partyclose' in d) { this.partyOpen = false; return menu.render(); }
     if ('flqr' in d) { this.showQr = !this.showQr; return menu.render(); }
     if ('flscan' in d) {
       openQrScanner((code) => {
@@ -253,10 +287,20 @@ export class FriendsView {
     if (d.fljoin) return this.joinCode(d.fljoin, menu);
     if (d.flinv) {
       this.sentInv ||= new Map();
-      this.sentInv.set(d.flinv, Date.now());
-      fl.sendInvite(d.flinv, f.code);
-      menu.render();
-      setTimeout(() => menu.render(), 20500);
+      const code = d.flinv;
+      const send = () => {
+        this.sentInv.set(code, Date.now());
+        fl.sendInvite(code, f.code);
+        menu.render();
+        setTimeout(() => this.game.inMenu && menu.render(), 20500);
+      };
+      if (f.inRoom) return send();
+      // noch keine Lobby: automatisch eine erstellen, dann einladen
+      if (this.partyBusy) return;
+      if (!f.available) { this.error = 'Freunde-Dienst noch nicht bereit – kurz warten und nochmal versuchen.'; return menu.render(); }
+      this.partyBusy = true; this.error = ''; menu.render();
+      f.create().then(send, () => { this.error = 'Lobby konnte nicht erstellt werden. Versuch es nochmal.'; })
+        .finally(() => { this.partyBusy = false; if (this.game.inMenu) menu.render(); });
       return;
     }
     if ('flcopy' in d) {
