@@ -216,9 +216,13 @@ export class PostFX {
 
   resize() {
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    // scale < 1: innere Puffer kleiner (Automatik), der letzte Schritt zieht das Bild auf die volle Fläche
+    const k = this.scale || 1, w = Math.max(64, Math.round(size.x * k)), h = Math.max(64, Math.round(size.y * k));
+    if (w === this.lastW && h === this.lastH) return;
+    this.lastW = w; this.lastH = h;
     this.composer.setPixelRatio(1);
-    this.composer.setSize(size.x, size.y);
-    this.ao?.setSize(size.x, size.y);   // (halbiert intern)
+    this.composer.setSize(w, h);
+    this.ao?.setSize(w, h);   // (halbiert intern)
   }
 
   // speed: 0..1 (Tempo), rain: 0..1 (Tropfen auf der Linse)
