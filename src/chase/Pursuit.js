@@ -1,13 +1,14 @@
 import * as THREE from 'three';
-import { City, N, roadLine, PITCH, ROAD, SIZE } from './City.js?v=20261220215249';
-import { Traffic } from './Traffic.js?v=20261220215249';
-import { Environment } from '../world/Environment.js?v=20261220215249';
-import { Car } from '../car/Car.js?v=20261220215249';
-import { resolveCollisions } from '../race/Collisions.js?v=20261220215249';
-import { Sparks } from '../world/Sparks.js?v=20261220215249';
-import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261220215249';
-import { writeSave } from '../utils/storage.js?v=20261220215249';
-import { LiveReflections } from '../world/LiveReflections.js?v=20261220215249';
+import { City, N, roadLine, PITCH, ROAD, SIZE } from './City.js?v=20261220220356';
+import { Traffic } from './Traffic.js?v=20261220220356';
+import { PursuitExtras } from './Extras.js?v=20261220220356';
+import { Environment } from '../world/Environment.js?v=20261220220356';
+import { Car } from '../car/Car.js?v=20261220220356';
+import { resolveCollisions } from '../race/Collisions.js?v=20261220220356';
+import { Sparks } from '../world/Sparks.js?v=20261220220356';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261220220356';
+import { writeSave } from '../utils/storage.js?v=20261220220356';
+import { LiveReflections } from '../world/LiveReflections.js?v=20261220220356';
 
 // 🚨 Verfolgungsjagd: frei durch das Neon-Viertel fahren, die Polizei abhängen.
 // Kein Rennen – keine Runden, kein Ziel. Fahndungs-Sterne 1–6:
@@ -232,6 +233,8 @@ export class Pursuit {
     if (g.chase.modeName === 'TV') g.chase.next();
     g.hud.show(false);
     this.#hud();
+    this.extras = new PursuitExtras(this);
+    g.scene.add(this.extras.group);
     g.applySettings();
     // erste Streife
     for (let k = 0; k < COPS[0]; k++) this.#spawnCop(k === 0 ? 70 : 160);
@@ -290,7 +293,7 @@ export class Pursuit {
     const blink = new THREE.Mesh(new THREE.SphereGeometry(0.15, 6, 4), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 0.3, 0.3), toneMapped: false }));
     blink.position.set(0, -1.2, 0);
     // Suchscheinwerfer: heller Kegel + Lichtkreis am Boden
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(7, 60, 24, 1, true).translate(0, -30, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 0.55, 0.6), transparent: true, opacity: 0.045, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(7, 60, 24, 1, true).translate(0, -30, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.6, 0.68), transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.FrontSide, fog: true }));   // schwacher Lichtkegel (nicht leuchtend, sonst überstrahlt er)
     const spot = new THREE.Mesh(new THREE.CircleGeometry(8, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: Pursuit.glowTex, color: new THREE.Color(0.9, 0.92, 1.0), transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
     group.add(body, tail, rotor, blink, cone);
     group.visible = false;
@@ -370,6 +373,7 @@ export class Pursuit {
         if (c.sleep) continue;
         if (this.over && c === this.player) c.frozen = true;
         c.update(STEP);
+        if (c === this.player && this.popped > 0 && c.physics.speed > 22) c.physics.velocity.multiplyScalar(0.993);   // Reifen platt
         const h = this.city.collide(c.physics);
         if (c === this.player) impact = Math.max(impact, h);
       }
@@ -402,6 +406,11 @@ export class Pursuit {
     }
     if (impact > 3) { g.audio.crash(Math.min(1, impact / 25)); this.sparks.emit(this.player.physics.position, this.player.physics.forward, 10, 0.5); }
     for (const c of g.cars) { c.syncVisual(dt); c.lod(g.camera.position); }
+    if (this.popped > 0) {
+      this.popped -= dt;
+      if (Math.random() < 0.5 && this.player.physics.kmh > 30) this.sparks.emit(this.player.physics.position, this.player.physics.forward.clone().negate(), 3, 0.3, '#ffcf6a');
+    }
+    if (!this.over) this.extras.update(dt);
     this.#lights(dt);
     this.#heliTick(dt);
     this.city.update(dt, this.time);
@@ -421,6 +430,11 @@ export class Pursuit {
     this.starT = 0; this.hiddenT = 0;
     this.lastSeen.copy(this.player.physics.position);
     if (up) this.game.audio.horn?.('siren');
+    const R = this.game.radio;
+    if (up && R) {
+      const msg = { 1: 'Zentrale an alle Einheiten: verdächtiges Fahrzeug im Neon-Viertel. Aufhalten!', 3: 'Zentrale: Straßensperren werden errichtet!', 4: 'Hubschrauber ist in der Luft!', 5: 'Spezialeinheit angefordert – Nagelbänder werden ausgelegt!', 6: 'ALLE verfügbaren Einheiten ins Neon-Viertel!' }[n];
+      if (msg) R.say(msg, { key: 'pu' + n, cooldown: 5 });
+    }
   }
 
   #logic(dt) {
@@ -441,7 +455,7 @@ export class Pursuit {
       if (this.heli.on && this.heli.sees) this.anySees = true;
     }
     // Knapp vorbei (ohne Berührung) -> Bonus
-    if (pl.kmh > 130 && this.time - this.nearAt > 2.5) {
+    if (pl.kmh > 130 && this.player.controls.throttle > 0.5 && this.time - this.nearAt > 2.5) {
       for (const c of this.cops) {
         if (c.sleep) continue;
         const d = c.physics.position.distanceTo(pp);
@@ -457,6 +471,9 @@ export class Pursuit {
       if (this.hiddenT >= need) this.#escaped();
       // Straßensperren ab 3 Sternen
       if (this.stars >= 3 && this.time - this.blockAt > 24 && this.anySees && pl.kmh > 60) { this.blockAt = this.time; this.#roadblock(); }
+      if (this.stars >= 5 && this.time - (this.spikeAt || 0) > 18 && this.anySees && pl.kmh > 80) { this.spikeAt = this.time; this.extras.layStrip(); this.#banner('NAGELBAND!', 'Vor dir auf der Straße – ausweichen!', 1.8); }
+      if (this.hiddenT > 0.5 && !this.lostMsg) { this.lostMsg = true; this.game.radio?.say('Sichtkontakt verloren! Umgebung absuchen!', { key: 'pulost', cooldown: 12 }); }
+      if (this.anySees) this.lostMsg = false;
       // Erwischt: Polizei ganz nah und du stehst
       let near = 0;
       for (const c of this.cops) if (!c.sleep && c.physics.position.distanceTo(pp) < 7.5) near++;
@@ -487,6 +504,24 @@ export class Pursuit {
     car.searchAt = this.lastSeenAt;
   }
 
+  earnChip(n, total) {
+    this.#earn(10, `Neon-Chip ${n}/${total}`);
+    this.game.audio.coin?.();
+    if (n === total) { this.#earn(300, 'Alle Neon-Chips!'); this.#banner('ALLE CHIPS!', `${total}/${total} gefunden · +300 Coins`, 3); this.game.audio.fanfare(); }
+  }
+
+  speedCamera(kmh) {
+    this.game.audio.horn?.('beep');
+    if (this.stars === 0) this.#setStars(1, `Geblitzt! ${kmh} km/h`);
+    else this.#banner('GEBLITZT!', `${kmh} km/h`, 1.2);
+  }
+
+  popTyres() {
+    this.popped = 8;
+    this.game.audio.crash(0.5);
+    this.#banner('REIFEN PLATT!', 'Nagelband erwischt – ein paar Sekunden langsamer', 2);
+  }
+
   get escapeNeed() { return 5 + this.stars * 2.5; }
 
   #earn(n, why) {
@@ -509,6 +544,8 @@ export class Pursuit {
     this.stars = 0; this.bustT = 0; this.starT = 0; this.hiddenT = 0;
     for (const rb of this.roadblocks) rb.cars.forEach((x) => this.#sleepCop(x));
     this.roadblocks = [];
+    this.extras.clearStrips();
+    this.game.radio?.say('Zentrale: Wir haben ihn verloren … Fahndung eingestellt.', { key: 'puesc', cooldown: 5 });
     for (const c of this.cops) { c.sees = false; c.patrol = null; c.controller.wp = null; }
   }
 
@@ -664,7 +701,7 @@ export class Pursuit {
     else st = this.heli.sees ? 'Hubschrauber hat dich im Licht!' : `Verfolgt · ${Math.floor(this.chaseT)} s`;
     if (u.status.textContent !== st) u.status.textContent = st;
     u.speed.textContent = Math.round(Math.abs(pl.kmh));
-    const ct = `+${this.coins} Coins`;
+    const ct = `+${this.coins} Coins · ◆ ${this.extras?.taken || 0}/${this.extras?.chipPos.length || 0}`;
     if (u.coins.textContent !== ct) u.coins.textContent = ct;
     u.bust.classList.toggle('hidden', this.bustT < 0.15 || this.over);
     u.bustBar.style.width = `${Math.min(100, this.bustT / 3 * 100)}%`;
@@ -686,6 +723,7 @@ export class Pursuit {
       x.fillStyle = 'rgba(255,60,90,0.18)';
       x.beginPath(); x.arc((this.lastSeen.x + H) * k, (this.lastSeen.z + H) * k, Math.max(6, 60 - this.hiddenT * 4) * k * 2, 0, Math.PI * 2); x.fill();
     }
+    this.extras?.draw(x, H, k);
     for (const c of this.cops) {
       if (c.sleep) continue;
       const p = c.physics.position;

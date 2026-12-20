@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createCarModel } from '../car/CarModel.js?v=20261220215249';
+import { createCarModel } from '../car/CarModel.js?v=20261220220356';
 
 // Geister-Auto fürs Zeitfahren: zeichnet die Runde auf (20× pro Sekunde) und spielt die beste Runde halb-durchsichtig ab.
 const RATE = 20;

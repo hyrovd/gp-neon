@@ -477,3 +477,6 @@ body.in-menu #pursuit { display: none; }
 body.touch-mode #pursuit .pu-map { bottom: auto; top: 84px; left: 14px; width: 120px; height: 120px; }
 body.touch-mode #pursuit .pu-speed { bottom: auto; top: 112px; right: 20px; }
 body.touch-mode #pursuit .pu-speed b { font-size: 38px; }
+#pursuit .pu-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+#pursuit .pu-flash.on { animation: puFlash .5s ease-out; }
+@keyframes puFlash { 0% { opacity: .85; } 100% { opacity: 0; } }

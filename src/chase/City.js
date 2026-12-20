@@ -301,6 +301,7 @@ export class City {
       if (type === 'park') { parks.push([cx, cz]); continue; }
       // manche Blöcke haben eine schmale Gasse in der Mitte (Fluchtweg!)
       const alley = r() < 0.35 ? (r() < 0.5 ? 'x' : 'z') : null;
+      if (alley) (this.alleys ||= []).push({ x: cx, z: cz, axis: alley });
       const inset = 4, inner = BLOCK - inset * 2;
       const lots = alley === 'x' ? [[x0 + inset, z0 + inset, inner, (inner - 8) / 2], [x0 + inset, z0 + inset + (inner + 8) / 2, inner, (inner - 8) / 2]]
         : alley === 'z' ? [[x0 + inset, z0 + inset, (inner - 8) / 2, inner], [x0 + inset + (inner + 8) / 2, z0 + inset, (inner - 8) / 2, inner]]
