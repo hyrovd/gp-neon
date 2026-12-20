@@ -167,6 +167,8 @@ export function ultraCrowdMaterial(uniforms) {
         uniform vec3 uCar;
         varying vec3 vRest, vHairC;
         varying vec2 vHead;
+        varying float vFlag;
+        vec3 vivid(float h) { return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0) * 0.85 + 0.04; }
         mat3 rotX(float a) { float c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }
         mat3 rotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c); }
         mat3 rotZ(float a) { float c = cos(a), s = sin(a); return mat3(c, s, 0.0, -s, c, 0.0, 0.0, 0.0, 1.0); }
@@ -174,11 +176,14 @@ export function ultraCrowdMaterial(uniforms) {
       .replace('#include <color_vertex>', `
         float cm = aPM.x;
         vec3 cc = aSkin.rgb;
-        if (isM(cm, 1.0) || isM(cm, 6.0)) cc = instanceColor.rgb;
+        vFlag = isM(cm, 6.0) || isM(cm, 7.0) ? 1.0 : 0.0;
+        if (isM(cm, 1.0)) cc = instanceColor.rgb;
+        else if (isM(cm, 6.0)) cc = vivid(fract(aInfo.x * 2.31));
+        else if (isM(cm, 7.0)) cc = fract(aInfo.x * 5.13) > 0.45 ? vec3(0.92) : vivid(fract(aInfo.x * 2.31 + 0.5));
         else if (isM(cm, 2.0)) cc = aPants.rgb;
         else if (isM(cm, 3.0)) cc = fract(aInfo.x * 3.7) > 0.7 ? vec3(0.75) : vec3(0.035);
         else if (isM(cm, 4.0) || isM(cm, 11.0)) cc = aHair.rgb;
-        else if (isM(cm, 5.0) || isM(cm, 7.0)) cc = aCap;
+        else if (isM(cm, 5.0)) cc = aCap;
         else if (isM(cm, 8.0)) cc = vec3(0.02);
         else if (isM(cm, 9.0)) cc = aPants.w > 0.5 ? aSkin.rgb : aPants.rgb;
         else if (isM(cm, 10.0)) cc = aSkin.w > 0.5 ? instanceColor.rgb : aSkin.rgb;
@@ -261,7 +266,8 @@ export function ultraCrowdMaterial(uniforms) {
       .replace('#include <common>', `#include <common>
         uniform float uLift;
         varying vec3 vRest, vHairC;
-        varying vec2 vHead;`)
+        varying vec2 vHead;
+        varying float vFlag;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         if (vHead.x > 0.5) {
           vec3 p = vRest - vec3(0.0, 1.69, 0.0);
@@ -283,9 +289,9 @@ export function ultraCrowdMaterial(uniforms) {
       // etwas mehr Umgebungslicht (Licht vom hellen Tribünenboden), sonst sind Leute unterm Dach zu dunkel
       .replace('#include <lights_fragment_end>', 'irradiance *= 1.4;\n#include <lights_fragment_end>')
       // Nachts: Flutlicht unter dem Tribünendach beleuchtet die Leute
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uLift;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (uLift + vFlag * 0.3);');   // Fahnen: Licht scheint durch den Stoff
   };
-  mat.customProgramCacheKey = () => 'ultraCrowd3';
+  mat.customProgramCacheKey = () => 'ultraCrowd4';
   return mat;
 }
 
