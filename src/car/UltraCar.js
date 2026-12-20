@@ -22,13 +22,41 @@ export function ultraPaint(root) {
       p.clearcoatRoughness = paint ? 0.035 : 0.3;
       if (paint) { p.roughness = Math.min(p.roughness, 0.42); p.metalness = Math.max(p.metalness, 0.35); }
       // Carbon: dunkel und seidenmatt (spiegelt den Himmel nur schwach), wie bei echten F1-Autos
-      else { p.roughness = Math.max(p.roughness, 0.5); p.metalness = 0.15; p.color.multiplyScalar(0.8); }
+      else { p.roughness = 0.42; p.metalness = 0.25; p.color.setRGB(0.028, 0.029, 0.034); }
       p.envMapIntensity = paint ? 1.15 : 0.6;
+      if (carbon) carbonWeave(p);
       done.set(m, p);
       return p;
     };
     o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
   });
+}
+
+// Ultra: Carbon bekommt das echte Köper-Geflecht (2x2-Twill). Die Teile haben keine UV ->
+// Muster aus der Position im Auto, Ebene nach der stärksten Normalen-Richtung gewählt.
+// In der Ferne blendet das Muster aus (sonst flimmert es).
+function carbonWeave(mat) {
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    prev?.(sh, r);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCP; varying vec3 vCN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCP = position; vCN = normal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCP; varying vec3 vCN;\nfloat cWeave;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 an = abs(vCN);
+        vec2 uv = an.x > an.y && an.x > an.z ? vCP.zy : (an.y > an.z ? vCP.xz : vCP.xy);
+        vec2 q = uv * 55.0;
+        vec2 cell = floor(q), f = fract(q);
+        bool warp = mod(cell.x + cell.y, 4.0) < 2.0;
+        float along = warp ? f.y : f.x, across = warp ? f.x : f.y;
+        float tow = 0.75 + 0.25 * sin(across * 3.14159);          // gewölbtes Faserbündel
+        float fade = clamp(1.6 - length(fwidth(q)) * 1.4, 0.0, 1.0);
+        cWeave = mix(0.5, (warp ? 1.0 : 0.55) * tow, fade);
+        diffuseColor.rgb *= mix(1.0, 0.45 + 1.3 * cWeave, fade); }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * (1.5 - cWeave * 1.0), 0.05, 1.0);');
+  };
+  const key = mat.customProgramCacheKey?.bind(mat);
+  mat.customProgramCacheKey = () => (key ? key() : '') + 'carbonW';
 }
 
 // Ultra: Helm mit Design + Visier mit schillernder Beschichtung (Regenbogen-Schimmer wie bei echten Visieren).

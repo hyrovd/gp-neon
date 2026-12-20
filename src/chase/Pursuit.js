@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { City, N, roadLine, PITCH, ROAD, SIZE } from './City.js?v=20261220221030';
-import { Traffic } from './Traffic.js?v=20261220221030';
-import { PursuitExtras } from './Extras.js?v=20261220221030';
-import { makeStreetCar } from './StreetCar.js?v=20261220221030';
-import { Environment } from '../world/Environment.js?v=20261220221030';
-import { Car } from '../car/Car.js?v=20261220221030';
-import { resolveCollisions } from '../race/Collisions.js?v=20261220221030';
-import { Sparks } from '../world/Sparks.js?v=20261220221030';
-import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261220221030';
-import { writeSave } from '../utils/storage.js?v=20261220221030';
-import { LiveReflections } from '../world/LiveReflections.js?v=20261220221030';
+import { City, N, roadLine, PITCH, ROAD, SIZE } from './City.js?v=20261220222032';
+import { Traffic } from './Traffic.js?v=20261220222032';
+import { PursuitExtras } from './Extras.js?v=20261220222032';
+import { makeStreetCar } from './StreetCar.js?v=20261220222032';
+import { Environment } from '../world/Environment.js?v=20261220222032';
+import { Car } from '../car/Car.js?v=20261220222032';
+import { resolveCollisions } from '../race/Collisions.js?v=20261220222032';
+import { Sparks } from '../world/Sparks.js?v=20261220222032';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261220222032';
+import { writeSave } from '../utils/storage.js?v=20261220222032';
+import { LiveReflections } from '../world/LiveReflections.js?v=20261220222032';
 
 // 🚨 Verfolgungsjagd: frei durch das Neon-Viertel fahren, die Polizei abhängen.
 // Kein Rennen – keine Runden, kein Ziel. Fahndungs-Sterne 1–6:
