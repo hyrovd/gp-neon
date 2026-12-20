@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { BASE_CAR_STATS } from '../config.js?v=20261220014926';
-import { asphaltTexture, curbTexture, barrierTexture, checkerTexture } from '../utils/textures.js?v=20261220014926';
+import { BASE_CAR_STATS } from '../config.js?v=20261220020448';
+import { asphaltTexture, curbTexture, barrierTexture, checkerTexture } from '../utils/textures.js?v=20261220020448';
 
 const SAMPLE_SPACING = 2; // Meter zwischen zwei Streckenpunkten
 const CURB_WIDTH = 1.6;
@@ -411,26 +411,47 @@ export class Track {
 
   // Ideallinie zum Einblenden (grün = Gas, gelb = Rollen, rot = Bremsen)
   buildRacingLineMesh() {
+    // Ideallinie wie in echten Rennspielen: halbdurchsichtiges Band mit Pfeilen (Chevrons),
+    // grün = Gas, gelb = vom Gas gehen, rot = bremsen. Weiche Ränder, direkt vor der Kamera ausgeblendet.
     const n = this.samples.length, v = this.speedProfile;
-    const pos = [], col = [], idx = [];
+    const pos = [], col = [], uv = [], idx = [];
     const c = new THREE.Color();
     for (let k = 0; k <= n; k++) {
       const i = k % n, smp = this.samples[i];
       const ahead = v[(i + 6) % n];
       const braking = v[i] - ahead > 0.6, coast = v[i] - ahead > 0.1;
       c.set(braking ? '#ff2a4a' : coast ? '#ffd23d' : '#2bff88');
-      for (const w of [-0.5, 0.5]) {
+      for (const w of [-0.7, 0.7]) {
         const o = smp.line + w;
         pos.push(smp.pos.x + smp.side.x * o, 0.1 + smp.h, smp.pos.z + smp.side.z * o);
         col.push(c.r, c.g, c.b);
+        uv.push(w / 0.7, k === n ? this.length : smp.s);
       }
       if (k > 0) { const p = (k - 1) * 2; idx.push(p, p + 1, p + 2, p + 1, p + 3, p + 2); }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(idx);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6 }));
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, vertexColors: true,
+      vertexShader: `varying vec3 vC; varying vec2 vUv; varying float vD;
+        void main(){ vC = color; vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `varying vec3 vC; varying vec2 vUv; varying float vD;
+        void main(){
+          float x = abs(vUv.x);
+          float edge = 1.0 - smoothstep(0.55, 1.0, x);
+          float ch = fract(vUv.y / 2.4 + x * 0.32);
+          float chev = smoothstep(0.0, 0.06, ch) * (1.0 - smoothstep(0.3, 0.38, ch));
+          float a = edge * (0.16 + 0.46 * chev);
+          a *= smoothstep(3.0, 11.0, vD) * (1.0 - smoothstep(150.0, 260.0, vD));
+          if (a < 0.004) discard;
+          gl_FragColor = vec4(vC, a);
+          #include <colorspace_fragment>
+        }`,
+    });
+    const m = new THREE.Mesh(g, mat);
     m.name = 'RacingLine';
     return m;
   }

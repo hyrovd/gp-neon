@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { createCarModel } from '../car/CarModel.js?v=20261220014926';
-import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261220014926';
-import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261220014926';
+import { createCarModel } from '../car/CarModel.js?v=20261220020448';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261220020448';
+import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261220020448';
 
 // Weicher Schatten direkt unter dem Auto (Reifen stehen auf dem Boden statt zu schweben)
 let contactTex = null;
@@ -55,6 +55,26 @@ function radialTexture() {
 }
 
 // Garage für die Menüs: Auto auf einer Drehscheibe mit Neon-Ring, Scheinwerfern und Spiegelboden.
+// Foto-Studio als Spiegel-Umgebung: dunkler Raum, eine große Softbox über dem Auto,
+// zwei hohe Lichtstreifen links/rechts, ein schmaler Streifen hinten und ein heller Boden-Schimmer.
+// Das sind die typischen langen Lichtkanten, die man von Auto-Fotos kennt.
+function studioScene() {
+  const sc = new THREE.Scene();
+  sc.background = new THREE.Color('#030407');
+  const lit = (w, h, color, k, pos, rot) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide }));
+    m.position.set(...pos); m.rotation.set(...rot);
+    sc.add(m);
+  };
+  lit(9, 3.2, '#ffffff', 5, [0, 6, 0], [Math.PI / 2, 0, 0]);          // Softbox oben
+  lit(1.0, 5.5, '#f4f6ff', 4, [-6.5, 2.8, 0.5], [0, Math.PI / 2, 0]);   // Streifen links
+  lit(1.0, 5.5, '#fff4ea', 4, [6.5, 2.8, -0.5], [0, -Math.PI / 2, 0]);  // Streifen rechts
+  lit(7, 0.5, '#ffffff', 3, [0, 3.2, -7], [0, 0, 0]);                   // Kante hinten
+  lit(7, 0.5, '#ffffff', 2, [0, 2.2, 7.5], [0, Math.PI, 0]);            // Kante vorne
+  lit(30, 30, '#1a1d26', 1, [0, -0.5, 0], [-Math.PI / 2, 0, 0]);        // Boden (leicht hell)
+  return sc;
+}
+
 export class Showroom {
   constructor(renderer) {
     this.renderer = renderer;
@@ -76,7 +96,9 @@ export class Showroom {
     const s = this.scene;
     // Spiegelungen im Lack: weiches Studio-Licht als Umgebung
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    s.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.roomEnv = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.studioEnv = pmrem.fromScene(studioScene(), 0.02).texture;
+    s.environment = this.roomEnv;
     s.environmentIntensity = 0.55;
     pmrem.dispose();
     s.background = new THREE.Color('#05070d');
@@ -190,8 +212,9 @@ export class Showroom {
       this.turntable.add(this.discTop);
     }
     if (this.mirror) this.mirror.visible = this.discTop.visible = fancy;
-    // Ultra: helleres Studio-Licht (Lack zeigt die Lichtleisten deutlicher)
-    this.scene.environmentIntensity = q === 'ultra' ? 0.85 : 0.55;
+    // Hoch/Ultra: Foto-Studio mit großen Leuchtflächen -> lange, weiche Lichtreflexe im Lack
+    this.scene.environment = fancy ? this.studioEnv : this.roomEnv;
+    this.scene.environmentIntensity = q === 'ultra' ? 1.0 : fancy ? 0.8 : 0.55;
     if (this.lastCar && this.lastCar.q !== q) this.showCar(...this.lastCar.args);
   }
 
