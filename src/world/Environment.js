@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261220055218';
-import { RENDER } from '../config.js?v=20261220055218';
-import { ultraFog } from './UltraAtmosphere.js?v=20261220055218';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261220062315';
+import { RENDER } from '../config.js?v=20261220062315';
+import { ultraFog } from './UltraAtmosphere.js?v=20261220062315';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
 
@@ -20,7 +20,7 @@ const GROUND_NOISE = `
 const GRASS_PHOTO = { tex: { value: null }, on: { value: 0 } };
 let grassPhotoLoading = null;
 function loadGrassPhoto() {
-  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261220055218').then((m) => {
+  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261220062315').then((m) => {
     const img = new Image();
     img.onload = () => {
       const t = new THREE.Texture(img);
@@ -129,9 +129,16 @@ export class Environment {
         this.scene.fog.color.lerp(new THREE.Color().setRGB(0.42, 0.55, 0.74, THREE.SRGBColorSpace), 0.35);
       }
       // Berge: Dunst in derselben Farbe wie die Luft (bläulich statt grau-weiß), etwas weniger dicht
+      // Tag, klar: ferne Berge blaugrau und etwas dunkler als der Himmel dahinter (echte Luftperspektive) –
+      // sonst liegen sie als weiße Nebelwand vor dem kräftig blauen Himmel
+      const clearDay = this.weather === 'clear' && !this.time.night && this.time !== TIMES.sunset;
+      const hillFog = this.scene.fog.color.clone();
+      if (clearDay) hillFog.lerp(new THREE.Color().setRGB(0.36, 0.5, 0.72, THREE.SRGBColorSpace), 0.6).multiplyScalar(0.82);
       this.hillGroup?.children.forEach((m, i) => {
-        m.material.uniforms.uFog.value = this.scene.fog.color.clone();
-        if (this.weather === 'clear' && !this.time.night) m.material.uniforms.uHaze.value = 0.1 + i * 0.22;
+        m.material.uniforms.uFog.value = hillFog.clone();
+        if (this.weather === 'clear' && !this.time.night) m.material.uniforms.uHaze.value = [0.06, 0.16, 0.4][i] ?? 0.4;
+        // hinterster Ring: Grundfarbe dunkler (blaugrau) statt hell-pastell – wirkt als ferne Bergkette, nicht als Nebel
+        if (clearDay && i === 2 && this.opts.scenery !== 'desert') m.material.uniforms.uBase.value.multiplyScalar(0.75);
       });
     }
   }
@@ -458,11 +465,11 @@ export class Environment {
         side: THREE.DoubleSide, fog: false,
         uniforms: {
           uBase: { value: base }, uFog: { value: fogC }, uSun: { value: this.sunDir.clone() }, uDim: { value: dim },
-          uHaze: { value: 0.18 + ring * 0.27 }, uSnow: { value: this.opts.snow ? 1 : 0 }, uCenter: { value: this.center.clone() },
+          uHaze: { value: 0.18 + ring * 0.27 }, uSnow: { value: this.opts.snow ? 1 : 0 }, uArid: { value: this.opts.scenery === 'desert' ? 1 : 0 }, uCenter: { value: this.center.clone() },
         },
         vertexShader: `attribute vec2 aH; varying vec2 vH; varying vec3 vW, vN;
           void main() { vH = aH; vN = normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-        fragmentShader: `uniform vec3 uBase, uFog, uSun, uCenter; uniform float uDim, uHaze, uSnow; varying vec2 vH; varying vec3 vW, vN;
+        fragmentShader: `uniform vec3 uBase, uFog, uSun, uCenter; uniform float uDim, uHaze, uSnow, uArid; varying vec2 vH; varying vec3 vW, vN;
           float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
           float nz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
             return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
@@ -487,8 +494,18 @@ export class Environment {
             forest = mix(forest, uBase * vec3(0.95, 1.0, 0.72), glade * 0.6);
             // Fels mit leichten Gesteinsschichten (schräg liegende Bänder) + Flecken
             float strata = sin(vW.y * 0.11 + gul * 6.0) * 0.5 + 0.5;
-            vec3 rock = mix(vec3(0.4, 0.4, 0.42), vec3(0.6, 0.56, 0.5), fb2(q * vec2(0.4, 0.3)) * 0.7 + strata * 0.3);
-            float rockK = smoothstep(0.32, 0.6, h + (gul - 0.5) * 0.25);
+            // (Fels etwas dunkler als früher: helle Gipfel wirkten aus der Ferne wie eine weiße Nebelwand)
+            vec3 rock = mix(vec3(0.33, 0.33, 0.35), vec3(0.5, 0.47, 0.43), fb2(q * vec2(0.4, 0.3)) * 0.7 + strata * 0.3);
+            // Baumgrenze in echten Metern: niedrige grüne Hügel sind bis oben bewaldet (grauer Fels auf 250-m-Hügeln
+            // sah aus der Ferne wie ein Nebelschleier aus), nur echte Berge bekommen Felsgipfel
+            float rockK = smoothstep(260.0, 460.0, vW.y + (gul - 0.5) * 140.0);
+            if (uArid > 0.5) {
+              // Wüste: kein Wald – Sandhänge unten, roter Sandstein mit Schichten oben (wie die Tafelberge)
+              forest = uBase * (0.82 + crowns * 0.22);
+              vec3 sandstone = mix(vec3(0.55, 0.3, 0.19), vec3(0.78, 0.52, 0.34), strata * 0.7 + fb2(q * vec2(0.4, 0.3)) * 0.3);
+              rock = sandstone * (0.85 + rid * 0.2);
+              rockK = smoothstep(0.22, 0.5, h + (gul - 0.5) * 0.3);
+            }
             vec3 c = mix(forest, rock, rockK);
             // Schnee bleibt in den Rinnen länger liegen als auf den Graten
             float snowK = uSnow * smoothstep(0.5, 0.6, h + (gul - 0.5) * 0.35 - rid * 0.08);
