@@ -61,23 +61,29 @@ export class SkidMarks {
 let puffTex = null;
 function puffTexture() {
   if (puffTex) return puffTex;
+  // Rauch statt Watte: Rauschen in mehreren Stufen (fasrige Schwaden) * weicher Rand.
+  // R = Rauschen (zum Ausfransen beim Verblassen), A = Deckkraft
   const S = 128, c = document.createElement('canvas');
   c.width = c.height = S;
-  const g = c.getContext('2d');
-  for (let k = 0; k < 22; k++) {
-    const a = Math.random() * Math.PI * 2, r = Math.random() * S * 0.22, x = S / 2 + Math.cos(a) * r, y = S / 2 + Math.sin(a) * r;
-    const rad = S * (0.14 + Math.random() * 0.16);
-    const grd = g.createRadialGradient(x, y, 0, x, y, rad);
-    grd.addColorStop(0, 'rgba(255,255,255,0.32)');
-    grd.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = grd;
-    g.fillRect(0, 0, S, S);
-  }
-  // zum Rand hin sicher auf 0 (keine Kanten)
-  const img = g.getImageData(0, 0, S, S);
+  const g = c.getContext('2d'), img = g.createImageData(S, S);
+  const grid = (n) => { const a = new Float32Array((n + 1) * (n + 1)); for (let i = 0; i < a.length; i++) a[i] = Math.random(); return a; };
+  const octs = [[4, 0.5, grid(4)], [8, 0.27, grid(8)], [16, 0.15, grid(16)], [32, 0.08, grid(32)]];
+  const val = (gr, n, x, y) => {
+    const fx = x * n, fy = y * n, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
+    const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty), w = n + 1;
+    const a = gr[iy * w + ix], b = gr[iy * w + ix + 1], cc = gr[(iy + 1) * w + ix], d = gr[(iy + 1) * w + ix + 1];
+    return a + (b - a) * sx + (cc - a) * sy + (a - b - cc + d) * sx * sy;
+  };
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const d = Math.hypot(x - S / 2 + 0.5, y - S / 2 + 0.5) / (S / 2);
-    img.data[(y * S + x) * 4 + 3] *= Math.max(0, 1 - d * d);
+    const u = x / S, v = y / S;
+    let nz = 0;
+    for (const [n, amp, gr] of octs) nz += val(gr, n, u, v) * amp;
+    nz = Math.min(1, Math.max(0, (nz - 0.25) * 1.7));
+    const d = Math.hypot(u - 0.5, v - 0.5) * 2;
+    const fall = Math.max(0, 1 - d * d) ** 1.3;
+    const i = (y * S + x) * 4;
+    img.data[i] = Math.round(nz * 255); img.data[i + 1] = img.data[i + 2] = 255;
+    img.data[i + 3] = Math.round(Math.min(1, fall * (0.35 + nz * 0.9)) * 255);
   }
   g.putImageData(img, 0, 0);
   puffTex = new THREE.CanvasTexture(c);
@@ -132,7 +138,10 @@ export class Smoke {
         }`,
       fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying float vOp, vH, vTop; varying vec3 vCol;
         void main(){
-          float a = texture2D(map, vUv).a * vOp * smoothstep(0.0, 0.9, vH);
+          vec4 t = texture2D(map, vUv);
+          // beim Verblassen fransen die Schwaden aus (dünne Stellen verschwinden zuerst)
+          float fray = smoothstep(0.55 - vOp * 0.9, 0.85, t.r + 0.25);
+          float a = t.a * fray * vOp * smoothstep(0.0, 0.9, vH);
           if (a < 0.003) discard;
           gl_FragColor = vec4(vCol * (0.82 + 0.25 * vTop), a);
         }`,
