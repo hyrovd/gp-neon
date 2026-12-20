@@ -16,9 +16,12 @@ const GradeShader = {
     uSun: { value: new THREE.Vector2(0.5, 0.8) }, uSunK: { value: 0 }, uStreak: { value: 0 }, tDirt: { value: null },
     // Hitzeflimmern hinter Auspuffen: (x, y, Radius) im Bild, Stärke
     uHeatA: { value: new THREE.Vector4(0, 0, 0.01, 0) }, uHeatB: { value: new THREE.Vector4(0, 0, 0.01, 0) },
+    // Tiefe der Szene: Tempo-Unschärfe nur für Nahes (Ferne/Himmel/Sterne bleiben scharf wie bei echter Kamera)
+    tDepth: { value: null }, uNear: { value: 0.3 }, uFar: { value: 12000 }, uHasDepth: { value: 0 },
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
+    uniform sampler2D tDepth; uniform float uNear, uFar, uHasDepth;
     uniform sampler2D tDiffuse, tDirt; uniform float uVignette, uSat, uSpeed, uRain, uTime, uAspect, uHaze, uSunK, uStreak; uniform vec2 uSun; uniform vec4 uHeatA, uHeatB; varying vec2 vUv;
     // heiße Abgase: flimmernde Luft über/hinter dem Auspuff (nach oben ausgezogen)
     vec2 heat(vec2 uv, vec4 h, float t) {
@@ -63,6 +66,11 @@ const GradeShader = {
       // Bewegungsunschärfe bei hohem Tempo: Bildränder werden zur Mitte hin verwischt
       vec4 c;
       float edge = smoothstep(0.04, 0.32, dot(dc, dc));
+      if (uHasDepth > 0.5 && uSpeed > 0.01) {
+        float d = texture2D(tDepth, uv).x;
+        float z = uNear * uFar / (uFar - d * (uFar - uNear));     // Abstand in Metern
+        edge *= clamp(30.0 / max(z, 1.0), 0.0, 1.0);               // Bewegungsunschärfe ~ 1/Abstand
+      }
       float moving = clamp(uSpeed * edge * 3.0, 0.0, 1.0);   // wo verwischt wird: nicht schärfen, keine Farbsäume (sonst Geisterbilder)
       if (uSpeed > 0.01) {
         vec2 stepv = dc * 0.018 * uSpeed * edge;
@@ -142,6 +150,7 @@ export class PostFX {
     // statt die ganze Szene ein zweites Mal zu zeichnen (das kostete ~11 ms pro Bild).
     this.ao = new GTAOPass(scene, camera, Math.ceil(size.x / 2), Math.ceil(size.y / 2));
     this.ao.setGBuffer(this.renderPass.rt.depthTexture);
+    this.depthTex = this.renderPass.rt.depthTexture;
     const aoSize = this.ao.setSize.bind(this.ao);
     this.ao.setSize = (w, h) => aoSize(Math.ceil(w / 2), Math.ceil(h / 2));
     this.ao.blendIntensity = 0.9;
@@ -224,6 +233,7 @@ export class PostFX {
     u.uRain.value += (rain - u.uRain.value) * Math.min(1, dt * 0.8);
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     u.uAspect.value = size.x / Math.max(1, size.y);
+    if (this.depthTex && this.camera) { u.tDepth.value = this.depthTex; u.uHasDepth.value = 1; u.uNear.value = this.camera.near; u.uFar.value = this.camera.far; }
     this.composer.render(dt);
   }
 
