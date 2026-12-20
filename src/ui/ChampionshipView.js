@@ -1,11 +1,11 @@
-import { icon } from './icons.js?v=20261220023558';
-import { CALENDAR, POINTS, CHAMPION_BONUS, newChampionship, standings } from '../progress/Championship.js?v=20261220023558';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220023558';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261220023558';
-import { TEAMS } from '../config.js?v=20261220023558';
-import { writeSave } from '../utils/storage.js?v=20261220023558';
-import { trackSvg } from './trackSvg.js?v=20261220023558';
-import { esc } from './Menu.js?v=20261220023558';
+import { icon } from './icons.js?v=20261220024742';
+import { CALENDAR, POINTS, CHAMPION_BONUS, newChampionship, standings } from '../progress/Championship.js?v=20261220024742';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220024742';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261220024742';
+import { TEAMS } from '../config.js?v=20261220024742';
+import { writeSave } from '../utils/storage.js?v=20261220024742';
+import { trackSvg } from './trackSvg.js?v=20261220024742';
+import { esc } from './Menu.js?v=20261220024742';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 

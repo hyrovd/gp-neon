@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261220023558';
-import { RENDER } from '../config.js?v=20261220023558';
-import { ultraFog } from './UltraAtmosphere.js?v=20261220023558';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261220024742';
+import { RENDER } from '../config.js?v=20261220024742';
+import { ultraFog } from './UltraAtmosphere.js?v=20261220024742';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
 
@@ -20,7 +20,7 @@ const GROUND_NOISE = `
 const GRASS_PHOTO = { tex: { value: null }, on: { value: 0 } };
 let grassPhotoLoading = null;
 function loadGrassPhoto() {
-  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261220023558').then((m) => {
+  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261220024742').then((m) => {
     const img = new Image();
     img.onload = () => {
       const t = new THREE.Texture(img);
@@ -161,9 +161,10 @@ export class Environment {
       if (this.scene !== myScene || this.disposed) return;
       const mat = new THREE.ShaderMaterial({
         depthWrite: false, side: THREE.BackSide, fog: false,
-        uniforms: { uMap: { value: tex }, uFog: { value: (this.scene.fog?.color || fog).clone() }, uBright: { value: meta.bright * (this.weather === 'cloudy' ? 0.85 : 1) }, uGrey: { value: this.weather === 'cloudy' ? 0.35 : 0 } },
+        uniforms: { uMap: { value: tex }, uFog: { value: (this.scene.fog?.color || fog).clone() }, uBright: { value: meta.bright * (this.weather === 'cloudy' ? 0.85 : 1) }, uGrey: { value: this.weather === 'cloudy' ? 0.35 : 0 },
+          uSunset: { value: which === 'sunset' ? (this.weather === 'cloudy' ? 0.5 : 1) : 0 }, uSunDir: { value: this.sunDir.clone() } },
         vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`,
-        fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog; uniform float uBright, uGrey; varying vec3 vDir;
+        fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog, uSunDir; uniform float uBright, uGrey, uSunset; varying vec3 vDir;
           void main(){
             vec3 d = normalize(vDir);
             float u = atan(d.z, d.x) * 0.15915494 + 0.5;
@@ -175,6 +176,19 @@ export class Environment {
             vec3 c = texture2D(uMap, vec2(u, clamp(tv, 0.002, 0.998))).rgb * uBright;
             c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), uGrey);
             c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.12);         // etwas kräftigeres Himmelsblau
+            // Abendrot: das Foto ist sehr blass-lila -> Glut um die Sonne, orange Wolkenunterseiten, tieferes Blau oben
+            if (uSunset > 0.0) {
+              float l = dot(c, vec3(0.3, 0.59, 0.11));
+              float toSun = max(dot(d, normalize(uSunDir)), 0.0);
+              float glow = pow(toSun, 6.0) * 0.9 + pow(toSun, 40.0) * 0.8;
+              float low = 1.0 - smoothstep(0.0, 0.35, d.y);                 // Horizontnähe
+              vec3 warm = vec3(1.0, 0.52, 0.22);
+              vec3 g = mix(vec3(l), c, 1.35);                                // kräftigere Farben
+              g = mix(g, g * vec3(0.72, 0.78, 1.05), smoothstep(0.15, 0.8, d.y));   // Zenit kühler/dunkler
+              g *= mix(vec3(1.0), warm * 1.6, clamp(glow * (0.5 + low * 0.6) + low * 0.25, 0.0, 1.0) * (0.4 + l * 0.8));
+              g = (g - 0.45) * 1.12 + 0.45;                                  // mehr Kontrast in den Wolken
+              c = mix(c, max(g, 0.0), uSunset);
+            }
             // unten in die Nebelfarbe übergehen (kein harter Rand hinter den Hügeln)
             c = mix(uFog, c, smoothstep(0.47, 0.52, v));
             gl_FragColor = vec4(c, 1.0);
@@ -424,7 +438,7 @@ export class Environment {
         for (let v = 0; v <= segV; v++) {
           const t = v / segV;
           // Profil: unten breit, oben schmaler Grat; Grat leicht gezackt
-          const y = -6 + peak * Math.pow(t, 0.85) * (1 + Math.sin(a * 211 + v) * 0.012 * t);
+          const y = -6 + peak * Math.pow(t, 0.85) * (1 + Math.sin(a * 211 + v) * 0.004 * t);
           const r = radius + (1 - t) * (-260 - ring * 60) + Math.sin(a * 23 + t * 5) * 18;
           pos.push(this.center.x + Math.cos(a) * r, y, this.center.z + Math.sin(a) * r);
           uvh.push(y / Math.max(1, 330 * hs), ring);
@@ -446,9 +460,9 @@ export class Environment {
           uBase: { value: base }, uFog: { value: fogC }, uSun: { value: this.sunDir.clone() }, uDim: { value: dim },
           uHaze: { value: 0.18 + ring * 0.27 }, uSnow: { value: this.opts.snow ? 1 : 0 }, uCenter: { value: this.center.clone() },
         },
-        vertexShader: `attribute vec2 aH; varying vec2 vH; varying vec3 vW;
-          void main() { vH = aH; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-        fragmentShader: `uniform vec3 uBase, uFog, uSun, uCenter; uniform float uDim, uHaze, uSnow; varying vec2 vH; varying vec3 vW;
+        vertexShader: `attribute vec2 aH; varying vec2 vH; varying vec3 vW, vN;
+          void main() { vH = aH; vN = normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+        fragmentShader: `uniform vec3 uBase, uFog, uSun, uCenter; uniform float uDim, uHaze, uSnow; varying vec2 vH; varying vec3 vW, vN;
           float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
           float nz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
             return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
@@ -456,20 +470,24 @@ export class Environment {
           float fb2(vec2 p) { return nz(p) * 0.62 + nz(p * 2.07 + 5.3) * 0.38; }
           void main() {
             // Flächen-Normale aus der Geometrie + feine Rinnen/Grate aus Rauschen
-            vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
+            // weiche Normale (keine Facetten-Streifen); Rückseite zur Kamera drehen
+            vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
             vec2 q = vec2(atan(vW.z - uCenter.z, vW.x - uCenter.x) * 260.0, vW.y * 0.09);
             // Erosionsrinnen: senkrecht gestreckt (Wasser läuft den Hang hinunter)
-            float gul = fbm(q * vec2(0.5, 0.16));
-            float rid = 1.0 - abs(fb2(q * vec2(1.1, 0.3) + 4.0) * 2.0 - 1.0);   // scharfe Grate
-            n = normalize(n + vec3(gul - 0.5, 0.0, rid - 0.5) * 0.9);
+            // (Maßstab: q.x 1 ≈ 5,6 m, q.y 1 ≈ 11 m – Rinnen ~60 m breit, Grate ~30 m: aus 1,5 km gut sichtbar, ohne zu flimmern)
+            float gul = fbm(q * vec2(0.09, 0.06));
+            float rid = 1.0 - abs(fb2(q * vec2(0.19, 0.09) + 4.0) * 2.0 - 1.0);   // scharfe Grate
+            n = normalize(n + vec3(gul - 0.5, 0.0, rid - 0.5) * 0.7);
             float sun = clamp(dot(n, normalize(uSun)) * 0.6 + 0.55, 0.25, 1.25);
             float h = vH.x;
             // Wald: viele einzelne Baumkronen (helle Kuppen, dunkle Lücken), Lichtungen dazwischen
-            float crowns = fb2(q * vec2(5.0, 1.6));
-            float glade = smoothstep(0.58, 0.68, fb2(q * vec2(0.25, 0.08) + 9.0));
+            float crowns = fb2(q * vec2(0.9, 0.55)) * 0.6 + fb2(q * vec2(0.3, 0.2) + 2.0) * 0.4;   // Baumgruppen statt Einzelbäume (Einzelbäume < 1 Pixel)
+            float glade = smoothstep(0.58, 0.68, fb2(q * vec2(0.06, 0.05) + 9.0));
             vec3 forest = uBase * vec3(0.5, 0.68, 0.5) * (0.55 + crowns * 0.75);
             forest = mix(forest, uBase * vec3(0.95, 1.0, 0.72), glade * 0.6);
-            vec3 rock = mix(vec3(0.42, 0.42, 0.44), vec3(0.58, 0.55, 0.5), fb2(q * 3.0));
+            // Fels mit leichten Gesteinsschichten (schräg liegende Bänder) + Flecken
+            float strata = sin(vW.y * 0.11 + gul * 6.0) * 0.5 + 0.5;
+            vec3 rock = mix(vec3(0.4, 0.4, 0.42), vec3(0.6, 0.56, 0.5), fb2(q * vec2(0.4, 0.3)) * 0.7 + strata * 0.3);
             float rockK = smoothstep(0.32, 0.6, h + (gul - 0.5) * 0.25);
             vec3 c = mix(forest, rock, rockK);
             // Schnee bleibt in den Rinnen länger liegen als auf den Graten
