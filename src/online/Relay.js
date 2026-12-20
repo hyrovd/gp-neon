@@ -4,10 +4,11 @@
 // Alles wird vorher mit dem Race-Code verschlüsselt (AES-GCM): Wer den Code nicht kennt, sieht nur Zeichensalat.
 // Eigener Mini-MQTT-Client (nur das Nötigste: verbinden, abonnieren, senden, Ping) – keine fremde Bibliothek.
 
+// Mosquitto zuerst: dort ist die Nutzung "für jede Anwendung" ausdrücklich erlaubt.
+// (HiveMQ bewusst nicht: deren Regeln sagen "nicht für Nutzer unter 18".)
 const BROKERS = [
-  'wss://broker.emqx.io:8084/mqtt',
-  'wss://broker.hivemq.com:8884/mqtt',
   'wss://test.mosquitto.org:8081',
+  'wss://broker.emqx.io:8084/mqtt',
 ];
 const PREFIX = 'apexrush-gpneon/v1/';
 

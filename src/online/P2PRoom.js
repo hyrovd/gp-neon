@@ -2,8 +2,8 @@
 // Die Browser verbinden sich direkt miteinander (WebRTC). Nur zum ersten "Finden" wird ein
 // kostenloser Vermittlungsdienst benutzt (PeerJS) – die Rennen-Daten laufen direkt zwischen den Spielern.
 // Bietet dieselben Funktionen wie die anderen Raum-Dienste (join -> presence / onPeers / peers / leave).
-import { loadPeerJS } from './peerjs.js?v=20261220111755';
-import { relayHost, relayClient } from './Relay.js?v=20261220111755';
+import { loadPeerJS } from './peerjs.js?v=20261220121513';
+import { relayHost, relayClient } from './Relay.js?v=20261220121513';
 const SEND_MS = 60;      // Client -> Host: höchstens ~16x pro Sekunde
 const BROADCAST_MS = 66; // Host -> alle: ~15x pro Sekunde
 
@@ -267,7 +267,7 @@ async function relayRoom(name, myId, st) {
     else if (now - lastUp > 3000) { lastUp = now; link.send({ t: 'p', from: myId, presence: mine, ping: 1 }); }
   }, SEND_MS);
   // Antwort vom Host abwarten (sonst stimmt der Code nicht oder der Host ist weg)
-  const ok = await Promise.race([first, new Promise((r) => setTimeout(() => r(false), 12000))]);
+  const ok = await Promise.race([first, new Promise((r) => setTimeout(() => r(false), 20000))]);
   if (!ok) { alive = false; clearInterval(tick); link.close(); return null; }
   room = {
     name,

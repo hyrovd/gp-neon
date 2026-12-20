@@ -9,7 +9,8 @@ export const DIFFICULTY = {
 
 export class AIController {
   constructor(difficulty = 'normal', skill = 1) {
-    const d = DIFFICULTY[difficulty] || DIFFICULTY.normal;
+    // difficulty: Name ('easy' …) oder eigene Stärke { pace, mistakes, aggression } (Ranked)
+    const d = typeof difficulty === 'object' && difficulty ? difficulty : DIFFICULTY[difficulty] || DIFFICULTY.normal;
     this.pace = d.pace * skill;            // wie nah am Limit
     this.mistakes = d.mistakes;
     this.aggression = d.aggression;
