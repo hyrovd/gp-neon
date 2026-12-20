@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261220041406';
+import { ultraTreeParts } from './UltraTrees.js?v=20261220042641';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFollowerCity } from './FollowerCity.js?v=20261220041406';
-import { sandTexture } from '../utils/textures.js?v=20261220041406';
+import { buildFollowerCity } from './FollowerCity.js?v=20261220042641';
+import { sandTexture } from '../utils/textures.js?v=20261220042641';
 
 // Eigene Landschaft je Strecke: Stadt, Küste, Wüste, Berge, Park.
 // Alles aus einfachen Formen gebaut und pro Typ als InstancedMesh gezeichnet (schnell).
@@ -46,6 +46,45 @@ function facadeTexture(r, base, lit) {
       }
     }
   });
+}
+
+// Ultra: Tafelberg wie im Monument Valley – Geröllhang unten, steile Wand mit Erosionsrinnen und Simsen,
+// Gesteinsschichten in Rot/Ocker/Creme (Vertex-Farben), harte Deckschicht oben. Einheitsgröße (Radius 1, Höhe 1).
+function ultraMesa() {
+  const g = new THREE.CylinderGeometry(1, 1, 1, 72, 40, false);
+  g.translate(0, 0.5, 0);
+  const p = g.attributes.position, n = p.count, col = new Float32Array(n * 3);
+  const strata = [[0.62, 0.27, 0.16], [0.72, 0.36, 0.2], [0.58, 0.24, 0.15], [0.8, 0.52, 0.32], [0.66, 0.3, 0.18], [0.86, 0.66, 0.46]];
+  const groove = (a, t) => 0.05 * Math.sin(a * 9 + 1.3) + 0.035 * Math.sin(a * 23 + t * 2) + 0.022 * Math.sin(a * 51 + 4) + 0.012 * Math.sin(a * 97);
+  const c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), rr = Math.hypot(x, z);
+    const a = Math.atan2(z, x);
+    let r;
+    let t = y;
+    if (y >= 0.999 && rr < 0.999) {           // Deckel: leicht gewölbt, Rand folgt der Wand
+      const g0 = 1 + groove(a, 1);
+      p.setXYZ(i, x * g0, 1 + (1 - rr) * 0.03, z * g0);
+      c.setRGB(...strata[5]).multiplyScalar(0.9).convertSRGBToLinear();
+      col.set([c.r, c.g, c.b], i * 3);
+      continue;
+    }
+    if (y <= 0.001 && rr < 0.999) { p.setXYZ(i, x * 1.5, 0, z * 1.5); c.setRGB(...strata[1]).convertSRGBToLinear(); col.set([c.r, c.g, c.b], i * 3); continue; }
+    if (t < 0.28) r = 1.5 - (t / 0.28) ** 0.6 * 0.5;       // Geröllhang (konkav)
+    else r = 1.0 + (t > 0.55 && t < 0.58 ? 0.03 : 0) + (t > 0.8 && t < 0.83 ? 0.035 : 0) + (t > 0.95 ? 0.025 : 0);   // Wand mit Simsen + Deckschicht
+    const gr = groove(a, t) * (t < 0.28 ? 0.4 : 1);
+    r += gr;
+    p.setXYZ(i, Math.cos(a) * r, y, Math.sin(a) * r);
+    // Schichten nach Höhe, Rinnen dunkler, Geröll heller/staubig
+    const band = strata[((Math.floor(t * 17 + Math.sin(a * 3) * 0.3) % 5) + 5) % 5];
+    c.setRGB(...band);
+    if (t < 0.28) c.lerp(new THREE.Color(0.74, 0.5, 0.32), 0.45);
+    c.multiplyScalar(0.82 + gr * 4).convertSRGBToLinear();
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
 }
 
 // Ultra: echte Bürohaus-Fassade bei Nacht – Stockwerke (Deckenbänder), Fensterpfosten, Fenster meist
@@ -579,7 +618,8 @@ export class Scenery {
       const p = this.spot(160, 900, 60);
       if (p) mesas.push(mtx(p.x, 0, p.z, r() * Math.PI, 30 + r() * 60, 25 + r() * 45, 30 + r() * 60));
     }
-    this.instanced(mesa, new THREE.MeshStandardMaterial({ color: '#b5603a', roughness: 1, flatShading: true }), mesas);
+    if (this.ultra) this.instanced(ultraMesa(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), mesas);
+    else this.instanced(mesa, new THREE.MeshStandardMaterial({ color: '#b5603a', roughness: 1, flatShading: true }), mesas);
 
     // Felsbogen (Arch) als Wahrzeichen
     const ap = this.spot(60, 240, 30);
