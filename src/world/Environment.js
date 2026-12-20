@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261220062315';
-import { RENDER } from '../config.js?v=20261220062315';
-import { ultraFog } from './UltraAtmosphere.js?v=20261220062315';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261220064749';
+import { RENDER } from '../config.js?v=20261220064749';
+import { ultraFog } from './UltraAtmosphere.js?v=20261220064749';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
 
@@ -20,7 +20,7 @@ const GROUND_NOISE = `
 const GRASS_PHOTO = { tex: { value: null }, on: { value: 0 } };
 let grassPhotoLoading = null;
 function loadGrassPhoto() {
-  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261220062315').then((m) => {
+  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261220064749').then((m) => {
     const img = new Image();
     img.onload = () => {
       const t = new THREE.Texture(img);
@@ -360,6 +360,7 @@ export class Environment {
     const T = this.time, wet = this.weather !== 'clear';
     const hemi = new THREE.HemisphereLight(T.hemi[0], T.hemi[1], T.hemi[2] * (wet ? 1.2 : 1));
     this.scene.add(hemi);
+    this.hemi = hemi;
     const sun = new THREE.DirectionalLight(T.sun[0], T.sun[1] * (wet ? 0.35 : 1));
     sun.castShadow = RENDER.shadows;
     sun.shadow.mapSize.set(2048, 2048);
