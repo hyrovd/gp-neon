@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { City, N, roadLine, PITCH, ROAD, SIZE } from './City.js?v=20261220222601';
-import { Traffic } from './Traffic.js?v=20261220222601';
-import { PursuitExtras } from './Extras.js?v=20261220222601';
-import { makeStreetCar } from './StreetCar.js?v=20261220222601';
-import { Environment } from '../world/Environment.js?v=20261220222601';
-import { Car } from '../car/Car.js?v=20261220222601';
-import { resolveCollisions } from '../race/Collisions.js?v=20261220222601';
-import { Sparks } from '../world/Sparks.js?v=20261220222601';
-import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261220222601';
-import { writeSave } from '../utils/storage.js?v=20261220222601';
-import { LiveReflections } from '../world/LiveReflections.js?v=20261220222601';
+import { City, N, roadLine, PITCH, ROAD, SIZE } from './City.js?v=20261220223010';
+import { Traffic } from './Traffic.js?v=20261220223010';
+import { PursuitExtras } from './Extras.js?v=20261220223010';
+import { makeStreetCar } from './StreetCar.js?v=20261220223010';
+import { Environment } from '../world/Environment.js?v=20261220223010';
+import { Car } from '../car/Car.js?v=20261220223010';
+import { resolveCollisions } from '../race/Collisions.js?v=20261220223010';
+import { Sparks } from '../world/Sparks.js?v=20261220223010';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261220223010';
+import { writeSave } from '../utils/storage.js?v=20261220223010';
+import { LiveReflections } from '../world/LiveReflections.js?v=20261220223010';
 
 // 🚨 Verfolgungsjagd: frei durch das Neon-Viertel fahren, die Polizei abhängen.
 // Kein Rennen – keine Runden, kein Ziel. Fahndungs-Sterne 1–6:
@@ -504,6 +504,20 @@ export class Pursuit {
         if (c.sleep) continue;
         const d = c.physics.position.distanceTo(pp);
         if (d < 4.2 && d > 2.4 && this.time - this.rammedAt > 1) { this.nearAt = this.time; this.#earn(15, 'Knapp vorbei!'); break; }
+      }
+    }
+    // Drift-Bonus: Auto rutscht seitlich (Winkel zwischen Fahrtrichtung und Nase), je länger desto mehr Coins
+    {
+      if (pl.drifting && pl.kmh > 40) { this.driftT = (this.driftT || 0) + dt; this.driftOff = 0; }
+      else if (this.driftT) {
+        this.driftOff = (this.driftOff || 0) + dt;
+        if (this.driftOff > 0.35) {
+          const t = this.driftT; this.driftT = 0;
+          if (t > 1.0) {
+            this.#earn(Math.round(t * 12), `Drift ${t.toFixed(1)} s`);
+            if (t > 3.5) this.#banner('MEGA-DRIFT!', `${t.toFixed(1)} Sekunden quer`, 1.4);
+          }
+        }
       }
     }
     if (this.stars > 0) {
