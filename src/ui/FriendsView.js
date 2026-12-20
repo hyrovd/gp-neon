@@ -1,11 +1,11 @@
-import { validAvatar } from '../utils/avatar.js?v=20261220123609';
-import { icon } from './icons.js?v=20261220123609';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220123609';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261220123609';
-import { trackSvg } from './trackSvg.js?v=20261220123609';
-import { normalizeCode, EMOTES } from '../online/Friends.js?v=20261220123609';
-import { esc } from './Menu.js?v=20261220123609';
-import { normFriendCode, fmtFriendCode, friendStateText } from '../online/FriendList.js?v=20261220123609';
+import { validAvatar } from '../utils/avatar.js?v=20261220125021';
+import { icon } from './icons.js?v=20261220125021';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220125021';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261220125021';
+import { trackSvg } from './trackSvg.js?v=20261220125021';
+import { normalizeCode, EMOTES } from '../online/Friends.js?v=20261220125021';
+import { esc } from './Menu.js?v=20261220125021';
+import { normFriendCode, fmtFriendCode, friendStateText, friendRank } from '../online/FriendList.js?v=20261220125021';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const safeColor = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#888');
@@ -167,9 +167,10 @@ export class FriendsView {
     const rows = list.map((fr) => {
       const on = fl.isOnline(fr.code), st = fl.info(fr.code);
       const canJoin = on && st?.state === 'room' && st.room;
+      const rk = friendRank(st);
       return `<div class="fl-row ${on ? 'on' : ''}">
         <i class="fl-dot"></i>
-        <div class="fl-who"><b>${esc(fr.name || 'Neuer Freund')}</b><small>${on ? esc(friendStateText(st)) : st ? 'offline' : 'noch nie online gesehen'} · ${fmtFriendCode(fr.code)}</small></div>
+        <div class="fl-who"><b>${esc(fr.name || 'Neuer Freund')}${rk ? ` <em class="fl-rank" style="--rk:${rk.color}">${esc(rk.name)}</em>` : ''}</b><small>${on ? esc(friendStateText(st)) : st ? 'offline' : 'noch nie online gesehen'} · ${fmtFriendCode(fr.code)}</small></div>
         ${canJoin ? `<button class="btn small cyan" data-fljoin="${st.room}">Beitreten</button>` : ''}
         <button class="icon-btn fl-rm" data-flrm="${fr.code}" aria-label="Entfernen" title="Entfernen">×</button>
       </div>`;

@@ -1052,3 +1052,13 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 .friends:not(.lobby) .fr-card p { font-size: 13px; grid-column: 2; }
 .friends:not(.lobby) .fr-card .btn, .friends:not(.lobby) .fr-card input { grid-column: 1 / -1; margin-top: 2px; }
 .friends:not(.lobby) .fr-card .fr-code-in { padding: 6px 10px; font-size: 22px; }
+.fl-rank { font: 700 11px var(--font); font-style: normal; text-transform: uppercase; letter-spacing: .06em; color: var(--rk); border: 1px solid var(--rk); border-radius: 6px; padding: 1px 6px; margin-left: 6px; vertical-align: 2px; }
+#rankup { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--rk) 30%, rgba(4,6,12,.7)), rgba(4,6,12,.9) 60%); animation: ru-in .5s ease-out; }
+#rankup .rk-badge.big { width: 180px; height: 180px; animation: ru-pop .7s cubic-bezier(.2,1.6,.4,1); }
+#rankup small { font: 800 18px var(--font); letter-spacing: .3em; text-transform: uppercase; color: var(--rk); }
+#rankup b { font: italic 900 64px var(--font); text-transform: uppercase; color: #fff; text-shadow: 0 0 30px var(--rk); }
+#rankup span { color: var(--muted); font-size: 15px; }
+#rankup.out { opacity: 0; transition: opacity .5s; }
+@keyframes ru-in { from { opacity: 0; } }
+@keyframes ru-pop { from { transform: scale(.3) rotate(-20deg); opacity: 0; } }

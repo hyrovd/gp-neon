@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261220123609';
-import { RENDER } from '../config.js?v=20261220123609';
-import { ultraFog } from './UltraAtmosphere.js?v=20261220123609';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261220125021';
+import { RENDER } from '../config.js?v=20261220125021';
+import { ultraFog } from './UltraAtmosphere.js?v=20261220125021';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
 
@@ -20,7 +20,7 @@ const GROUND_NOISE = `
 const GRASS_PHOTO = { tex: { value: null }, on: { value: 0 } };
 let grassPhotoLoading = null;
 function loadGrassPhoto() {
-  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261220123609').then((m) => {
+  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261220125021').then((m) => {
     const img = new Image();
     img.onload = () => {
       const t = new THREE.Texture(img);

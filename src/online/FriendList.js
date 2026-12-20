@@ -4,8 +4,9 @@
 //   Freundes-Code berechnet wird. Nur wer meinen Code kennt, findet und entschlüsselt ihn.
 // - Einladungen landen in meinem "Briefkasten" (ebenfalls aus meinem Code berechnet).
 // Datenschutz: Erst wenn man mindestens einen Freund eingetragen hat, verbindet sich das Spiel überhaupt.
-import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261220123609';
-import { writeSave } from '../utils/storage.js?v=20261220123609';
+import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261220125021';
+import { writeSave } from '../utils/storage.js?v=20261220125021';
+import { rankOf } from '../race/Ranked.js?v=20261220125021';
 
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BEAT_MS = 25000;        // "bin online" alle 25 s
@@ -107,7 +108,8 @@ export class FriendList {
   async #publish(offline = false) {
     if (!this.started) return;
     const me = await this.#crypt(this.myCode);
-    const bytes = await me.seal({ t: 'st', name: this.#myName(), ...(offline ? { state: 'offline' } : this.#myState()), at: Date.now() });
+    const rk = this.game.save.ranked?.played ? rankOf(this.game.save.ranked.rp) : null;
+    const bytes = await me.seal({ t: 'st', name: this.#myName(), ...(rk ? { rank: rk.step } : {}), ...(offline ? { state: 'offline' } : this.#myState()), at: Date.now() });
     for (const l of this.links) if (l.open) l.publish(me.topic + '/s', bytes, true);
   }
 
@@ -128,6 +130,7 @@ export class FriendList {
       state: ['menu', 'room', 'race', 'ranked', 'friendsRace', 'offline'].includes(m.state) ? m.state : 'menu',
       track: String(m.track || '').slice(0, 24),
       room: /^[A-Z0-9]{5}$/.test(m.room || '') ? m.room : null,
+      rank: Number.isInteger(m.rank) && m.rank >= 0 && m.rank < 16 ? m.rank : null,
     });
     const f = this.friends.find((x) => x.code === code);
     if (f && name && f.name !== name) { f.name = name; writeSave(this.game.save); }
@@ -202,4 +205,11 @@ export function friendStateText(s) {
     menu: 'Im Menü', room: 'Im Freunde-Raum', race: s.track ? `Fährt · ${s.track}` : 'Fährt ein Rennen',
     ranked: 'Fährt Ranked', friendsRace: 'Fährt mit Freunden', offline: 'offline',
   }[s.state] || 'online';
+}
+
+// Rang eines Freundes (aus der Stufe 0–15) -> { name, color } oder null
+export function friendRank(s) {
+  if (!s || s.rank == null) return null;
+  const r = rankOf(s.rank * 100);
+  return { name: r.name, color: r.tier.color };
 }
