@@ -4,9 +4,9 @@
 //   Freundes-Code berechnet wird. Nur wer meinen Code kennt, findet und entschlüsselt ihn.
 // - Einladungen landen in meinem "Briefkasten" (ebenfalls aus meinem Code berechnet).
 // Datenschutz: Erst wenn man mindestens einen Freund eingetragen hat, verbindet sich das Spiel überhaupt.
-import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261220150559';
-import { writeSave } from '../utils/storage.js?v=20261220150559';
-import { rankOf } from '../race/Ranked.js?v=20261220150559';
+import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261220192506';
+import { writeSave } from '../utils/storage.js?v=20261220192506';
+import { rankOf } from '../race/Ranked.js?v=20261220192506';
 
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BEAT_MS = 25000;        // "bin online" alle 25 s
@@ -33,6 +33,12 @@ export class FriendList {
       writeSave(this.game.save);
     }
     if (this.friends.length) this.#start();
+    // Mit der Handy-Kamera den Freundes-QR gescannt -> Spiel öffnet sich mit ?f=CODE -> fragen
+    try {
+      const u = new URL(location.href), qf = normFriendCode(u.searchParams.get('f'));
+      if (u.searchParams.has('f')) { u.searchParams.delete('f'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); }
+      if (qf.length === 6) setTimeout(() => this.request(qf, '', 'qr'), 2500);
+    } catch {}
     // alle paar Sekunden: Online-Anzeige aktualisieren (offline werden passiert ohne Nachricht)
     setInterval(() => { if (this.started) this.#changed(); }, 15000);
     addEventListener('pagehide', () => this.#publish(true));
@@ -85,10 +91,10 @@ export class FriendList {
   dismissInvite() { this.invite = null; this.#changed(); }
 
   // Freundschafts-Anfrage von jemandem aus derselben Lobby (kommt über den Raum, nicht über die Server)
-  request(code, name) {
+  request(code, name, src = 'lobby') {
     code = normFriendCode(code);
     if (code.length !== 6 || code === this.myCode || this.isFriend(code)) return;
-    this.req = { code, name: String(name || 'Spieler').slice(0, 16), at: Date.now() };
+    this.req = { code, name: String(name || '').slice(0, 16), src, at: Date.now() };
     this.#changed();
   }
   answerRequest(yes) {

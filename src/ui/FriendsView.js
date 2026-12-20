@@ -1,13 +1,16 @@
-import { validAvatar } from '../utils/avatar.js?v=20261220150559';
-import { icon } from './icons.js?v=20261220150559';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220150559';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261220150559';
-import { trackSvg } from './trackSvg.js?v=20261220150559';
-import { normalizeCode, EMOTES } from '../online/Friends.js?v=20261220150559';
-import { esc } from './Menu.js?v=20261220150559';
-import { normFriendCode, fmtFriendCode, friendStateText, friendRank } from '../online/FriendList.js?v=20261220150559';
+import { validAvatar } from '../utils/avatar.js?v=20261220192506';
+import { icon } from './icons.js?v=20261220192506';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220192506';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261220192506';
+import { trackSvg } from './trackSvg.js?v=20261220192506';
+import { normalizeCode, EMOTES } from '../online/Friends.js?v=20261220192506';
+import { esc } from './Menu.js?v=20261220192506';
+import { normFriendCode, fmtFriendCode, friendStateText, friendRank } from '../online/FriendList.js?v=20261220192506';
+import { friendQrSvg, openQrScanner } from './QrScan.js?v=20261220192506';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const QR_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm8-2h3v3h-3zm3 3h2v2h-2zm2-3h3v3h-3zm-5 5h3v3h-3zm5 0h3v3h-3z"/><path d="M6 6h2v2H6zm10 0h2v2h-2zM6 16h2v2H6z"/></svg>';
+const SCAN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M3 12h18"/></svg>';
 const safeColor = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#888');
 
 // Freunde-Modus im Menü: Race erstellen (Code bekommen) oder mit Code beitreten, dann Lobby.
@@ -147,8 +150,12 @@ export class FriendsView {
         <button class="lu-code panel" data-frcopy title="Code kopieren">
           <span class="label">Race-Code</span><b>${esc(f.code)}</b><small>${this.copied ? '✓ Kopiert' : 'Tippen zum Kopieren'}</small>
         </button>
-        <div class="lu-side panel">
-          ${this.#inviteList()}
+        <div class="lu-side panel ${this.sideTab === 'friends' ? 'is-fl' : ''}">
+          <div class="lu-tabs">
+            <button class="${this.sideTab !== 'friends' ? 'on' : ''}" data-frtab="race">Einstellungen</button>
+            <button class="${this.sideTab === 'friends' ? 'on' : ''}" data-frtab="friends">Freunde${this.game.friendList.onlineCount ? ` <i class="fl-dot inl"></i>${this.game.friendList.onlineCount}` : ''}</button>
+          </div>
+          ${this.sideTab === 'friends' ? this.#friendList(true) : `
           <div class="opt"><div class="label">Modus</div>${seg('fmode', { race: 'Rennen', hotlap: 'Schnellste Runde', knockout: 'Knockout' })}</div>
           <p class="lu-mode-info">${{ race: 'Wer zuerst ins Ziel kommt, gewinnt.', hotlap: 'Fahrt so viele Runden ihr wollt – die schnellste Runde gewinnt. Keine Zusammenstöße.', knockout: 'Nach jeder Runde fliegt der Letzte raus. Wer übrig bleibt, gewinnt.' }[lob.fmode || 'race']}</p>
           <div class="label">${isHost ? 'Strecke wählen' : `Strecke: ${esc(tName)} (wählt der Host)`}</div>
@@ -156,7 +163,7 @@ export class FriendsView {
           ${lob.fmode === 'hotlap' ? `<div class="opt"><div class="label">Zeit</div>${seg('dur', { 2: '2 Min', 3: '3 Min', 5: '5 Min' })}</div>`
             : lob.fmode === 'knockout' ? '' : `<div class="opt"><div class="label">Runden</div>${seg('laps', { 1: '1', 3: '3', 5: '5', 10: '10' })}</div>`}
           <div class="opt"><div class="label">Tageszeit</div>${seg('time', Object.fromEntries(Object.entries(TIMES).map(([k, v]) => [k, v.name])))}</div>
-          <div class="opt"><div class="label">Wetter</div>${seg('weather', Object.fromEntries(Object.entries(WEATHER).map(([k, v]) => [k, v.name])))}</div>
+          <div class="opt"><div class="label">Wetter</div>${seg('weather', Object.fromEntries(Object.entries(WEATHER).map(([k, v]) => [k, v.name])))}</div>`}
         </div>
         <div class="lu-bottom">
           <button class="btn small ghost" data-frleave>Raum verlassen</button>
@@ -168,8 +175,9 @@ export class FriendsView {
   }
 
   // Freundesliste (eigener Code, hinzufügen, wer ist online)
-  #friendList() {
-    const fl = this.game.friendList, list = [...fl.friends];
+  #friendList(inLobby = false) {
+    const fl = this.game.friendList, list = [...fl.friends], room = this.game.friends;
+    this.sentInv ||= new Map();
     list.sort((a, b) => fl.isOnline(b.code) - fl.isOnline(a.code) || (a.name || a.code).localeCompare(b.name || b.code));
     const rows = list.map((fr) => {
       const on = fl.isOnline(fr.code), st = fl.info(fr.code);
@@ -178,40 +186,34 @@ export class FriendsView {
       return `<div class="fl-row ${on ? 'on' : ''}">
         <i class="fl-dot"></i>
         <div class="fl-who"><b>${esc(fr.name || 'Neuer Freund')}${rk ? ` <em class="fl-rank" style="--rk:${rk.color}">${esc(rk.name)}</em>` : ''}</b><small>${on ? esc(friendStateText(st)) : st ? 'offline' : 'noch nie online gesehen'} · ${fmtFriendCode(fr.code)}</small></div>
-        ${canJoin ? `<button class="btn small cyan" data-fljoin="${st.room}">Beitreten</button>` : ''}
+        ${inLobby ? (on && st?.room !== room.code ? (Date.now() - (this.sentInv.get(fr.code) || 0) < 20000
+            ? '<button class="btn small ghost" disabled>✓ Eingeladen</button>' : `<button class="btn small cyan" data-flinv="${fr.code}">Einladen</button>`) : '')
+          : canJoin ? `<button class="btn small cyan" data-fljoin="${st.room}">Beitreten</button>` : ''}
         <button class="icon-btn fl-rm" data-flrm="${fr.code}" aria-label="Entfernen" title="Entfernen">×</button>
       </div>`;
     }).join('');
     return `
-      <div class="fl panel">
+      <div class="fl ${inLobby ? 'fl-lobby' : 'panel'}">
         <div class="fl-head">
           <b>Freundesliste</b>
           <span class="muted">${fl.friends.length ? `${fl.onlineCount} von ${fl.friends.length} online` : ''}</span>
         </div>
         <div class="fl-me">
-          <button class="fl-mycode" data-flcopy title="Code kopieren"><span class="label">Dein Freundes-Code</span><b>${fmtFriendCode(fl.myCode)}</b><small>${this.flCopied ? '✓ Kopiert' : 'Tippen zum Kopieren'}</small></button>
+          <div class="fl-mine">
+            <button class="fl-mycode" data-flcopy title="Code kopieren"><span class="label">Dein Freundes-Code</span><b>${fmtFriendCode(fl.myCode)}</b><small>${this.flCopied ? '✓ Kopiert' : 'Tippen zum Kopieren'}</small></button>
+            <button class="fl-qrbtn ${this.showQr ? 'on' : ''}" data-flqr title="Meinen QR-Code zeigen">${QR_ICON}<small>${this.showQr ? 'Zu' : 'QR-Code'}</small></button>
+          </div>
+          ${this.showQr ? `<div class="fl-qr">${friendQrSvg(fl.myCode)}<p>Dein Freund scannt das mit <b>Scannen</b> im Spiel – oder einfach mit der Handy-Kamera.</p></div>` : ''}
           <div class="fl-add">
             <input id="fl-add" maxlength="7" placeholder="Code vom Freund" value="${esc(this.addInput)}" autocomplete="off" autocapitalize="characters" spellcheck="false">
             <button class="btn small" data-fladd ${normFriendCode(this.addInput).length === 6 ? '' : 'disabled'}>Hinzufügen</button>
+            <button class="btn small cyan fl-scan" data-flscan title="QR-Code vom Freund scannen">${SCAN_ICON} Scannen</button>
           </div>
         </div>
-        ${this.flMsg ? `<div class="fr-error">${esc(this.flMsg)}</div>` : ''}
+        ${this.flMsg ? `<div class="fr-error ${this.flOk ? 'ok' : ''}">${esc(this.flMsg)}</div>` : ''}
         ${rows || '<p class="muted fl-empty">Noch keine Freunde. Schick deinen Code an Freunde und trag ihren Code ein – dann siehst du, wann sie online sind.</p>'}
-        <p class="muted fl-note">Wer deinen Code hat, sieht, ob du online bist und kann dich einladen. Erst mit dem ersten Freund verbindet sich das Spiel dafür mit einem öffentlichen (verschlüsselten) Nachrichten-Server.</p>
+        ${inLobby ? '' : `<p class="muted fl-note">Wer deinen Code hat, sieht, ob du online bist und kann dich einladen. Erst mit dem ersten Freund verbindet sich das Spiel dafür mit einem öffentlichen (verschlüsselten) Nachrichten-Server.</p>`}
       </div>`;
-  }
-
-  // In der Lobby: Freunde, die online sind, mit "Einladen"
-  #inviteList() {
-    const fl = this.game.friendList, on = fl.friends.filter((x) => fl.isOnline(x.code));
-    if (!fl.friends.length) return '';
-    this.sentInv ||= new Map();
-    return `<div class="fl-inv"><div class="label">Freunde einladen</div>
-      ${on.length ? on.map((fr) => {
-        const sent = Date.now() - (this.sentInv.get(fr.code) || 0) < 20000;
-        return `<div class="fl-row on"><i class="fl-dot"></i><div class="fl-who"><b>${esc(fr.name || fmtFriendCode(fr.code))}</b><small>${esc(friendStateText(fl.info(fr.code)))}</small></div>
-          <button class="btn small ${sent ? 'ghost' : 'cyan'}" data-flinv="${fr.code}" ${sent ? 'disabled' : ''}>${sent ? '✓ Eingeladen' : 'Einladen'}</button></div>`;
-      }).join('') : '<p class="muted fl-empty">Gerade ist kein Freund online.</p>'}</div>`;
   }
 
   // von der Einladungs-Meldung: direkt mit Code beitreten
@@ -224,7 +226,20 @@ export class FriendsView {
     const d = b.dataset, f = this.game.friends, fl = this.game.friendList;
     if ('fladd' in d) {
       try { fl.add(this.addInput); this.addInput = ''; this.flMsg = ''; } catch (e) { this.flMsg = e.message; }
+      this.flOk = false;
       return menu.render();
+    }
+    if (d.frtab) { this.sideTab = d.frtab; return menu.render(); }
+    if ('flqr' in d) { this.showQr = !this.showQr; return menu.render(); }
+    if ('flscan' in d) {
+      openQrScanner((code) => {
+        try { fl.add(code); this.flMsg = `✓ Freund ${fmtFriendCode(code)} hinzugefügt!`; this.flOk = true; this.game.audio?.invite?.(); }
+        catch (e) { this.flMsg = e.message; this.flOk = false; }
+        if (this.game.inMenu && menu.view === 'friends') menu.render();
+        clearTimeout(this.flMsgT);
+        this.flMsgT = setTimeout(() => { if (this.flOk) { this.flMsg = ''; this.flOk = false; if (this.game.inMenu && menu.view === 'friends') menu.render(); } }, 5000);
+      });
+      return;
     }
     if (d.frreq) {
       // ich trage ihn ein und er bekommt eine Anfrage zum Annehmen
@@ -237,6 +252,7 @@ export class FriendsView {
     if (d.flrm) { fl.remove(d.flrm); return menu.render(); }
     if (d.fljoin) return this.joinCode(d.fljoin, menu);
     if (d.flinv) {
+      this.sentInv ||= new Map();
       this.sentInv.set(d.flinv, Date.now());
       fl.sendInvite(d.flinv, f.code);
       menu.render();
