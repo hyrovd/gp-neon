@@ -480,3 +480,13 @@ body.touch-mode #pursuit .pu-speed b { font-size: 38px; }
 #pursuit .pu-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
 #pursuit .pu-flash.on { animation: puFlash .5s ease-out; }
 @keyframes puFlash { 0% { opacity: .85; } 100% { opacity: 0; } }
+#pursuit .pu-choose { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: auto; text-align: center; padding: 22px 26px; background: rgba(10,10,26,0.9); border: 2px solid rgba(39,231,255,0.5); border-radius: 18px; box-shadow: 0 0 40px rgba(255,46,136,0.3); }
+#pursuit .pu-choose h3 { margin: 0 0 14px; font: 900 28px system-ui; }
+#pursuit .pu-ch-row { display: flex; gap: 14px; }
+#pursuit .pu-choose button { position: relative; width: 240px; padding: 16px; border-radius: 14px; border: 2px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.06); color: #fff; cursor: pointer; text-align: left; }
+#pursuit .pu-choose button.sel, #pursuit .pu-choose button:hover { border-color: #27e7ff; background: rgba(39,231,255,0.12); }
+#pursuit .pu-choose button b { display: block; font: 800 20px system-ui; margin-bottom: 4px; }
+#pursuit .pu-choose button small { color: #b9c6e6; font: 600 13px system-ui; }
+#pursuit .pu-choose kbd { position: absolute; top: 10px; right: 12px; font: 700 12px var(--mono, monospace); color: #9fb3d9; border: 1px solid #556; border-radius: 4px; padding: 1px 6px; }
+#pursuit .pu-choose p { margin: 12px 0 0; color: #9fb3d9; font: 600 13px system-ui; }
+@media (max-width: 760px) { #pursuit .pu-ch-row { flex-direction: column; } #pursuit .pu-choose button { width: 260px; } }

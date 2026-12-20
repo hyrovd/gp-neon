@@ -1,14 +1,15 @@
 import * as THREE from 'three';
-import { City, N, roadLine, PITCH, ROAD, SIZE } from './City.js?v=20261220220356';
-import { Traffic } from './Traffic.js?v=20261220220356';
-import { PursuitExtras } from './Extras.js?v=20261220220356';
-import { Environment } from '../world/Environment.js?v=20261220220356';
-import { Car } from '../car/Car.js?v=20261220220356';
-import { resolveCollisions } from '../race/Collisions.js?v=20261220220356';
-import { Sparks } from '../world/Sparks.js?v=20261220220356';
-import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261220220356';
-import { writeSave } from '../utils/storage.js?v=20261220220356';
-import { LiveReflections } from '../world/LiveReflections.js?v=20261220220356';
+import { City, N, roadLine, PITCH, ROAD, SIZE } from './City.js?v=20261220221030';
+import { Traffic } from './Traffic.js?v=20261220221030';
+import { PursuitExtras } from './Extras.js?v=20261220221030';
+import { makeStreetCar } from './StreetCar.js?v=20261220221030';
+import { Environment } from '../world/Environment.js?v=20261220221030';
+import { Car } from '../car/Car.js?v=20261220221030';
+import { resolveCollisions } from '../race/Collisions.js?v=20261220221030';
+import { Sparks } from '../world/Sparks.js?v=20261220221030';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261220221030';
+import { writeSave } from '../utils/storage.js?v=20261220221030';
+import { LiveReflections } from '../world/LiveReflections.js?v=20261220221030';
 
 // 🚨 Verfolgungsjagd: frei durch das Neon-Viertel fahren, die Polizei abhängen.
 // Kein Rennen – keine Runden, kein Ziel. Fahndungs-Sterne 1–6:
@@ -139,8 +140,9 @@ class PoliceAI {
 }
 
 export class Pursuit {
-  constructor(game) {
+  constructor(game, opts = {}) {
     this.game = game;
+    this.quick = !!opts.quick;   // "Nochmal": gleiches Auto ohne Nachfragen
     this.stars = 0; this.maxStars = 0;
     this.chaseT = 0; this.hiddenT = 0; this.bustT = 0; this.starT = 0;
     this.time = 0; this.coins = 0; this.escapes = 0;
@@ -212,6 +214,7 @@ export class Pursuit {
         livery: swat ? { primary: '#0d0f14', secondary: '#1b1f2a', accent: '#ff2a2a', finish: 'matte' } : { primary: '#f2f4f8', secondary: '#0c1d4a', accent: '#1f6bff', finish: 'gloss' },
         model: { number: swat ? 6 : 110, text: swat ? 'SWAT' : 'POLIZEI' },
       });
+      makeStreetCar(car, swat ? 'swat' : 'police');
       car.controller = new PoliceAI(this);
       car.swat = swat;
       car.frozen = false;
@@ -238,7 +241,46 @@ export class Pursuit {
     g.applySettings();
     // erste Streife
     for (let k = 0; k < COPS[0]; k++) this.#spawnCop(k === 0 ? 70 : 160);
-    this.#banner('NEON-VIERTEL', 'Fahr, wohin du willst. Rase an der Polizei vorbei oder ramm sie – dann geht die Jagd los!', 5);
+    this.#chooseCar();
+  }
+
+  // Vor dem Losfahren: eigenes F1-Auto oder Sportwagen "Neon GT"?
+  #chooseCar() {
+    const g = this.game, last = g.save.pursuit?.car || 'gt';
+    this.choosing = true;
+    this.player.frozen = true;
+    const el = document.createElement('div');
+    el.className = 'pu-choose';
+    el.innerHTML = `<h3>Mit welchem Auto?</h3>
+      <div class="pu-ch-row">
+        <button data-car="gt" class="${last === 'gt' ? 'sel' : ''}"><b>🚗 Neon GT</b><small>Sportwagen mit Neon-Licht · wendig</small><kbd>1</kbd></button>
+        <button data-car="f1" class="${last === 'f1' ? 'sel' : ''}"><b>🏎️ Dein F1-Auto</b><small>Schneller, aber riskant in engen Straßen</small><kbd>2</kbd></button>
+      </div><p>Enter = ${last === 'gt' ? 'Neon GT' : 'F1-Auto'}</p>`;
+    this.el.appendChild(el);
+    const pick = (kind) => {
+      if (!this.choosing) return;
+      this.choosing = false;
+      removeEventListener('keydown', key);
+      el.remove();
+      g.audio.click();
+      g.save.pursuit = { escapes: 0, best: 0, bestTime: 0, ...(g.save.pursuit || {}), car: kind };
+      writeSave(g.save);
+      if (kind === 'gt') {
+        const info = g.playerCarInfo();
+        makeStreetCar(this.player, 'gt', { primary: info.colors?.primary || '#ff2e88', glow: info.colors?.accent || '#27e7ff' });
+        const st = this.player.physics.stats;
+        st.maxSpeed *= 0.84; st.acceleration *= 0.92; st.grip *= 1.05;
+        if (g.reflect) g.reflect.attach(this.player);
+        this.player.syncVisual(0);
+      }
+      this.player.frozen = false;
+      this.#banner('NEON-VIERTEL', 'Fahr, wohin du willst. Rase an der Polizei vorbei oder ramm sie – dann geht die Jagd los!', 5);
+    };
+    const key = (e) => { if (e.code === 'Digit1') pick('gt'); else if (e.code === 'Digit2') pick('f1'); else if (e.code === 'Enter') pick(last); };
+    addEventListener('keydown', key);
+    el.querySelectorAll('[data-car]').forEach((b) => (b.onclick = () => pick(b.dataset.car)));
+    this.pickCar = pick;
+    if (this.quick && g.save.pursuit?.car) pick(g.save.pursuit.car);
   }
 
   #place(car, pos, yaw) {
@@ -266,7 +308,8 @@ export class Pursuit {
     const base = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.06, 0.24), off);
     base.position.y = -0.08;
     bar.add(l, r, base);
-    bar.position.set(0, 1.08, -0.35);
+    const top = (car.roofY || 1.0) + 0.07, bz = car.roofY ? -0.25 : -0.35;
+    bar.position.set(0, top, bz);
     // Leuchtschein (weich, additiv) – sieht man von weit
     const glowTex = Pursuit.glowTex ||= (() => {
       const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -275,9 +318,9 @@ export class Pursuit {
       x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
       return new THREE.CanvasTexture(c);
     })();
-    const mk = (col) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })); s.scale.setScalar(3.2); return s; };
+    const mk = (col) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })); s.scale.setScalar(2.4); return s; };
     const gl = mk(new THREE.Color(3, 0.2, 0.2)), gr = mk(new THREE.Color(0.2, 0.6, 4));
-    gl.position.set(-0.25, 1.12, -0.35); gr.position.set(0.25, 1.12, -0.35);
+    gl.position.set(-0.25, top + 0.04, bz); gr.position.set(0.25, top + 0.04, bz);
     car.object.add(bar, gl, gr);
     car.lights = { l, r, gl, gr, red, blue, off };
   }
@@ -362,6 +405,7 @@ export class Pursuit {
   update(dt) {
     const g = this.game;
     if (g.chase.modeName === 'TV') { g.chase.next(); g.hud.setCamera?.(g.chase.modeName); }
+    if (this.choosing) { this.player.syncVisual(dt); g.chase.update(dt, this.player); this.city.update(dt, this.time += dt); return; }
     this.time += dt;
     if (!this.over) this.#logic(dt);
     // Physik in festen Schritten (wie im Rennen)
@@ -564,7 +608,7 @@ export class Pursuit {
       </div>
       <div class="pu-res-btns"><button class="btn cyan" data-pu="again">Nochmal</button><button class="btn ghost" data-pu="menu">Menü</button></div>`;
     el.classList.remove('hidden');
-    el.querySelector('[data-pu=again]').onclick = () => { g.audio.click(); g.startPursuit(); };
+    el.querySelector('[data-pu=again]').onclick = () => { g.audio.click(); g.startPursuit(true); };
     el.querySelector('[data-pu=menu]').onclick = () => { g.audio.click(); g.openMenu('main'); };
   }
 

@@ -2,7 +2,7 @@
 // Neue Texte: einfach hier ergänzen (Schlüssel = genau der deutsche Text bzw. ein Teil davon).
 export default {
   // ---- Menüs & Knöpfe
-  'Verfolgungsjagd': 'Police Chase', 'Neon-Viertel: fahr wohin du willst – häng die Polizei ab!': 'Neon District: drive anywhere – shake off the police!',
+  'Verfolgungsjagd': 'Police Chase', 'Mit welchem Auto?': 'Which car?', 'Sportwagen mit Neon-Licht · wendig': 'Sports car with neon lights · agile', 'Dein F1-Auto': 'Your F1 car', 'Schneller, aber riskant in engen Straßen': 'Faster, but risky in narrow streets', 'REIFEN PLATT!': 'FLAT TYRES!', 'NAGELBAND!': 'SPIKE STRIP!', 'GEBLITZT!': 'SPEED CAMERA!', 'ALLE CHIPS!': 'ALL CHIPS!', 'Neon-Viertel: fahr wohin du willst – häng die Polizei ab!': 'Neon District: drive anywhere – shake off the police!',
   'Unauffällig': 'Low profile', 'GESUCHT!': 'WANTED!', 'ENTKOMMEN!': 'ESCAPED!', 'ERWISCHT!': 'BUSTED!', 'STRASSENSPERRE!': 'ROADBLOCK!',
   'Gleich erwischt – fahr los!': 'About to get busted – move!', 'Hubschrauber hat dich im Licht!': 'The helicopter has you in its light!',
   'letzte Jagd': 'last chase', 'entkommen': 'escaped', 'Coins verdient': 'coins earned', 'Nochmal': 'Again', 'Knapp vorbei!': 'Close call!',
