@@ -2,8 +2,8 @@
 // Die Browser verbinden sich direkt miteinander (WebRTC). Nur zum ersten "Finden" wird ein
 // kostenloser Vermittlungsdienst benutzt (PeerJS) – die Rennen-Daten laufen direkt zwischen den Spielern.
 // Bietet dieselben Funktionen wie die anderen Raum-Dienste (join -> presence / onPeers / peers / leave).
-import { loadPeerJS } from './peerjs.js?v=20261220125916';
-import { relayHost, relayClient } from './Relay.js?v=20261220125916';
+import { loadPeerJS } from './peerjs.js?v=20261220130517';
+import { relayHost, relayClient } from './Relay.js?v=20261220130517';
 const SEND_MS = 60;      // Client -> Host: höchstens ~16x pro Sekunde
 const BROADCAST_MS = 66; // Host -> alle: ~15x pro Sekunde
 
@@ -200,10 +200,14 @@ async function clientRoom(name) {
     else { try { c.close(); } catch {} await new Promise((r) => setTimeout(r, 2500)); }
   }
   if (!conn && blocked) {
-    const r = await relayRoom(name, myId, st).catch(() => null);
+    const info = { heard: false, link: false };
+    const r = await relayRoom(name, myId, st, info).catch(() => null);
     try { peer.destroy(); } catch {}
     if (r) return r;
-    lastErr = 'Verbindung zum Host blockiert. Probiert es mit einem anderen WLAN oder mobilen Daten.';
+    // Host hat sich über den Ersatz-Weg gar nicht gemeldet -> Race gibt es nicht (mehr)
+    lastErr = info.heard || !info.link
+      ? 'Verbindung zum Host blockiert. Probiert es mit einem anderen WLAN oder mobilen Daten.'
+      : 'Kein Rennen mit diesem Code gefunden. Vielleicht ist es schon vorbei – oder der Host hat das Spiel zugemacht.';
   }
   if (!conn) { try { peer.destroy(); } catch {} throw new Error(lastErr); }
   let mine = {}, dirty = true, alive = true;
@@ -242,7 +246,7 @@ async function clientRoom(name) {
 }
 
 // ------------------------------------------------------------ Mitspieler über den Ersatz-Weg (Relay)
-async function relayRoom(name, myId, st) {
+async function relayRoom(name, myId, st, info = {}) {
   let mine = {}, dirty = true, alive = true, gotList = false, lastDown = Date.now(), lastUp = 0;
   let room = null, resolveFirst, end = () => {};
   const first = new Promise((r) => (resolveFirst = r));
@@ -250,6 +254,7 @@ async function relayRoom(name, myId, st) {
     if (!alive) return;
     if (msg.t === 'end') { end(); return; }
     if (msg.t !== 'peers' || !Array.isArray(msg.list)) return;
+    info.heard = true;
     lastDown = Date.now();
     // erst "drin", wenn der Host uns in seiner Liste hat
     if (!gotList && msg.list.some((p) => p?.peer === myId)) { gotList = true; resolveFirst(true); }
@@ -257,6 +262,7 @@ async function relayRoom(name, myId, st) {
     st.apply(msg.list.filter((p) => p && typeof p.peer === 'string').map((p) => ({ peer: p.peer, presence: p.peer === myId ? mine : p.presence, rev: p.rev })));
   });
   if (!link) return null;
+  info.link = true;
   end = () => { if (alive) { alive = false; clearInterval(tick); link.close(); room?.onEnd?.(); } };
   link.onClose = end;
   const tick = setInterval(() => {

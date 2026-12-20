@@ -1,7 +1,7 @@
 // Ranked: Rennen gegen Bots, die mit deinem Rang immer stärker werden.
 // Rang-Punkte (RP): gute Platzierung = Punkte dazu, schlechte = Punkte weg. 100 RP = eine Stufe höher.
 // Die Bot-Stärke kann man NICHT auswählen – sie hängt nur vom Rang ab.
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220125916';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220130517';
 
 export const RANK_TIERS = [
   { id: 'bronze', name: 'Bronze', color: '#c77b45' },

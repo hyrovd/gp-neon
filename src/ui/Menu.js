@@ -1,16 +1,16 @@
-import { rankOf, rankedState } from '../race/Ranked.js?v=20261220125916';
-import { getCounts } from '../online/Counter.js?v=20261220125916';
-import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261220125916';
-import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261220125916';
-import { icon } from './icons.js?v=20261220125916';
-import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261220125916';
-import { PUBLIC } from '../brand.js?v=20261220125916';
-import { levelInfo, writeSave } from '../utils/storage.js?v=20261220125916';
-import { formatTime } from '../utils/format.js?v=20261220125916';
-import { CALENDAR } from '../progress/Championship.js?v=20261220125916';
-import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261220125916';
-import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261220125916';
-import { findTrack } from '../audio/MusicTracks.js?v=20261220125916';
+import { rankOf, rankedState } from '../race/Ranked.js?v=20261220130517';
+import { getCounts } from '../online/Counter.js?v=20261220130517';
+import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261220130517';
+import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261220130517';
+import { icon } from './icons.js?v=20261220130517';
+import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261220130517';
+import { PUBLIC } from '../brand.js?v=20261220130517';
+import { levelInfo, writeSave } from '../utils/storage.js?v=20261220130517';
+import { formatTime } from '../utils/format.js?v=20261220130517';
+import { CALENDAR } from '../progress/Championship.js?v=20261220130517';
+import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261220130517';
+import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261220130517';
+import { findTrack } from '../audio/MusicTracks.js?v=20261220130517';
 
 // Menüs: Hauptmenü, Autohaus (Autos kaufen/wählen), Profil, Online.
 // Weitere Bildschirme (Garage, Baukasten, Meisterschaft) melden sich über `registerView` an.
@@ -375,7 +375,7 @@ export class Menu {
     if ('daily' in d) return g.daily.show();
     if ('drivercard' in d) {
       b.disabled = true;
-      import('./DriverCard.js?v=20261220125916').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
+      import('./DriverCard.js?v=20261220130517').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
       return;
     }
     if (d.helmet || d.helmet2) {
