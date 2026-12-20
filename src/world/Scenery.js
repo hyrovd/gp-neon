@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261220054151';
+import { ultraTreeParts } from './UltraTrees.js?v=20261220055218';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFollowerCity } from './FollowerCity.js?v=20261220054151';
-import { sandTexture } from '../utils/textures.js?v=20261220054151';
+import { buildFollowerCity } from './FollowerCity.js?v=20261220055218';
+import { sandTexture } from '../utils/textures.js?v=20261220055218';
 
 // Eigene Landschaft je Strecke: Stadt, Küste, Wüste, Berge, Park.
 // Alles aus einfachen Formen gebaut und pro Typ als InstancedMesh gezeichnet (schnell).
@@ -109,6 +109,74 @@ function rockMaterial(color) {
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.6, 0.5), smoothstep(0.62, 0.72, n3) * 0.6); }`);
   };
   m.customProgramCacheKey = () => 'ultraRock';
+  return m;
+}
+
+// Ultra: Saguaro-Kaktus – Stamm und gebogene Arme als Röhren mit echten Rippen (Silhouette),
+// runde Spitzen, unten dunkler/verholzt, oben frischer. variant 0..2 = unterschiedliche Arme.
+const cactusCache = {};
+function ultraCactus(variant) {
+  if (cactusCache[variant]) return cactusCache[variant];
+  const RIBS = 12, RAD = RIBS * 2;
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const parts = [];
+  const limb = (pts, r, segs) => {
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const g = new THREE.TubeGeometry(curve, segs, r, RAD, false);
+    // Spitze: Halbkugel mit gleicher Rippen-Teilung
+    const end = pts[pts.length - 1], tan = curve.getTangent(1);
+    const cap = new THREE.SphereGeometry(r, RAD, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+    cap.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), tan)).translate(end.x, end.y, end.z);
+    for (const geo of [g, cap]) {
+      // Rippen: Punkte rund um die Achse nach außen/innen schieben (Rillen zwischen den Rippen)
+      const pos = geo.attributes.position, nrm = geo.attributes.normal, uv = geo.attributes.uv;
+      for (let i = 0; i < pos.count; i++) {
+        const around = geo === g ? uv.getY(i) : uv.getX(i);
+        const rib = Math.abs(Math.cos(around * Math.PI * RIBS));     // 1 = Rippe, 0 = Rille
+        const k = r * (0.1 * rib - 0.06);
+        pos.setXYZ(i, pos.getX(i) + nrm.getX(i) * k, pos.getY(i) + nrm.getY(i) * k, pos.getZ(i) + nrm.getZ(i) * k);
+      }
+      geo.deleteAttribute('uv');
+      parts.push(geo.toNonIndexed());
+    }
+  };
+  const H = [7.2, 6.4, 8.0][variant];
+  limb([V(0, -0.3, 0), V(0.03, H * 0.5, 0.02), V(0, H, 0)], 0.42, 6);
+  const arm = (side, h, out, up, r) => {
+    const sx = Math.cos(side), sz = Math.sin(side);
+    limb([V(0, h, 0), V(sx * out * 0.6, h + 0.05, sz * out * 0.6), V(sx * out, h + 0.45, sz * out), V(sx * out * 1.03, h + up * 0.6, sz * out * 1.03), V(sx * out, h + up, sz * out)], r, 12);
+  };
+  if (variant === 0) { arm(0, 2.8, 1.0, 2.6, 0.3); arm(Math.PI, 3.6, 0.85, 2.0, 0.28); }
+  if (variant === 1) { arm(0.4, 2.4, 0.95, 2.2, 0.3); }
+  if (variant === 2) { arm(0.2, 3.0, 1.05, 2.9, 0.31); arm(Math.PI + 0.3, 2.5, 0.9, 2.3, 0.29); arm(Math.PI / 2, 4.6, 0.7, 1.6, 0.25); }
+  const geo = mergeGeometries(parts);
+  geo.computeVertexNormals();
+  // Farbe: unten verholzt grau-braun, oben frisches Graugrün, Rillen dunkler (über die Normalen-Abweichung nicht nötig: AO aus Höhe)
+  const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color(), lo = new THREE.Color('#9a9077'), hi = new THREE.Color('#7d9070');
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    c.copy(lo).lerp(hi, Math.min(1, Math.max(0, (y - 0.1) / 2.4))).convertSRGBToLinear();
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return (cactusCache[variant] = geo);
+}
+
+function cactusMaterial() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vCP;
+      float ch(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      { // Stachel-Punkte (hell) entlang der Rippen + leichte Fleckigkeit
+        vec3 q = vCP * 26.0, cell = floor(q);
+        float sp = smoothstep(0.22, 0.1, length(fract(q) - 0.5)) * step(0.72, ch(cell));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.76, 0.62), sp * 0.45);
+        diffuseColor.rgb *= 0.88 + ch(floor(vCP * 2.5)) * 0.2; }`);
+  };
+  m.customProgramCacheKey = () => 'ultraCactus';
   return m;
 }
 
@@ -713,12 +781,21 @@ export class Scenery {
       new THREE.CylinderGeometry(0.28, 0.28, 2, 7).translate(-1.3, 5.1, 0),
     ];
     const cactus = mergeGeometries(parts.map((p) => p.toNonIndexed()));
-    const list = [];
+    const list = [], ulist = [];
     for (let k = 0; k < 120; k++) {
       const p = this.spot(4, 260, 2);
-      if (p) list.push(mtx(p.x, 0, p.z, r() * Math.PI * 2, 0.7 + r() * 0.6, 0.6 + r() * 0.8, 0.7 + r() * 0.6));
+      if (!p) continue;
+      const rot = r() * Math.PI * 2, a = r(), b = r(), c = r();
+      list.push(mtx(p.x, 0, p.z, rot, 0.7 + a * 0.6, 0.6 + b * 0.8, 0.7 + c * 0.6));
+      const sc = 0.75 + b * 0.5;   // Ultra: gleichmäßig skaliert (sonst werden die Rippen verzerrt)
+      ulist.push(mtx(p.x, 0, p.z, rot, sc, sc, sc));
     }
-    this.instanced(cactus, new THREE.MeshStandardMaterial({ color: '#4f7d3a', roughness: 0.8 }), list);
+    if (this.ultra) {
+      // Ultra: drei Kaktus-Formen, Größe einheitlich (echte Saguaros sind nicht gestaucht)
+      const mat = cactusMaterial(), by = [[], [], []];
+      ulist.forEach((m, i) => by[i % 3].push(m));
+      by.forEach((l, v) => this.instanced(ultraCactus(v), mat, l));
+    } else this.instanced(cactus, new THREE.MeshStandardMaterial({ color: '#4f7d3a', roughness: 0.8 }), list);
 
     // Tafelberge (Mesas): flache, kantige Felsblöcke in Rotbraun
     const mesa = new THREE.CylinderGeometry(1, 1.25, 1, 7, 1);

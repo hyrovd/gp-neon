@@ -1,10 +1,10 @@
-import { validAvatar } from '../utils/avatar.js?v=20261220054151';
-import { icon } from './icons.js?v=20261220054151';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220054151';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261220054151';
-import { trackSvg } from './trackSvg.js?v=20261220054151';
-import { normalizeCode, EMOTES } from '../online/Friends.js?v=20261220054151';
-import { esc } from './Menu.js?v=20261220054151';
+import { validAvatar } from '../utils/avatar.js?v=20261220055218';
+import { icon } from './icons.js?v=20261220055218';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261220055218';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261220055218';
+import { trackSvg } from './trackSvg.js?v=20261220055218';
+import { normalizeCode, EMOTES } from '../online/Friends.js?v=20261220055218';
+import { esc } from './Menu.js?v=20261220055218';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const safeColor = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#888');

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261220054151';
-import { buildUltraCrowd } from './UltraCrowd.js?v=20261220054151';
+import { ultraTreeParts } from './UltraTrees.js?v=20261220055218';
+import { buildUltraCrowd } from './UltraCrowd.js?v=20261220055218';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadModel } from '../utils/models.js?v=20261220054151';
-import { gravelTexture, adTexture } from '../utils/textures.js?v=20261220054151';
+import { loadModel } from '../utils/models.js?v=20261220055218';
+import { gravelTexture, adTexture } from '../utils/textures.js?v=20261220055218';
 
 // Streckenbauten aus blender/build_props.py automatisch entlang der Strecke platzieren:
 // Start-Brücke, Boxengebäude, Tribünen mit Publikum, Kiesbetten, Reifenstapel, Werbetafeln, Flutlicht, Bäume.
