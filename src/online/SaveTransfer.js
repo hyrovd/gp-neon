@@ -2,7 +2,7 @@
 // Weg 1: direkt per Code (Browser zu Browser, wie der Freunde-Modus).
 // Weg 2: als Datei sichern und auf dem anderen Gerät laden.
 // Übertragen werden Spielstand und Geister-Runden, NICHT die Einstellungen (Handy und PC brauchen andere).
-import { loadPeerJS } from './peerjs.js?v=20261220020448';
+import { loadPeerJS } from './peerjs.js?v=20261220021656';
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ALLOWED = /^f1spiel\.(save\.v1|ghost\.[A-Za-z0-9_-]{1,40})$/;
 const MAX_BYTES = 2_000_000;

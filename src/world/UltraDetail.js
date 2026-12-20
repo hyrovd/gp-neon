@@ -156,7 +156,7 @@ function fenceTexture() {
   if (fenceCache) return fenceCache;
   const S = 128, c = document.createElement('canvas'); c.width = c.height = S;
   const g = c.getContext('2d');
-  g.strokeStyle = '#ffffff'; g.lineWidth = 3.2;
+  g.strokeStyle = '#ffffff'; g.lineWidth = 2.1;   // dünner Draht (von weitem fast durchsichtig wie echt)
   const N = 6;
   for (let k = -N; k <= N * 2; k++) {
     g.beginPath(); g.moveTo(k * S / N, 0); g.lineTo(k * S / N + S, S); g.stroke();
@@ -291,9 +291,10 @@ function getCurbMaps() {
   hc.width = W; hc.height = H;
   const h = hc.getContext('2d'), img = h.createImageData(W, H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const u = x / W, ridge = Math.pow(Math.abs(Math.sin((y / H) * Math.PI * 20)), 0.6);
+    // Sägezahn-Rillen wie bei echten Curbs: flach ansteigend, steil abfallend -> deutliche Licht-/Schattenkanten
+    const u = x / W, f = ((y / H) * 20) % 1, ridge = f < 0.72 ? f / 0.72 : (1 - f) / 0.28;
     const dome = Math.sin(u * Math.PI);
-    const v = 60 + dome * 90 + ridge * 40;
+    const v = 55 + dome * 55 + ridge * 120;
     const i = (y * W + x) * 4;
     img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.max(0, Math.min(255, v)); img.data[i + 3] = 255;
   }
@@ -388,14 +389,14 @@ export class UltraDetail {
   #fence() {
     const tr = this.track, H0 = 1.2, H1 = 4.4;
     const tex = fenceTexture();
-    const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.04, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.45, metalness: 0.6, color: '#c9ccd2' });
+    const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.04, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.45, metalness: 0.6, color: '#a9aeb6' });
     mat.userData.noAO = true;
     // Ferne: Drähte werden dünner als ein Pixel -> statt Punkte-Muster weich halbdurchsichtig (Kantenglättung per MSAA)
     mat.onBeforeCompile = (sh) => {
       sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', `
         { vec2 dx = dFdx(vMapUv * 128.0), dy = dFdy(vMapUv * 128.0);
           float lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
-          diffuseColor.a = clamp(diffuseColor.a * (1.0 + lod * 0.6), 0.0, 1.0) * (1.0 - smoothstep(4.0, 7.0, lod) * 0.5); }
+          diffuseColor.a = clamp(diffuseColor.a * (1.0 + lod * 0.45), 0.0, 1.0) * (1.0 - smoothstep(3.0, 7.0, lod) * 0.6); }
         #include <alphatest_fragment>`);
     };
     mat.customProgramCacheKey = () => 'catchFence';
@@ -593,8 +594,8 @@ export class UltraDetail {
     this.oldCurb = { map: m.map, normalMap: m.normalMap, roughnessMap: m.roughnessMap, roughness: m.roughness };
     m.map = maps.color;
     m.normalMap = maps.normal;
-    m.normalScale = new THREE.Vector2(1, 1);
-    m.roughness = 0.78;
+    m.normalScale = new THREE.Vector2(1.5, 1.5);
+    m.roughness = 0.76;
     m.needsUpdate = true;
   }
 
