@@ -1,0 +1,524 @@
+import * as THREE from 'three';
+
+// Neon-Viertel: eine erfundene Großstadt bei Nacht (Tokio-Stimmung) für die Verfolgungsjagd.
+// Alles wird beim Start aus Zufallszahlen (fester Startwert) gebaut – wenige Zeichen-Aufträge:
+// Häuser, Gehwege, Laternen und Schilder sind jeweils EIN InstancedMesh.
+// Straßen-Raster: N x N Blöcke, dazwischen 18 m breite Straßen (4 Spuren).
+
+export const N = 9;            // Blöcke pro Richtung
+export const BLOCK = 72;       // Blockgröße (m)
+export const ROAD = 18;        // Straßenbreite (m)
+export const PITCH = BLOCK + ROAD;
+export const SIZE = N * PITCH + ROAD;   // ganze Stadt (m)
+const HALF = SIZE / 2;
+export const roadLine = (i) => -HALF + ROAD / 2 + i * PITCH;   // Mitte der i-ten Straße (0..N)
+const LAMP_STEP = 30;
+
+function rng(seed) {
+  let s = seed % 2147483647;
+  return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+}
+
+// Leuchtschilder: senkrecht, mit erfundenen Läden (Katakana/Kanji + Leuchtrand)
+const SIGNS = [
+  ['ラーメン', '#ff2e88'], ['カラオケ', '#27e7ff'], ['ネオン', '#ffd23a'], ['ゲーム', '#7cff4f'],
+  ['すし', '#ff7a1a'], ['ホテル', '#b26bff'], ['カフェ', '#ff4d4d'], ['２４時', '#4dd2ff'],
+];
+const SCREENS = [
+  ['APEX RUSH', '#ff2e88', '#27e7ff'], ['NEON COLA', '#ff3b3b', '#ffd23a'], ['ラーメン 24H', '#ffb02e', '#ff2e88'], ['TURBO', '#7cff4f', '#27e7ff'],
+];
+
+function signTexture(text, col) {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 512;
+  const x = c.getContext('2d');
+  x.fillStyle = '#07060c'; x.fillRect(0, 0, 128, 512);
+  x.strokeStyle = col; x.lineWidth = 7; x.shadowColor = col; x.shadowBlur = 18;
+  x.strokeRect(10, 10, 108, 492);
+  x.fillStyle = '#fff'; x.shadowBlur = 22;
+  const chars = [...text];
+  const fs = Math.min(92, 440 / chars.length);
+  x.font = `900 ${fs}px "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif`;
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  chars.forEach((ch, i) => { x.fillStyle = i % 2 ? '#ffffff' : col; x.fillText(ch, 64, 256 + (i - (chars.length - 1) / 2) * fs * 1.02); });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+function screenTexture(text, a, b) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 256;
+  const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 512, 256);
+  g.addColorStop(0, '#0a0418'); g.addColorStop(0.5, a); g.addColorStop(1, '#05030c');
+  x.fillStyle = g; x.fillRect(0, 0, 512, 256);
+  for (let y = 0; y < 256; y += 4) { x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(0, y, 512, 2); }
+  x.font = '900 70px "Hiragino Sans", "Arial Black", sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.shadowColor = b; x.shadowBlur = 24; x.fillStyle = '#fff';
+  x.fillText(text, 256, 128, 480);
+  x.strokeStyle = b; x.lineWidth = 6; x.strokeRect(6, 6, 500, 244);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// Hausfassaden: Fenster-Raster aus der Weltposition (kein Bild nötig), nachts zufällig erleuchtet;
+// Erdgeschoss = helle Läden. Farbe je Haus über instanceColor.
+function buildingMaterial(night) {
+  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7, metalness: 0.1 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uNight = { value: night ? 1 : 0 };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn; varying vec3 vOrg;')
+      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+  { mat4 im = modelMatrix * instanceMatrix; vWp = (im * vec4(transformed, 1.0)).xyz; vWn = normalize(mat3(im) * objectNormal); vOrg = (im * vec4(0.0, 0.0, 0.0, 1.0)).xyz; }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vWp; varying vec3 vWn; varying vec3 vOrg; uniform float uNight;
+float bH(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+vec3 winLight; float winGlass;`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  winLight = vec3(0.0); winGlass = 0.0;
+  if (abs(vWn.y) < 0.5) {
+    float a = abs(vWn.x) > 0.5 ? vWp.z : vWp.x;
+    float fl = floor(vWp.y / 3.2), cl = floor(a / 1.7);
+    vec2 f = vec2(fract(a / 1.7), fract(vWp.y / 3.2));
+    float win = step(0.2, f.x) * step(f.x, 0.8) * step(0.3, f.y) * step(f.y, 0.82);
+    float h = bH(vec3(fl, cl, dot(vOrg.xz, vec2(0.13, 0.071))));
+    if (vWp.y < 4.2) {
+      // Läden im Erdgeschoss: große helle Schaufenster
+      float shop = step(0.12, fract(a / 7.0)) * step(fract(a / 7.0), 0.88) * step(0.5, vWp.y) * step(vWp.y, 2.9);
+      vec3 sc = mix(vec3(1.0, 0.75, 0.45), mix(vec3(0.5, 0.85, 1.0), vec3(1.0, 0.4, 0.8), step(0.5, bH(vec3(floor(a / 7.0), 3.0, vOrg.x)))), step(0.45, bH(vec3(floor(a / 7.0), 1.0, vOrg.z))));
+      winLight = sc * shop * (0.2 + 0.55 * uNight);
+      winGlass = shop;
+    } else {
+      winGlass = win;
+      float lit = step(0.66, h) * win;
+      vec3 wc = h > 0.9 ? vec3(0.55, 0.8, 1.0) : h > 0.8 ? vec3(1.0, 0.45, 0.75) : vec3(1.0, 0.78, 0.5);
+      winLight = wc * lit * (0.08 + 0.42 * uNight) * (0.5 + 0.7 * fract(h * 13.7));
+    }
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03, 0.04, 0.06), winGlass * 0.85);
+  } else {
+    diffuseColor.rgb *= 0.35;   // Dach
+  }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.12, winGlass);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += winLight;');
+  };
+  m.customProgramCacheKey = () => 'cityBuilding' + (night ? 'N' : 'D');
+  return m;
+}
+
+// Straßenboden: Asphalt mit Markierungen (Mittellinie, Spuren, Zebrastreifen, Haltelinien)
+// und Lichtkegeln der Laternen – alles aus der Weltposition berechnet.
+function groundMaterial(night) {
+  const m = new THREE.MeshStandardMaterial({ color: '#2a2c33', roughness: 0.5, metalness: 0.05 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uNight = { value: night ? 1 : 0 };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWp;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vWp; uniform float uNight; vec3 poolLight; float markRough;
+float gH(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float gN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(gH(i), gH(i + vec2(1, 0)), f.x), mix(gH(i + vec2(0, 1)), gH(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  {
+    const float H = ${HALF.toFixed(1)}, P = ${PITCH.toFixed(1)}, R = ${ROAD.toFixed(1)};
+    vec2 q = vWp.xz + H - R * 0.5;                  // 0 = Mitte der ersten Straße
+    vec2 k = q - P * floor(q / P + 0.5);             // Abstand zur nächsten Straßenmitte (x: senkrechte, z: waagrechte Straße)
+    vec2 ak = abs(k);
+    bool onX = ak.x < R * 0.5, onZ = ak.y < R * 0.5;  // auf senkrechter / waagrechter Straße
+    float mark = 0.0;
+    // Fahrbahn: senkrecht (entlang z) wenn onX und nicht in Kreuzung
+    if (onX && !onZ) {
+      float along = vWp.z;
+      mark += step(ak.x, 0.09) * step(0.5, fract(along / 6.0));                     // Mittellinie gestrichelt
+      mark += step(abs(ak.x - 4.4), 0.07) * step(0.55, fract(along / 4.0));          // Spurlinien
+      float dz = ak.y - R * 0.5;                                                     // Abstand zur Kreuzung
+      mark += step(dz, 4.0) * step(0.6, dz) * step(0.5, fract(vWp.x / 1.2)) * step(ak.x, R * 0.5 - 0.6);   // Zebrastreifen
+      mark += step(abs(dz - 5.0), 0.25) * step(0.3, k.x * sign(-k.y) + 0.3) * step(ak.x, R * 0.5 - 0.6); // Haltelinie
+    } else if (onZ && !onX) {
+      float along = vWp.x;
+      mark += step(ak.y, 0.09) * step(0.5, fract(along / 6.0));
+      mark += step(abs(ak.y - 4.4), 0.07) * step(0.55, fract(along / 4.0));
+      float dx = ak.x - R * 0.5;
+      mark += step(dx, 4.0) * step(0.6, dx) * step(0.5, fract(vWp.z / 1.2)) * step(ak.y, R * 0.5 - 0.6);
+      mark += step(abs(dx - 5.0), 0.25) * step(0.3, k.y * sign(k.x) + 0.3) * step(ak.y, R * 0.5 - 0.6);
+    }
+    mark = clamp(mark, 0.0, 1.0) * (0.75 + 0.25 * gN(vWp.xz * 1.7));            // abgefahrene Farbe
+    float n = gN(vWp.xz * 0.35) * 0.6 + gN(vWp.xz * 3.1) * 0.4;
+    diffuseColor.rgb *= 0.75 + 0.45 * n;
+    // nasse Stellen (glänzen im Neonlicht)
+    float wet = smoothstep(0.55, 0.7, gN(vWp.xz * 0.06 + 3.0));
+    diffuseColor.rgb *= 1.0 - wet * 0.35;
+    markRough = wet;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85), mark);
+    // Laternen: alle ${LAMP_STEP} m an beiden Straßenrändern -> warme Lichtkegel
+    poolLight = vec3(0.0);
+    if (uNight > 0.5) {
+      float best = 0.0;
+      if (onX || ak.x < R * 0.5 + 3.0) { float d1 = ak.x - (R * 0.5 - 0.8); float zz = vWp.z - ${LAMP_STEP}.0 * floor(vWp.z / ${LAMP_STEP}.0 + 0.5); best = max(best, exp(-(d1 * d1 + zz * zz) / 55.0)); }
+      if (onZ || ak.y < R * 0.5 + 3.0) { float d1 = ak.y - (R * 0.5 - 0.8); float xx = vWp.x - ${LAMP_STEP}.0 * floor(vWp.x / ${LAMP_STEP}.0 + 0.5); best = max(best, exp(-(d1 * d1 + xx * xx) / 55.0)); }
+      poolLight = vec3(1.0, 0.78, 0.5) * best * 0.55;
+    }
+  }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.08, markRough);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += poolLight * diffuseColor.rgb * 6.0;');
+  };
+  m.customProgramCacheKey = () => 'cityGround' + (night ? 'N' : 'D');
+  return m;
+}
+
+export class City {
+  constructor({ night = true, seed = 4242 } = {}) {
+    this.group = new THREE.Group();
+    this.group.name = 'City';
+    this.night = night;
+    this.boxes = [];              // Kollision: {x0, x1, z0, z1}
+    this.grid = new Map();        // 30-m-Zellen -> Liste von Boxen
+    this.cover = [];              // Unterführungen (Hubschrauber sieht dich dort nicht)
+    const r = rng(seed);
+    this.#ground(night);
+    this.#blocks(r);
+    this.#lamps();
+    this.#edges();
+    this.#viaduct();
+    this.#signs(r);
+  }
+
+  // ------------------------------------------------------------ Kollision
+  #addBox(x0, x1, z0, z1) {
+    const b = { x0, x1, z0, z1 };
+    this.boxes.push(b);
+    for (let gx = Math.floor(x0 / 30); gx <= Math.floor(x1 / 30); gx++)
+      for (let gz = Math.floor(z0 / 30); gz <= Math.floor(z1 / 30); gz++) {
+        const k = gx * 1000 + gz;
+        if (!this.grid.has(k)) this.grid.set(k, []);
+        this.grid.get(k).push(b);
+      }
+  }
+
+  near(x, z) {
+    return this.grid.get(Math.floor(x / 30) * 1000 + Math.floor(z / 30)) || [];
+  }
+
+  // Auto gegen Häuser: zwei Kreise (vorne/hinten), Aufprall wie an der Leitplanke
+  collide(ph) {
+    let hit = 0;
+    const f = ph.forward;
+    for (const off of [1.5, -1.5]) {
+      const cx = ph.position.x + f.x * off, cz = ph.position.z + f.z * off, R = 1.05;
+      for (const b of this.near(cx, cz)) {
+        const px = Math.max(b.x0, Math.min(cx, b.x1)), pz = Math.max(b.z0, Math.min(cz, b.z1));
+        let dx = cx - px, dz = cz - pz, d = Math.hypot(dx, dz);
+        if (d >= R) continue;
+        if (d < 1e-4) {   // Mittelpunkt im Haus: kürzester Weg hinaus
+          const o = [cx - b.x0, b.x1 - cx, cz - b.z0, b.z1 - cz], m = Math.min(...o), i = o.indexOf(m);
+          dx = [-1, 1, 0, 0][i]; dz = [0, 0, -1, 1][i]; d = 0;
+          ph.position.x += dx * (m + R); ph.position.z += dz * (m + R);
+        } else {
+          dx /= d; dz /= d;
+          ph.position.x += dx * (R - d); ph.position.z += dz * (R - d);
+        }
+        const into = -(ph.velocity.x * dx + ph.velocity.z * dz);
+        if (into > 0) {
+          ph.velocity.x += dx * into * 1.25; ph.velocity.z += dz * into * 1.25;
+          ph.velocity.multiplyScalar(Math.max(0.5, 1 - into * 0.025));
+          hit = Math.max(hit, into);
+          // an der Wand ausrichten
+          const tx = -dz, tz = dx, ty = Math.atan2(tx, tz);
+          const dir = Math.cos(ph.yaw - ty) >= 0 ? ty : ty + Math.PI;
+          ph.yaw += Math.atan2(Math.sin(dir - ph.yaw), Math.cos(dir - ph.yaw)) * 0.12;
+        }
+        ph.speed = ph.velocity.dot(ph.forward);
+      }
+    }
+    ph.wallHit = Math.max(ph.wallHit || 0, hit);
+    return hit;
+  }
+
+  // Sichtlinie (2D): blockiert ein Haus die Strecke a -> b?
+  sees(ax, az, bx, bz) {
+    const dx = bx - ax, dz = bz - az;
+    const len = Math.hypot(dx, dz);
+    const steps = Math.ceil(len / 25);
+    const seen = new Set();
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps, x = ax + dx * t, z = az + dz * t;
+      for (const b of this.near(x, z)) {
+        if (seen.has(b)) continue;
+        seen.add(b);
+        // Segment gegen Rechteck (Slab-Test)
+        let t0 = 0, t1 = 1;
+        for (const [p, d, lo, hi] of [[ax, dx, b.x0, b.x1], [az, dz, b.z0, b.z1]]) {
+          if (Math.abs(d) < 1e-6) { if (p < lo || p > hi) { t0 = 2; break; } continue; }
+          let u0 = (lo - p) / d, u1 = (hi - p) / d;
+          if (u0 > u1) [u0, u1] = [u1, u0];
+          t0 = Math.max(t0, u0); t1 = Math.min(t1, u1);
+          if (t0 > t1) break;
+        }
+        if (t0 <= t1 && t0 <= 1) return false;
+      }
+    }
+    return true;
+  }
+
+  underCover(x, z) {
+    return this.cover.some((c) => x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1);
+  }
+
+  // nächste Kreuzung (Raster-Index)
+  nodeAt(x, z) {
+    const i = Math.max(0, Math.min(N, Math.round((x + HALF - ROAD / 2) / PITCH)));
+    const j = Math.max(0, Math.min(N, Math.round((z + HALF - ROAD / 2) / PITCH)));
+    return [i, j];
+  }
+
+  // ------------------------------------------------------------ Aufbau
+  #ground(night) {
+    const g = new THREE.PlaneGeometry(SIZE + 600, SIZE + 600, 24, 24);
+    g.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(g, groundMaterial(night));
+    m.position.y = 0.005;
+    m.receiveShadow = true;
+    m.name = 'CityGround';
+    this.group.add(m);
+  }
+
+  #blocks(r) {
+    const tall = [], sidewalks = [], parks = [];
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const x0 = roadLine(i) + ROAD / 2, z0 = roadLine(j) + ROAD / 2, cx = x0 + BLOCK / 2, cz = z0 + BLOCK / 2;
+      sidewalks.push([cx, cz, BLOCK, BLOCK]);
+      const center = Math.hypot(cx, cz) / HALF;          // 0 = Mitte (Hochhäuser), 1 = Rand
+      const type = (i === 4 && j === 4) || (i === 2 && j === 6) ? 'plaza' : (i === 6 && j === 2) || (i === 1 && j === 1) ? 'park' : 'city';
+      if (type === 'plaza') { this.plazas = (this.plazas || []).concat([[cx, cz]]); continue; }
+      if (type === 'park') { parks.push([cx, cz]); continue; }
+      // manche Blöcke haben eine schmale Gasse in der Mitte (Fluchtweg!)
+      const alley = r() < 0.35 ? (r() < 0.5 ? 'x' : 'z') : null;
+      const inset = 4, inner = BLOCK - inset * 2;
+      const lots = alley === 'x' ? [[x0 + inset, z0 + inset, inner, (inner - 8) / 2], [x0 + inset, z0 + inset + (inner + 8) / 2, inner, (inner - 8) / 2]]
+        : alley === 'z' ? [[x0 + inset, z0 + inset, (inner - 8) / 2, inner], [x0 + inset + (inner + 8) / 2, z0 + inset, (inner - 8) / 2, inner]]
+        : [[x0 + inset, z0 + inset, inner, inner]];
+      for (const [lx, lz, lw, ld] of lots) {
+        // Grundstück in 1–3 x 1–3 Häuser teilen
+        const nx = lw > 40 ? 1 + Math.floor(r() * 3) : 1 + Math.floor(r() * 2), nz = ld > 40 ? 1 + Math.floor(r() * 3) : 1 + Math.floor(r() * 2);
+        for (let a = 0; a < nx; a++) for (let b = 0; b < nz; b++) {
+          const w = lw / nx - 1.5, d = ld / nz - 1.5;
+          const bx = lx + (a + 0.5) * (lw / nx), bz = lz + (b + 0.5) * (ld / nz);
+          const h = 12 + r() * r() * (28 + 110 * Math.max(0, 1 - center)) + (r() < 0.08 ? 60 : 0);
+          tall.push([bx, bz, w, d, h, r()]);
+          this.#addBox(bx - w / 2, bx + w / 2, bz - d / 2, bz + d / 2);
+          // Aufbau oben (zurückgesetzt) bei hohen Häusern -> spannendere Skyline
+          if (h > 45 && r() < 0.6) tall.push([bx, bz, w * 0.62, d * 0.62, h + 8 + r() * 25, r(), h]);
+        }
+      }
+    }
+    // Häuser: ein InstancedMesh
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    geo.translate(0, 0.5, 0);
+    const mesh = new THREE.InstancedMesh(geo, buildingMaterial(this.night), tall.length);
+    const mtx = new THREE.Matrix4(), col = new THREE.Color();
+    const palette = ['#3b3f4a', '#4a4440', '#2e3440', '#55505a', '#3a4a4f', '#5a4a3c', '#2f2f36', '#6a6a70'];
+    tall.forEach(([x, z, w, d, h, c, base], k) => {
+      const y0 = base || 0;
+      mtx.makeScale(w, h - y0, d).setPosition(x, y0, z);
+      mesh.setMatrixAt(k, mtx);
+      mesh.setColorAt(k, col.set(palette[Math.floor(c * palette.length)]));
+    });
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    mesh.name = 'Buildings';
+    this.buildings = tall;
+    this.group.add(mesh);
+    // Gehwege (Bordstein 12 cm hoch) – Häuser stehen darauf
+    const sw = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.12, 1).translate(0, 0.06, 0), new THREE.MeshStandardMaterial({ color: '#6d6f76', roughness: 0.85 }), sidewalks.length);
+    sidewalks.forEach(([x, z, w, d], k) => { mtx.makeScale(w, 1, d).setPosition(x, 0, z); sw.setMatrixAt(k, mtx); });
+    sw.receiveShadow = true;
+    this.group.add(sw);
+    // Parks: Rasen + Bäume (Kugeln), keine Häuser – man kann quer durch
+    if (parks.length) {
+      const grass = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.14, 1).translate(0, 0.07, 0), new THREE.MeshStandardMaterial({ color: '#1f4a2a', roughness: 1 }), parks.length);
+      parks.forEach(([x, z], k) => { mtx.makeScale(BLOCK - 8, 1, BLOCK - 8).setPosition(x, 0.01, z); grass.setMatrixAt(k, mtx); });
+      this.group.add(grass);
+      const trees = [];
+      for (const [x, z] of parks) for (let t = 0; t < 14; t++) {
+        const tx = x + (r() - 0.5) * (BLOCK - 16), tz = z + (r() - 0.5) * (BLOCK - 16);
+        if (Math.abs(tx - x) < 6 || Math.abs(tz - z) < 6) continue;   // Wege frei lassen
+        trees.push([tx, tz, 2.5 + r() * 2]);
+        this.#addBox(tx - 0.4, tx + 0.4, tz - 0.4, tz + 0.4);
+      }
+      const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: '#1d5a2c', roughness: 0.9, flatShading: true }), trees.length);
+      const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.35, 1, 6).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: '#4a3424' }), trees.length);
+      trees.forEach(([x, z, s], k) => {
+        mtx.makeScale(s, s * 1.2, s).setPosition(x, 3 + s, z); crown.setMatrixAt(k, mtx);
+        mtx.makeScale(1, 3.5, 1).setPosition(x, 0, z); trunk.setMatrixAt(k, mtx);
+      });
+      crown.castShadow = true;
+      this.group.add(crown, trunk);
+    }
+    // Plätze: Brunnen in der Mitte (Hindernis), sonst frei befahrbar
+    for (const [x, z] of this.plazas || []) {
+      const f = new THREE.Mesh(new THREE.CylinderGeometry(7, 7.5, 0.9, 28), new THREE.MeshStandardMaterial({ color: '#8a8d96', roughness: 0.6 }));
+      f.position.set(x, 0.45, z);
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(6.3, 6.3, 0.1, 28), new THREE.MeshStandardMaterial({ color: '#1a5a8a', roughness: 0.05, metalness: 0.3, emissive: '#0a3a6a', emissiveIntensity: 0.6 }));
+      w.position.set(x, 0.86, z);
+      this.group.add(f, w);
+      this.#addBox(x - 5.5, x + 5.5, z - 5.5, z + 5.5);
+    }
+  }
+
+  // Straßenlaternen an allen Straßen (beide Seiten), Lampenkopf leuchtet
+  #lamps() {
+    const pos = [];
+    for (let i = 0; i <= N; i++) {
+      const c = roadLine(i);
+      for (let s = -HALF + LAMP_STEP / 2; s < HALF; s += LAMP_STEP) {
+        const k = s + HALF - ROAD / 2, m = ((k % PITCH) + PITCH) % PITCH;
+        if (m < ROAD / 2 + 2 || m > PITCH - ROAD / 2 - 2) continue;   // nicht in Kreuzungen
+        const s0 = Math.round(s / LAMP_STEP) * LAMP_STEP;
+        for (const side of [-1, 1]) { pos.push([c + side * (ROAD / 2 + 0.6), s0, side, 0]); pos.push([s0, c + side * (ROAD / 2 + 0.6), side, 1]); }
+      }
+    }
+    const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.12, 7.5, 6).translate(0, 3.75, 0), new THREE.MeshStandardMaterial({ color: '#2a2c33', roughness: 0.5, metalness: 0.6 }), pos.length);
+    const head = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 0.18, 0.5), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.0, 1.6, 1.1), toneMapped: false }), pos.length);
+    const mtx = new THREE.Matrix4();
+    pos.forEach(([x, z, side, axis], k) => {
+      mtx.makeTranslation(x, 0, z); pole.setMatrixAt(k, mtx);
+      const hx = axis === 0 ? x - side * 0.7 : x, hz = axis === 1 ? z - side * 0.7 : z;
+      mtx.makeRotationY(axis === 0 ? 0 : Math.PI / 2).setPosition(hx, 7.45, hz); head.setMatrixAt(k, mtx);
+      this.#addBox(x - 0.15, x + 0.15, z - 0.15, z + 0.15);
+    });
+    pole.castShadow = true;
+    this.group.add(pole, head);
+  }
+
+  // Stadtgrenze: hohe Lärmschutzwand mit Leuchtband, dahinter dunkle Hochhaus-Silhouetten
+  #edges() {
+    const wallMat = new THREE.MeshStandardMaterial({ color: '#23252c', roughness: 0.8 });
+    const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 1.6, 2.4), toneMapped: false });
+    const E = HALF + 0.5;
+    for (const [x, z, w, d] of [[0, -E, SIZE, 1], [0, E, SIZE, 1], [-E, 0, 1, SIZE], [E, 0, 1, SIZE]]) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, 4, d), wallMat);
+      m.position.set(x, 2, z);
+      const g = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, 0.18, d + 0.02), glow);
+      g.position.set(x, 3.2, z);
+      this.group.add(m, g);
+      this.#addBox(x - w / 2, x + w / 2, z - d / 2, z + d / 2);
+    }
+    // Skyline außen
+    const r = rng(99), sky = [];
+    for (let k = 0; k < 160; k++) {
+      const a = (k / 160) * Math.PI * 2, rad = HALF + 120 + r() * 260;
+      sky.push([Math.cos(a) * rad, Math.sin(a) * rad, 25 + r() * 40, 25 + r() * 40, 40 + r() * r() * 220]);
+    }
+    const geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+    const mesh = new THREE.InstancedMesh(geo, buildingMaterial(this.night), sky.length);
+    const mtx = new THREE.Matrix4(), col = new THREE.Color('#2a2d36');
+    sky.forEach(([x, z, w, d, h], k) => { mtx.makeScale(w, h, d).setPosition(x, 0, z); mesh.setMatrixAt(k, mtx); mesh.setColorAt(k, col); });
+    this.group.add(mesh);
+  }
+
+  // Hochbahn über einer Straße: Betontrasse auf Pfeilern, darunter Deckung vor dem Hubschrauber
+  #viaduct() {
+    const i = 6, x = roadLine(i), y = 9, len = SIZE - 40;
+    const mat = new THREE.MeshStandardMaterial({ color: '#7a7d85', roughness: 0.8 });
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(12, 1.6, len), mat);
+    deck.position.set(x, y, 0);
+    deck.castShadow = true;
+    this.group.add(deck);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(12.2, 1.2, len), new THREE.MeshStandardMaterial({ color: '#c9ccd4', roughness: 0.5 }));
+    rail.position.set(x, y + 1.4, 0);
+    rail.scale.set(1, 1, 1);
+    this.group.add(rail);
+    const pillars = [];
+    for (let z = -len / 2 + 20; z < len / 2; z += 40) {
+      const k = z + HALF - ROAD / 2, m = ((k % PITCH) + PITCH) % PITCH;
+      if (m < ROAD / 2 + 3 || m > PITCH - ROAD / 2 - 3) continue;
+      pillars.push(z);
+    }
+    const pm = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, y, 1.6).translate(0, y / 2, 0), mat, pillars.length);
+    const mtx = new THREE.Matrix4();
+    pillars.forEach((z, k) => { mtx.makeTranslation(x, 0, z); pm.setMatrixAt(k, mtx); this.#addBox(x - 0.8, x + 0.8, z - 0.8, z + 0.8); });
+    this.group.add(pm);
+    this.cover.push({ x0: x - 6, x1: x + 6, z0: -len / 2, z1: len / 2 });
+    // Zug (fährt hin und her, nur Deko)
+    const train = new THREE.Group();
+    const car = new THREE.MeshStandardMaterial({ color: '#e8eaf0', roughness: 0.35, metalness: 0.3 });
+    const stripe = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 1.8, 0.6), toneMapped: false });
+    const win = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.5, 1.2), toneMapped: false });
+    for (let c = 0; c < 6; c++) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(3, 3.2, 19), car); b.position.set(0, 1.6, c * 20);
+      const s = new THREE.Mesh(new THREE.BoxGeometry(3.04, 0.3, 19), stripe); s.position.set(0, 0.9, c * 20);
+      const w = new THREE.Mesh(new THREE.BoxGeometry(3.06, 0.9, 16), win); w.position.set(0, 2.2, c * 20);
+      train.add(b, s, w);
+    }
+    train.position.set(x - 2.5, y + 0.8, 0);
+    this.train = { obj: train, x, len, t: 0 };
+    this.group.add(train);
+  }
+
+  // Leuchtschilder an den Hauswänden zur Straße + große Bildschirme auf Dächern
+  #signs(r) {
+    const per = SIGNS.map(() => []), screens = SCREENS.map(() => []);
+    for (const [x, z, w, d, h, c, base] of this.buildings) {
+      if (base) continue;
+      // Wand, die am nächsten an einer Straße liegt
+      const faces = [[x + w / 2, z, 1, 0], [x - w / 2, z, -1, 0], [x, z + d / 2, 0, 1], [x, z - d / 2, 0, -1]];
+      for (const [fx, fz, nx, nz] of faces) {
+        if (r() > 0.45) continue;
+        const along = nx ? d : w;
+        const n = along > 14 ? 2 : 1;
+        for (let k = 0; k < n; k++) {
+          const t = (r() - 0.5) * (along - 4);
+          const y = 6 + r() * Math.min(14, h - 12);
+          if (h < 14) continue;
+          const px = fx + nx * 1.3 + (nx ? 0 : t), pz = fz + nz * 1.3 + (nz ? 0 : t);
+          per[Math.floor(r() * SIGNS.length)].push([px, y, pz, nx ? 0 : Math.PI / 2]);
+        }
+      }
+      if (h > 30 && r() < 0.22) {
+        const [fx, fz, nx, nz] = faces[Math.floor(r() * 4)];
+        screens[Math.floor(r() * SCREENS.length)].push([fx + nx * 0.3, h - 9, fz + nz * 0.3, Math.atan2(nx, nz), Math.min(16, (nx ? d : w) * 0.8)]);
+      }
+    }
+    const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    const plane = new THREE.PlaneGeometry(2.2, 8.8);
+    SIGNS.forEach(([text, col], i) => {
+      if (!per[i].length) return;
+      // doppelseitig sichtbar (Schild steht quer zur Wand)
+      const m = new THREE.MeshBasicMaterial({ map: signTexture(text, col), toneMapped: false, side: THREE.DoubleSide });
+      m.color.setScalar(this.night ? 1.15 : 1);
+      const im = new THREE.InstancedMesh(plane, m, per[i].length);
+      per[i].forEach(([x, y, z, ry], k) => { q.setFromAxisAngle(up, ry); im.setMatrixAt(k, mtx.compose(p.set(x, y, z), q, s.set(1, 1, 1))); });
+      this.group.add(im);
+    });
+    this.screens = [];
+    SCREENS.forEach(([text, a, b], i) => {
+      if (!screens[i].length) return;
+      const m = new THREE.MeshBasicMaterial({ map: screenTexture(text, a, b), toneMapped: false });
+      m.color.setScalar(this.night ? 1.5 : 1);
+      const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 0.5), m, screens[i].length);
+      screens[i].forEach(([x, y, z, ry, w], k) => { q.setFromAxisAngle(up, ry); im.setMatrixAt(k, mtx.compose(p.set(x, y, z), q, s.set(w, w, 1))); });
+      this.group.add(im);
+      this.screens.push(m);
+    });
+  }
+
+  update(dt, time) {
+    const tr = this.train;
+    if (tr) {
+      tr.t += dt;
+      const span = tr.len + 240, u = (tr.t * 22) % (span * 2);
+      const zz = u < span ? -span / 2 + u : span / 2 - (u - span);
+      tr.obj.position.z = zz - 60;
+      tr.obj.visible = Math.abs(zz) < tr.len / 2 + 60;
+    }
+    // Bildschirme flackern leicht (wie LED-Wände)
+    for (let i = 0; i < (this.screens || []).length; i++) this.screens[i].color.setScalar((this.night ? 1.05 : 1) + Math.sin(time * 3 + i * 1.7) * 0.15);
+  }
+}

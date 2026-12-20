@@ -1,16 +1,16 @@
-import { rankOf, rankedState } from '../race/Ranked.js?v=20261220212618';
-import { getCounts } from '../online/Counter.js?v=20261220212618';
-import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261220212618';
-import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261220212618';
-import { icon } from './icons.js?v=20261220212618';
-import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261220212618';
-import { PUBLIC } from '../brand.js?v=20261220212618';
-import { levelInfo, writeSave } from '../utils/storage.js?v=20261220212618';
-import { formatTime } from '../utils/format.js?v=20261220212618';
-import { CALENDAR } from '../progress/Championship.js?v=20261220212618';
-import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261220212618';
-import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261220212618';
-import { findTrack } from '../audio/MusicTracks.js?v=20261220212618';
+import { rankOf, rankedState } from '../race/Ranked.js?v=20261220215249';
+import { getCounts } from '../online/Counter.js?v=20261220215249';
+import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261220215249';
+import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261220215249';
+import { icon } from './icons.js?v=20261220215249';
+import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261220215249';
+import { PUBLIC } from '../brand.js?v=20261220215249';
+import { levelInfo, writeSave } from '../utils/storage.js?v=20261220215249';
+import { formatTime } from '../utils/format.js?v=20261220215249';
+import { CALENDAR } from '../progress/Championship.js?v=20261220215249';
+import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261220215249';
+import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261220215249';
+import { findTrack } from '../audio/MusicTracks.js?v=20261220215249';
 
 // Menüs: Hauptmenü, Autohaus (Autos kaufen/wählen), Profil, Online.
 // Weitere Bildschirme (Garage, Baukasten, Meisterschaft) melden sich über `registerView` an.
@@ -104,6 +104,7 @@ export class Menu {
     const modes = [
       ['race', 'play', 'Rennen', 'Gegen 10 Computer-Fahrer', 'big'],
       ['friends', 'friends', 'Freunde', fr?.inRoom ? `Im Raum ${fr.code} · ${fr.players().length} Fahrer` : 'Race mit Code erstellen oder beitreten', 'big'],
+      ['pursuit', 'siren', 'Verfolgungsjagd', save.pursuit?.escapes ? `Neon-Viertel · ${save.pursuit.escapes}x entkommen · Rekord ${'★'.repeat(save.pursuit.best)}` : 'Neon-Viertel: fahr wohin du willst – häng die Polizei ab!', 'big'],
       ...(this.views.ranked ? [['ranked', 'trophy', 'Ranked', `${rankOf(rankedState(save).rp).name} · Bots werden mit dem Rang stärker`]] : []),
       ['timetrial', 'timer', 'Zeitfahren', 'Allein gegen die Uhr und dein Geister-Auto'],
       ['drift', 'fire', 'Drift-Challenge', '60 Sekunden: Bremsen + Lenken = Drift!'],
@@ -326,6 +327,7 @@ export class Menu {
     g.audio.click();
     if (d.go) {
       if (d.go === 'settings') return g.openSettings();
+      if (d.go === 'pursuit') return g.startPursuit();
       if (d.go === 'cars') {
         this.teamPick = false;
         g.showPlayerCar();
@@ -387,7 +389,7 @@ export class Menu {
     if ('daily' in d) return g.daily.show();
     if ('drivercard' in d) {
       b.disabled = true;
-      import('./DriverCard.js?v=20261220212618').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
+      import('./DriverCard.js?v=20261220215249').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
       return;
     }
     if (d.helmet || d.helmet2) {

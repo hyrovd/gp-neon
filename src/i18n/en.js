@@ -2,6 +2,13 @@
 // Neue Texte: einfach hier ergänzen (Schlüssel = genau der deutsche Text bzw. ein Teil davon).
 export default {
   // ---- Menüs & Knöpfe
+  'Verfolgungsjagd': 'Police Chase', 'Neon-Viertel: fahr wohin du willst – häng die Polizei ab!': 'Neon District: drive anywhere – shake off the police!',
+  'Unauffällig': 'Low profile', 'GESUCHT!': 'WANTED!', 'ENTKOMMEN!': 'ESCAPED!', 'ERWISCHT!': 'BUSTED!', 'STRASSENSPERRE!': 'ROADBLOCK!',
+  'Gleich erwischt – fahr los!': 'About to get busted – move!', 'Hubschrauber hat dich im Licht!': 'The helicopter has you in its light!',
+  'letzte Jagd': 'last chase', 'entkommen': 'escaped', 'Coins verdient': 'coins earned', 'Nochmal': 'Again', 'Knapp vorbei!': 'Close call!',
+  'Polizei gerammt!': 'Rammed the police!', 'Die Jagd wird heißer!': 'The chase heats up!', 'Fahndung erhöht!': 'Wanted level up!',
+  'Fahr, wohin du willst. Rase an der Polizei vorbei oder ramm sie – dann geht die Jagd los!': 'Drive wherever you want. Speed past the police or ram them – and the chase is on!',
+  'Vor dir – nimm eine andere Straße oder eine Gasse': 'Ahead – take another street or an alley', 'Unfall vor den Augen der Polizei!': 'Crash right in front of the police!',
   'Fahren': 'Drive', 'Rennen': 'Race', 'Zeitfahren': 'Time Trial', 'Freunde': 'Friends', 'Meisterschaft': 'Championship',
   'Knockout': 'Knockout', 'Fahrschule': 'Driving School', 'Strecken-Editor': 'Track Editor', 'Modus wählen': 'Choose mode',
   'Garage': 'Garage', 'Eigenes Auto': 'Own Car', 'Eigenes Auto bauen': 'Build your own car', 'Autohaus': 'Dealership', 'Musik': 'Music',

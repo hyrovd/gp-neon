@@ -1,0 +1,715 @@
+import * as THREE from 'three';
+import { City, N, roadLine, PITCH, ROAD, SIZE } from './City.js?v=20261220215249';
+import { Traffic } from './Traffic.js?v=20261220215249';
+import { Environment } from '../world/Environment.js?v=20261220215249';
+import { Car } from '../car/Car.js?v=20261220215249';
+import { resolveCollisions } from '../race/Collisions.js?v=20261220215249';
+import { Sparks } from '../world/Sparks.js?v=20261220215249';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261220215249';
+import { writeSave } from '../utils/storage.js?v=20261220215249';
+import { LiveReflections } from '../world/LiveReflections.js?v=20261220215249';
+
+// 🚨 Verfolgungsjagd: frei durch das Neon-Viertel fahren, die Polizei abhängen.
+// Kein Rennen – keine Runden, kein Ziel. Fahndungs-Sterne 1–6:
+//   zu schnell an der Polizei vorbei oder sie rammen -> gesucht. Je länger die Jagd, desto mehr Sterne.
+//   Mehr Sterne = mehr und schnellere Polizei, ab 3 Straßensperren, ab 4 Hubschrauber, ab 5 Spezialeinheit.
+//   Aus der Sicht verschwinden (Sterne blinken) -> entkommen -> Coins. Eingekesselt + stehen = erwischt.
+
+const MAX_STARS = 6;
+const COPS = [3, 4, 5, 7, 9, 11, 13];               // Polizeiautos je Sternzahl
+const COP_SPEED = [16, 36, 44, 52, 60, 68, 78];     // Höchsttempo (m/s) je Sternzahl
+const REWARD = [0, 40, 100, 200, 350, 550, 800];    // Coins fürs Entkommen
+const STAR_UP_S = 30;                               // so lange gejagt -> +1 Stern
+const POOL = 15;
+
+const tmpV = new THREE.Vector3();
+
+// Platzhalter-"Strecke" für die Fahrphysik: keine Leitplanken, überall Straße (Häuser macht City.collide)
+function cityTrack() {
+  const sample = { side: new THREE.Vector3(1, 0, 0), tangent: new THREE.Vector3(0, 0, 1), slope: 0, line: 0, curb: false, pos: new THREE.Vector3() };
+  const proj = { s: 0, index: 0, offset: 0, sample };
+  return {
+    id: 'pursuit', layout: { name: 'Neon-Viertel', short: 'Neon-Viertel', width: ROAD, points: [[0, 0]] },
+    length: 1000, halfWidth: ROAD / 2, hasHeights: false, shinyWet: false, wetK: 0, samples: [sample], ds: 1,
+    project: () => proj, wallFor: () => 1e9, surfaceAt: () => 'road', inDrsZone: () => false,
+    pointAt: () => ({ pos: new THREE.Vector3(), side: sample.side, tangent: sample.tangent }), at: () => sample,
+    setWetness() {}, setConditions() {}, heightAt: () => 0,
+  };
+}
+
+const node = (i, j) => new THREE.Vector3(roadLine(i), 0, roadLine(j));
+
+// ------------------------------------------------------------ Polizei-KI
+// Fährt über die Kreuzungen (Raster) zum Ziel; sieht sie dich, fährt sie direkt auf dich zu (mit Vorhalt).
+class PoliceAI {
+  constructor(p) { this.p = p; this.wp = null; this.stuck = 0; this.rev = 0; this.goal = null; }
+
+  replan(car) {
+    const P = this.p, ph = car.physics, pos = ph.position;
+    const goal = this.goal || P.player.physics.position;
+    const [gi, gj] = P.city.nodeAt(goal.x, goal.z);
+    const md = (i, j) => Math.abs(i - gi) + Math.abs(j - gj);
+    // Raster-Koordinaten (Kreuzung = ganze Zahl)
+    const fx = (pos.x + SIZE / 2 - ROAD / 2) / PITCH, fz = (pos.z + SIZE / 2 - ROAD / 2) / PITCH;
+    const ni = Math.round(fx), nj = Math.round(fz);
+    const atNode = Math.abs(fx - ni) * PITCH < 12 && Math.abs(fz - nj) * PITCH < 12;
+    let cands;
+    if (atNode) {
+      if (ni === gi && nj === gj) {   // Ziel-Kreuzung erreicht: direkt zum Zielpunkt
+        this.wp = goal.clone(); this.turnAhead = true; this.direct = true;
+        return;
+      }
+      cands = [[ni + 1, nj], [ni - 1, nj], [ni, nj + 1], [ni, nj - 1]];
+    } else if (Math.abs(fx - ni) * PITCH < ROAD) cands = [[ni, Math.floor(fz)], [ni, Math.ceil(fz)]];   // auf senkrechter Straße
+    else cands = [[Math.floor(fx), nj], [Math.ceil(fx), nj]];                                         // auf waagrechter Straße
+    let best = null, bs = Infinity;
+    for (const [i, j] of cands) {
+      if (i < 0 || j < 0 || i > N || j > N) continue;
+      const v = node(i, j), dx = v.x - pos.x, dz = v.z - pos.z, d = Math.hypot(dx, dz);
+      const ahead = (dx * ph.forward.x + dz * ph.forward.z) / (d || 1);
+      const behind = ahead < 0 && ph.speed > 8 ? 45 : 0;
+      const keep = this.wpIdx && this.wpIdx[0] === i && this.wpIdx[1] === j ? -35 : 0;   // nicht ständig umentscheiden
+      const sc = md(i, j) * PITCH + d * 0.3 + behind + keep - ahead * 12 + Math.random() * 4;
+      if (sc < bs) { bs = sc; best = [i, j]; }
+    }
+    if (!best) best = [ni, nj];
+    this.wpIdx = best;
+    this.direct = false;
+    const v = node(best[0], best[1]);
+    const dx = v.x - pos.x, dz = v.z - pos.z;
+    const along = Math.abs(dx) > Math.abs(dz);
+    // linke Spur (wie in Japan) – nicht in der Mitte, dort stehen die Pfeiler der Hochbahn
+    this.wp = v.clone().add(along ? new THREE.Vector3(0, 0, -Math.sign(dx) * 3.5) : new THREE.Vector3(Math.sign(dz) * 3.5, 0, 0));
+    // geht es an dieser Kreuzung um die Ecke? (dann vorher bremsen)
+    const ndx = Math.sign(gi - best[0]), ndz = Math.sign(gj - best[1]);
+    const straight = along ? ndx === Math.sign(dx) : ndz === Math.sign(dz);
+    this.turnAhead = !straight || (best[0] === gi && best[1] === gj);
+  }
+
+  update(car, dt) {
+    const P = this.p, ph = car.physics;
+    if (car.parked || car.sleep) return { throttle: 0, brake: 1, steer: 0 };
+    const pl = P.player.physics;
+    const chasing = P.stars > 0;
+    let tx, tz, want;
+    const dPl = ph.position.distanceTo(pl.position);
+    if (chasing && car.sees && dPl < 90) {
+      const lead = Math.min(1.1, dPl / 45);
+      tx = pl.position.x + pl.velocity.x * lead; tz = pl.position.z + pl.velocity.z * lead;
+      want = P.copSpeed * (car.swat ? 1.08 : 1);
+      if (dPl < 25) want = Math.max(want, pl.speed + 6);   // ran an den Flüchtigen
+      this.wp = null;
+    } else {
+      this.goal = chasing ? (car.searchGoal && car.searchAt === P.lastSeenAt ? car.searchGoal : P.lastSeen) : car.patrol;
+      if (!chasing && (!car.patrol || ph.position.distanceTo(car.patrol) < 20)) {
+        car.patrol = node(Math.floor(Math.random() * (N + 1)), Math.floor(Math.random() * (N + 1)));
+      }
+      this.replanT = (this.replanT || 0) - dt;
+      // Wegpunkt schon hinter mir (Kreuzung verpasst)?
+      const past = this.wp && (this.wp.x - ph.position.x) * ph.forward.x + (this.wp.z - ph.position.z) * ph.forward.z < -2 && ph.position.distanceTo(this.wp) < 30;
+      if (!this.wp || ph.position.distanceTo(this.wp) < 9 || past || (this.replanT <= 0 && !this.direct)) {
+        // am letzten bekannten Ort angekommen und niemand da: Umgebung absuchen
+        if (this.direct && chasing && this.wp && ph.position.distanceTo(this.wp) < 9) P.searchNear(car);
+        this.replan(car);
+        this.replanT = 1.2;
+      }
+      tx = this.wp.x; tz = this.wp.z;
+      const d = Math.hypot(tx - ph.position.x, tz - ph.position.z);
+      want = chasing ? P.copSpeed : COP_SPEED[0];
+      // vor einer Abbiegung rechtzeitig bremsen (Bremsweg: v² = 13² + 2·a·d)
+      if (this.turnAhead) want = Math.min(want, Math.sqrt(169 + 2 * 9 * Math.max(0, d - 6)));
+    }
+    let ang = Math.atan2(tx - ph.position.x, tz - ph.position.z) - ph.yaw;
+    ang = Math.atan2(Math.sin(ang), Math.cos(ang));
+    let steer = Math.max(-1, Math.min(1, -ang * 2.6));
+    if (Math.abs(ang) > 0.7) want = Math.min(want, 12);
+    const v = ph.speed;
+    let throttle = v < want ? 1 : 0, brake = v > want + 1.5 ? Math.min(1, 0.4 + (v - want) / 5) : 0;
+    // festgefahren -> kurz zurücksetzen
+    if (this.rev > 0) {
+      this.rev -= dt;
+      return { throttle: 0, brake: 1, steer: -Math.sign(ang || 1) };
+    }
+    // festgefahren: steht, obwohl Gas – oder schrammt lange an einer Wand entlang
+    if ((Math.abs(v) < 1.5 && throttle) || ph.wallHit > 0.3 || (Math.abs(ang) > 1.2 && Math.abs(v) < 6)) { this.stuck += dt; if (this.stuck > 1.0) { this.stuck = 0; this.rev = 1.1; this.wp = null; } }
+    else this.stuck = Math.max(0, this.stuck - dt * 0.5);
+    return { throttle, brake, steer };
+  }
+}
+
+export class Pursuit {
+  constructor(game) {
+    this.game = game;
+    this.stars = 0; this.maxStars = 0;
+    this.chaseT = 0; this.hiddenT = 0; this.bustT = 0; this.starT = 0;
+    this.time = 0; this.coins = 0; this.escapes = 0;
+    this.lastSeen = new THREE.Vector3();
+    this.roadblocks = [];
+    this.over = false;
+    this.rammedAt = -99; this.nearAt = -99; this.blockAt = -99;
+  }
+
+  get copSpeed() { return COP_SPEED[this.stars]; }
+
+  // ------------------------------------------------------------ Aufbau
+  start() {
+    const g = this.game, q = g.settings.data.graphics.quality, ultra = q === 'ultra';
+    // alte Welt weg
+    for (const c of g.cars || []) g.scene.remove(c.object);
+    g.ultra?.dispose(); g.ultra = null;
+    g.nightLights?.dispose(); g.nightLights = null;
+    g.reflect?.dispose(); g.reflect = null;
+    g.mirrors?.dispose?.(); g.mirrors = null;
+    g.pitCrew?.dispose?.(); g.pitCrew = null;
+    g.disposeWorld();
+    g.worldKey = 'pursuit';
+    g.scene = new THREE.Scene();
+    g.track = cityTrack();
+    g.trackTheme = { scenery: 'city' };
+    this.city = new City({ night: true });
+    g.scene.add(this.city.group);
+    g.env = new Environment(g.scene, g.renderer, new THREE.Vector3(), { time: 'night', weather: 'clear', scenery: 'city', cloudOctaves: q === 'low' ? 2 : 4, ultra });
+    // Boden der Umgebung brauchen wir nicht (eigener Straßenboden), Hügel weit weg dürfen bleiben
+    g.scene.traverse((o) => { if (o.name === 'Ground') o.visible = false; });
+    g.scene.fog && (g.scene.fog.color.set('#0c0a1e'));
+    // ein bisschen buntes Licht der Stadt (lila/blau von oben, warm vom Boden)
+    g.scene.add(new THREE.HemisphereLight('#6a4cff', '#ff7a3a', 0.35));
+    g.decor = { crowdMeshes: [], update() {}, group: new THREE.Group() };
+    g.scenery = null;
+    g.minimap = { rotate: false, draw() {}, update() {} };
+    g.racingLine = new THREE.Group();
+    g.conditions = { time: 'night', weather: 'clear', base: 1, grip: 1, wet: 0 };
+    g.exposure = g.renderer.toneMappingExposure;
+    g.sparks = new Sparks(g.scene);
+    this.sparks = g.sparks;
+    g.audio.raining = false;
+
+    // Spieler
+    g.mode = 'pursuit';
+    g.raceOptions = { mode: 'pursuit', track: 'pursuit' };
+    g.race = null;
+    g.player = g.createPlayerCar(g.playerTeamId());
+    g.player.isPlayer = true;
+    g.player.frozen = false;
+    g.player.resetToTrack = () => this.resetPlayer();
+    g.scene.add(g.player.object);
+    if (ultra) { ultraPaint(g.player.body); tyreText(g.player); g.reflect = new LiveReflections(); g.reflect.attach(g.player); g.reflectHide = null; }
+    this.player = g.player;
+    const [si, sj] = [3, 5];
+    this.#place(g.player, node(si, sj).add(new THREE.Vector3(3.5, 0, -30)), 0);
+    // Stadtverkehr
+    this.traffic = new Traffic(this.city, q === 'low' ? 24 : 44);
+    g.scene.add(this.traffic.group);
+    this.traffic.reset(g.player.physics.position);
+
+    // Polizei-Pool (vorher bauen -> kein Ruckeln, wenn neue dazukommen)
+    this.cops = [];
+    for (let k = 0; k < POOL; k++) {
+      const swat = k >= 10;
+      const car = new Car({
+        teamId: 'police', name: swat ? 'Spezialeinheit' : 'Polizei', track: g.track, controller: null,
+        livery: swat ? { primary: '#0d0f14', secondary: '#1b1f2a', accent: '#ff2a2a', finish: 'matte' } : { primary: '#f2f4f8', secondary: '#0c1d4a', accent: '#1f6bff', finish: 'gloss' },
+        model: { number: swat ? 6 : 110, text: swat ? 'SWAT' : 'POLIZEI' },
+      });
+      car.controller = new PoliceAI(this);
+      car.swat = swat;
+      car.frozen = false;
+      car.sleep = true;
+      car.object.visible = false;
+      car.proj = g.track.project();
+      this.#lightBar(car);
+      car.prepareLod();
+      g.scene.add(car.object);
+      this.cops.push(car);
+    }
+    g.cars = [g.player];
+    // Hubschrauber (ab 4 Sternen)
+    this.heli = this.#buildHeli();
+    g.scene.add(this.heli.group);
+
+    // Kamera + Anzeige
+    g.chase.first = true;
+    if (g.chase.modeName === 'TV') g.chase.next();
+    g.hud.show(false);
+    this.#hud();
+    g.applySettings();
+    // erste Streife
+    for (let k = 0; k < COPS[0]; k++) this.#spawnCop(k === 0 ? 70 : 160);
+    this.#banner('NEON-VIERTEL', 'Fahr, wohin du willst. Rase an der Polizei vorbei oder ramm sie – dann geht die Jagd los!', 5);
+  }
+
+  #place(car, pos, yaw) {
+    car.physics.reset(pos, yaw);
+    car.proj = this.game.track.project();
+    car.syncVisual(0);
+  }
+
+  resetPlayer() {
+    const ph = this.player.physics;
+    const [i, j] = this.city.nodeAt(ph.position.x, ph.position.z);
+    const v = node(i, j);
+    const alongX = Math.abs(ph.forward.x) > Math.abs(ph.forward.z);
+    this.#place(this.player, v.clone().add(alongX ? new THREE.Vector3(-Math.sign(ph.forward.x) * 14, 0, 3.5) : new THREE.Vector3(3.5, 0, -Math.sign(ph.forward.z) * 14)), alongX ? Math.sign(ph.forward.x) * Math.PI / 2 : ph.forward.z >= 0 ? 0 : Math.PI);
+  }
+
+  #lightBar(car) {
+    const bar = new THREE.Group();
+    const red = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.3, 0.3), toneMapped: false });
+    const blue = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.8, 5), toneMapped: false });
+    const off = new THREE.MeshBasicMaterial({ color: '#202430' });
+    const geo = new THREE.BoxGeometry(0.34, 0.12, 0.2);
+    const l = new THREE.Mesh(geo, red), r = new THREE.Mesh(geo, blue);
+    l.position.x = -0.2; r.position.x = 0.2;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.06, 0.24), off);
+    base.position.y = -0.08;
+    bar.add(l, r, base);
+    bar.position.set(0, 1.08, -0.35);
+    // Leuchtschein (weich, additiv) – sieht man von weit
+    const glowTex = Pursuit.glowTex ||= (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    })();
+    const mk = (col) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })); s.scale.setScalar(3.2); return s; };
+    const gl = mk(new THREE.Color(3, 0.2, 0.2)), gr = mk(new THREE.Color(0.2, 0.6, 4));
+    gl.position.set(-0.25, 1.12, -0.35); gr.position.set(0.25, 1.12, -0.35);
+    car.object.add(bar, gl, gr);
+    car.lights = { l, r, gl, gr, red, blue, off };
+  }
+
+  #buildHeli() {
+    const group = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(1.6, 12, 8), new THREE.MeshStandardMaterial({ color: '#1a2340', roughness: 0.4, metalness: 0.5 }));
+    body.scale.set(1, 0.8, 1.6);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 5), body.material);
+    tail.position.z = -4;
+    const rotor = new THREE.Mesh(new THREE.BoxGeometry(9, 0.05, 0.35), new THREE.MeshStandardMaterial({ color: '#111' }));
+    rotor.position.y = 1.4;
+    const blink = new THREE.Mesh(new THREE.SphereGeometry(0.15, 6, 4), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 0.3, 0.3), toneMapped: false }));
+    blink.position.set(0, -1.2, 0);
+    // Suchscheinwerfer: heller Kegel + Lichtkreis am Boden
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(7, 60, 24, 1, true).translate(0, -30, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 0.55, 0.6), transparent: true, opacity: 0.045, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    const spot = new THREE.Mesh(new THREE.CircleGeometry(8, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: Pursuit.glowTex, color: new THREE.Color(0.9, 0.92, 1.0), transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    group.add(body, tail, rotor, blink, cone);
+    group.visible = false;
+    spot.visible = false;
+    this.game.scene.add(spot);
+    return { group, rotor, blink, cone, spot, pos: new THREE.Vector3(0, 60, 0), on: false, sees: false };
+  }
+
+  // ------------------------------------------------------------ Polizei kommt / geht
+  #spawnCop(minDist = 140, opts = {}) {
+    const free = this.cops.find((c) => c.sleep && (opts.swat == null || c.swat === opts.swat)) || this.cops.find((c) => c.sleep);
+    if (!free) return null;
+    const pp = this.player.physics.position;
+    // Kreuzung in passendem Abstand, möglichst außer Sicht
+    let best = null, bs = -1;
+    for (let t = 0; t < 30; t++) {
+      const i = Math.floor(Math.random() * (N + 1)), j = Math.floor(Math.random() * (N + 1));
+      const v = node(i, j), d = v.distanceTo(pp);
+      if (d < minDist || d > minDist + 200) continue;
+      const hidden = !this.city.sees(v.x, v.z, pp.x, pp.z);
+      const s = (hidden ? 2 : 1) + Math.random();
+      if (s > bs) { bs = s; best = v; }
+    }
+    if (!best) return null;
+    const yaw = Math.atan2(pp.x - best.x, pp.z - best.z);
+    const snap = Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2);
+    free.sleep = false; free.parked = false;
+    free.object.visible = true;
+    free.controller.wp = null;
+    free.patrol = null;
+    free.sees = false;
+    this.#place(free, best.clone().add(new THREE.Vector3(Math.cos(snap) * 3.5, 0, -Math.sin(snap) * 3.5)), snap);
+    if (!this.game.cars.includes(free)) this.game.cars.push(free);
+    return free;
+  }
+
+  #sleepCop(c) {
+    c.sleep = true; c.parked = false;
+    c.object.visible = false;
+    c.physics.position.set(0, -100, 0);
+    this.game.cars = this.game.cars.filter((x) => x !== c);
+  }
+
+  // Straßensperre: zwei quer stehende Polizeiautos an der Kreuzung vor dir
+  #roadblock() {
+    const ph = this.player.physics;
+    const alongX = Math.abs(ph.forward.x) > Math.abs(ph.forward.z);
+    const [ci, cj] = this.city.nodeAt(ph.position.x, ph.position.z);
+    const di = alongX ? Math.sign(ph.forward.x) : 0, dj = alongX ? 0 : Math.sign(ph.forward.z);
+    const i = ci + di * 2, j = cj + dj * 2;
+    if (i < 0 || j < 0 || i > N || j > N) return;
+    const v = node(i, j).add(new THREE.Vector3(-di * 14, 0, -dj * 14));   // kurz vor der Kreuzung
+    const block = [];
+    for (const off of [-4.2, 4.2]) {
+      const c = this.#spawnCop(0);
+      if (!c) break;
+      const p = v.clone().add(alongX ? new THREE.Vector3(0, 0, off) : new THREE.Vector3(off, 0, 0));
+      this.#place(c, p, (alongX ? 0 : Math.PI / 2) + (off > 0 ? 0.25 : -0.25));
+      c.parked = true;
+      block.push(c);
+    }
+    if (block.length) { this.roadblocks.push({ cars: block, until: this.time + 40 }); this.#banner('STRASSENSPERRE!', 'Vor dir – nimm eine andere Straße oder eine Gasse', 2.5); }
+  }
+
+  // ------------------------------------------------------------ Hauptschleife
+  update(dt) {
+    const g = this.game;
+    if (g.chase.modeName === 'TV') { g.chase.next(); g.hud.setCamera?.(g.chase.modeName); }
+    this.time += dt;
+    if (!this.over) this.#logic(dt);
+    // Physik in festen Schritten (wie im Rennen)
+    this.acc = (this.acc || 0) + dt;
+    const STEP = 1 / 120;
+    let impact = 0;
+    while (this.acc >= STEP) {
+      for (const c of g.cars) {
+        if (c.sleep) continue;
+        if (this.over && c === this.player) c.frozen = true;
+        c.update(STEP);
+        const h = this.city.collide(c.physics);
+        if (c === this.player) impact = Math.max(impact, h);
+      }
+      const hits = resolveCollisions(g.cars);
+      for (const [car, v] of hits) {
+        if (v > 3) this.sparks.emit(car.physics.position, car.physics.forward.negate(), 6, 0.4);
+        if (car === this.player) impact = Math.max(impact, v);
+      }
+      // Polizei gerammt?
+      if (hits.get(this.player) > 4) {
+        const pph = this.player.physics;
+        const cop = g.cars.find((c) => c !== this.player && c.physics.position.distanceTo(pph.position) < 6);
+        // nur wenn DU reinfährst (nicht wenn die Polizei dich rammt)
+        const mine = cop && pph.velocity.dot(tmpV.copy(cop.physics.position).sub(pph.position).normalize()) > 4;
+        if (cop && mine && this.time - this.rammedAt > 5 && !this.over) {
+          this.rammedAt = this.time;
+          if (this.stars === 0) this.#setStars(1, 'Polizei gerammt!');
+          else if (this.stars < MAX_STARS) this.#setStars(this.stars + 1, 'Polizei gerammt!');
+        }
+      }
+      this.acc -= STEP;
+    }
+    // Verkehr (einmal pro Bild reicht)
+    const th = this.traffic.update(dt, g.cars, this.player);
+    for (const [car, v] of th) if (v > 3) this.sparks.emit(car.physics.position, car.physics.forward, 8, 0.4);
+    const tv = th.get(this.player) || 0;
+    if (tv > 3) {
+      impact = Math.max(impact, tv);
+      if (!this.over && this.stars === 0 && this.anySees) this.#setStars(1, 'Unfall vor den Augen der Polizei!');
+    }
+    if (impact > 3) { g.audio.crash(Math.min(1, impact / 25)); this.sparks.emit(this.player.physics.position, this.player.physics.forward, 10, 0.5); }
+    for (const c of g.cars) { c.syncVisual(dt); c.lod(g.camera.position); }
+    this.#lights(dt);
+    this.#heliTick(dt);
+    this.city.update(dt, this.time);
+    this.sparks.update(dt);
+    g.chase.update(dt, this.player);
+    g.audio.update(this.player, Infinity, !this.over);
+    this.#siren();
+    this.#drawHud(dt);
+  }
+
+  #setStars(n, why) {
+    const up = n > this.stars;
+    if (this.stars === 0 && n > 0) { this.chaseT = 0; this.#banner('GESUCHT!', why || 'Die Polizei ist hinter dir her!', 2.2); }
+    else if (up) this.#banner(`${'★'.repeat(n)}`, why || 'Fahndung erhöht!', 2);
+    this.stars = n;
+    this.maxStars = Math.max(this.maxStars, n);
+    this.starT = 0; this.hiddenT = 0;
+    this.lastSeen.copy(this.player.physics.position);
+    if (up) this.game.audio.horn?.('siren');
+  }
+
+  #logic(dt) {
+    const pl = this.player.physics, pp = pl.position;
+    // wer sieht mich? (4x pro Sekunde reicht)
+    this.seeT = (this.seeT || 0) - dt;
+    if (this.seeT <= 0) {
+      this.seeT = 0.25;
+      this.anySees = false;
+      for (const c of this.cops) {
+        if (c.sleep) { c.sees = false; continue; }
+        const d = c.physics.position.distanceTo(pp);
+        c.sees = d < (this.stars ? 170 : 70) && this.city.sees(c.physics.position.x, c.physics.position.z, pp.x, pp.z);
+        if (c.sees) this.anySees = true;
+        // zu schnell an der Streife vorbei
+        if (this.stars === 0 && c.sees && d < 55 && pl.kmh > 100) this.#setStars(1, `${Math.round(pl.kmh)} km/h – geblitzt!`);
+      }
+      if (this.heli.on && this.heli.sees) this.anySees = true;
+    }
+    // Knapp vorbei (ohne Berührung) -> Bonus
+    if (pl.kmh > 130 && this.time - this.nearAt > 2.5) {
+      for (const c of this.cops) {
+        if (c.sleep) continue;
+        const d = c.physics.position.distanceTo(pp);
+        if (d < 4.2 && d > 2.4 && this.time - this.rammedAt > 1) { this.nearAt = this.time; this.#earn(15, 'Knapp vorbei!'); break; }
+      }
+    }
+    if (this.stars > 0) {
+      this.chaseT += dt;
+      if (this.anySees) { this.hiddenT = 0; this.lastSeen.copy(pp); this.lastSeenAt = this.time; this.starT += dt; }
+      else this.hiddenT += dt;
+      if (this.starT > STAR_UP_S && this.stars < MAX_STARS) this.#setStars(this.stars + 1, 'Die Jagd wird heißer!');
+      const need = this.escapeNeed;
+      if (this.hiddenT >= need) this.#escaped();
+      // Straßensperren ab 3 Sternen
+      if (this.stars >= 3 && this.time - this.blockAt > 24 && this.anySees && pl.kmh > 60) { this.blockAt = this.time; this.#roadblock(); }
+      // Erwischt: Polizei ganz nah und du stehst
+      let near = 0;
+      for (const c of this.cops) if (!c.sleep && c.physics.position.distanceTo(pp) < 7.5) near++;
+      if (near && pl.kmh < 14) this.bustT += dt * (near > 1 ? 1.4 : 1);
+      else this.bustT = Math.max(0, this.bustT - dt * 1.5);
+      if (this.bustT >= 3) this.#busted();
+    } else this.bustT = 0;
+    // Anzahl Polizei an Sterne anpassen
+    const want = COPS[this.stars], active = this.cops.filter((c) => !c.sleep && !c.parked);
+    this.spawnT = (this.spawnT || 0) - dt;
+    if (active.length < want && this.spawnT <= 0) { this.spawnT = this.stars ? 2.5 : 6; this.#spawnCop(this.stars ? 150 : 120, { swat: this.stars >= 5 && Math.random() < 0.45 }); }
+    for (const c of active) {
+      const d = c.physics.position.distanceTo(pp);
+      // weit weg und außer Sicht -> verschwindet (oder taucht näher wieder auf)
+      if (d > 420 || (active.length > want && d > 200 && !c.sees)) this.#sleepCop(c);
+    }
+    for (const rb of this.roadblocks) if (this.time > rb.until || rb.cars.every((c) => c.physics.position.distanceTo(pp) > 300)) { rb.cars.forEach((c) => this.#sleepCop(c)); rb.done = true; }
+    this.roadblocks = this.roadblocks.filter((r) => !r.done);
+  }
+
+  // Polizei sucht in der Nähe des letzten bekannten Orts (zufällige Kreuzung ringsum)
+  searchNear(car) {
+    const [i, j] = this.city.nodeAt(this.lastSeen.x, this.lastSeen.z);
+    const ri = Math.max(0, Math.min(N, i + Math.round((Math.random() - 0.5) * 4)));
+    const rj = Math.max(0, Math.min(N, j + Math.round((Math.random() - 0.5) * 4)));
+    car.controller.goal = node(ri, rj);
+    car.searchGoal = car.controller.goal;
+    car.searchAt = this.lastSeenAt;
+  }
+
+  get escapeNeed() { return 5 + this.stars * 2.5; }
+
+  #earn(n, why) {
+    this.coins += n;
+    this.game.wallet.add(n, why);
+  }
+
+  #escaped() {
+    const s = this.stars, c = REWARD[s] + Math.round(this.chaseT * 2);
+    this.escapes++;
+    this.#earn(c, `Entkommen! ${'★'.repeat(s)}`);
+    const sv = this.game.save;
+    sv.pursuit = sv.pursuit || { escapes: 0, best: 0, bestTime: 0 };
+    sv.pursuit.escapes++;
+    sv.pursuit.best = Math.max(sv.pursuit.best, s);
+    sv.pursuit.bestTime = Math.max(sv.pursuit.bestTime, Math.round(this.chaseT));
+    writeSave(sv);
+    this.game.audio.fanfare();
+    this.#banner('ENTKOMMEN!', `${'★'.repeat(s)} · ${Math.round(this.chaseT)} s Jagd · +${c} Coins`, 3.5);
+    this.stars = 0; this.bustT = 0; this.starT = 0; this.hiddenT = 0;
+    for (const rb of this.roadblocks) rb.cars.forEach((x) => this.#sleepCop(x));
+    this.roadblocks = [];
+    for (const c of this.cops) { c.sees = false; c.patrol = null; c.controller.wp = null; }
+  }
+
+  #busted() {
+    this.over = true;
+    const g = this.game;
+    g.audio.coinLoss?.();
+    const el = document.querySelector('#pursuit .pu-result');
+    el.innerHTML = `
+      <h2>ERWISCHT!</h2>
+      <div class="pu-res-stars">${'★'.repeat(this.maxStars)}<i>${'★'.repeat(MAX_STARS - this.maxStars)}</i></div>
+      <div class="pu-res-grid">
+        <div><b>${Math.round(this.chaseT)} s</b><small>letzte Jagd</small></div>
+        <div><b>${this.escapes}</b><small>entkommen</small></div>
+        <div><b>+${this.coins}</b><small>Coins verdient</small></div>
+      </div>
+      <div class="pu-res-btns"><button class="btn cyan" data-pu="again">Nochmal</button><button class="btn ghost" data-pu="menu">Menü</button></div>`;
+    el.classList.remove('hidden');
+    el.querySelector('[data-pu=again]').onclick = () => { g.audio.click(); g.startPursuit(); };
+    el.querySelector('[data-pu=menu]').onclick = () => { g.audio.click(); g.openMenu('main'); };
+  }
+
+  // ------------------------------------------------------------ Blaulicht, Hubschrauber, Sirene
+  #lights(dt) {
+    const t = this.time;
+    for (const c of this.cops) {
+      if (c.sleep || !c.lights) continue;
+      const L = c.lights;
+      const on = this.stars > 0 || c.parked;
+      // doppelt blitzen: rot-rot, blau-blau
+      const ph = (t * 2.2 + c.id * 0.37) % 1;
+      const a = on && ph < 0.5 && (ph % 0.25) < 0.14, b = on && ph >= 0.5 && (ph % 0.25) < 0.14;
+      L.l.material = a ? L.red : L.off; L.r.material = b ? L.blue : L.off;
+      L.gl.visible = a; L.gr.visible = b;
+    }
+  }
+
+  #heliTick(dt) {
+    const h = this.heli, pp = this.player.physics.position;
+    h.on = this.stars >= 4;
+    const wantVis = h.on || h.group.visible && h.pos.distanceTo(pp) < 600;
+    if (!wantVis) { h.group.visible = false; h.spot.visible = false; h.sees = false; return; }
+    if (!h.group.visible) { h.pos.set(pp.x + 300, 70, pp.z + 300); h.group.visible = true; }
+    // fliegt hinterher (max. ~150 km/h) – schnell genug fahren hängt ihn ab
+    const target = h.on ? tmpV.set(pp.x, 55, pp.z) : tmpV.set(pp.x + 900, 90, pp.z + 900);
+    const d = target.clone().sub(h.pos), dist = d.length(), sp = Math.min(dist, 42 * dt);
+    if (dist > 0.01) h.pos.addScaledVector(d.normalize(), sp);
+    h.group.position.copy(h.pos);
+    h.group.rotation.y = Math.atan2(d.x, d.z);
+    h.rotor.rotation.y += dt * 30;
+    h.blink.visible = (this.time % 1) < 0.15;
+    // Scheinwerfer zielt auf den Spieler (wenn nah genug)
+    const flat = Math.hypot(pp.x - h.pos.x, pp.z - h.pos.z);
+    const cover = this.city.underCover(pp.x, pp.z);
+    h.sees = h.on && flat < 45 && !cover;
+    h.cone.visible = h.on;
+    const aim = flat < 70 ? pp : tmpV.set(h.pos.x, 0, h.pos.z);
+    h.cone.lookAt(aim.x, 0, aim.z);
+    h.cone.rotateX(-Math.PI / 2);
+    h.cone.scale.y = h.pos.distanceTo(aim) / 60;
+    h.spot.visible = h.on;
+    h.spot.position.set(aim.x, 0.06, aim.z);
+    h.cone.position.set(0, -1.2, 0);
+    h.cone.updateMatrix();
+  }
+
+  #siren() {
+    const a = this.game.audio;
+    if (!a.ctx) return;
+    if (!this.sir) {
+      const c = a.ctx;
+      const o1 = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter(), gn = c.createGain();
+      o1.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.frequency.value = 2200; gn.gain.value = 0;
+      o1.connect(f); o2.connect(f); f.connect(gn).connect(a.sfxBus);
+      o1.start(); o2.start();
+      this.sir = { o1, o2, gn };
+    }
+    const pp = this.player.physics.position;
+    let d = Infinity;
+    if (this.stars > 0) for (const c of this.cops) if (!c.sleep) d = Math.min(d, c.physics.position.distanceTo(pp));
+    const t = a.ctx.currentTime;
+    // Heulen: langsam hoch und runter; bei vielen Sternen hektischer "Yelp"
+    const rate = this.stars >= 4 ? 3.2 : 0.55;
+    const w = (Math.sin(this.time * Math.PI * rate) + 1) / 2;
+    const fr = 620 + w * 700;
+    this.sir.o1.frequency.setTargetAtTime(fr, t, 0.03);
+    this.sir.o2.frequency.setTargetAtTime(fr * 1.005, t, 0.03);
+    const vol = this.over ? 0 : this.stars > 0 ? 0.05 * Math.max(0, Math.min(1, 1.2 - d / 160)) : 0;
+    this.sir.gn.gain.setTargetAtTime(vol, t, 0.15);
+  }
+
+  // ------------------------------------------------------------ Anzeige
+  #hud() {
+    document.querySelector('#pursuit')?.remove();
+    const el = document.createElement('div');
+    el.id = 'pursuit';
+    el.innerHTML = `
+      <div class="pu-top"><div class="pu-stars">${Array.from({ length: MAX_STARS }, () => '<i>★</i>').join('')}</div><div class="pu-status"></div></div>
+      <div class="pu-bust hidden"><div class="pu-bust-bar"><i></i></div><span>Gleich erwischt – fahr los!</span></div>
+      <canvas class="pu-map" width="220" height="220"></canvas>
+      <div class="pu-speed"><b>0</b><small>km/h</small></div>
+      <div class="pu-coins"></div>
+      <div class="pu-banner hidden"><b></b><small></small></div>
+      <div class="pu-result hidden"></div>`;
+    document.body.appendChild(el);
+    this.el = el;
+    this.ui = {
+      stars: [...el.querySelectorAll('.pu-stars i')], status: el.querySelector('.pu-status'), bust: el.querySelector('.pu-bust'), bustBar: el.querySelector('.pu-bust-bar i'),
+      map: el.querySelector('.pu-map'), speed: el.querySelector('.pu-speed b'), coins: el.querySelector('.pu-coins'), banner: el.querySelector('.pu-banner'),
+    };
+    this.ui.ctx = this.ui.map.getContext('2d');
+    this.mapBg = this.#mapBackground();
+  }
+
+  #banner(title, sub, secs = 2.5) {
+    const b = this.ui?.banner;
+    if (!b) return;
+    b.querySelector('b').textContent = title;
+    b.querySelector('small').textContent = sub || '';
+    b.classList.remove('hidden');
+    b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+    clearTimeout(this.bannerT);
+    this.bannerT = setTimeout(() => b.classList.add('hidden'), secs * 1000);
+  }
+
+  #mapBackground() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 440;
+    const x = c.getContext('2d'), k = 440 / SIZE, H = SIZE / 2;
+    x.fillStyle = '#141522'; x.fillRect(0, 0, 440, 440);
+    x.fillStyle = '#3a3d52';
+    for (let i = 0; i <= N; i++) {
+      const p = (roadLine(i) + H - ROAD / 2) * k;
+      x.fillRect(p, 0, ROAD * k, 440); x.fillRect(0, p, 440, ROAD * k);
+    }
+    x.fillStyle = '#5a5f80';
+    for (const b of this.city.boxes) if (b.x1 - b.x0 > 3) x.fillRect((b.x0 + H) * k, (b.z0 + H) * k, (b.x1 - b.x0) * k, (b.z1 - b.z0) * k);
+    for (const cv of this.city.cover) { x.fillStyle = 'rgba(39,231,255,0.25)'; x.fillRect((cv.x0 + H) * k, (cv.z0 + H) * k, (cv.x1 - cv.x0) * k, (cv.z1 - cv.z0) * k); }
+    return c;
+  }
+
+  #drawHud(dt) {
+    const u = this.ui;
+    if (!u) return;
+    const pl = this.player.physics;
+    // Sterne (blinken, wenn dich gerade keiner sieht)
+    const blink = this.stars > 0 && !this.anySees && (this.time * 3) % 1 < 0.5;
+    u.stars.forEach((s, i) => { s.className = i < this.stars ? (blink ? 'on blink' : 'on') : ''; });
+    let st = '';
+    if (this.over) st = '';
+    else if (this.stars === 0) st = 'Unauffällig';
+    else if (!this.anySees) st = `Versteckt … ${Math.max(0, Math.ceil(this.escapeNeed - this.hiddenT))} s bis entkommen`;
+    else st = this.heli.sees ? 'Hubschrauber hat dich im Licht!' : `Verfolgt · ${Math.floor(this.chaseT)} s`;
+    if (u.status.textContent !== st) u.status.textContent = st;
+    u.speed.textContent = Math.round(Math.abs(pl.kmh));
+    const ct = `+${this.coins} Coins`;
+    if (u.coins.textContent !== ct) u.coins.textContent = ct;
+    u.bust.classList.toggle('hidden', this.bustT < 0.15 || this.over);
+    u.bustBar.style.width = `${Math.min(100, this.bustT / 3 * 100)}%`;
+    // Minikarte: dreht mit dir, zeigt 400 m Umkreis
+    this.mapT = (this.mapT || 0) - dt;
+    if (this.mapT > 0) return;
+    this.mapT = 1 / 20;
+    const x = u.ctx, W = 220, H = SIZE / 2, k = 440 / SIZE, zoom = 1.25;
+    x.save();
+    x.clearRect(0, 0, W, W);
+    x.beginPath(); x.arc(W / 2, W / 2, W / 2 - 2, 0, Math.PI * 2); x.clip();
+    x.translate(W / 2, W / 2);
+    x.rotate(Math.PI + pl.yaw);
+    x.scale(zoom, zoom);
+    x.translate(-(pl.position.x + H) * k, -(pl.position.z + H) * k);
+    x.drawImage(this.mapBg, 0, 0);
+    // letzter bekannter Ort (Suchgebiet)
+    if (this.stars > 0 && !this.anySees) {
+      x.fillStyle = 'rgba(255,60,90,0.18)';
+      x.beginPath(); x.arc((this.lastSeen.x + H) * k, (this.lastSeen.z + H) * k, Math.max(6, 60 - this.hiddenT * 4) * k * 2, 0, Math.PI * 2); x.fill();
+    }
+    for (const c of this.cops) {
+      if (c.sleep) continue;
+      const p = c.physics.position;
+      x.fillStyle = (this.time * 4 + c.id) % 2 < 1 ? '#ff3b5c' : '#3b8bff';
+      x.beginPath(); x.arc((p.x + H) * k, (p.z + H) * k, 3.4, 0, Math.PI * 2); x.fill();
+    }
+    if (this.heli.group.visible) { x.fillStyle = '#ffd23a'; x.beginPath(); x.arc((this.heli.pos.x + H) * k, (this.heli.pos.z + H) * k, 4, 0, Math.PI * 2); x.fill(); }
+    x.restore();
+    // Spieler-Pfeil in der Mitte
+    x.fillStyle = '#fff';
+    x.beginPath(); x.moveTo(W / 2, W / 2 - 8); x.lineTo(W / 2 + 6, W / 2 + 6); x.lineTo(W / 2, W / 2 + 2); x.lineTo(W / 2 - 6, W / 2 + 6); x.fill();
+  }
+
+  // alle Teile einmal sichtbar machen, damit die Grafikkarte ihre Programme vorher übersetzt (kein Ruckler später)
+  showAllForCompile(on) {
+    for (const c of this.cops) c.object.visible = on ? true : !c.sleep;
+    this.heli.group.visible = on ? true : this.heli.group.visible && this.heli.on;
+    this.heli.spot.visible = on;
+  }
+
+  dispose() {
+    if (this.sir) { try { this.sir.o1.stop(); this.sir.o2.stop(); this.sir.gn.disconnect(); } catch {} this.sir = null; }
+    clearTimeout(this.bannerT);
+    this.el?.remove();
+    this.heli?.spot?.removeFromParent();
+  }
+}
