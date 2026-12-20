@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261220034937';
+import { ultraTreeParts } from './UltraTrees.js?v=20261220040832';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFollowerCity } from './FollowerCity.js?v=20261220034937';
-import { sandTexture } from '../utils/textures.js?v=20261220034937';
+import { buildFollowerCity } from './FollowerCity.js?v=20261220040832';
+import { sandTexture } from '../utils/textures.js?v=20261220040832';
 
 // Eigene Landschaft je Strecke: Stadt, Küste, Wüste, Berge, Park.
 // Alles aus einfachen Formen gebaut und pro Typ als InstancedMesh gezeichnet (schnell).
@@ -45,6 +45,40 @@ function facadeTexture(r, base, lit) {
         g.fillRect(x, y, 6, 7);
       }
     }
+  });
+}
+
+// Ultra: echte Bürohaus-Fassade bei Nacht – Stockwerke (Deckenbänder), Fensterpfosten, Fenster meist
+// warmweiß, manche neutral/kühl (Bildschirme), ganze Etagen hell (Büros) oder dunkel, Vorhänge = gedimmt.
+function realFacadeTexture(r, base, night) {
+  return canvasTex(256, 512, (g, w, h) => {
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    const fh = 32, cw = 16;   // Stockwerk- und Fensterraster (px)
+    for (let y = 0; y < h; y += fh) {
+      const floorMode = r();   // ganze Etage: 0..0.2 hell (Büro), 0.2..0.55 dunkel, sonst gemischt
+      for (let x = 0; x < w; x += cw) {
+        let on;
+        if (floorMode < 0.18) on = r() < 0.92;
+        else if (floorMode < 0.55) on = r() < 0.06;
+        else on = r() < 0.38;
+        if (!night) on = false;
+        const k = r();
+        let col;
+        if (on) {
+          const t = r();
+          col = t < 0.62 ? [255, 214, 150] : t < 0.88 ? [244, 240, 228] : t < 0.97 ? [180, 215, 255] : [120, 170, 255];
+          const dim = 0.45 + r() * 0.55;   // Vorhänge / weiter hinten im Raum
+          g.fillStyle = `rgb(${col.map((c) => Math.round(c * dim)).join(',')})`;
+        } else g.fillStyle = night ? `rgba(20,26,40,${0.8 + k * 0.2})` : `rgba(${150 + k * 40},${170 + k * 40},${195 + k * 30},0.9)`;
+        g.fillRect(x + 2, y + 6, cw - 4, fh - 11);
+        // Raum-Tiefe: obere Fensterkante etwas dunkler (Decke)
+        if (on) { g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x + 2, y + 6, cw - 4, 4); }
+      }
+      // Deckenband (Geschossdecke) + Pfosten
+      g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(0, y, w, 4);
+    }
+    g.fillStyle = 'rgba(0,0,0,0.35)';
+    for (let x = 0; x < w; x += cw) g.fillRect(x, 0, 2, h);
   });
 }
 
@@ -185,14 +219,16 @@ export class Scenery {
     ];
     const neon = [];
     for (const v of variants) {
-      const tex = facadeTexture(r, night ? v.base : '#5b6680', lit);
+      const tex = this.ultra ? realFacadeTexture(r, night ? v.base : '#4d586e', night) : facadeTexture(r, night ? v.base : '#5b6680', lit);
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       const geo = new THREE.BoxGeometry(v.w, v.h, v.d);
       // Fensterraster passend zur Größe (UV skalieren)
       const uv = geo.attributes.uv;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * v.w / 26, uv.getY(i) * v.h / 48);
+      // (Ultra-Fassade: 16 Fenster à ~1,6 m breit, 16 Etagen à 3,5 m hoch pro Bild)
+      const ru = this.ultra ? 25 : 26, rv = this.ultra ? 56 : 48;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * v.w / ru, uv.getY(i) * v.h / rv);
       geo.translate(0, v.h / 2, 0);
-      const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: night ? 1.1 : 0.05, roughness: 0.6, metalness: 0.3 });
+      const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: night ? (this.ultra ? 1.35 : 1.1) : 0.05, roughness: this.ultra ? 0.25 : 0.6, metalness: this.ultra ? 0.55 : 0.3 });
       const list = [];
       // Häuserblöcke nah an der Strecke + Skyline weiter draußen
       const count = v.h > 100 ? 10 : 22;

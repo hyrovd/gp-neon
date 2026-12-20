@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { BASE_CAR_STATS } from '../config.js?v=20261220034937';
-import { asphaltTexture, curbTexture, barrierTexture, checkerTexture } from '../utils/textures.js?v=20261220034937';
+import { BASE_CAR_STATS } from '../config.js?v=20261220040832';
+import { asphaltTexture, curbTexture, barrierTexture, checkerTexture } from '../utils/textures.js?v=20261220040832';
 
 const SAMPLE_SPACING = 2; // Meter zwischen zwei Streckenpunkten
 const CURB_WIDTH = 1.6;
@@ -377,6 +377,16 @@ export class Track {
   #buildBarriers() {
     const tex = barrierTexture();
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, side: THREE.DoubleSide });
+    // Rückseite der Mauer (von außerhalb der Strecke): schlichter Beton statt spiegelverkehrter Werbung.
+    // aToTrack = Richtung von der Mauer zur Strecke; steht die Kamera auf der anderen Seite -> Beton.
+    mat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aToTrack; varying vec2 vToTrack; varying vec3 vWallW;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvToTrack = aToTrack; vWallW = (modelMatrix * vec4(position, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vToTrack; varying vec3 vWallW;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          if (dot(cameraPosition.xz - vWallW.xz, vToTrack) < 0.0) diffuseColor.rgb = vec3(0.36, 0.36, 0.35);`);
+    };
+    mat.customProgramCacheKey = () => 'barrierBack';
     this.barrierMat = mat;
     const H = 1.2;
     for (const sign of [1, -1]) {
@@ -400,6 +410,9 @@ export class Track {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      const tt = [];
+      list.forEach((i) => { const smp = this.at(i); tt.push(-sign * smp.side.x, -sign * smp.side.z, -sign * smp.side.x, -sign * smp.side.z); });
+      g.setAttribute('aToTrack', new THREE.Float32BufferAttribute(tt, 2));
       g.setIndex(idx);
       g.computeVertexNormals();
       const m = new THREE.Mesh(g, mat);
