@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Zusätzliche Details nur für die Grafikstufe "Ultra" (starker PC):
 // - Asphalt mit Oberflächenstruktur (Normal- und Rauheitskarte), nasse Straße spiegelt
@@ -339,6 +340,7 @@ export class UltraDetail {
     this.#fence();
     this.#gravel(decor);
     this.#stands(decor);
+    this.#marshals(decor);
     this.#brakeBoards();
     if (scenery !== 'desert' && scenery !== 'city' && scenery !== 'polar' && scenery !== 'harbor') this.#grass(decor, scenery);
     if (!env.isNight) this.#flare();
@@ -506,6 +508,59 @@ export class UltraDetail {
         im.receiveShadow = true;
         this.group.add(im);
       }
+    }
+  }
+
+  // Streckenposten: Häuschen hinter der Mauer (weiß mit orangem Band), daneben ein Marshal im orangen
+  // Overall mit Fahne – alle ~300 m, abwechselnd links und rechts. Ein Modell mit Vertex-Farben = 1 Zeichen-Auftrag.
+  #marshals(decor) {
+    if (!decor) return;
+    const tr = this.track, list = [];
+    let k = 0;
+    for (let s = 120; s < tr.length - 60; s += 300, k++) {
+      const sign = k % 2 ? 1 : -1;
+      const b = decor.besideTrack(s, sign, 2.6);
+      if (!decor.isFree([b.pos], 2.5)) continue;
+      list.push(b);
+    }
+    if (!list.length) return;
+    const parts = [];
+    const add = (g, hex) => {
+      g = g.index ? g.toNonIndexed() : g;
+      for (const k2 of Object.keys(g.attributes)) if (k2 !== 'position' && k2 !== 'normal') g.deleteAttribute(k2);
+      const c = new THREE.Color(hex), n = g.attributes.position.count, col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      parts.push(g);
+    };
+    add(new THREE.BoxGeometry(3.4, 0.9, 2.2).translate(0.4, 0.45, 0), '#8d9096');                // Podest (Marshal schaut über die Mauer)
+    add(new THREE.BoxGeometry(2.4, 2.1, 1.8).translate(0, 1.25, 0), '#e9e9e4');                 // Hütte
+    add(new THREE.BoxGeometry(2.42, 0.28, 1.82).translate(0, 1.85, 0), '#f26a12');              // oranges Band
+    add(new THREE.PlaneGeometry(1.9, 0.6).translate(0, 1.4, 0.905), '#1a1f27');                 // Fenster
+    add(new THREE.BoxGeometry(2.9, 0.14, 2.3).translate(0, 2.37, 0.1), '#3b3e44');              // Dach
+    // Marshal (orange Overall, weißer Helm), steht neben der Hütte zur Strecke gewandt
+    const mx = 1.75, mz = 0.55;
+    for (const sx of [-0.1, 0.1]) add(new THREE.CylinderGeometry(0.085, 0.075, 0.85, 8).translate(mx + sx, 0.62, mz), '#e8661a');
+    add(new THREE.CylinderGeometry(0.2, 0.17, 0.66, 10).translate(mx, 1.36, mz), '#f27a1e');
+    for (const sx of [-0.25, 0.25]) add(new THREE.CylinderGeometry(0.055, 0.05, 0.62, 6).translate(mx + sx, 1.32, mz), '#f27a1e');
+    add(new THREE.SphereGeometry(0.115, 12, 10).translate(mx, 1.83, mz), '#d9a982');
+    add(new THREE.SphereGeometry(0.125, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(mx, 1.86, mz), '#f2f2f2');
+    // Fahne (eingerollt am Stock, gelb) in der rechten Hand
+    add(new THREE.CylinderGeometry(0.012, 0.012, 1.25, 5).rotateZ(0.25).translate(mx + 0.38, 1.45, mz + 0.05), '#cfcfcf');
+    add(new THREE.PlaneGeometry(0.5, 0.42).translate(mx + 0.62, 1.82, mz + 0.05), '#ffd21e');
+    for (const g of parts.slice(1)) g.translate(0, 0.8, 0);   // alles außer dem Podest steht oben drauf
+    const geo = mergeGeometries(parts);
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide });
+    const up = new THREE.Vector3(0, 1, 0), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+    const cells = new Map();
+    for (const b of list) { const key = `${Math.floor(b.pos.x / 400)},${Math.floor(b.pos.z / 400)}`; (cells.get(key) || cells.set(key, []).get(key)).push(b); }
+    for (const arr of cells.values()) {
+      const im = new THREE.InstancedMesh(geo, mat, arr.length);
+      arr.forEach((b, i) => im.setMatrixAt(i, m4.compose(b.pos, q.setFromAxisAngle(up, b.yaw), one)));
+      im.computeBoundingSphere();
+      im.castShadow = true; im.receiveShadow = true;
+      im.name = 'MarshalPost';
+      this.group.add(im);
     }
   }
 

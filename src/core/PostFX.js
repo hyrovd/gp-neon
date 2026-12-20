@@ -15,10 +15,19 @@ const GradeShader = {
     tDiffuse: { value: null }, uVignette: { value: 0.28 }, uSat: { value: 1.08 },
     uSpeed: { value: 0 }, uRain: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1.7 }, uHaze: { value: 0 },
     uSun: { value: new THREE.Vector2(0.5, 0.8) }, uSunK: { value: 0 }, uStreak: { value: 0 }, tDirt: { value: null },
+    // Hitzeflimmern hinter Auspuffen: (x, y, Radius) im Bild, Stärke
+    uHeatA: { value: new THREE.Vector4(0, 0, 0.01, 0) }, uHeatB: { value: new THREE.Vector4(0, 0, 0.01, 0) },
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse, tDirt; uniform float uVignette, uSat, uSpeed, uRain, uTime, uAspect, uHaze, uSunK, uStreak; uniform vec2 uSun; varying vec2 vUv;
+    uniform sampler2D tDiffuse, tDirt; uniform float uVignette, uSat, uSpeed, uRain, uTime, uAspect, uHaze, uSunK, uStreak; uniform vec2 uSun; uniform vec4 uHeatA, uHeatB; varying vec2 vUv;
+    // heiße Abgase: flimmernde Luft über/hinter dem Auspuff (nach oben ausgezogen)
+    vec2 heat(vec2 uv, vec4 h, float t) {
+      if (h.w < 0.01) return vec2(0.0);
+      vec2 d = (uv - h.xy) / h.z; d.x *= uAspect; d.y -= 0.9;           // Wolke sitzt etwas über dem Auspuff
+      float w = exp(-(d.x * d.x * 1.6 + d.y * d.y * 0.45)) * h.w;
+      return vec2(sin(uv.y * 420.0 / h.z * 0.02 + t * 23.0), cos(uv.x * 380.0 / h.z * 0.02 + t * 17.0)) * h.z * 0.07 * w;
+    }
     float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
     // Regentropfen auf der Kameralinse: Raster aus Zellen, in jeder ein Tropfen, der langsam herunterläuft
     vec2 drops(vec2 uv, float t, float scale){
@@ -50,6 +59,7 @@ const GradeShader = {
         uv.x += sin(uv.y * 260.0 + uTime * 7.0) * 0.0013 * band * uHaze;
         uv.y += cos(uv.x * 190.0 + uTime * 5.0) * 0.0007 * band * uHaze;
       }
+      uv += heat(uv, uHeatA, uTime) + heat(uv, uHeatB, uTime);
       vec2 dc = uv - 0.5;
       // Bewegungsunschärfe bei hohem Tempo: Bildränder werden zur Mitte hin verwischt
       vec4 c;
@@ -198,6 +208,12 @@ export class PostFX {
   }
 
   // speed: 0..1 (Tempo), rain: 0..1 (Tropfen auf der Linse)
+  // heat = [{x, y, r, k}, ...] bis zu 2 Auspuffe im Bild (oder leer)
+  setHeat(list = []) {
+    const u = this.grade.uniforms;
+    [u.uHeatA, u.uHeatB].forEach((h, i) => { const e = list[i]; if (e) h.value.set(e.x, e.y, e.r, e.k); else h.value.w = 0; });
+  }
+
   render(dt, speed = 0, rain = 0, haze = 0, sun = null) {
     const u = this.grade.uniforms;
     const sk = sun ? sun.k : 0;
