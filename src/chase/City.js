@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Neon-Viertel: eine erfundene Großstadt bei Nacht (Tokio-Stimmung) für die Verfolgungsjagd.
 // Alles wird beim Start aus Zufallszahlen (fester Startwert) gebaut – wenige Zeichen-Aufträge:
@@ -13,6 +14,23 @@ export const SIZE = N * PITCH + ROAD;   // ganze Stadt (m)
 const HALF = SIZE / 2;
 export const roadLine = (i) => -HALF + ROAD / 2 + i * PITCH;   // Mitte der i-ten Straße (0..N)
 const LAMP_STEP = 30;
+// Blöcke mit einer kurvigen S-Straße quer durch (Abkürzung mit engen Kurven – gut zum Driften)
+const CURVY = { '1,4': 'x', '5,6': 'z', '7,3': 'x', '3,1': 'z', '6,7': 'x', '2,2': 'x' };
+
+// Fahrbahn der Kurven-Straßen: Asphalt, weiße Randlinien, gelbe Mittellinie (gestrichelt)
+let curveTex = null;
+function curveRoadTexture() {
+  if (curveTex) return curveTex;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 256;
+  const x = c.getContext('2d');
+  x.fillStyle = '#2a2b31'; x.fillRect(0, 0, 128, 256);
+  for (let i = 0; i < 600; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},0.06)`; x.fillRect(Math.random() * 128, Math.random() * 256, 2, 2); }
+  x.fillStyle = '#e8e8e8'; x.fillRect(5, 0, 4, 256); x.fillRect(119, 0, 4, 256);
+  x.fillStyle = '#f0b400'; x.fillRect(62, 0, 4, 140);
+  curveTex = new THREE.CanvasTexture(c);
+  curveTex.colorSpace = THREE.SRGBColorSpace; curveTex.wrapT = THREE.RepeatWrapping; curveTex.anisotropy = 8;
+  return curveTex;
+}
 
 function rng(seed) {
   let s = seed % 2147483647;
@@ -182,9 +200,14 @@ export class City {
     this.boxes = [];              // Kollision: {x0, x1, z0, z1}
     this.grid = new Map();        // 30-m-Zellen -> Liste von Boxen
     this.cover = [];              // Unterführungen (Hubschrauber sieht dich dort nicht)
+    this.walls = [];              // schräge Wände (Leitplanken der Kurven-Straßen): {ax, az, bx, bz}
+    this.wgrid = new Map();
+    this.curves = [];             // Kurven-Straßen durch Blöcke: { pts, RW }
+    this.obstacles = [];          // Baustellen / Laster auf der Straße (für Verkehr + Polizei)
     const r = rng(seed);
     this.#ground(night);
     this.#blocks(r);
+    this.#roadworks(r);
     this.#lamps();
     this.#edges();
     this.#viaduct();
@@ -205,6 +228,42 @@ export class City {
 
   near(x, z) {
     return this.grid.get(Math.floor(x / 30) * 1000 + Math.floor(z / 30)) || [];
+  }
+
+  #addWall(ax, az, bx, bz) {
+    const w = { ax, az, bx, bz };
+    this.walls.push(w);
+    for (let gx = Math.floor(Math.min(ax, bx) / 30); gx <= Math.floor(Math.max(ax, bx) / 30); gx++)
+      for (let gz = Math.floor(Math.min(az, bz) / 30); gz <= Math.floor(Math.max(az, bz) / 30); gz++) {
+        const k = gx * 1000 + gz;
+        if (!this.wgrid.has(k)) this.wgrid.set(k, []);
+        this.wgrid.get(k).push(w);
+      }
+  }
+
+  nearWalls(x, z) {
+    return this.wgrid.get(Math.floor(x / 30) * 1000 + Math.floor(z / 30)) || [];
+  }
+
+  // ist hier Platz (für die KI)? pad = Sicherheitsabstand
+  isFree(x, z, pad = 1.5) {
+    for (const b of this.near(x, z)) if (x > b.x0 - pad && x < b.x1 + pad && z > b.z0 - pad && z < b.z1 + pad) return false;
+    for (const w of this.nearWalls(x, z)) {
+      const ex = w.bx - w.ax, ez = w.bz - w.az, t = Math.max(0, Math.min(1, ((x - w.ax) * ex + (z - w.az) * ez) / (ex * ex + ez * ez)));
+      if (Math.hypot(x - w.ax - ex * t, z - w.az - ez * t) < pad) return false;
+    }
+    return true;
+  }
+
+  // in einer Kurven-Straße? -> { c, k } (Kurve, nächster Punkt)
+  curveAt(x, z) {
+    for (const c of this.curves) {
+      if (x < c.x0 || x > c.x1 || z < c.z0 || z > c.z1) continue;
+      let bk = -1, bd = 1e9;
+      for (let k = 0; k < c.pts.length; k++) { const d = (c.pts[k].x - x) ** 2 + (c.pts[k].y - z) ** 2; if (d < bd) { bd = d; bk = k; } }
+      if (bd < (c.RW / 2 + 2) ** 2) return { c, k: bk };
+    }
+    return null;
   }
 
   // Auto gegen Häuser: zwei Kreise (vorne/hinten), Aufprall wie an der Leitplanke
@@ -234,6 +293,23 @@ export class City {
           const tx = -dz, tz = dx, ty = Math.atan2(tx, tz);
           const dir = Math.cos(ph.yaw - ty) >= 0 ? ty : ty + Math.PI;
           ph.yaw += Math.atan2(Math.sin(dir - ph.yaw), Math.cos(dir - ph.yaw)) * 0.12;
+        }
+        ph.speed = ph.velocity.dot(ph.forward);
+      }
+      for (const w of this.nearWalls(cx, cz)) {
+        const ex = w.bx - w.ax, ez = w.bz - w.az, t = Math.max(0, Math.min(1, ((cx - w.ax) * ex + (cz - w.az) * ez) / (ex * ex + ez * ez)));
+        let dx = cx - (w.ax + ex * t), dz = cz - (w.az + ez * t);
+        const d = Math.hypot(dx, dz);
+        if (d >= R || d < 1e-4) continue;
+        dx /= d; dz /= d;
+        ph.position.x += dx * (R - d); ph.position.z += dz * (R - d);
+        const into = -(ph.velocity.x * dx + ph.velocity.z * dz);
+        if (into > 0) {
+          ph.velocity.x += dx * into * 1.2; ph.velocity.z += dz * into * 1.2;
+          ph.velocity.multiplyScalar(Math.max(0.6, 1 - into * 0.02));
+          hit = Math.max(hit, into);
+          const ty = Math.atan2(-dz, dx), dir = Math.cos(ph.yaw - ty) >= 0 ? ty : ty + Math.PI;
+          ph.yaw += Math.atan2(Math.sin(dir - ph.yaw), Math.cos(dir - ph.yaw)) * 0.15;
         }
         ph.speed = ph.velocity.dot(ph.forward);
       }
@@ -294,6 +370,8 @@ export class City {
     const tall = [], sidewalks = [], parks = [];
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
       const x0 = roadLine(i) + ROAD / 2, z0 = roadLine(j) + ROAD / 2, cx = x0 + BLOCK / 2, cz = z0 + BLOCK / 2;
+      const cv = CURVY[i + ',' + j];
+      if (cv) { this.#curvyBlock(x0, z0, cx, cz, cv, tall, r); continue; }
       sidewalks.push([cx, cz, BLOCK, BLOCK]);
       const center = Math.hypot(cx, cz) / HALF;          // 0 = Mitte (Hochhäuser), 1 = Rand
       const type = (i === 4 && j === 4) || (i === 2 && j === 6) ? 'plaza' : (i === 6 && j === 2) || (i === 1 && j === 1) ? 'park' : 'city';
@@ -371,6 +449,153 @@ export class City {
       this.group.add(f, w);
       this.#addBox(x - 5.5, x + 5.5, z - 5.5, z + 5.5);
     }
+  }
+
+  // S-Kurven-Straße quer durch einen Block: Fahrbahn, Neon-Leitplanken, Häuser stufig daneben
+  #curvyBlock(x0, z0, cx, cz, axis, tall, r) {
+    const A = 15 * (r() < 0.5 ? 1 : -1), RW = 11, n = 64, pts = [];
+    for (let k = 0; k <= n; k++) {
+      const u = k / n, a = -1 + u * (BLOCK + 2), lat = A * Math.sin(2 * Math.PI * u);
+      pts.push(axis === 'x' ? new THREE.Vector2(x0 + a, cz + lat) : new THREE.Vector2(cx + lat, z0 + a));
+    }
+    const nrm = pts.map((p, k) => {
+      const a = pts[Math.max(0, k - 1)], b = pts[Math.min(n, k + 1)];
+      const t = new THREE.Vector2(b.x - a.x, b.y - a.y).normalize();
+      return new THREE.Vector2(-t.y, t.x);
+    });
+    const edge = (k, s, extra = 0) => pts[k].clone().addScaledVector(nrm[k], s * (RW / 2 + extra));
+    // Fahrbahn
+    const pos = [], uv = [], idx = [];
+    let len = 0;
+    for (let k = 0; k <= n; k++) {
+      if (k) len += pts[k].distanceTo(pts[k - 1]);
+      const L = edge(k, 1), R = edge(k, -1);
+      pos.push(L.x, 0.025, L.y, R.x, 0.025, R.y);
+      uv.push(0, len / 12, 1, len / 12);
+      if (k) { const o = (k - 1) * 2; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    // Dreiecke so orientieren, dass sie nach oben zeigen
+    if (g.attributes.normal.getY(0) < 0) { g.index.array.reverse(); g.computeVertexNormals(); }
+    const road = new THREE.Mesh(g, City.curveRoadMat ||= new THREE.MeshStandardMaterial({ map: curveRoadTexture(), roughness: 0.75, metalness: 0.05, emissive: '#ffffff', emissiveMap: curveRoadTexture(), emissiveIntensity: 0.08 }));
+    road.receiveShadow = true;
+    this.group.add(road);
+    // Leitplanken (Beton, oben ein Neon-Streifen) + Kollision
+    const inBlock = (p) => p.x > x0 + 0.4 && p.x < x0 + BLOCK - 0.4 && p.y > z0 + 0.4 && p.y < z0 + BLOCK - 0.4;
+    const barrier = [], neon = [];
+    for (const s of [1, -1]) {
+      for (let k = 0; k < n; k++) {
+        const a = edge(k, s, 0.35), b = edge(k + 1, s, 0.35);
+        if (!inBlock(a) || !inBlock(b)) continue;
+        this.#addWall(a.x, a.y, b.x, b.y);
+        const L = a.distanceTo(b) + 0.06, yaw = Math.atan2(b.x - a.x, b.y - a.y), mx = (a.x + b.x) / 2, mz = (a.y + b.y) / 2;
+        barrier.push(new THREE.BoxGeometry(0.5, 0.8, L).rotateY(yaw).translate(mx, 0.4, mz));
+        const nb = new THREE.BoxGeometry(0.52, 0.07, L).rotateY(yaw).translate(mx, 0.82, mz).toNonIndexed();
+        nb.deleteAttribute('uv');
+        const col = s > 0 ? [1.7, 0.25, 1.3] : [0.25, 1.3, 1.8];
+        nb.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: nb.attributes.position.count }, () => col).flat(), 3));
+        neon.push(nb);
+      }
+    }
+    const bm = new THREE.Mesh(mergeGeometries(barrier), new THREE.MeshStandardMaterial({ color: '#8b8e96', roughness: 0.8 }));
+    bm.castShadow = true; bm.receiveShadow = true;
+    const nm = new THREE.Mesh(mergeGeometries(neon), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+    this.group.add(bm, nm);
+    // Häuser in 6-m-Zellen, nur wo sie die Straße nicht berühren
+    const C = 6;
+    for (let a = 0; a < BLOCK / C; a++) for (let b = 0; b < BLOCK / C; b++) {
+      const bx = x0 + (a + 0.5) * C, bz = z0 + (b + 0.5) * C;
+      let dmin = 1e9;
+      for (const p of pts) dmin = Math.min(dmin, Math.max(Math.abs(p.x - bx), Math.abs(p.y - bz)) - C / 2);
+      if (dmin < RW / 2 + 1.6) continue;
+      const h = 8 + r() * r() * 50;
+      tall.push([bx, bz, C - 0.2, C - 0.2, h, r()]);
+      this.#addBox(bx - C / 2 + 0.1, bx + C / 2 - 0.1, bz - C / 2 + 0.1, bz + C / 2 - 0.1);
+    }
+    this.curves.push({ pts, RW, axis, x0, x1: x0 + BLOCK, z0, z1: z0 + BLOCK, len });
+  }
+
+  // Baustellen (Schikane: zwei versetzte Absperrungen) + parkende Laster
+  #roadworks(r) {
+    const stripe = new THREE.CanvasTexture((() => {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 32;
+      const x = c.getContext('2d');
+      for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#f2f2f2' : '#e5201f'; x.beginPath(); x.moveTo(i * 16 - 8, 32); x.lineTo(i * 16 + 8, 0); x.lineTo(i * 16 + 24, 0); x.lineTo(i * 16 + 8, 32); x.fill(); }
+      return c;
+    })());
+    stripe.colorSpace = THREE.SRGBColorSpace; stripe.wrapS = THREE.RepeatWrapping;
+    const barriers = [], cones = [], lamps = [], trucks = [];
+    const used = new Set();
+    const place = (axis, line, s0, latLo, latHi, len) => {
+      // axis 0: Straße entlang z bei x = roadLine(line); axis 1: entlang x bei z = roadLine(line)
+      const c = roadLine(line);
+      const box = axis === 0 ? { x0: c + latLo, x1: c + latHi, z0: s0, z1: s0 + len } : { x0: s0, x1: s0 + len, z0: c + latLo, z1: c + latHi };
+      this.#addBox(box.x0, box.x1, box.z0, box.z1);
+      this.obstacles.push({ ...box, axis, line });
+      return box;
+    };
+    let zones = 0;
+    for (let t = 0; t < 80 && zones < 8; t++) {
+      const axis = r() < 0.5 ? 0 : 1, line = Math.floor(r() * (N + 1)), seg = Math.floor(r() * N);
+      if (axis === 0 && line === 6) continue;   // Hochbahn
+      const key = axis + ':' + line + ':' + seg;
+      if (used.has(key)) continue;
+      used.add(key);
+      const s0 = roadLine(seg) + ROAD / 2 + 10 + r() * 6, side = r() < 0.5 ? 1 : -1;
+      const a = place(axis, line, s0, side > 0 ? 0.3 : -ROAD / 2, side > 0 ? ROAD / 2 : -0.3, 2);
+      const b = place(axis, line, s0 + 17, side > 0 ? -ROAD / 2 : 0.3, side > 0 ? -0.3 : ROAD / 2, 2);
+      for (const bx of [a, b]) {
+        barriers.push(bx);
+        const cxm = (bx.x0 + bx.x1) / 2, czm = (bx.z0 + bx.z1) / 2;
+        lamps.push([cxm, czm]);
+        // Hütchen schräg davor (Hinweis)
+        for (let k = 1; k <= 3; k++) {
+          const off = -k * 3.2;
+          cones.push(axis === 0 ? [cxm + (bx.x0 > roadLine(line) ? -1 : 1) * (k * 0.9 - 1), czm + off] : [cxm + off, czm + (bx.z0 > roadLine(line) ? -1 : 1) * (k * 0.9 - 1)]);
+        }
+      }
+      zones++;
+    }
+    // parkende Laster (blockieren eine Spur)
+    for (let t = 0, k = 0; t < 60 && k < 8; t++) {
+      const axis = r() < 0.5 ? 0 : 1, line = Math.floor(r() * (N + 1)), seg = Math.floor(r() * N);
+      if (axis === 0 && line === 6) continue;
+      const key = axis + ':' + line + ':' + seg;
+      if (used.has(key)) continue;
+      used.add(key);
+      const s0 = roadLine(seg) + ROAD / 2 + 22 + r() * 30, side = r() < 0.5 ? 1 : -1;
+      const lat = side * (ROAD / 2 - 1.7);
+      trucks.push([place(axis, line, s0, lat - 1.3, lat + 1.3, 7.5), axis]);
+      k++;
+    }
+    const mtx = new THREE.Matrix4();
+    const bar = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ map: stripe, roughness: 0.6 }), barriers.length);
+    barriers.forEach((b, i) => { mtx.makeScale(b.x1 - b.x0, 1.1, b.z1 - b.z0).setPosition((b.x0 + b.x1) / 2, 0, (b.z0 + b.z1) / 2); bar.setMatrixAt(i, mtx); });
+    bar.castShadow = true;
+    const cone = new THREE.InstancedMesh(new THREE.ConeGeometry(0.28, 0.75, 10).translate(0, 0.375, 0), new THREE.MeshStandardMaterial({ color: '#ff6a10', emissive: '#ff4a00', emissiveIntensity: 0.25, roughness: 0.6 }), cones.length);
+    cones.forEach(([x, z], i) => { mtx.makeTranslation(x, 0, z); cone.setMatrixAt(i, mtx); });
+    this.workLamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.6, 0.2), toneMapped: false });
+    const lamp = new THREE.InstancedMesh(new THREE.SphereGeometry(0.18, 8, 6), this.workLamp, lamps.length * 2);
+    lamps.forEach(([x, z], i) => { mtx.makeTranslation(x - 0.3, 1.3, z); lamp.setMatrixAt(i * 2, mtx); mtx.makeTranslation(x + 0.3, 1.3, z); lamp.setMatrixAt(i * 2 + 1, mtx); });
+    // Laster: Fahrerhaus + Kasten
+    const body = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: '#d8dadf', roughness: 0.6 }), trucks.length);
+    const cab = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: '#2a6bd1', roughness: 0.4, metalness: 0.3 }), trucks.length);
+    trucks.forEach(([b, axis], i) => {
+      const cxm = (b.x0 + b.x1) / 2, czm = (b.z0 + b.z1) / 2;
+      if (axis === 0) {
+        mtx.makeScale(2.5, 2.9, 5.4).setPosition(cxm, 0.5, b.z0 + 2.7); body.setMatrixAt(i, mtx);
+        mtx.makeScale(2.4, 2.3, 1.9).setPosition(cxm, 0.4, b.z1 - 1.0); cab.setMatrixAt(i, mtx);
+      } else {
+        mtx.makeScale(5.4, 2.9, 2.5).setPosition(b.x0 + 2.7, 0.5, czm); body.setMatrixAt(i, mtx);
+        mtx.makeScale(1.9, 2.3, 2.4).setPosition(b.x1 - 1.0, 0.4, czm); cab.setMatrixAt(i, mtx);
+      }
+    });
+    body.castShadow = cab.castShadow = true;
+    this.group.add(bar, cone, lamp, body, cab);
   }
 
   // Straßenlaternen an allen Straßen (beide Seiten), Lampenkopf leuchtet
@@ -519,6 +744,7 @@ export class City {
       tr.obj.position.z = zz - 60;
       tr.obj.visible = Math.abs(zz) < tr.len / 2 + 60;
     }
+    if (this.workLamp) this.workLamp.color.setRGB(3, 1.6, 0.2).multiplyScalar((time * 2.5) % 1 < 0.5 ? 1 : 0.15);   // Baustellen-Blinklicht
     // Bildschirme flackern leicht (wie LED-Wände)
     for (let i = 0; i < (this.screens || []).length; i++) this.screens[i].color.setScalar((this.night ? 1.05 : 1) + Math.sin(time * 3 + i * 1.7) * 0.15);
   }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SURFACES } from '../config.js?v=20261220223010';
+import { SURFACES } from '../config.js?v=20261221091416';
 
 // Fahrphysik im Stil eines F1-Autos (zugänglich, aber mit echten Effekten):
 // Traktion/Leistung, 8 Gänge mit Schaltpausen, Abtrieb, Bremsen mit Abtrieb, Reibungskreis, Übersteuern am Kurvenausgang.
@@ -107,6 +107,7 @@ export class CarPhysics {
       accel -= braking;
     }
     if (controls.throttle > 0 && vLong < -0.5) accel += st.brakeDecel; // aus dem Rückwärtsgang bremsen
+    if (this.handbrakeOK && controls.handbrake && vLong > 1) accel -= 5;      // Handbremse bremst etwas
     // Widerstände
     accel -= Math.sign(vLong) * (dragC * vLong * vLong + st.rolling + surf.drag * Math.abs(vLong) * 0.25);
     const newLong = vLong + accel * dt;
@@ -118,18 +119,20 @@ export class CarPhysics {
     // --- Drift (nur Spieler): bei Tempo kräftig bremsen + voll einlenken -> Heck bricht aus.
     // Gas + Gegenlenken hält den Drift, Lenkung loslassen -> Auto fängt sich.
     if (this.canDrift && !this.drifting) {
-      if (controls.brake > 0.5 && Math.abs(controls.steer) > 0.7 && v > 22 && this.surface === 'road') {
+      // Handbremse (nur wo erlaubt, z. B. Verfolgungsjagd): schon bei Stadt-Tempo und halb eingelenkt
+      const hb = this.handbrakeOK && controls.handbrake && Math.abs(controls.steer) > 0.3 && v > 9;
+      if (hb || (controls.brake > 0.5 && Math.abs(controls.steer) > 0.7 && v > (this.driftMin ?? 22) && this.surface === 'road')) {
         this.driftHold = (this.driftHold || 0) + dt;
-        if (this.driftHold > 0.25) {
+        if (this.driftHold > (hb ? 0.08 : 0.25)) {
           this.drifting = true; this.driftT = 0; this.driftDir = Math.sign(controls.steer);
-          this.yawRate += -this.driftDir * 0.9;          // Heck kickt raus
+          this.yawRate += -this.driftDir * (hb ? 1.3 : 0.9);          // Heck kickt raus
         }
       } else this.driftHold = 0;
     }
     if (this.drifting) {
       this.driftT += dt;
       const beta = Math.atan2(vLat, Math.max(1, Math.abs(vLong)));
-      if (!this.canDrift || v < 12 || (this.driftT > 0.5 && Math.abs(beta) < 0.07) || this.surface !== 'road' && this.surface !== 'curb') this.drifting = false;
+      if (!this.canDrift || v < (this.handbrakeOK ? 6 : 12) || (this.driftT > 0.5 && Math.abs(beta) < 0.07) || this.surface !== 'road' && this.surface !== 'curb') this.drifting = false;
     }
     this.driftAngle = this.drifting ? Math.atan2(vLat, Math.max(1, Math.abs(vLong))) : 0;
 

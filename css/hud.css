@@ -502,3 +502,34 @@ body.touch-mode #pursuit .pu-speed b { font-size: 38px; }
   #pursuit .pu-choose button { width: 210px; padding: 10px 12px; }
   #pursuit .pu-choose button b { font-size: 16px; }
 }
+/* Verfolgungsjagd: Modus-Wahl, Missions-Anzeige, Nitro */
+#pursuit .pu-mode { display: flex; gap: 14px; margin-bottom: 12px; }
+#pursuit .pu-mode button { flex: 1; position: relative; padding: 12px 14px; border-radius: 14px; border: 2px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.05); color: #fff; cursor: pointer; text-align: left; }
+#pursuit .pu-mode button.sel { border-color: #ffd23a; background: rgba(255,210,58,0.12); }
+#pursuit .pu-mode button b { display: block; font: 800 18px system-ui; }
+#pursuit .pu-mode button small { color: #b9c6e6; font: 600 12px system-ui; }
+#pursuit .pu-lvl { display: inline-flex; align-items: center; gap: 8px; margin: 4px 0; font: 900 16px system-ui; color: #ffd23a; }
+#pursuit .pu-lvl i { font-style: normal; cursor: pointer; padding: 2px 8px; border-radius: 6px; background: rgba(255,255,255,0.1); }
+#pursuit .pu-lvl i:hover { background: rgba(255,210,58,0.3); }
+#pursuit .pu-mission { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 16px 8px 10px; border-radius: 14px; background: rgba(10,10,26,0.72); border: 2px solid rgba(255,210,58,0.55); min-width: 230px; }
+#pursuit .pu-mission b { display: block; font: 800 15px system-ui; color: #ffd23a; white-space: nowrap; }
+#pursuit .pu-mission small { font: 700 14px var(--mono, monospace); color: #fff; }
+#pursuit .pu-arrow { font-style: normal; font-size: 30px; color: #ffd23a; display: inline-block; text-shadow: 0 0 10px rgba(255,200,40,0.8); transition: transform .08s linear; }
+#pursuit .pu-hold { position: absolute; left: 10px; right: 10px; bottom: 3px; height: 3px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden; }
+#pursuit .pu-hold i { display: block; height: 100%; width: 0; background: #ffd23a; }
+#pursuit .pu-nitro { position: absolute; right: 22px; bottom: 112px; width: 150px; text-align: right; }
+#pursuit .pu-nitro span { font: 900 11px system-ui; letter-spacing: .15em; color: #7fd8ff; }
+#pursuit .pu-nitro div { height: 8px; margin-top: 3px; border-radius: 4px; background: rgba(255,255,255,0.12); overflow: hidden; }
+#pursuit .pu-nitro i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #1f6bff, #27e7ff); transition: width .1s; }
+#pursuit .pu-nitro.on i { background: linear-gradient(90deg, #27e7ff, #fff); box-shadow: 0 0 12px #27e7ff; }
+#pursuit .pu-result h2.win { color: #ffd23a; }
+#pursuit .pu-res-sub { margin: -6px 0 10px; color: #b9c6e6; font: 700 14px system-ui; }
+body.touch-mode #pursuit .pu-nitro { bottom: auto; top: 172px; right: 20px; width: 110px; }
+body.touch-mode #pursuit .pu-mission { top: 56px; }
+@media (max-height: 520px) {
+  #pursuit .pu-mode { margin-bottom: 8px; }
+  #pursuit .pu-mode button { padding: 8px 10px; }
+  #pursuit .pu-mode button b { font-size: 15px; }
+  #pursuit .pu-choose { top: 54%; }
+  #pursuit .pu-mission { top: 50px; padding: 4px 12px 6px 8px; }
+}

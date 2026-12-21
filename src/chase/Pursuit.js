@@ -1,15 +1,16 @@
 import * as THREE from 'three';
-import { City, N, roadLine, PITCH, ROAD, SIZE } from './City.js?v=20261220223010';
-import { Traffic } from './Traffic.js?v=20261220223010';
-import { PursuitExtras } from './Extras.js?v=20261220223010';
-import { makeStreetCar } from './StreetCar.js?v=20261220223010';
-import { Environment } from '../world/Environment.js?v=20261220223010';
-import { Car } from '../car/Car.js?v=20261220223010';
-import { resolveCollisions } from '../race/Collisions.js?v=20261220223010';
-import { Sparks } from '../world/Sparks.js?v=20261220223010';
-import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261220223010';
-import { writeSave } from '../utils/storage.js?v=20261220223010';
-import { LiveReflections } from '../world/LiveReflections.js?v=20261220223010';
+import { City, N, roadLine, PITCH, ROAD, SIZE } from './City.js?v=20261221091416';
+import { Traffic } from './Traffic.js?v=20261221091416';
+import { PursuitExtras } from './Extras.js?v=20261221091416';
+import { makeStreetCar } from './StreetCar.js?v=20261221091416';
+import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261221091416';
+import { Environment } from '../world/Environment.js?v=20261221091416';
+import { Car } from '../car/Car.js?v=20261221091416';
+import { resolveCollisions } from '../race/Collisions.js?v=20261221091416';
+import { Sparks } from '../world/Sparks.js?v=20261221091416';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261221091416';
+import { writeSave } from '../utils/storage.js?v=20261221091416';
+import { LiveReflections } from '../world/LiveReflections.js?v=20261221091416';
 
 // 🚨 Verfolgungsjagd: frei durch das Neon-Viertel fahren, die Polizei abhängen.
 // Kein Rennen – keine Runden, kein Ziel. Fahndungs-Sterne 1–6:
@@ -95,11 +96,41 @@ class PoliceAI {
     const chasing = P.stars > 0;
     let tx, tz, want;
     const dPl = ph.position.distanceTo(pl.position);
+    const myCurve = P.city.curveAt(ph.position.x, ph.position.z);
+    let follow = false;
     if (chasing && car.sees && dPl < 90) {
-      const lead = Math.min(1.1, dPl / 45);
+      // "Abschneider" halten weit vor (fahren dir in den Weg), die anderen jagen direkt hinterher
+      let lead = Math.min(1.1, dPl / 45);
+      if (car.role === 'cut' && dPl > 22) lead = Math.min(2.8, dPl / 20);
       tx = pl.position.x + pl.velocity.x * lead; tz = pl.position.z + pl.velocity.z * lead;
-      want = P.copSpeed * (car.swat ? 1.08 : 1);
-      if (dPl < 25) want = Math.max(want, pl.speed + 6);   // ran an den Flüchtigen
+      want = P.copSpeed * (car.swat ? 1.08 : car.fast ? 1.14 : 1);
+      if (dPl < 22) {
+        // Rammen: auf das Heck schräg von der Seite zielen (bringt dich ins Schleudern)
+        want = Math.max(want, pl.speed + 10);
+        const side = Math.sign((ph.position.x - pl.position.x) * pl.right.x + (ph.position.z - pl.position.z) * pl.right.z) || 1;
+        tx = pl.position.x - pl.forward.x * 1.3 + pl.right.x * side * 0.7 + pl.velocity.x * 0.25;
+        tz = pl.position.z - pl.forward.z * 1.3 + pl.right.z * side * 0.7 + pl.velocity.z * 0.25;
+      }
+      // Spieler in einer Kurven-Straße: erst zur Einfahrt, drinnen der Straße folgen
+      const pc = P.playerCurve;
+      if (myCurve) {
+        const c = myCurve.c, n = c.pts.length - 1;
+        let dir = (c.pts[Math.min(n, myCurve.k + 1)].x - c.pts[Math.max(0, myCurve.k - 1)].x) * ph.forward.x + (c.pts[Math.min(n, myCurve.k + 1)].y - c.pts[Math.max(0, myCurve.k - 1)].y) * ph.forward.z > 0 ? 1 : -1;
+        if (pc && pc.c === c && dPl > 12) dir = pc.k > myCurve.k ? 1 : -1;
+        const q = c.pts[Math.max(0, Math.min(n, myCurve.k + dir * 4))];
+        if (!(pc && pc.c === c && dPl < 12)) { tx = q.x; tz = q.y; want = Math.min(want, 24); follow = true; }
+      } else if (pc && dPl > 14) {
+        const a = pc.c.pts[0], b = pc.c.pts[pc.c.pts.length - 1];
+        const m = Math.hypot(a.x - ph.position.x, a.y - ph.position.z) < Math.hypot(b.x - ph.position.x, b.y - ph.position.z) ? a : b;
+        tx = m.x; tz = m.y;
+      }
+      this.wp = null;
+    } else if (myCurve && chasing) {
+      // in der Kurven-Straße, ohne Sicht: einfach weiter durch
+      const c = myCurve.c, n = c.pts.length - 1;
+      const dir = (c.pts[Math.min(n, myCurve.k + 1)].x - c.pts[Math.max(0, myCurve.k - 1)].x) * ph.forward.x + (c.pts[Math.min(n, myCurve.k + 1)].y - c.pts[Math.max(0, myCurve.k - 1)].y) * ph.forward.z > 0 ? 1 : -1;
+      const q = c.pts[Math.max(0, Math.min(n, myCurve.k + dir * 4))];
+      tx = q.x; tz = q.y; want = 22; follow = true;
       this.wp = null;
     } else {
       this.goal = chasing ? (car.searchGoal && car.searchAt === P.lastSeenAt ? car.searchGoal : P.lastSeen) : car.patrol;
@@ -120,6 +151,20 @@ class PoliceAI {
       want = chasing ? P.copSpeed : COP_SPEED[0];
       // vor einer Abbiegung rechtzeitig bremsen (Bremsweg: v² = 13² + 2·a·d)
       if (this.turnAhead) want = Math.min(want, Math.sqrt(169 + 2 * 9 * Math.max(0, d - 6)));
+    }
+    // Hindernis (Baustelle, Laster, Hauswand) auf dem Weg? -> seitlich daran vorbei
+    if (!follow) {
+      const dx = tx - ph.position.x, dz = tz - ph.position.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
+      for (const a of [4, 8, 12, 17]) {
+        if (a > d) break;
+        const px = ph.position.x + ux * a, pz = ph.position.z + uz * a;
+        if (P.city.isFree(px, pz, 1.4)) continue;
+        for (const w of [3, -3, 5.5, -5.5, 8, -8]) {
+          const qx = px + uz * w, qz = pz - ux * w;
+          if (P.city.isFree(qx, qz, 1.7)) { tx = qx + ux * 5; tz = qz + uz * 5; want = Math.min(want, 26); break; }
+        }
+        break;
+      }
     }
     let ang = Math.atan2(tx - ph.position.x, tz - ph.position.z) - ph.yaw;
     ang = Math.atan2(Math.sin(ang), Math.cos(ang));
@@ -208,15 +253,16 @@ export class Pursuit {
     // Polizei-Pool (vorher bauen -> kein Ruckeln, wenn neue dazukommen)
     this.cops = [];
     for (let k = 0; k < POOL; k++) {
-      const swat = k >= 10;
+      const swat = k >= 10, fast = k >= 6 && k < 10;
       const car = new Car({
         teamId: 'police', name: swat ? 'Spezialeinheit' : 'Polizei', track: g.track, controller: null,
         livery: swat ? { primary: '#0d0f14', secondary: '#1b1f2a', accent: '#ff2a2a', finish: 'matte' } : { primary: '#f2f4f8', secondary: '#0c1d4a', accent: '#1f6bff', finish: 'gloss' },
         model: { number: swat ? 6 : 110, text: swat ? 'SWAT' : 'POLIZEI' },
       });
-      makeStreetCar(car, swat ? 'swat' : 'police');
+      makeStreetCar(car, swat ? 'swat' : fast ? 'interceptor' : 'police');
       car.controller = new PoliceAI(this);
       car.swat = swat;
+      car.fast = fast;
       car.frozen = false;
       car.sleep = true;
       car.object.visible = false;
@@ -246,16 +292,29 @@ export class Pursuit {
 
   // Vor dem Losfahren: eigenes F1-Auto oder Sportwagen "Neon GT"?
   #chooseCar() {
-    const g = this.game, last = g.save.pursuit?.car || 'gt';
+    const g = this.game, sv = g.save.pursuit || {}, last = sv.car || 'gt';
+    const unlocked = Math.max(1, sv.level || 1);
+    let mode = sv.mode || 'free', lvl = Math.min(unlocked, sv.playLevel || unlocked);
     this.choosing = true;
     this.player.frozen = true;
     const el = document.createElement('div');
     el.className = 'pu-choose';
-    el.innerHTML = `<h3>Mit welchem Auto?</h3>
-      <div class="pu-ch-row">
-        <button data-car="gt" class="${last === 'gt' ? 'sel' : ''}"><b>🚗 Neon GT</b><small>Sportwagen mit Neon-Licht · wendig</small><kbd>1</kbd></button>
-        <button data-car="f1" class="${last === 'f1' ? 'sel' : ''}"><b>🏎️ Dein F1-Auto</b><small>Schneller, aber riskant in engen Straßen</small><kbd>2</kbd></button>
-      </div><p>Enter = ${last === 'gt' ? 'Neon GT' : 'F1-Auto'}</p>`;
+    const render = () => {
+      el.innerHTML = `<h3>Verfolgungsjagd</h3>
+        <div class="pu-mode">
+          <button data-mode="free" class="${mode === 'free' ? 'sel' : ''}"><b>🗺️ Freie Fahrt</b><small>Fahr, wohin du willst</small></button>
+          <button data-mode="mission" class="${mode === 'mission' ? 'sel' : ''}"><b>🏁 Mission</b>
+            <span class="pu-lvl"><i data-lvl="-1">◀</i> Level ${lvl} <i data-lvl="1">▶</i></span>
+            <small>${checkpointsFor(lvl)} Checkpoints · je 1 s drin bleiben${startStarsFor(lvl) ? ` · ${'★'.repeat(startStarsFor(lvl))} von Anfang an` : ''}</small></button>
+        </div>
+        <div class="pu-ch-row">
+          <button data-car="gt" class="${last === 'gt' ? 'sel' : ''}"><b>🚗 Neon GT</b><small>Tuning-Sportwagen · Nitro · driftet super</small><kbd>1</kbd></button>
+          <button data-car="f1" class="${last === 'f1' ? 'sel' : ''}"><b>🏎️ Dein F1-Auto</b><small>Schneller, aber riskant in engen Straßen</small><kbd>2</kbd></button>
+        </div><p>Handbremse = DRS-Taste · Nitro = ERS-Taste · Enter = Los</p>`;
+      el.querySelectorAll('[data-car]').forEach((b) => (b.onclick = () => pick(b.dataset.car)));
+      el.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = (e) => { if (e.target.dataset.lvl) return; mode = b.dataset.mode; g.audio.click(); render(); }));
+      el.querySelectorAll('[data-lvl]').forEach((b) => (b.onclick = () => { mode = 'mission'; lvl = Math.max(1, Math.min(unlocked, lvl + Number(b.dataset.lvl))); g.audio.click(); render(); }));
+    };
     this.el.appendChild(el);
     const pick = (kind) => {
       if (!this.choosing) return;
@@ -263,24 +322,68 @@ export class Pursuit {
       removeEventListener('keydown', key);
       el.remove();
       g.audio.click();
-      g.save.pursuit = { escapes: 0, best: 0, bestTime: 0, ...(g.save.pursuit || {}), car: kind };
+      g.save.pursuit = { escapes: 0, best: 0, bestTime: 0, level: 1, ...(g.save.pursuit || {}), car: kind, mode, playLevel: lvl };
       writeSave(g.save);
+      const pl = this.player, st = pl.physics.stats;
       if (kind === 'gt') {
         const info = g.playerCarInfo();
-        makeStreetCar(this.player, 'gt', { primary: info.colors?.primary || '#ff2e88', glow: info.colors?.accent || '#27e7ff' });
-        const st = this.player.physics.stats;
-        st.maxSpeed *= 0.84; st.acceleration *= 0.92; st.grip *= 1.05;
-        if (g.reflect) g.reflect.attach(this.player);
-        this.player.syncVisual(0);
+        makeStreetCar(pl, 'gt', { primary: info.colors?.primary || '#ff2e88', glow: info.colors?.accent || '#27e7ff' });
+        st.maxSpeed *= 0.86; st.acceleration *= 0.95; st.grip *= 1.04;
+        if (g.reflect) g.reflect.attach(pl);
+        pl.syncVisual(0);
       }
-      this.player.frozen = false;
-      this.#banner('NEON-VIERTEL', 'Fahr, wohin du willst. Rase an der Polizei vorbei oder ramm sie – dann geht die Jagd los!', 5);
+      // Fahrgefühl für die Stadt: Handbremse, früher driften, Nitro statt ERS
+      pl.physics.handbrakeOK = true;
+      pl.physics.driftMin = 12;
+      pl.nitroMode = true;
+      pl.ers = 1;
+      pl.frozen = false;
+      if (mode === 'mission') this.#startMission(lvl);
+      else this.#banner('NEON-VIERTEL', 'Fahr, wohin du willst. Rase an der Polizei vorbei oder ramm sie – dann geht die Jagd los!', 5);
     };
-    const key = (e) => { if (e.code === 'Digit1') pick('gt'); else if (e.code === 'Digit2') pick('f1'); else if (e.code === 'Enter') pick(last); };
+    const key = (e) => {
+      if (e.code === 'Digit1') pick('gt'); else if (e.code === 'Digit2') pick('f1'); else if (e.code === 'Enter') pick(last);
+      else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { mode = 'mission'; lvl = Math.max(1, Math.min(unlocked, lvl + (e.code === 'ArrowLeft' ? -1 : 1))); render(); }
+      else if (e.code === 'KeyF') { mode = 'free'; render(); } else if (e.code === 'KeyM') { mode = 'mission'; render(); }
+    };
     addEventListener('keydown', key);
-    el.querySelectorAll('[data-car]').forEach((b) => (b.onclick = () => pick(b.dataset.car)));
+    render();
     this.pickCar = pick;
-    if (this.quick && g.save.pursuit?.car) pick(g.save.pursuit.car);
+    this.setMode = (m, l) => { mode = m; if (l) lvl = l; };
+    if (this.quick && sv.car) pick(sv.car);
+  }
+
+  #startMission(level) {
+    this.mission = new Mission(this, level);
+    this.game.scene.add(this.mission.group);
+    this.el.querySelector('.pu-mission').classList.remove('hidden');
+    const s0 = startStarsFor(level);
+    if (s0) this.#setStars(s0, `Level ${level}: Die Polizei sucht dich schon!`);
+    this.#banner(`LEVEL ${level}`, `Fahr zu ${this.mission.total} Checkpoints und bleib jeweils 1 Sekunde drin!`, 4);
+  }
+
+  #missionDone() {
+    const g = this.game, m = this.mission, lv = m.level;
+    const bonus = 100 + lv * 60 + this.stars * 40;
+    this.#earn(bonus, `Level ${lv} geschafft!`);
+    const sv = g.save.pursuit;
+    sv.level = Math.max(sv.level || 1, lv + 1);
+    sv.playLevel = lv + 1;
+    writeSave(g.save);
+    g.audio.fanfare();
+    this.over = true;
+    const el = document.querySelector('#pursuit .pu-result');
+    el.innerHTML = `
+      <h2 class="win">LEVEL ${lv} GESCHAFFT!</h2>
+      <div class="pu-res-grid">
+        <div><b>${m.total}/${m.total}</b><small>Checkpoints</small></div>
+        <div><b>${'★'.repeat(this.maxStars) || '–'}</b><small>meiste Sterne</small></div>
+        <div><b>+${this.coins}</b><small>Coins verdient</small></div>
+      </div>
+      <div class="pu-res-btns"><button class="btn cyan" data-pu="next">Level ${lv + 1} ▶</button><button class="btn ghost" data-pu="menu">Menü</button></div>`;
+    el.classList.remove('hidden');
+    el.querySelector('[data-pu=next]').onclick = () => { g.audio.click(); g.startPursuit(true); };
+    el.querySelector('[data-pu=menu]').onclick = () => { g.audio.click(); g.openMenu('main'); };
   }
 
   #place(car, pos, yaw) {
@@ -302,10 +405,10 @@ export class Pursuit {
     const red = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.3, 0.3), toneMapped: false });
     const blue = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.8, 5), toneMapped: false });
     const off = new THREE.MeshBasicMaterial({ color: '#202430' });
-    const geo = new THREE.BoxGeometry(0.34, 0.12, 0.2);
+    const geo = new THREE.BoxGeometry(0.5, 0.13, 0.24);
     const l = new THREE.Mesh(geo, red), r = new THREE.Mesh(geo, blue);
-    l.position.x = -0.2; r.position.x = 0.2;
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.06, 0.24), off);
+    l.position.x = -0.33; r.position.x = 0.33;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.07, 0.3), off);
     base.position.y = -0.08;
     bar.add(l, r, base);
     const top = (car.roofY || 1.0) + 0.07, bz = car.roofY ? -0.25 : -0.35;
@@ -347,7 +450,7 @@ export class Pursuit {
 
   // ------------------------------------------------------------ Polizei kommt / geht
   #spawnCop(minDist = 140, opts = {}) {
-    const free = this.cops.find((c) => c.sleep && (opts.swat == null || c.swat === opts.swat)) || this.cops.find((c) => c.sleep);
+    const free = this.cops.find((c) => c.sleep && (opts.swat == null || c.swat === opts.swat) && (opts.fast == null || c.fast === opts.fast)) || this.cops.find((c) => c.sleep && (opts.swat == null || c.swat === opts.swat)) || this.cops.find((c) => c.sleep);
     if (!free) return null;
     const pp = this.player.physics.position;
     // Kreuzung in passendem Abstand, möglichst außer Sicht
@@ -368,6 +471,7 @@ export class Pursuit {
     free.controller.wp = null;
     free.patrol = null;
     free.sees = false;
+    free.role = Math.random() < 0.38 ? 'cut' : 'chase';
     this.#place(free, best.clone().add(new THREE.Vector3(Math.cos(snap) * 3.5, 0, -Math.sin(snap) * 3.5)), snap);
     if (!this.game.cars.includes(free)) this.game.cars.push(free);
     return free;
@@ -455,6 +559,23 @@ export class Pursuit {
       if (Math.random() < 0.5 && this.player.physics.kmh > 30) this.sparks.emit(this.player.physics.position, this.player.physics.forward.clone().negate(), 3, 0.3, '#ffcf6a');
     }
     if (!this.over) this.extras.update(dt);
+    this.playerCurve = this.city.curveAt(this.player.physics.position.x, this.player.physics.position.z);
+    // Nitro-Flammen
+    const fl = this.player.flames;
+    if (fl) {
+      fl.visible = !!this.player.ersActive;
+      if (fl.visible) fl.children.forEach((m, i) => m.scale.set(1, 1, 0.7 + Math.random() * 0.6 + (i % 2) * 0.2));
+    }
+    if (this.mission && !this.over) {
+      const r = this.mission.update(dt);
+      if (r === 'next') {
+        this.#earn(25, `Checkpoint ${this.mission.i}/${this.mission.total}`);
+        g.audio.coin?.();
+        this.#banner(`CHECKPOINT ${this.mission.i}/${this.mission.total}`, 'Weiter zum nächsten!', 1.4);
+      } else if (r === 'done') this.#missionDone();
+      else if (r === 'inside' && !this.insideBeep) { this.insideBeep = true; g.audio.click(); }
+      if (r !== 'inside') this.insideBeep = false;
+    }
     this.#lights(dt);
     this.#heliTick(dt);
     this.city.update(dt, this.time);
@@ -503,7 +624,7 @@ export class Pursuit {
       for (const c of this.cops) {
         if (c.sleep) continue;
         const d = c.physics.position.distanceTo(pp);
-        if (d < 4.2 && d > 2.4 && this.time - this.rammedAt > 1) { this.nearAt = this.time; this.#earn(15, 'Knapp vorbei!'); break; }
+        if (d < 4.2 && d > 2.4 && this.time - this.rammedAt > 1) { this.nearAt = this.time; this.#earn(15, 'Knapp vorbei!'); this.player.ers = Math.min(1, (this.player.ers || 0) + 0.12); break; }
       }
     }
     // Drift-Bonus: Auto rutscht seitlich (Winkel zwischen Fahrtrichtung und Nase), je länger desto mehr Coins
@@ -515,6 +636,7 @@ export class Pursuit {
           const t = this.driftT; this.driftT = 0;
           if (t > 1.0) {
             this.#earn(Math.round(t * 12), `Drift ${t.toFixed(1)} s`);
+            this.player.ers = Math.min(1, (this.player.ers || 0) + t * 0.08);   // Drift lädt Nitro
             if (t > 3.5) this.#banner('MEGA-DRIFT!', `${t.toFixed(1)} Sekunden quer`, 1.4);
           }
         }
@@ -542,7 +664,7 @@ export class Pursuit {
     // Anzahl Polizei an Sterne anpassen
     const want = COPS[this.stars], active = this.cops.filter((c) => !c.sleep && !c.parked);
     this.spawnT = (this.spawnT || 0) - dt;
-    if (active.length < want && this.spawnT <= 0) { this.spawnT = this.stars ? 2.5 : 6; this.#spawnCop(this.stars ? 150 : 120, { swat: this.stars >= 5 && Math.random() < 0.45 }); }
+    if (active.length < want && this.spawnT <= 0) { this.spawnT = this.stars ? 2.5 : 6; this.#spawnCop(this.stars ? 150 : 120, { swat: this.stars >= 5 && Math.random() < 0.45, fast: this.stars >= 3 && Math.random() < 0.5 }); }
     for (const c of active) {
       const d = c.physics.position.distanceTo(pp);
       // weit weg und außer Sicht -> verschwindet (oder taucht näher wieder auf)
@@ -613,7 +735,7 @@ export class Pursuit {
     g.audio.coinLoss?.();
     const el = document.querySelector('#pursuit .pu-result');
     el.innerHTML = `
-      <h2>ERWISCHT!</h2>
+      <h2>ERWISCHT!</h2>${this.mission ? `<p class="pu-res-sub">Level ${this.mission.level} · Checkpoint ${this.mission.i}/${this.mission.total}</p>` : ''}
       <div class="pu-res-stars">${'★'.repeat(this.maxStars)}<i>${'★'.repeat(MAX_STARS - this.maxStars)}</i></div>
       <div class="pu-res-grid">
         <div><b>${Math.round(this.chaseT)} s</b><small>letzte Jagd</small></div>
@@ -706,6 +828,8 @@ export class Pursuit {
       <canvas class="pu-map" width="220" height="220"></canvas>
       <div class="pu-speed"><b>0</b><small>km/h</small></div>
       <div class="pu-coins"></div>
+      <div class="pu-mission hidden"><i class="pu-arrow">➤</i><div><b></b><small></small></div><div class="pu-hold"><i></i></div></div>
+      <div class="pu-nitro"><span>NITRO</span><div><i></i></div></div>
       <div class="pu-banner hidden"><b></b><small></small></div>
       <div class="pu-result hidden"></div>`;
     document.body.appendChild(el);
@@ -713,6 +837,8 @@ export class Pursuit {
     this.ui = {
       stars: [...el.querySelectorAll('.pu-stars i')], status: el.querySelector('.pu-status'), bust: el.querySelector('.pu-bust'), bustBar: el.querySelector('.pu-bust-bar i'),
       map: el.querySelector('.pu-map'), speed: el.querySelector('.pu-speed b'), coins: el.querySelector('.pu-coins'), banner: el.querySelector('.pu-banner'),
+      mission: el.querySelector('.pu-mission'), arrow: el.querySelector('.pu-arrow'), mTitle: el.querySelector('.pu-mission b'), mSub: el.querySelector('.pu-mission small'), hold: el.querySelector('.pu-hold i'),
+      nitro: el.querySelector('.pu-nitro i'), nitroBox: el.querySelector('.pu-nitro'),
     };
     this.ui.ctx = this.ui.map.getContext('2d');
     this.mapBg = this.#mapBackground();
@@ -739,8 +865,16 @@ export class Pursuit {
       const p = (roadLine(i) + H - ROAD / 2) * k;
       x.fillRect(p, 0, ROAD * k, 440); x.fillRect(0, p, 440, ROAD * k);
     }
+    x.strokeStyle = '#3a3d52'; x.lineJoin = 'round';
+    for (const c of this.city.curves) {
+      x.lineWidth = c.RW * k; x.beginPath();
+      c.pts.forEach((p, i) => (i ? x.lineTo((p.x + H) * k, (p.y + H) * k) : x.moveTo((p.x + H) * k, (p.y + H) * k)));
+      x.stroke();
+    }
     x.fillStyle = '#5a5f80';
     for (const b of this.city.boxes) if (b.x1 - b.x0 > 3) x.fillRect((b.x0 + H) * k, (b.z0 + H) * k, (b.x1 - b.x0) * k, (b.z1 - b.z0) * k);
+    x.fillStyle = '#ff8a1e';
+    for (const o of this.city.obstacles) x.fillRect((o.x0 + H) * k, (o.z0 + H) * k, Math.max(2, (o.x1 - o.x0) * k), Math.max(2, (o.z1 - o.z0) * k));
     for (const cv of this.city.cover) { x.fillStyle = 'rgba(39,231,255,0.25)'; x.fillRect((cv.x0 + H) * k, (cv.z0 + H) * k, (cv.x1 - cv.x0) * k, (cv.z1 - cv.z0) * k); }
     return c;
   }
@@ -762,6 +896,22 @@ export class Pursuit {
     const ct = `+${this.coins} Coins · ◆ ${this.extras?.taken || 0}/${this.extras?.chipPos.length || 0}`;
     if (u.coins.textContent !== ct) u.coins.textContent = ct;
     u.bust.classList.toggle('hidden', this.bustT < 0.15 || this.over);
+    // Nitro-Anzeige
+    const nv = Math.round((this.player.ers || 0) * 100);
+    if (nv !== this.nitroShown) { this.nitroShown = nv; u.nitro.style.width = nv + '%'; }
+    u.nitroBox.classList.toggle('on', !!this.player.ersActive);
+    // Missions-Anzeige: Pfeil zeigt (von der Kamera aus) zum Ziel
+    const m = this.mission, tg = m?.target;
+    if (tg) {
+      const cam = this.game.camera, dir = cam.getWorldDirection(tmpV);
+      const ang = Math.atan2(tg.x - cam.position.x, tg.z - cam.position.z) - Math.atan2(dir.x, dir.z);
+      u.arrow.style.transform = `rotate(${(-ang * 180 / Math.PI - 90).toFixed(1)}deg)`;
+      const d = Math.round(Math.hypot(tg.x - pl.position.x, tg.z - pl.position.z));
+      const t1 = `Level ${m.level} · Checkpoint ${m.i + 1}/${m.total}`, t2 = d < 7 ? 'Drin bleiben!' : `${d} m`;
+      if (u.mTitle.textContent !== t1) u.mTitle.textContent = t1;
+      if (u.mSub.textContent !== t2) u.mSub.textContent = t2;
+      u.hold.style.width = `${Math.min(100, m.hold * 100)}%`;
+    } else if (m) u.mission.classList.add('hidden');
     u.bustBar.style.width = `${Math.min(100, this.bustT / 3 * 100)}%`;
     // Minikarte: dreht mit dir, zeigt 400 m Umkreis
     this.mapT = (this.mapT || 0) - dt;
@@ -782,6 +932,7 @@ export class Pursuit {
       x.beginPath(); x.arc((this.lastSeen.x + H) * k, (this.lastSeen.z + H) * k, Math.max(6, 60 - this.hiddenT * 4) * k * 2, 0, Math.PI * 2); x.fill();
     }
     this.extras?.draw(x, H, k);
+    this.mission?.draw(x, H, k, this.time);
     for (const c of this.cops) {
       if (c.sleep) continue;
       const p = c.physics.position;
@@ -803,6 +954,7 @@ export class Pursuit {
   }
 
   dispose() {
+    this.mission?.dispose();
     if (this.sir) { try { this.sir.o1.stop(); this.sir.o2.stop(); this.sir.gn.disconnect(); } catch {} this.sir = null; }
     clearTimeout(this.bannerT);
     this.el?.remove();

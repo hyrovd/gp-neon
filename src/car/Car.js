@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261220223010';
-import { CarPhysics } from './CarPhysics.js?v=20261220223010';
-import { createCarModel, bakeStatic } from './CarModel.js?v=20261220223010';
+import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261221091416';
+import { CarPhysics } from './CarPhysics.js?v=20261221091416';
+import { createCarModel, bakeStatic } from './CarModel.js?v=20261221091416';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Werte eines Autos aus Team-Multiplikatoren und Tuning/Bau-Boni zusammenrechnen.
@@ -146,6 +146,16 @@ export class Car {
     else if (c.drs && this.drsAvailable) this.drsOpen = true;
     // ERS: Energie beim Bremsen sammeln, mit Boost verbrauchen
     this.ersActive = !!(c.boost && this.ers > 0.01 && c.throttle > 0 && !this.frozen);
+    if (this.nitroMode) {
+      // Nitro (Verfolgungsjagd): starker Schub, ca. 4 s voll; lädt nur langsam (Drift/Knapp-vorbei laden mehr)
+      if (this.ersActive) this.ers = Math.max(0, this.ers - 0.25 * dt); else this.ers = Math.min(1, this.ers + 0.025 * dt);
+      ph.boostFactor = this.ersActive ? 1.28 : 1;
+      ph.accelBoost = this.ersActive ? 1.9 : 1;
+      ph.dragFactor = 1;
+      this.physics.surface = 'road';
+      this.proj = this.physics.step(dt, c, this.track, this.proj) || this.proj;
+      return;
+    }
     if (this.ersActive) this.ers = Math.max(0, this.ers - ERS_DRAIN * dt / (ph.stats.ers || 1));
     else this.ers = Math.min(1, this.ers + (c.brake * ERS_HARVEST + (c.throttle ? 0 : 0.015)) * dt * (ph.stats.ers || 1));
 

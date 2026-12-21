@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { N, roadLine, PITCH } from './City.js?v=20261220223010';
+import { N, roadLine, PITCH } from './City.js?v=20261221091416';
 
 // Stadtverkehr: einfache Autos (Kleinwagen, Taxis, Lieferwagen) fahren auf der LINKEN Spur (wie in Japan),
 // biegen an Kreuzungen zufällig ab und bremsen vor Hindernissen. Zwei Zeichen-Aufträge für alle
@@ -72,11 +72,11 @@ export class Traffic {
       const d = p ? c.pos.distanceTo(p) : 1e9;
       if (d >= minD && d <= maxD) break;
     }
-    c.knock = null; c.sleep = false; c.v = c.speed;
+    c.knock = null; c.sleep = false; c.v = c.speed; c.lat = c.dir * LANE;
   }
 
   #toWorld(c) {
-    const off = c.dir * LANE;
+    const off = c.lat ?? c.dir * LANE;
     if (c.axis === 0) { c.pos.set(roadLine(c.line) + off, 0, c.s); c.yaw = c.dir > 0 ? 0 : Math.PI; }
     else { c.pos.set(c.s, 0, roadLine(c.line) - off); c.yaw = c.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
   }
@@ -112,7 +112,20 @@ export class Traffic {
       };
       for (const o of others) if (!o.sleep && check(o.physics.position.x, o.physics.position.z)) { block = true; break; }
       if (!block) for (const o of this.cars) if (o !== c && !o.sleep && check(o.pos.x, o.pos.z)) { block = true; break; }
-      const want = block ? 0 : c.speed;
+      // Baustelle / Laster in meiner Spur voraus -> auf die andere Spur ausweichen
+      const base = c.dir * LANE, c0 = roadLine(c.line);
+      let tgt = base, near = 1e9;
+      for (const o of this.city.obstacles) {
+        if (o.axis !== c.axis || o.line !== c.line) continue;
+        const lo = c.axis === 0 ? o.z0 : o.x0, hi = c.axis === 0 ? o.z1 : o.x1;
+        const ahead = c.dir > 0 ? lo - c.s : c.s - hi;
+        if (ahead < -3 || ahead > 28 || ahead >= near) continue;
+        near = ahead;
+        const [a, b] = c.axis === 0 ? [o.x0 - c0, o.x1 - c0] : [-(o.z1 - c0), -(o.z0 - c0)];
+        tgt = base > a - 1.6 && base < b + 1.6 ? -base : base;
+      }
+      c.lat += Math.max(-7 * dt, Math.min(7 * dt, tgt - c.lat));
+      const want = block ? 0 : Math.abs(tgt - c.lat) > 0.5 || near < 28 ? Math.min(c.speed, 8) : c.speed;
       c.v += Math.max(-9 * dt, Math.min(3 * dt, want - c.v));
       const prev = c.s;
       c.s += c.v * dt * c.dir;
@@ -135,6 +148,7 @@ export class Traffic {
         c.line = k;
         c.dir = nd;
         c.s = cross + nd * 2;
+        c.lat = nd * LANE;
         c.v *= 0.6;
         break;
       }

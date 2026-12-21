@@ -46,6 +46,6 @@ export class PlayerController {
     }
     let throttle = i.isDown('throttle') ? 1 : 0;
     let brake = i.isDown('brake') ? 1 : 0;
-    return { throttle, brake, steer, drs: i.isDown('drs'), boost: i.isDown('boost') };
+    return { throttle, brake, steer, drs: i.isDown('drs'), boost: i.isDown('boost'), handbrake: i.isDown('drs') };
   }
 }
