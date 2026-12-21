@@ -4,9 +4,9 @@
 //   Freundes-Code berechnet wird. Nur wer meinen Code kennt, findet und entschlüsselt ihn.
 // - Einladungen landen in meinem "Briefkasten" (ebenfalls aus meinem Code berechnet).
 // Datenschutz: Erst wenn man mindestens einen Freund eingetragen hat, verbindet sich das Spiel überhaupt.
-import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261221091416';
-import { writeSave } from '../utils/storage.js?v=20261221091416';
-import { rankOf } from '../race/Ranked.js?v=20261221091416';
+import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261221140349';
+import { writeSave } from '../utils/storage.js?v=20261221140349';
+import { rankOf } from '../race/Ranked.js?v=20261221140349';
 
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BEAT_MS = 25000;        // "bin online" alle 25 s
