@@ -1,12 +1,12 @@
-import { validAvatar } from '../utils/avatar.js?v=20261221210525';
-import { icon } from './icons.js?v=20261221210525';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261221210525';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261221210525';
-import { trackSvg } from './trackSvg.js?v=20261221210525';
-import { normalizeCode, EMOTES } from '../online/Friends.js?v=20261221210525';
-import { esc } from './Menu.js?v=20261221210525';
-import { normFriendCode, fmtFriendCode, friendStateText, friendRank } from '../online/FriendList.js?v=20261221210525';
-import { friendQrSvg, openQrScanner } from './QrScan.js?v=20261221210525';
+import { validAvatar } from '../utils/avatar.js?v=20261221211652';
+import { icon } from './icons.js?v=20261221211652';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261221211652';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261221211652';
+import { trackSvg } from './trackSvg.js?v=20261221211652';
+import { normalizeCode, EMOTES } from '../online/Friends.js?v=20261221211652';
+import { esc } from './Menu.js?v=20261221211652';
+import { normFriendCode, fmtFriendCode, friendStateText, friendRank } from '../online/FriendList.js?v=20261221211652';
+import { friendQrSvg, openQrScanner } from './QrScan.js?v=20261221211652';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const QR_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm8-2h3v3h-3zm3 3h2v2h-2zm2-3h3v3h-3zm-5 5h3v3h-3zm5 0h3v3h-3z"/><path d="M6 6h2v2H6zm10 0h2v2h-2zM6 16h2v2H6z"/></svg>';
@@ -24,6 +24,12 @@ export class FriendsView {
     this.addInput = '';
     this.flMsg = '';
     game.friends.onChange(() => { if (game.inMenu && game.menu.view === 'friends') game.menu.render(); });
+    // Enter im Code-Feld = Knopf drücken
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || !game.inMenu) return;
+      const id = e.target?.id, btn = id === 'fl-add' ? game.menu.root.querySelector('[data-fladd]') : id === 'fr-code' ? game.menu.root.querySelector('[data-frjoin]') : null;
+      if (btn && !btn.disabled) { e.preventDefault(); btn.click(); }
+    });
     // Freundesliste: Online-Punkte aktualisieren (nicht neu zeichnen, während man tippt)
     game.friendList.onChange(() => {
       if (!game.inMenu || !(game.menu.view === 'friends' || (game.menu.view === 'main' && this.partyOpen === 'invite'))) return;
@@ -54,11 +60,17 @@ export class FriendsView {
     }
     if (!f.inRoom) return head + `
       <div class="friends">
-        <div class="fr-choice one">
+        <div class="fr-choice">
+          <div class="fr-card panel">
+            <div class="fr-big">${icon('flag')}</div>
+            <b>Race erstellen</b>
+            <p>Du bekommst einen Race-Code. Schick ihn deinen Freunden – sie geben ihn bei <b>Beitreten</b> ein.</p>
+            <button class="btn" data-frcreate ${this.busy ? 'disabled' : ''}>${this.busy ? 'Erstelle … (bis 40 s)' : 'Code erstellen'}</button>
+          </div>
           <div class="fr-card panel">
             <div class="fr-big">${icon('key')}</div>
             <b>Beitreten</b>
-            <p>Gib den Race-Code von deinem Freund ein. Eigene Lobby: auf der Startseite neben deinem Auto auf <b>+</b> drücken.</p>
+            <p>Gib den Race-Code von deinem Freund ein.</p>
             <input id="fr-code" class="fr-code-in" maxlength="5" placeholder="CODE" value="${esc(this.codeInput)}" autocomplete="off" autocapitalize="characters" spellcheck="false">
             <button class="btn cyan" data-frjoin ${this.busy || this.codeInput.length !== 5 ? 'disabled' : ''}>${this.busy ? 'Verbinde … (bis 40 s)' : 'Beitreten'}</button>
           </div>
@@ -241,7 +253,7 @@ export class FriendsView {
       const rk = friendRank(st);
       return `<div class="fl-row ${on ? 'on' : ''}">
         <i class="fl-dot"></i>
-        <div class="fl-who"><b>${esc(fr.name || 'Neuer Freund')}${rk ? ` <em class="fl-rank" style="--rk:${rk.color}">${esc(rk.name)}</em>` : ''}</b><small>${on ? esc(friendStateText(st)) : st ? 'offline' : 'noch nie online gesehen'} · ${fmtFriendCode(fr.code)}</small></div>
+        <button class="fl-who" data-flprof="${fr.code}" title="Profil ansehen">${validAvatar(st?.pf?.av) ? `<img class="avatar fl-av" src="${st.pf.av}" alt="">` : ''}<span><b>${esc(fr.name || 'Neuer Freund')}${rk ? ` <em class="fl-rank" style="--rk:${rk.color}">${esc(rk.name)}</em>` : ''}</b><small>${on ? esc(friendStateText(st)) : st ? 'offline' : 'wartet auf Antwort'} · ${fmtFriendCode(fr.code)}</small></span></button>
         ${inLobby ? (on && (!room.inRoom || st?.room !== room.code) ? (Date.now() - (this.sentInv.get(fr.code) || 0) < 20000
             ? '<button class="btn small ghost" disabled>✓ Eingeladen</button>' : `<button class="btn small cyan" data-flinv="${fr.code}">Einladen</button>`) : '')
           : canJoin ? `<button class="btn small cyan" data-fljoin="${st.room}">Beitreten</button>` : ''}
@@ -267,9 +279,37 @@ export class FriendsView {
           </div>
         </div>
         ${this.flMsg ? `<div class="fr-error ${this.flOk ? 'ok' : ''}">${esc(this.flMsg)}</div>` : ''}
+        ${this.profile ? this.#profileCard(this.profile, inLobby) : ''}
         ${rows || '<p class="muted fl-empty">Noch keine Freunde. Schick deinen Code an Freunde und trag ihren Code ein – dann siehst du, wann sie online sind.</p>'}
-        ${inLobby ? '' : `<p class="muted fl-note">Wer deinen Code hat, sieht, ob du online bist und kann dich einladen. Erst mit dem ersten Freund verbindet sich das Spiel dafür mit einem öffentlichen (verschlüsselten) Nachrichten-Server.</p>`}
+        ${inLobby ? '' : `<p class="muted fl-note">Wer deinen Code hat, sieht, ob du online bist, sieht dein Spiel-Profil und kann dich einladen. Trägst du einen Code ein, bekommt dein Freund eine Anfrage und kann dich zurück hinzufügen. Läuft verschlüsselt über öffentliche Nachrichten-Server.</p>`}
       </div>`;
+  }
+
+  // Profil eines Freundes (kommt mit seinem Status)
+  #profileCard(code, inLobby) {
+    const fl = this.game.friendList, fr = fl.friends.find((f) => f.code === code);
+    if (!fr) { this.profile = null; return ''; }
+    const st = fl.info(code), pf = st?.pf, on = fl.isOnline(code), rk = friendRank(st);
+    const av = validAvatar(pf?.av);
+    const c = pf?.c || ['#555555', '#333333', '#888888'];
+    const room = this.game.friends;
+    const stat = (v, l) => `<div><b>${v}</b><small>${l}</small></div>`;
+    return `<div class="fl-prof panel">
+      <button class="icon-btn fl-prof-x" data-flprofx aria-label="Schließen">×</button>
+      <div class="fl-prof-head">
+        ${av ? `<img class="avatar fl-prof-av" src="${av}" alt="">` : `<span class="fl-prof-av ph">${esc((fr.name || '?').slice(0, 1).toUpperCase())}</span>`}
+        <div><b>${esc(st?.name || fr.name || 'Neuer Freund')}</b>
+          <small><i class="fl-pd ${on ? 'on' : ''}"></i> ${on ? esc(friendStateText(st)) : st ? 'offline' : 'noch nie online gesehen'}</small>
+          ${pf ? `<span class="fl-prof-tags"><em>Level ${pf.lv}</em>${rk ? `<em class="fl-rank" style="--rk:${rk.color}">${esc(rk.name)}</em>` : ''}<em>#${pf.num}</em></span>` : ''}</div>
+      </div>
+      ${pf ? `<div class="fl-prof-car"><span class="fl-swatch" style="--a:${c[0]};--b:${c[1]};--c:${c[2]}"></span><span>${esc(pf.car || 'Auto')}</span></div>
+      <div class="fl-prof-stats">${stat(pf.s.races, 'Rennen')}${stat(pf.s.wins, 'Siege')}${stat(pf.s.pod, 'Podien')}${stat(pf.s.km.toLocaleString('de-DE'), 'km')}${stat(pf.s.top ? pf.s.top + ' km/h' : '–', 'Topspeed')}${stat(pf.pl ? 'Level ' + pf.pl : '–', 'Verfolgung')}</div>`
+        : `<p class="muted">Das Profil erscheint, sobald ${esc(fr.name || 'dein Freund')} das Spiel einmal offen hat.</p>`}
+      <div class="fl-prof-foot"><small>Code ${fmtFriendCode(code)}</small>
+        ${on && st?.state === 'room' && st.room && st.room !== room.code ? `<button class="btn small cyan" data-fljoin="${st.room}">Beitreten</button>` : ''}
+        ${on ? `<button class="btn small cyan" data-flinv="${code}">Einladen</button>` : ''}
+        <button class="btn small ghost" data-flrm="${code}">Entfernen</button></div>
+    </div>`;
   }
 
   // von der Einladungs-Meldung: direkt mit Code beitreten
@@ -281,10 +321,17 @@ export class FriendsView {
   click(b, menu) {
     const d = b.dataset, f = this.game.friends, fl = this.game.friendList;
     if ('fladd' in d) {
-      try { fl.add(this.addInput); this.addInput = ''; this.flMsg = ''; } catch (e) { this.flMsg = e.message; }
-      this.flOk = false;
+      try {
+        const code = normFriendCode(this.addInput);
+        fl.add(this.addInput); this.addInput = '';
+        this.flMsg = `✓ ${fmtFriendCode(code)} hinzugefügt! Dein Freund bekommt eine Anfrage – sobald er online ist, siehst du ihn hier.`; this.flOk = true;
+        clearTimeout(this.flMsgT);
+        this.flMsgT = setTimeout(() => { if (this.flOk) { this.flMsg = ''; this.flOk = false; if (this.game.inMenu) menu.render(); } }, 8000);
+      } catch (e) { this.flMsg = e.message; this.flOk = false; }
       return menu.render();
     }
+    if (d.flprof) { this.profile = this.profile === d.flprof ? null : d.flprof; return menu.render(); }
+    if ('flprofx' in d) { this.profile = null; return menu.render(); }
     if (d.frtab) { this.sideTab = d.frtab; return menu.render(); }
     if ('partyopen' in d) {
       if (menu.view === 'friends') { this.sideTab = 'friends'; return menu.render(); }
@@ -311,7 +358,7 @@ export class FriendsView {
       f.friendRequest(d.frreq);
       return menu.render();
     }
-    if (d.flrm) { fl.remove(d.flrm); return menu.render(); }
+    if (d.flrm) { fl.remove(d.flrm); if (this.profile === d.flrm) this.profile = null; return menu.render(); }
     if (d.fljoin) return this.joinCode(d.fljoin, menu);
     if (d.flinv) {
       this.sentInv ||= new Map();

@@ -1,6 +1,6 @@
 // Einladung von einem Freund: kleine Meldung oben (auch mitten im Rennen) mit "Beitreten" / "Später"
-import { esc } from './Menu.js?v=20261221210525';
-import { fmtFriendCode } from '../online/FriendList.js?v=20261221210525';
+import { esc } from './Menu.js?v=20261221211652';
+import { fmtFriendCode } from '../online/FriendList.js?v=20261221211652';
 
 export class InviteToast {
   constructor(game) {
@@ -28,7 +28,7 @@ export class InviteToast {
     if (req) {
       if (this.shownAt !== 'r' + req.at) {
         this.shownAt = 'r' + req.at;
-        this.el.innerHTML = `<span class="it-ic">🤝</span><div>${req.src === 'qr' ? `<b>${fmtFriendCode(req.code)}</b> als Freund hinzufügen?<small>Aus dem QR-Code</small>` : `<b>${esc(req.name || 'Spieler')}</b> will dein Freund sein!<small>Aus deiner Lobby</small>`}</div>
+        this.el.innerHTML = `<span class="it-ic">🤝</span><div>${req.src === 'qr' ? `<b>${fmtFriendCode(req.code)}</b> als Freund hinzufügen?<small>Aus dem QR-Code</small>` : req.src === 'code' ? `<b>${esc(req.name || 'Jemand')}</b> hat dich als Freund hinzugefügt!<small>Code ${fmtFriendCode(req.code)} · zurück hinzufügen?</small>` : `<b>${esc(req.name || 'Spieler')}</b> will dein Freund sein!<small>Aus deiner Lobby</small>`}</div>
           <button class="btn small cyan" data-req="yes">${req.src === 'qr' ? 'Hinzufügen' : 'Annehmen'}</button><button class="btn small ghost" data-req="no">Nein</button>`;
         this.game.audio?.invite?.();
         clearTimeout(this.hideT);

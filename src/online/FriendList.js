@@ -3,10 +3,12 @@
 // - Mein Status ("im Menü", "fährt Ranked", offener Race-Code …) liegt unter einem Thema, das aus MEINEM
 //   Freundes-Code berechnet wird. Nur wer meinen Code kennt, findet und entschlüsselt ihn.
 // - Einladungen landen in meinem "Briefkasten" (ebenfalls aus meinem Code berechnet).
-// Datenschutz: Erst wenn man mindestens einen Freund eingetragen hat, verbindet sich das Spiel überhaupt.
-import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261221210525';
-import { writeSave } from '../utils/storage.js?v=20261221210525';
-import { rankOf } from '../race/Ranked.js?v=20261221210525';
+// - Wer meinen Code einträgt, legt eine Freundschafts-Anfrage in meinen Briefkasten -> ich kann "zurück" annehmen.
+// - Der Status enthält ein kleines Profil (Name, Bild, Level, Rang, Auto-Farben, Statistik) für die Profil-Ansicht.
+import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261221211652';
+import { writeSave, levelInfo } from '../utils/storage.js?v=20261221211652';
+import { validAvatar } from '../utils/avatar.js?v=20261221211652';
+import { rankOf } from '../race/Ranked.js?v=20261221211652';
 
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BEAT_MS = 25000;        // "bin online" alle 25 s
@@ -32,7 +34,8 @@ export class FriendList {
       this.game.save.friendCode = c;
       writeSave(this.game.save);
     }
-    if (this.friends.length) this.#start();
+    // immer verbinden: sonst erreicht mich niemand, der mich gerade neu hinzufügt
+    setTimeout(() => this.#start(), 1500);
     // Mit der Handy-Kamera den Freundes-QR gescannt -> Spiel öffnet sich mit ?f=CODE -> fragen
     try {
       const u = new URL(location.href), qf = normFriendCode(u.searchParams.get('f'));
@@ -58,19 +61,32 @@ export class FriendList {
 
   isFriend(code) { return this.friends.some((f) => f.code === code); }
 
-  add(raw, name = '') {
+  add(raw, name = '', silent = false) {
     const code = normFriendCode(raw);
     if (code.length !== 6) throw new Error('Ein Freundes-Code hat 6 Zeichen.');
+    const bad = [...code].filter((ch) => !CHARS.includes(ch));
+    if (bad.length) throw new Error(`Diesen Code gibt es nicht: Freundes-Codes haben kein ${[...new Set(bad)].join(', ')}. Es gibt nur Buchstaben ohne I und O und die Zahlen 2–9 – schau nochmal genau hin.`);
     if (code === this.myCode) throw new Error('Das ist dein eigener Code.');
     if (this.friends.some((f) => f.code === code)) throw new Error('Den hast du schon hinzugefügt.');
     if (this.friends.length >= MAX_FRIENDS) throw new Error(`Höchstens ${MAX_FRIENDS} Freunde.`);
     this.friends.push({ code, name: String(name || '').slice(0, 16), added: Date.now() });
     writeSave(this.game.save);
     if (!this.started) this.#start(); else this.#watch(code).then(() => setTimeout(() => this.#ping([code]), 400));
+    if (!silent) this.#sendReq(code);
     this.#changed();
   }
 
+  // Anfrage in den Briefkasten des anderen: "Ich habe dich hinzugefügt" (wird wiederholt, bis er antwortet)
+  async #sendReq(code) {
+    const c = await this.#crypt(code);
+    const bytes = await c.seal({ t: 'req', from: this.myCode, name: this.#myName(), at: Date.now() });
+    let sent = false;
+    for (const l of this.links) if (l.open) { l.publish(c.topic + '/i', bytes); sent = true; }
+    (this.reqAt ||= new Map()).set(code, sent ? Date.now() : 0);
+  }
+
   remove(code) {
+    (this.declined ||= new Set()).add(code);   // seine Anfragen in dieser Sitzung nicht mehr zeigen
     const i = this.friends.findIndex((f) => f.code === code);
     if (i < 0) return;
     this.friends.splice(i, 1);
@@ -100,7 +116,10 @@ export class FriendList {
   answerRequest(yes) {
     const r = this.req;
     this.req = null;
-    if (yes && r && !this.isFriend(r.code)) try { this.add(r.code, r.name); } catch {}
+    if (r && !yes) (this.declined ||= new Set()).add(r.code);
+    if (yes && r && !this.isFriend(r.code)) try { this.add(r.code, r.name, r.src === 'code'); } catch {}
+    // wer mich per Code hinzugefügt hat: sofort Bescheid geben (Status schicken)
+    if (yes && r?.src === 'code') { this.declined?.delete(r.code); this.#publish(); }
     this.#changed();
   }
 
@@ -113,6 +132,18 @@ export class FriendList {
 
   // ------------------------------------------------------------ intern
   #myName() { return String(this.game.save.profile?.name || 'Rookie').slice(0, 16); }
+
+  // kleines Profil für Freunde (nur Spiel-Sachen, nichts Persönliches)
+  #profile() {
+    const g = this.game, sv = g.save, st = sv.stats || {};
+    let car = {};
+    try { const i = g.playerCarInfo(), c = i.livery || i.colors || {}; car = { car: String(i.name || '').slice(0, 24), c: [c.primary, c.secondary, c.accent].map((x) => (/^#[0-9a-f]{6}$/i.test(x || '') ? x : '#888888')) }; } catch {}
+    return {
+      lv: levelInfo(sv.profile?.xp || 0).level, num: sv.profile?.number || 1, av: validAvatar(sv.profile?.avatar) || null, ...car,
+      s: { races: st.races | 0, wins: st.wins | 0, pod: st.podiums | 0, km: Math.round(st.km || 0), top: Math.round(st.topSpeed || 0) },
+      pl: sv.pursuit?.level || 0, fr: this.friends.length,
+    };
+  }
 
   #crypt(code) {
     if (!this.crypt.has(code)) this.crypt.set(code, codeCrypto(code, 'friend'));
@@ -131,7 +162,7 @@ export class FriendList {
     if (!this.started) return;
     const me = await this.#crypt(this.myCode);
     const rk = this.game.save.ranked?.played ? rankOf(this.game.save.ranked.rp) : null;
-    const bytes = await me.seal({ t: 'st', name: this.#myName(), ...(rk ? { rank: rk.step } : {}), ...(offline ? { state: 'offline' } : this.#myState()), at: Date.now() });
+    const bytes = await me.seal({ t: 'st', name: this.#myName(), ...(rk ? { rank: rk.step } : {}), pf: this.#profile(), ...(offline ? { state: 'offline' } : this.#myState()), at: Date.now() });
     for (const l of this.links) if (l.open) l.publish(me.topic + '/s', bytes, true);
   }
 
@@ -153,7 +184,9 @@ export class FriendList {
       track: String(m.track || '').slice(0, 24),
       room: /^[A-Z0-9]{5}$/.test(m.room || '') ? m.room : null,
       rank: Number.isInteger(m.rank) && m.rank >= 0 && m.rank < 16 ? m.rank : null,
+      pf: cleanProfile(m.pf),
     });
+    this.reqAt?.delete(code);   // er ist da -> keine Anfrage mehr nötig
     const f = this.friends.find((x) => x.code === code);
     if (f && name && f.name !== name) { f.name = name; writeSave(this.game.save); }
     this.#changed();
@@ -172,6 +205,14 @@ export class FriendList {
 
   async #onInvite(bytes, me) {
     const m = await me.open(bytes);
+    if (m?.t === 'req') {
+      const from = normFriendCode(m.from);
+      if (from.length !== 6 || from === this.myCode || Date.now() - (Number(m.at) || 0) > 24 * 3600e3) return;
+      if (this.isFriend(from)) { if (Date.now() - (this.lastPong || 0) > 4000) { this.lastPong = Date.now(); this.#publish(); } return; }
+      if (this.declined?.has(from) || this.req?.code === from) return;
+      this.request(from, m.name, 'code');
+      return;
+    }
     if (m?.t === 'ping') {
       // nur Freunden antworten, und höchstens alle 4 s
       if (this.friends.some((f) => f.code === normFriendCode(m.from)) && Date.now() - (this.lastPong || 0) > 4000) { this.lastPong = Date.now(); this.#publish(); }
@@ -202,8 +243,17 @@ export class FriendList {
       }
       this.#publish();
       setTimeout(() => this.#ping(this.friends.map((f) => f.code)), 600);
+      setTimeout(() => { for (const f of this.friends) if (!this.status.has(f.code) && !this.reqAt?.get(f.code)) this.#sendReq(f.code); }, 1500);
     });
-    this.beat = setInterval(() => this.#publish(), BEAT_MS);
+    this.beat = setInterval(() => {
+      this.#publish();
+      for (const f of this.friends) {
+        if (this.status.has(f.code)) continue;
+        const t = this.reqAt?.get(f.code);
+        if (t === undefined && Date.now() - (f.added || 0) > 7 * 24 * 3600e3) continue;   // alte Freunde nicht ewig anfragen
+        if (!t || Date.now() - t > 60000) this.#sendReq(f.code);
+      }
+    }, BEAT_MS);
   }
 
   async #reconnect(url) {
@@ -234,4 +284,17 @@ export function friendRank(s) {
   if (!s || s.rank == null) return null;
   const r = rankOf(s.rank * 100);
   return { name: r.name, color: r.tier.color };
+}
+
+// Profil eines Freundes prüfen (kommt von außen)
+function cleanProfile(p) {
+  if (!p || typeof p !== 'object') return null;
+  const n = (v, max) => Math.max(0, Math.min(max, Math.round(Number(v) || 0)));
+  const s = p.s || {};
+  return {
+    lv: n(p.lv, 999), num: Math.max(1, n(p.num, 99)), av: validAvatar(p.av), car: String(p.car || '').slice(0, 24),
+    c: Array.isArray(p.c) ? p.c.slice(0, 3).map((x) => (/^#[0-9a-f]{6}$/i.test(x || '') ? x : '#888888')) : null,
+    s: { races: n(s.races, 1e6), wins: n(s.wins, 1e6), pod: n(s.pod, 1e6), km: n(s.km, 1e8), top: n(s.top, 999) },
+    pl: n(p.pl, 999), fr: n(p.fr, 99),
+  };
 }
