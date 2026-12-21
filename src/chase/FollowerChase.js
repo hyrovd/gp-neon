@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { preloadFollowerCity } from '../world/FollowerCity.js?v=20261221211652';
+import { preloadFollowerCity } from '../world/FollowerCity.js?v=20261221211935';
 
 // Follower City als Verfolgungsjagd-Karte.
 // Einmal von oben "fotografiert" (Höhenkarte): daraus wissen wir, wo Häuser stehen (Kollision),
@@ -111,12 +111,14 @@ export function fcSampler({ H, G }) {
     return (g(x0, z0) * (1 - tx) + g(x0 + 1, z0) * tx) * (1 - tz) + (g(x0, z0 + 1) * (1 - tx) + g(x0 + 1, z0 + 1) * tx) * tz;
   };
   // Welt-Abfrage: Höhe über dem (flach gezogenen) Boden in Metern; null = Wasser
-  return (x, z) => {
+  const f = (x, z) => {
     const [mx, mz] = toModel(x, z);
     const h = hAt(mx, mz);
     if (h === EMPTY || h < -0.4) return null;
     return (h - gAt(mx, mz)) * FC_SCALE;
   };
+  f.groundModel = gAt;   // Bodenhöhe in Modell-Einheiten
+  return f;
 }
 
 // Textur des Bodenfelds (für den Shader, der alles flach zieht)

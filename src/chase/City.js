@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FC_SCALE, FC_OFFSET, FC_BOUNDS, G_MAX, fcSampler, groundTexture } from './FollowerChase.js?v=20261221211652';
+import { FC_SCALE, FC_OFFSET, FC_BOUNDS, G_MAX, fcSampler, groundTexture } from './FollowerChase.js?v=20261221211935';
 
 // Neon-Viertel: eine erfundene Großstadt bei Nacht (Tokio-Stimmung) für die Verfolgungsjagd.
 // Alles wird beim Start aus Zufallszahlen (fester Startwert) gebaut – wenige Zeichen-Aufträge:
@@ -302,6 +302,7 @@ export class City {
     // Kollision aus der Höhenkarte: Häuser (> 1,4 m über dem Boden) und Wasser; die Fahrbahn ist immer frei
     const at = fcSampler(fc);
     this.fcAt = at;
+    this.#chunkCity(city, at);
     const C = 1, n = Math.ceil(SIZE / C);
     const kind = new Uint8Array(n * n);   // 0 frei, 1 Haus, 2 Wasser, 3 Durchfahrt (Fahrbahn unter einem Haus)
     for (let zi = 0; zi < n; zi++) for (let xi = 0; xi < n; xi++) {
@@ -457,6 +458,81 @@ export class City {
     }
     ph.wallHit = Math.max(ph.wallHit || 0, hit);
     return hit;
+  }
+
+  // Stadt beim Laden aufräumen und in Stücke teilen (dauert am Anfang etwas, läuft dann flüssiger):
+  // weg: alles unter Wasser, Insel-Unterseiten, alles was in der Fahrbahn sowieso ausgeblendet wird.
+  // Stücke à ~85 m: nur sichtbare/nahe werden gezeichnet, Schatten nur in der Nähe.
+  #chunkCity(root, at) {
+    const S = FC_SCALE, ox = FC_OFFSET.x, oz = FC_OFFSET.z, gm = at.groundModel, CH = 25;
+    const corr = (x, z) => {
+      if (Math.abs(x) > HALF + 2 || Math.abs(z) > HALF + 2) return false;
+      const qx = x + HALF - ROAD / 2, qz = z + HALF - ROAD / 2;
+      return Math.min(Math.abs(qx - PITCH * Math.floor(qx / PITCH + 0.5)), Math.abs(qz - PITCH * Math.floor(qz / PITCH + 0.5))) < ROAD / 2 + 1.2;
+    };
+    const meshes = [];
+    root.traverse((m) => { if (m.isMesh && m.geometry.index) meshes.push(m); });
+    this.chunks = [];
+    let kept = 0, dropped = 0;
+    const vx = [0, 0, 0], vy = [0, 0, 0], vz = [0, 0, 0];
+    for (const m of meshes) {
+      const g = m.geometry, P = g.attributes.position, A = g.index.array, buckets = new Map();
+      for (let t = 0; t < A.length; t += 3) {
+        let wy0 = 1e9, wy1 = -1e9, allCorr = true;
+        for (let k = 0; k < 3; k++) {
+          const v = A[t + k], mx = P.getX(v), my = P.getY(v), mz = P.getZ(v);
+          vx[k] = mx; vy[k] = my; vz[k] = mz;
+          const wy = (my - gm(mx, mz)) * S;
+          if (wy < wy0) wy0 = wy; if (wy > wy1) wy1 = wy;
+          if (allCorr && !corr(mx * S + ox, mz * S + oz)) allCorr = false;
+        }
+        if (wy1 < -1.4 || (allCorr && wy1 < 9)) { dropped++; continue; }
+        if (wy1 < 0.6) {   // nach unten zeigende Flächen am Boden (Inselboden von unten)
+          const ax = vx[1] - vx[0], ay = vy[1] - vy[0], az = vz[1] - vz[0], bx = vx[2] - vx[0], by = vy[2] - vy[0], bz = vz[2] - vz[0];
+          const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+          if (ny < -0.5 * Math.hypot(nx, ny, nz)) { dropped++; continue; }
+        }
+        const cx = (vx[0] + vx[1] + vx[2]) / 3, cz = (vz[0] + vz[1] + vz[2]) / 3;
+        const key = Math.floor(cx / CH) * 1000 + Math.floor(cz / CH);
+        let b = buckets.get(key);
+        if (!b) buckets.set(key, b = { idx: [], x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z0: 1e9, z1: -1e9 });
+        for (let k = 0; k < 3; k++) {
+          b.idx.push(A[t + k]);
+          if (vx[k] < b.x0) b.x0 = vx[k]; if (vx[k] > b.x1) b.x1 = vx[k];
+          if (vy[k] < b.y0) b.y0 = vy[k]; if (vy[k] > b.y1) b.y1 = vy[k];
+          if (vz[k] < b.z0) b.z0 = vz[k]; if (vz[k] > b.z1) b.z1 = vz[k];
+        }
+        kept++;
+      }
+      for (const b of buckets.values()) {
+        const geo = new THREE.BufferGeometry();
+        for (const [name, attr] of Object.entries(g.attributes)) geo.setAttribute(name, attr);   // gleiche Daten, nur eigener Index
+        geo.setIndex(new THREE.BufferAttribute(new Uint32Array(b.idx), 1));
+        const c = new THREE.Vector3((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2);
+        geo.boundingSphere = new THREE.Sphere(c, Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0) / 2 + 1.6);
+        const mesh = new THREE.Mesh(geo, m.material);
+        mesh.receiveShadow = m.receiveShadow;
+        mesh.castShadow = m.castShadow;
+        mesh.customDepthMaterial = m.customDepthMaterial;
+        mesh.matrixAutoUpdate = false;
+        m.parent.add(mesh);
+        this.chunks.push({ mesh, x: c.x * S + ox, z: c.z * S + oz, r: geo.boundingSphere.radius * S, shadow: m.castShadow });
+      }
+      m.removeFromParent();
+    }
+    this.chunkStats = { kept, dropped, chunks: this.chunks.length };
+    this.far = 520;
+    this.cullT = 0;
+  }
+
+  // nur zeichnen, was nah genug ist; Schatten nur ganz in der Nähe
+  #cull(cam) {
+    const far = this.far, sh = 170;
+    for (const ch of this.chunks) {
+      const d = Math.hypot(ch.x - cam.x, ch.z - cam.z) - ch.r;
+      ch.mesh.visible = d < far;
+      ch.mesh.castShadow = ch.shadow && d < sh;
+    }
   }
 
   // Sichtlinie (2D): blockiert ein Haus die Strecke a -> b?
@@ -877,7 +953,8 @@ export class City {
     });
   }
 
-  update(dt, time) {
+  update(dt, time, cam) {
+    if (this.chunks && cam && (this.cullT -= dt) <= 0) { this.cullT = 0.2; this.#cull(cam); }
     const tr = this.train;
     if (tr) {
       tr.t += dt;
