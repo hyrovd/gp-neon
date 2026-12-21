@@ -12,7 +12,7 @@ export function preloadFollowerCity() {
     const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
     const loader = new GLTFLoader().setDRACOLoader(draco);
     // Stadt liegt als JS-Modul vor (funktioniert auf GitHub und claude.ai) und wird erst bei Bedarf geladen
-    cache = import('../../assets/follower/stadt.model.js?v=20261221211935')
+    cache = import('../../assets/follower/stadt.model.js?v=20261221212213')
       .then((m) => {
         const bin = atob(m.default);
         const buf = new Uint8Array(bin.length);

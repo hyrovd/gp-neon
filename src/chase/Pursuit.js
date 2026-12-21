@@ -1,17 +1,17 @@
 import * as THREE from 'three';
-import { City, N, roadLine, PITCH, ROAD, SIZE } from './City.js?v=20261221211935';
-import { Traffic } from './Traffic.js?v=20261221211935';
-import { PursuitExtras } from './Extras.js?v=20261221211935';
-import { makeStreetCar } from './StreetCar.js?v=20261221211935';
-import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261221211935';
-import { Environment } from '../world/Environment.js?v=20261221211935';
-import { Car } from '../car/Car.js?v=20261221211935';
-import { resolveCollisions } from '../race/Collisions.js?v=20261221211935';
-import { Sparks } from '../world/Sparks.js?v=20261221211935';
-import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261221211935';
-import { writeSave } from '../utils/storage.js?v=20261221211935';
-import { LiveReflections } from '../world/LiveReflections.js?v=20261221211935';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261221211935';
+import { City, N, roadLine, PITCH, ROAD, SIZE } from './City.js?v=20261221212213';
+import { Traffic } from './Traffic.js?v=20261221212213';
+import { PursuitExtras } from './Extras.js?v=20261221212213';
+import { makeStreetCar } from './StreetCar.js?v=20261221212213';
+import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261221212213';
+import { Environment } from '../world/Environment.js?v=20261221212213';
+import { Car } from '../car/Car.js?v=20261221212213';
+import { resolveCollisions } from '../race/Collisions.js?v=20261221212213';
+import { Sparks } from '../world/Sparks.js?v=20261221212213';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261221212213';
+import { writeSave } from '../utils/storage.js?v=20261221212213';
+import { LiveReflections } from '../world/LiveReflections.js?v=20261221212213';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261221212213';
 
 // 🚨 Verfolgungsjagd: frei durch das Neon-Viertel fahren, die Polizei abhängen.
 // Kein Rennen – keine Runden, kein Ziel. Fahndungs-Sterne 1–6:

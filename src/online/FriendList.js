@@ -5,10 +5,10 @@
 // - Einladungen landen in meinem "Briefkasten" (ebenfalls aus meinem Code berechnet).
 // - Wer meinen Code einträgt, legt eine Freundschafts-Anfrage in meinen Briefkasten -> ich kann "zurück" annehmen.
 // - Der Status enthält ein kleines Profil (Name, Bild, Level, Rang, Auto-Farben, Statistik) für die Profil-Ansicht.
-import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261221211935';
-import { writeSave, levelInfo } from '../utils/storage.js?v=20261221211935';
-import { validAvatar } from '../utils/avatar.js?v=20261221211935';
-import { rankOf } from '../race/Ranked.js?v=20261221211935';
+import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261221212213';
+import { writeSave, levelInfo } from '../utils/storage.js?v=20261221212213';
+import { validAvatar } from '../utils/avatar.js?v=20261221212213';
+import { rankOf } from '../race/Ranked.js?v=20261221212213';
 
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BEAT_MS = 25000;        // "bin online" alle 25 s

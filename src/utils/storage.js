@@ -1,5 +1,5 @@
 // Speicherstand im Browser (localStorage): Coins, Autos, Profil, Statistiken, Tuning, Teile, Erfolge.
-import { COINS } from '../config.js?v=20261221211935';
+import { COINS } from '../config.js?v=20261221212213';
 
 const KEY = 'f1spiel.save.v1';
 const VERSION = 2;
