@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TRACK_LAYOUTS } from './TrackLayouts.js?v=20261221150002';
+import { TRACK_LAYOUTS } from './TrackLayouts.js?v=20261221161120';
 
 // Eigene Strecken aus dem Strecken-Editor: prüfen, Start-Gerade finden, als Layout anmelden.
 

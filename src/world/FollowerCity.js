@@ -12,7 +12,7 @@ export function preloadFollowerCity() {
     const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
     const loader = new GLTFLoader().setDRACOLoader(draco);
     // Stadt liegt als JS-Modul vor (funktioniert auf GitHub und claude.ai) und wird erst bei Bedarf geladen
-    cache = import('../../assets/follower/stadt.model.js?v=20261221150002')
+    cache = import('../../assets/follower/stadt.model.js?v=20261221161120')
       .then((m) => {
         const bin = atob(m.default);
         const buf = new Uint8Array(bin.length);
@@ -124,28 +124,7 @@ export function buildFollowerCity(scenery) {
     group.add(new THREE.Mesh(track.ribbon(all, off, off, (s, k) => (k ? -0.06 : s.h > 2.5 ? -1.0 : -1.6 - s.h), 30, true), sideMat));
   }
 
-  // Fangzaun über den Leitplanken (Maschendraht, durchsichtig) mit Pfosten
-  const tex = fenceTexture();
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1, 1);
-  const fenceMat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.25, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.5 });
-  const posts = [];
-  for (const sign of [1, -1]) {
-    const off = (s) => sign * ((sign > 0 ? s.wallPlus : s.wallMinus) + 0.35);
-    const g = track.ribbon(all, off, off, (s, k) => (k ? 1.1 : 4.6), 3.5, true);
-    // Textur: u entlang der Strecke, v nach oben
-    const uv = g.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), i % 2 ? 0 : 1);
-    group.add(new THREE.Mesh(g, fenceMat));
-    for (let s = 0; s < track.length; s += 7) {
-      const smp = track.at(Math.round(s / track.ds));
-      const o = off(smp);
-      posts.push(new THREE.Matrix4().makeTranslation(smp.pos.x + smp.side.x * o, 2.85 + smp.h, smp.pos.z + smp.side.z * o));
-    }
-  }
-  const post = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.07, 3.6, 6), new THREE.MeshStandardMaterial({ color: '#c9ced6', metalness: 0.6, roughness: 0.4 }), posts.length);
-  posts.forEach((m, i) => post.setMatrixAt(i, m));
-  group.add(post);
+  // (kein Fangzaun: man soll die Häuser sehen – die Leitplanken begrenzen die Strecke weiterhin)
 
   // Hochstraße: Betonpfeiler unter allen Abschnitten, die höher als 2,5 m liegen
   if (track.hasHeights) {
@@ -264,25 +243,6 @@ varying vec3 vCutP; uniform vec3 uCutC[${N}]; uniform vec3 uCutH[${N}];`)
     });
     m.material = Array.isArray(m.material) ? out : out[0];
   });
-}
-
-function fenceTexture() {
-  // Maschendraht: feine Rauten (≈ 20 cm) aus dünnem, verzinktem Draht – man sieht gut hindurch
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d');
-  g.strokeStyle = 'rgba(150,157,166,1)';
-  g.lineWidth = 1.15;
-  for (let i = -128; i < 256; i += 8) {
-    g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 128, 128); g.stroke();
-    g.beginPath(); g.moveTo(i + 128, 0); g.lineTo(i, 128); g.stroke();
-  }
-  g.fillStyle = 'rgba(175,181,190,1)';
-  g.fillRect(0, 0, 128, 3); g.fillRect(0, 125, 128, 3);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
 }
 
 function welcomeTexture() {

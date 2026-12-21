@@ -337,7 +337,7 @@ export class UltraDetail {
     this.#road();
     this.#curbs();
     this.#barriers();
-    this.#fence();
+    if (scenery !== 'follower') this.#fence();   // Follower City: kein Zaun, man soll die Häuser sehen
     this.#gravel(decor);
     this.#stands(decor);
     this.#marshals(decor);
