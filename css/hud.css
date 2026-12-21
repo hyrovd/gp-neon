@@ -504,6 +504,9 @@ body.touch-mode #pursuit .pu-speed b { font-size: 38px; }
 }
 /* Verfolgungsjagd: Modus-Wahl, Missions-Anzeige, Nitro */
 #pursuit .pu-mode { display: flex; gap: 14px; margin-bottom: 12px; }
+#pursuit .pu-choose { width: max-content; max-width: 94vw; }
+#pursuit .pu-mapsel button { width: auto; }
+#pursuit .pu-mapsel button.sel { border-color: #27e7ff; background: rgba(39,231,255,0.12); }
 #pursuit .pu-mode button { flex: 1; position: relative; padding: 12px 14px; border-radius: 14px; border: 2px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.05); color: #fff; cursor: pointer; text-align: left; }
 #pursuit .pu-mode button.sel { border-color: #ffd23a; background: rgba(255,210,58,0.12); }
 #pursuit .pu-mode button b { display: block; font: 800 18px system-ui; }
@@ -533,3 +536,4 @@ body.touch-mode #pursuit .pu-mission { top: 56px; }
   #pursuit .pu-choose { top: 54%; }
   #pursuit .pu-mission { top: 50px; padding: 4px 12px 6px 8px; }
 }
+@media (max-height: 520px) { #pursuit .pu-mapsel small { display: none; } #pursuit .pu-mapsel button { padding: 6px 10px; } }

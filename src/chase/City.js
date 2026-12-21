@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { FC_SCALE, FC_OFFSET, FC_BOUNDS, G_MAX, fcSampler, groundTexture } from './FollowerChase.js?v=20261221210525';
 
 // Neon-Viertel: eine erfundene Großstadt bei Nacht (Tokio-Stimmung) für die Verfolgungsjagd.
 // Alles wird beim Start aus Zufallszahlen (fester Startwert) gebaut – wenige Zeichen-Aufträge:
@@ -193,10 +194,11 @@ float gN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 }
 
 export class City {
-  constructor({ night = true, seed = 4242 } = {}) {
+  constructor({ night = true, seed = 4242, follower = null } = {}) {
     this.group = new THREE.Group();
     this.group.name = 'City';
     this.night = night;
+    this.kind = follower ? 'follower' : 'neon';
     this.boxes = [];              // Kollision: {x0, x1, z0, z1}
     this.grid = new Map();        // 30-m-Zellen -> Liste von Boxen
     this.cover = [];              // Unterführungen (Hubschrauber sieht dich dort nicht)
@@ -205,6 +207,15 @@ export class City {
     this.curves = [];             // Kurven-Straßen durch Blöcke: { pts, RW }
     this.obstacles = [];          // Baustellen / Laster auf der Straße (für Verkehr + Polizei)
     const r = rng(seed);
+    if (follower) {
+      this.plazas = []; this.alleys = [];
+      this.#followerCity(follower);
+      this.#roadworks(r);
+      this.#lamps();
+      this.#edges(false);
+      this.#viaduct();
+      return;
+    }
     this.#ground(night);
     this.#blocks(r);
     this.#roadworks(r);
@@ -212,6 +223,136 @@ export class City {
     this.#edges();
     this.#viaduct();
     this.#signs(r);
+  }
+
+  // ------------------------------------------------------------ Follower City (Insel-Stadt)
+  // Straßen-Raster liegt über der Stadt: auf den Inseln schneidet es sich durch (alles unter 9 m
+  // wird in der Fahrbahn ausgeblendet -> höhere Häuser werden zu Durchfahrten), übers Wasser als Brücke.
+  #followerCity(fc) {
+    // Meer
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(SIZE + 2400, SIZE + 2400).rotateX(-Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: '#1d5f86', roughness: 0.12, metalness: 0.35 }));
+    sea.position.y = -1.3;
+    sea.name = 'Sea';
+    this.group.add(sea);
+    // Fahrbahnen (gleiches Straßen-Material wie im Neon-Viertel, mit Markierungen) + Brückenplatte
+    const road = groundMaterial(false), deckMat = new THREE.MeshStandardMaterial({ color: '#8a8d95', roughness: 0.9 });
+    const strips = [], decks = [];
+    for (let i = 0; i <= N; i++) {
+      const c = roadLine(i);
+      strips.push(new THREE.PlaneGeometry(ROAD, SIZE).rotateX(-Math.PI / 2).translate(c, 0.03, 0));
+      strips.push(new THREE.PlaneGeometry(SIZE, ROAD).rotateX(-Math.PI / 2).translate(0, 0.031, c));
+      decks.push(new THREE.BoxGeometry(ROAD + 1, 1.4, SIZE).translate(c, -0.68, 0));
+      decks.push(new THREE.BoxGeometry(SIZE, 1.4, ROAD + 1).translate(0, -0.69, c));
+    }
+    const rm = new THREE.Mesh(mergeGeometries(strips), road);
+    rm.receiveShadow = true; rm.name = 'CityGround';
+    const dm = new THREE.Mesh(mergeGeometries(decks), deckMat);
+    dm.receiveShadow = true;
+    this.group.add(rm, dm);
+
+    // Stadt-Modell: skaliert, Inseln auf Straßenhöhe gezogen, Fahrbahn freigeschnitten
+    const holder = new THREE.Group();
+    holder.scale.setScalar(FC_SCALE);
+    holder.position.set(FC_OFFSET.x, 0, FC_OFFSET.z);
+    const city = fc.model.clone();
+    holder.add(city);
+    this.group.add(holder);
+    const gTex = groundTexture(fc.G);
+    const { MX0, MX1, MZ0, MZ1 } = FC_BOUNDS;
+    const vert = (sh) => {
+      sh.uniforms.uFcG = { value: gTex };
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uFcG; varying vec3 vFcP;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+  transformed.y -= texture2D(uFcG, vec2((transformed.x - (${MX0.toFixed(1)})) / ${(MX1 - MX0).toFixed(1)}, (transformed.z - (${MZ0.toFixed(1)})) / ${(MZ1 - MZ0).toFixed(1)})).r * ${G_MAX.toFixed(2)};`)
+        .replace('#include <project_vertex>', '#include <project_vertex>\n  vFcP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vFcP;')
+        .replace('void main() {', `void main() {
+  {
+    vec2 q = vFcP.xz + ${HALF.toFixed(1)} - ${(ROAD / 2).toFixed(1)};
+    vec2 k = abs(q - ${PITCH.toFixed(1)} * floor(q / ${PITCH.toFixed(1)} + 0.5));
+    bool inside = abs(vFcP.x) < ${(HALF + 2).toFixed(1)} && abs(vFcP.z) < ${(HALF + 2).toFixed(1)};
+    if (inside && min(k.x, k.y) < ${(ROAD / 2 + 1.2).toFixed(1)} && vFcP.y < 9.0) discard;
+  }`);
+    };
+    const patched = new Map();
+    const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+    depth.onBeforeCompile = vert;
+    depth.customProgramCacheKey = () => 'fcChaseDepth';
+    city.traverse((m) => {
+      if (!m.isMesh) return;
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      const out = mats.map((mat) => {
+        if (!patched.has(mat.uuid)) {
+          const nm = mat.clone();
+          nm.onBeforeCompile = vert;
+          nm.customProgramCacheKey = () => 'fcChase';
+          patched.set(mat.uuid, nm);
+        }
+        return patched.get(mat.uuid);
+      });
+      m.material = Array.isArray(m.material) ? out : out[0];
+      m.customDepthMaterial = depth;
+
+    });
+    this.fcMats = [...patched.values()];
+
+    // Kollision aus der Höhenkarte: Häuser (> 1,4 m über dem Boden) und Wasser; die Fahrbahn ist immer frei
+    const at = fcSampler(fc);
+    this.fcAt = at;
+    const C = 1, n = Math.ceil(SIZE / C);
+    const kind = new Uint8Array(n * n);   // 0 frei, 1 Haus, 2 Wasser, 3 Durchfahrt (Fahrbahn unter einem Haus)
+    for (let zi = 0; zi < n; zi++) for (let xi = 0; xi < n; xi++) {
+      const x = -HALF + (xi + 0.5) * C, z = -HALF + (zi + 0.5) * C;
+      const qx = x + HALF - ROAD / 2, qz = z + HALF - ROAD / 2;
+      const kx = Math.abs(qx - PITCH * Math.floor(qx / PITCH + 0.5)), kz = Math.abs(qz - PITCH * Math.floor(qz / PITCH + 0.5));
+      const h = at(x, z);
+      if (Math.min(kx, kz) < ROAD / 2 + 0.4) { kind[zi * n + xi] = h != null && h > 11 ? 3 : 0; continue; }
+      kind[zi * n + xi] = h == null ? 2 : h > 1.4 ? 1 : 0;
+    }
+    // Brückengeländer: wo neben der Fahrbahn Wasser ist
+    const rails = [], mtx = new THREE.Matrix4();
+    const inCross = (v) => { const q = v + HALF - ROAD / 2, k = Math.abs(q - PITCH * Math.floor(q / PITCH + 0.5)); return k < ROAD / 2 + 1; };
+    for (let i = 0; i <= N; i++) for (let t = -HALF + 1.5; t < HALF; t += 3) {
+      if (inCross(t)) continue;
+      const c = roadLine(i);
+      for (const side of [-1, 1]) {
+        const o = c + side * (ROAD / 2 + 2);
+        if (at(o, t) == null) rails.push([c + side * (ROAD / 2 + 0.25), t, 0]);
+        if (at(t, o) == null) rails.push([t, c + side * (ROAD / 2 + 0.25), 1]);
+      }
+    }
+    if (rails.length) {
+      const post = new THREE.InstancedMesh(new THREE.BoxGeometry(0.35, 1.0, 3.02).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: '#d9dde4', roughness: 0.6 }), rails.length);
+      const band = new THREE.InstancedMesh(new THREE.BoxGeometry(0.38, 0.12, 3.02).translate(0, 0.82, 0), new THREE.MeshStandardMaterial({ color: '#ff2e88', emissive: '#ff2e88', emissiveIntensity: 0.6 }), rails.length);
+      rails.forEach(([x, z, ax], k) => { mtx.makeRotationY(ax ? Math.PI / 2 : 0).setPosition(x, 0, z); post.setMatrixAt(k, mtx); band.setMatrixAt(k, mtx); });
+      post.receiveShadow = true;
+      this.group.add(post, band);
+    }
+    // gleiche Zellen zu Rechtecken zusammenfassen (Zeilen-Stücke, dann nach unten verlängern)
+    const runs = new Map();   // "x0,x1,kind" -> offenes Rechteck
+    const flush = (r) => {
+      const b = { x0: -HALF + r.x0 * C, x1: -HALF + r.x1 * C, z0: -HALF + r.z0 * C, z1: -HALF + r.z1 * C };
+      if (r.k === 3) { this.cover.push(b); return; }
+      this.#addBox(b.x0, b.x1, b.z0, b.z1);
+      if (r.k === 2) this.boxes[this.boxes.length - 1].w = true;
+    };
+    for (let zi = 0; zi <= n; zi++) {
+      const seen = new Set();
+      if (zi < n) for (let xi = 0; xi < n;) {
+        const k = kind[zi * n + xi];
+        if (!k) { xi++; continue; }
+        let x1 = xi; while (x1 < n && kind[zi * n + x1] === k) x1++;
+        const key = xi + ',' + x1 + ',' + k;
+        seen.add(key);
+        if (runs.has(key)) runs.get(key).z1 = zi + 1;
+        else runs.set(key, { x0: xi, x1, z0: zi, z1: zi + 1, k });
+        xi = x1;
+      }
+      for (const [key, r] of runs) if (!seen.has(key)) { flush(r); runs.delete(key); }
+    }
   }
 
   // ------------------------------------------------------------ Kollision
@@ -327,7 +468,7 @@ export class City {
     for (let s = 0; s <= steps; s++) {
       const t = s / steps, x = ax + dx * t, z = az + dz * t;
       for (const b of this.near(x, z)) {
-        if (seen.has(b)) continue;
+        if (seen.has(b) || b.w) continue;
         seen.add(b);
         // Segment gegen Rechteck (Slab-Test)
         let t0 = 0, t1 = 1;
@@ -624,7 +765,7 @@ export class City {
   }
 
   // Stadtgrenze: hohe Lärmschutzwand mit Leuchtband, dahinter dunkle Hochhaus-Silhouetten
-  #edges() {
+  #edges(withSky = true) {
     const wallMat = new THREE.MeshStandardMaterial({ color: '#23252c', roughness: 0.8 });
     const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 1.6, 2.4), toneMapped: false });
     const E = HALF + 0.5;
@@ -637,6 +778,7 @@ export class City {
       this.#addBox(x - w / 2, x + w / 2, z - d / 2, z + d / 2);
     }
     // Skyline außen
+    if (!withSky) return;
     const r = rng(99), sky = [];
     for (let k = 0; k < 160; k++) {
       const a = (k / 160) * Math.PI * 2, rad = HALF + 120 + r() * 260;

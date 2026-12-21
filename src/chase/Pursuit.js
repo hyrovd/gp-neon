@@ -1,16 +1,17 @@
 import * as THREE from 'three';
-import { City, N, roadLine, PITCH, ROAD, SIZE } from './City.js?v=20261221161120';
-import { Traffic } from './Traffic.js?v=20261221161120';
-import { PursuitExtras } from './Extras.js?v=20261221161120';
-import { makeStreetCar } from './StreetCar.js?v=20261221161120';
-import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261221161120';
-import { Environment } from '../world/Environment.js?v=20261221161120';
-import { Car } from '../car/Car.js?v=20261221161120';
-import { resolveCollisions } from '../race/Collisions.js?v=20261221161120';
-import { Sparks } from '../world/Sparks.js?v=20261221161120';
-import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261221161120';
-import { writeSave } from '../utils/storage.js?v=20261221161120';
-import { LiveReflections } from '../world/LiveReflections.js?v=20261221161120';
+import { City, N, roadLine, PITCH, ROAD, SIZE } from './City.js?v=20261221210525';
+import { Traffic } from './Traffic.js?v=20261221210525';
+import { PursuitExtras } from './Extras.js?v=20261221210525';
+import { makeStreetCar } from './StreetCar.js?v=20261221210525';
+import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261221210525';
+import { Environment } from '../world/Environment.js?v=20261221210525';
+import { Car } from '../car/Car.js?v=20261221210525';
+import { resolveCollisions } from '../race/Collisions.js?v=20261221210525';
+import { Sparks } from '../world/Sparks.js?v=20261221210525';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261221210525';
+import { writeSave } from '../utils/storage.js?v=20261221210525';
+import { LiveReflections } from '../world/LiveReflections.js?v=20261221210525';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261221210525';
 
 // 🚨 Verfolgungsjagd: frei durch das Neon-Viertel fahren, die Polizei abhängen.
 // Kein Rennen – keine Runden, kein Ziel. Fahndungs-Sterne 1–6:
@@ -188,6 +189,8 @@ export class Pursuit {
   constructor(game, opts = {}) {
     this.game = game;
     this.quick = !!opts.quick;   // "Nochmal": gleiches Auto ohne Nachfragen
+    this.fc = opts.follower || null;   // Follower-City-Daten (sonst Neon-Viertel)
+    this.mapName = this.fc ? 'FOLLOWER CITY' : 'NEON-VIERTEL';
     this.stars = 0; this.maxStars = 0;
     this.chaseT = 0; this.hiddenT = 0; this.bustT = 0; this.starT = 0;
     this.time = 0; this.coins = 0; this.escapes = 0;
@@ -214,19 +217,24 @@ export class Pursuit {
     g.scene = new THREE.Scene();
     g.track = cityTrack();
     g.trackTheme = { scenery: 'city' };
-    this.city = new City({ night: true });
+    const fcMap = !!this.fc, time = fcMap ? 'sunset' : 'night';
+    if (fcMap) { g.track.layout.name = g.track.layout.short = 'Follower City'; }
+    this.city = new City({ night: !fcMap, follower: this.fc });
     g.scene.add(this.city.group);
-    g.env = new Environment(g.scene, g.renderer, new THREE.Vector3(), { time: 'night', weather: 'clear', scenery: 'city', cloudOctaves: q === 'low' ? 2 : 4, ultra });
-    // Boden der Umgebung brauchen wir nicht (eigener Straßenboden), Hügel weit weg dürfen bleiben
+    const theme = fcMap ? { ...(TRACK_LAYOUTS.followerCity?.theme || {}), scenery: 'city' } : { scenery: 'city' };
+    g.env = new Environment(g.scene, g.renderer, new THREE.Vector3(), { ...theme, time, weather: 'clear', cloudOctaves: q === 'low' ? 2 : 4, ultra });
+    // Boden der Umgebung brauchen wir nicht (eigener Straßenboden/Meer), Hügel weit weg dürfen bleiben
     g.scene.traverse((o) => { if (o.name === 'Ground') o.visible = false; });
-    g.scene.fog && (g.scene.fog.color.set('#0c0a1e'));
-    // ein bisschen buntes Licht der Stadt (lila/blau von oben, warm vom Boden)
-    g.scene.add(new THREE.HemisphereLight('#6a4cff', '#ff7a3a', 0.35));
+    if (!fcMap) {
+      g.scene.fog && (g.scene.fog.color.set('#0c0a1e'));
+      // ein bisschen buntes Licht der Stadt (lila/blau von oben, warm vom Boden)
+      g.scene.add(new THREE.HemisphereLight('#6a4cff', '#ff7a3a', 0.35));
+    }
     g.decor = { crowdMeshes: [], update() {}, group: new THREE.Group() };
     g.scenery = null;
     g.minimap = { rotate: false, draw() {}, update() {} };
     g.racingLine = new THREE.Group();
-    g.conditions = { time: 'night', weather: 'clear', base: 1, grip: 1, wet: 0 };
+    g.conditions = { time, weather: 'clear', base: 1, grip: 1, wet: 0 };
     g.exposure = g.renderer.toneMappingExposure;
     g.sparks = new Sparks(g.scene);
     this.sparks = g.sparks;
@@ -295,12 +303,17 @@ export class Pursuit {
     const g = this.game, sv = g.save.pursuit || {}, last = sv.car || 'gt';
     const unlocked = Math.max(1, sv.level || 1);
     let mode = sv.mode || 'free', lvl = Math.min(unlocked, sv.playLevel || unlocked);
+    const map = this.fc ? 'follower' : 'neon';
     this.choosing = true;
     this.player.frozen = true;
     const el = document.createElement('div');
     el.className = 'pu-choose';
     const render = () => {
       el.innerHTML = `<h3>Verfolgungsjagd</h3>
+        <div class="pu-mode pu-mapsel">
+          <button data-map="neon" class="${map === 'neon' ? 'sel' : ''}"><b>🌃 Neon-Viertel</b><small>Nachtstadt · Gassen · Kurven</small></button>
+          <button data-map="follower" class="${map === 'follower' ? 'sel' : ''}"><b>🏝️ Follower City</b><small>Inseln · Brücken · Durchfahrten</small></button>
+        </div>
         <div class="pu-mode">
           <button data-mode="free" class="${mode === 'free' ? 'sel' : ''}"><b>🗺️ Freie Fahrt</b><small>Fahr, wohin du willst</small></button>
           <button data-mode="mission" class="${mode === 'mission' ? 'sel' : ''}"><b>🏁 Mission</b>
@@ -312,10 +325,21 @@ export class Pursuit {
           <button data-car="f1" class="${last === 'f1' ? 'sel' : ''}"><b>🏎️ Dein F1-Auto</b><small>Schneller, aber riskant in engen Straßen</small><kbd>2</kbd></button>
         </div><p>Handbremse = DRS-Taste · Nitro = ERS-Taste · Enter = Los</p>`;
       el.querySelectorAll('[data-car]').forEach((b) => (b.onclick = () => pick(b.dataset.car)));
+      el.querySelectorAll('[data-map]').forEach((b) => (b.onclick = () => switchMap(b.dataset.map)));
       el.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = (e) => { if (e.target.dataset.lvl) return; mode = b.dataset.mode; g.audio.click(); render(); }));
       el.querySelectorAll('[data-lvl]').forEach((b) => (b.onclick = () => { mode = 'mission'; lvl = Math.max(1, Math.min(unlocked, lvl + Number(b.dataset.lvl))); g.audio.click(); render(); }));
     };
     this.el.appendChild(el);
+    // andere Karte: Einstellungen merken und die Jagd dort neu aufbauen
+    const switchMap = (m) => {
+      if (m === map || !this.choosing) return;
+      this.choosing = false;
+      removeEventListener('keydown', key);
+      g.audio.click();
+      g.save.pursuit = { escapes: 0, best: 0, bestTime: 0, level: 1, ...(g.save.pursuit || {}), map: m, mode, playLevel: lvl };
+      writeSave(g.save);
+      g.startPursuit(false);
+    };
     const pick = (kind) => {
       if (!this.choosing) return;
       this.choosing = false;
@@ -339,12 +363,13 @@ export class Pursuit {
       pl.ers = 1;
       pl.frozen = false;
       if (mode === 'mission') this.#startMission(lvl);
-      else this.#banner('NEON-VIERTEL', 'Fahr, wohin du willst. Rase an der Polizei vorbei oder ramm sie – dann geht die Jagd los!', 5);
+      else this.#banner(this.mapName, 'Fahr, wohin du willst. Rase an der Polizei vorbei oder ramm sie – dann geht die Jagd los!', 5);
     };
     const key = (e) => {
       if (e.code === 'Digit1') pick('gt'); else if (e.code === 'Digit2') pick('f1'); else if (e.code === 'Enter') pick(last);
       else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { mode = 'mission'; lvl = Math.max(1, Math.min(unlocked, lvl + (e.code === 'ArrowLeft' ? -1 : 1))); render(); }
       else if (e.code === 'KeyF') { mode = 'free'; render(); } else if (e.code === 'KeyM') { mode = 'mission'; render(); }
+      else if (e.code === 'KeyK') switchMap(map === 'neon' ? 'follower' : 'neon');
     };
     addEventListener('keydown', key);
     render();
@@ -859,7 +884,9 @@ export class Pursuit {
     const c = document.createElement('canvas');
     c.width = c.height = 440;
     const x = c.getContext('2d'), k = 440 / SIZE, H = SIZE / 2;
-    x.fillStyle = '#141522'; x.fillRect(0, 0, 440, 440);
+    const fcMap = this.city.kind === 'follower';
+    x.fillStyle = fcMap ? '#2d4a3a' : '#141522'; x.fillRect(0, 0, 440, 440);
+    if (fcMap) { x.fillStyle = '#1b4d6e'; for (const b of this.city.boxes) if (b.w) x.fillRect((b.x0 + H) * k, (b.z0 + H) * k, (b.x1 - b.x0) * k + 0.6, (b.z1 - b.z0) * k + 0.6); }
     x.fillStyle = '#3a3d52';
     for (let i = 0; i <= N; i++) {
       const p = (roadLine(i) + H - ROAD / 2) * k;
@@ -872,7 +899,7 @@ export class Pursuit {
       x.stroke();
     }
     x.fillStyle = '#5a5f80';
-    for (const b of this.city.boxes) if (b.x1 - b.x0 > 3) x.fillRect((b.x0 + H) * k, (b.z0 + H) * k, (b.x1 - b.x0) * k, (b.z1 - b.z0) * k);
+    for (const b of this.city.boxes) if (!b.w && (fcMap || b.x1 - b.x0 > 3)) x.fillRect((b.x0 + H) * k, (b.z0 + H) * k, (b.x1 - b.x0) * k, (b.z1 - b.z0) * k);
     x.fillStyle = '#ff8a1e';
     for (const o of this.city.obstacles) x.fillRect((o.x0 + H) * k, (o.z0 + H) * k, Math.max(2, (o.x1 - o.x0) * k), Math.max(2, (o.z1 - o.z0) * k));
     for (const cv of this.city.cover) { x.fillStyle = 'rgba(39,231,255,0.25)'; x.fillRect((cv.x0 + H) * k, (cv.z0 + H) * k, (cv.x1 - cv.x0) * k, (cv.z1 - cv.z0) * k); }
