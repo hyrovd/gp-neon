@@ -1,12 +1,12 @@
-import { validAvatar } from '../utils/avatar.js?v=20261221212213';
-import { icon } from './icons.js?v=20261221212213';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261221212213';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261221212213';
-import { trackSvg } from './trackSvg.js?v=20261221212213';
-import { normalizeCode, EMOTES } from '../online/Friends.js?v=20261221212213';
-import { esc } from './Menu.js?v=20261221212213';
-import { normFriendCode, fmtFriendCode, friendStateText, friendRank } from '../online/FriendList.js?v=20261221212213';
-import { friendQrSvg, openQrScanner } from './QrScan.js?v=20261221212213';
+import { validAvatar } from '../utils/avatar.js?v=20261221212623';
+import { icon } from './icons.js?v=20261221212623';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261221212623';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261221212623';
+import { trackSvg } from './trackSvg.js?v=20261221212623';
+import { normalizeCode, EMOTES } from '../online/Friends.js?v=20261221212623';
+import { esc } from './Menu.js?v=20261221212623';
+import { normFriendCode, fmtFriendCode, friendStateText, friendRank } from '../online/FriendList.js?v=20261221212623';
+import { friendQrSvg, openQrScanner } from './QrScan.js?v=20261221212623';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const QR_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm8-2h3v3h-3zm3 3h2v2h-2zm2-3h3v3h-3zm-5 5h3v3h-3zm5 0h3v3h-3z"/><path d="M6 6h2v2H6zm10 0h2v2h-2zM6 16h2v2H6z"/></svg>';
@@ -123,13 +123,15 @@ export class FriendsView {
     const tags = this.#tags(f, true);
     const n = f.inRoom ? f.players().length : 1;
     return `<div class="lu-tags">${tags}</div>
-      ${f.inRoom ? `<div class="party-bar"><span>Lobby <b>${esc(f.code)}</b> · ${n} ${n === 1 ? 'Fahrer' : 'Fahrer'}</span><button class="btn small ghost" data-frleave>Verlassen</button></div>` : ''}
+      ${f.inRoom ? `<div class="party-bar"><button class="pb-code" data-frcopy title="Code kopieren">Lobby <b>${esc(f.code)}</b> <small>${this.copied ? '✓ kopiert' : 'kopieren'}</small></button><span>· ${n} Fahrer</span><button class="btn small ghost" data-frleave>Verlassen</button></div>` : ''}
       ${this.partyOpen === 'settings' && f.inRoom ? `<div class="party-pop panel pp-set">
         <div class="pp-head"><b>${f.isHost ? 'Race einstellen' : 'Race vom Host'}</b><button class="icon-btn" data-partyclose aria-label="Schließen">×</button></div>
         ${this.#settings(f)}
       </div>` : this.partyOpen === 'invite' ? `<div class="party-pop panel">
         <div class="pp-head"><b>Freunde einladen</b><button class="icon-btn" data-partyclose aria-label="Schließen">×</button></div>
-        ${this.partyBusy ? '<p class="pp-busy"><span class="eq"><i></i><i></i><i></i><i></i></span> Lobby wird erstellt … (bis 40 s)</p>' : ''}
+        ${this.partyBusy ? '<p class="pp-busy"><span class="eq"><i></i><i></i><i></i><i></i></span> Lobby wird erstellt … (bis 40 s)</p>'
+          : f.inRoom ? `<button class="pp-code" data-frcopy title="Code kopieren"><small>Race-Code für deine Freunde</small><b>${esc(f.code)}</b><small>${this.copied ? '✓ Kopiert' : 'Tippen zum Kopieren'}</small></button>`
+          : `<button class="btn cyan pp-create" data-partycreate>🏁 Code erstellen <small>ohne jemanden einzuladen</small></button>`}
         ${this.error ? `<div class="fr-error">${esc(this.error)}</div>` : ''}
         ${this.#friendList(true)}
       </div>` : ''}`;
@@ -338,6 +340,14 @@ export class FriendsView {
       this.partyOpen = 'invite'; this.error = ''; return menu.render();
     }
     if ('partyclose' in d) { this.partyOpen = false; return menu.render(); }
+    if ('partycreate' in d) {
+      if (this.partyBusy || f.inRoom) return;
+      if (!f.available) { this.error = 'Freunde-Dienst noch nicht bereit – kurz warten und nochmal versuchen.'; return menu.render(); }
+      this.partyBusy = true; this.error = ''; menu.render();
+      f.create().catch(() => { this.error = 'Lobby konnte nicht erstellt werden. Versuch es nochmal.'; })
+        .finally(() => { this.partyBusy = false; if (this.game.inMenu) menu.render(); });
+      return;
+    }
     if ('partyset' in d) { this.partyOpen = this.partyOpen === 'settings' ? false : 'settings'; return menu.render(); }
     if ('flqr' in d) { this.showQr = !this.showQr; return menu.render(); }
     if ('flscan' in d) {

@@ -129,7 +129,7 @@ export default {
   'Hart bremsen und die Scheiben glühen orange – nachts besonders schön.': 'Brake hard and the discs glow orange – especially nice at night.',
   'Ab Rang': 'From rank', 'Rang': 'Rank', 'Tuning': 'Tuning',
   // ---- Freunde & Übertragung
-  'Freunde-Modus': 'Friends mode', 'Race erstellen': 'Create race', 'Beitreten': 'Join', 'Code erstellen': 'Create code', 'Code kopieren': 'Copy code', 'Code einfügen': 'Paste code',
+  'Freunde-Modus': 'Friends mode', 'Race erstellen': 'Create race', 'Race-Code für deine Freunde': 'Race code for your friends', 'ohne jemanden einzuladen': 'without inviting anyone', 'Beitreten': 'Join', 'Code erstellen': 'Create code', 'Code kopieren': 'Copy code', 'Code einfügen': 'Paste code',
   'Code kopiert! Schick ihn deinen Freunden.': 'Code copied! Send it to your friends.', 'Du bekommst einen Code. Schick ihn deinen Freunden.': 'You get a code. Send it to your friends.',
   'Gib den Code von deinem Freund ein.': 'Enter your friend\'s code.', 'Raum verlassen': 'Leave room', 'Strecke wählen': 'Choose track', 'Warte, bis der Host startet …': 'Waiting for the host to start …',
   'Vom Host': 'From host', 'Der Host hat den Raum verlassen.': 'The host left the room.', 'In der Lobby': 'In the lobby', 'im Rennen': 'racing', 'Spieler': 'Player',
