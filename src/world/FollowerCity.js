@@ -12,7 +12,7 @@ export function preloadFollowerCity() {
     const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
     const loader = new GLTFLoader().setDRACOLoader(draco);
     // Stadt liegt als JS-Modul vor (funktioniert auf GitHub und claude.ai) und wird erst bei Bedarf geladen
-    cache = import('../../assets/follower/stadt.model.js?v=20261222231928')
+    cache = import('../../assets/follower/stadt.model.js?v=20261222232530')
       .then((m) => {
         const bin = atob(m.default);
         const buf = new Uint8Array(bin.length);
@@ -109,6 +109,7 @@ export function buildFollowerCity(scenery) {
   preloadFollowerCity().then((city) => {
     const c = city.clone();
     holder.add(c);
+    c.traverse((o) => { if (o.material?.isMeshStandardMaterial) o.material.envMapIntensity = 0.4; });   // sonst zu hell durch das Himmelslicht
     if (L.clipZones?.length) clipCity(c, L.clipZones);
   }).catch((e) => console.warn('Follower City konnte nicht geladen werden', e));
 

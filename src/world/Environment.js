@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261222231928';
-import { RENDER } from '../config.js?v=20261222231928';
-import { ultraFog } from './UltraAtmosphere.js?v=20261222231928';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261222232530';
+import { RENDER } from '../config.js?v=20261222232530';
+import { ultraFog } from './UltraAtmosphere.js?v=20261222232530';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
 
@@ -20,7 +20,7 @@ const GROUND_NOISE = `
 const GRASS_PHOTO = { tex: { value: null }, on: { value: 0 } };
 let grassPhotoLoading = null;
 function loadGrassPhoto() {
-  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261222231928').then((m) => {
+  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261222232530').then((m) => {
     const img = new Image();
     img.onload = () => {
       const t = new THREE.Texture(img);
@@ -274,6 +274,8 @@ export class Environment {
       this.scene.environment = env;
       this.scene.environmentIntensity = (T.night ? 0.55 : which === 'sunset' ? 0.9 : 1.05) * (wet ? 0.75 : 1);
       this.photoEnv = true;
+      // three r160 kennt scene.environmentIntensity noch nicht -> beim Abendrot das Umgebungslicht je Material dämpfen (Lack und Glas bleiben spiegelnd)
+      if (which === 'sunset' && this.opts.scenery === 'follower') this.scene.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial && m.metalness < 0.5 && m.envMapIntensity === 1) m.envMapIntensity = 0.4; });
     }).catch((e) => console.warn('Himmelsfoto nicht geladen', e));
   }
 
