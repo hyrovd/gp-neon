@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { N, ROAD, PITCH, roadLine } from './City.js?v=20261222221150';
+import { N, ROAD, PITCH, roadLine } from './City.js?v=20261222230348';
 
 // Mission: nacheinander Checkpoints anfahren und jeweils 1 Sekunde im Kreis bleiben.
 // Level L: 2 + L Checkpoints (max. 12). Ab Level 2 bist du schon von Anfang an gesucht.
@@ -57,8 +57,9 @@ export class Mission {
 
   // Orte: Straßen, Kurven-Straßen, Gassen, Plätze – gut verteilt, nicht zu nah hintereinander
   #pickPoints() {
-    const city = this.p.city, cands = [];
-    for (let t = 0; t < 120; t++) {
+    const city = this.p.city, cands = [], net = city.net;
+    if (net) for (let t = 0; t < 160; t++) { const q = net.randomSpot(14), a = net.at(q.e, q.s, (Math.random() - 0.5) * 3); cands.push(new THREE.Vector3(a.x, 0, a.z)); }
+    else for (let t = 0; t < 120; t++) {
       const axis = Math.random() < 0.5, line = Math.floor(Math.random() * (N + 1)), seg = Math.floor(Math.random() * N);
       const s = roadLine(seg) + ROAD / 2 + 12 + Math.random() * (PITCH - ROAD - 24);
       const lat = (Math.random() - 0.5) * 6;
@@ -67,7 +68,7 @@ export class Mission {
     for (const c of city.curves) for (const k of [16, 32, 48]) cands.push(new THREE.Vector3(c.pts[k].x, 0, c.pts[k].y), new THREE.Vector3(c.pts[k].x, 0, c.pts[k].y));
     for (const a of city.alleys || []) cands.push(new THREE.Vector3(a.x, 0, a.z));
     for (const [x, z] of city.plazas || []) cands.push(new THREE.Vector3(x + 14, 0, z));
-    const ok = cands.filter((v) => city.isFree(v.x, v.z, 3.5) && Math.abs(v.x) < 400 && Math.abs(v.z) < 400);
+    const ok = cands.filter((v) => city.isFree(v.x, v.z, 3.5) && (net || Math.abs(v.x) < 400 && Math.abs(v.z) < 400));
     const out = [];
     let prev = this.p.player.physics.position.clone();
     for (let k = 0; k < this.total; k++) {
@@ -78,6 +79,7 @@ export class Mission {
         const s = -Math.abs(d - (170 + this.level * 12)) + Math.random() * 40;   // Wunsch-Abstand wächst mit dem Level
         if (s > bs) { bs = s; best = v; }
       }
+      best ||= ok[Math.floor(Math.random() * ok.length)];
       out.push(best.clone());
       prev = best;
     }

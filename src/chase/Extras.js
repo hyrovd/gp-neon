@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261222221150';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261222230348';
 
 // Extras für die Verfolgungsjagd: Neon-Chips zum Sammeln, Blitzer, Nagelbänder.
 
@@ -7,7 +7,8 @@ const CHIPS = 30;
 const node = (i, j) => new THREE.Vector3(roadLine(i), 0, roadLine(j));
 
 // zufälliger Punkt mitten auf einer Straße (zwischen zwei Kreuzungen)
-function roadPoint(r = Math.random) {
+function roadPoint(r = Math.random, net = null) {
+  if (net) { const q = net.randomSpot(12, r), a = net.at(q.e, q.s, (r() - 0.5) * (q.e.w - 4)); return { pos: new THREE.Vector3(a.x, 0, a.z), q }; }
   const along = Math.floor(r() * (N + 1)), seg = Math.floor(r() * N);
   const s = roadLine(seg) + ROAD / 2 + 8 + r() * (PITCH - ROAD - 16);
   const lat = (r() - 0.5) * (ROAD - 5);
@@ -34,7 +35,7 @@ export class PursuitExtras {
     // ein Teil in den Gassen (belohnt das Erkunden), Rest auf Straßen und Plätzen
     for (const a of (this.p.city.alleys || []).slice(0, 10)) pts.push(new THREE.Vector3(a.x + (a.axis === 'x' ? (Math.random() - 0.5) * 40 : 0), 0, a.z + (a.axis === 'z' ? (Math.random() - 0.5) * 40 : 0)));
     for (const [x, z] of this.p.city.plazas || []) pts.push(new THREE.Vector3(x + 14, 0, z));
-    while (pts.length < CHIPS) pts.push(roadPoint().pos);
+    while (pts.length < CHIPS) { const v = roadPoint(Math.random, this.p.city.net).pos; if (this.p.city.isFree(v.x, v.z, 1.4)) pts.push(v); }
     this.chipPos = pts.slice(0, CHIPS);
     this.chipTaken = this.chipPos.map(() => false);
     const geo = new THREE.OctahedronGeometry(0.75, 0);
@@ -59,11 +60,11 @@ export class PursuitExtras {
     const lens = new THREE.InstancedMesh(new THREE.BoxGeometry(0.52, 0.18, 0.52), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.5, 0.3, 0.2), toneMapped: false }), 6);
     const m = new THREE.Matrix4();
     for (let k = 0; k < 6; k++) {
-      const { pos, axis } = roadPoint();
+      const { pos, axis, q } = roadPoint(Math.random, this.p.city.net);
       // an den Straßenrand stellen
       const edge = (ROAD / 2 + 0.8) * (Math.random() < 0.5 ? 1 : -1);
-      const cp = axis === 0 ? new THREE.Vector3(Math.round((pos.x - roadLine(0)) / PITCH) * PITCH + roadLine(0) + edge, 0, pos.z) : new THREE.Vector3(pos.x, 0, Math.round((pos.z - roadLine(0)) / PITCH) * PITCH + roadLine(0) + edge);
-      this.cams.push({ pos: cp, axis, at: -99 });
+      const cp = q ? (() => { const a = this.p.city.net.at(q.e, q.s, Math.sign(edge) * (q.e.w / 2 + 0.5)); return new THREE.Vector3(a.x, 0, a.z); })() : axis === 0 ? new THREE.Vector3(Math.round((pos.x - roadLine(0)) / PITCH) * PITCH + roadLine(0) + edge, 0, pos.z) : new THREE.Vector3(pos.x, 0, Math.round((pos.z - roadLine(0)) / PITCH) * PITCH + roadLine(0) + edge);
+      this.cams.push({ pos: cp, axis, at: -99, net: !!q });
       m.makeTranslation(cp.x, 0, cp.z); pole.setMatrixAt(k, m);
       m.makeTranslation(cp.x, 3.4, cp.z); box.setMatrixAt(k, m);
       m.makeTranslation(cp.x, 3.55, cp.z); lens.setMatrixAt(k, m);
@@ -82,7 +83,16 @@ export class PursuitExtras {
 
   // Nagelband quer über die Straße, ein Stück vor dem Spieler
   layStrip() {
-    const ph = this.p.player.physics;
+    const ph = this.p.player.physics, net = this.p.city.net;
+    if (net) {
+      const a = net.nearest(ph.position.x, ph.position.z), p0 = net.at(a.e, a.s), dir = p0.dx * ph.forward.x + p0.dz * ph.forward.z > 0 ? 1 : -1, s = a.s + dir * (70 + Math.min(60, ph.speed));
+      if (s < 4 || s > a.e.len - 4) return;
+      const p = net.at(a.e, s), mesh = new THREE.Mesh(this.spikeGeo, this.spikeMat);
+      mesh.scale.set(a.e.w - 1.5, 1, 1); mesh.position.set(p.x, 0.05, p.z); mesh.rotation.y = p.yaw; mesh.receiveShadow = true;
+      this.group.add(mesh);
+      this.spikes.push({ mesh, pos: new THREE.Vector3(p.x, 0, p.z), dx: p.dx, dz: p.dz, w: a.e.w, until: this.p.time + 30 });
+      return;
+    }
     const alongX = Math.abs(ph.forward.x) > Math.abs(ph.forward.z);
     const ahead = ph.position.clone().addScaledVector(ph.forward, 70 + Math.min(80, ph.speed * 1.2));
     // auf die Straßenmitte schieben
@@ -128,7 +138,7 @@ export class PursuitExtras {
     for (const c of this.cams) {
       const d = c.axis === 0 ? Math.abs(pp.z - c.pos.z) : Math.abs(pp.x - c.pos.x);
       const lat = c.axis === 0 ? Math.abs(pp.x - c.pos.x) : Math.abs(pp.z - c.pos.z);
-      if (d < 4 && lat < ROAD && pl.kmh > 120 && t - c.at > 6) {
+      if ((c.net ? Math.hypot(pp.x - c.pos.x, pp.z - c.pos.z) < 12 : d < 4 && lat < ROAD) && pl.kmh > 120 && t - c.at > 6) {
         c.at = t;
         this.flashScreen();
         P.speedCamera(Math.round(pl.kmh));
@@ -138,7 +148,8 @@ export class PursuitExtras {
     for (const sp of this.spikes) {
       const d = sp.alongX ? Math.abs(pp.x - sp.pos.x) : Math.abs(pp.z - sp.pos.z);
       const lat = sp.alongX ? Math.abs(pp.z - sp.pos.z) : Math.abs(pp.x - sp.pos.x);
-      if (d < 1.2 && lat < ROAD / 2 && !sp.hit) { sp.hit = true; P.popTyres(); }
+      const hit = sp.w ? Math.abs((pp.x - sp.pos.x) * sp.dx + (pp.z - sp.pos.z) * sp.dz) < 1.6 && Math.abs((pp.x - sp.pos.x) * sp.dz - (pp.z - sp.pos.z) * sp.dx) < sp.w / 2 : d < 1.2 && lat < ROAD / 2;
+      if (hit && !sp.hit) { sp.hit = true; P.popTyres(); }
       if (t > sp.until) { this.group.remove(sp.mesh); sp.done = true; }
     }
     this.spikes = this.spikes.filter((x) => !x.done);

@@ -1,17 +1,18 @@
 import * as THREE from 'three';
-import { City, N, roadLine, PITCH, ROAD, SIZE } from './City.js?v=20261222221150';
-import { Traffic } from './Traffic.js?v=20261222221150';
-import { PursuitExtras } from './Extras.js?v=20261222221150';
-import { makeStreetCar } from './StreetCar.js?v=20261222221150';
-import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261222221150';
-import { Environment } from '../world/Environment.js?v=20261222221150';
-import { Car } from '../car/Car.js?v=20261222221150';
-import { resolveCollisions } from '../race/Collisions.js?v=20261222221150';
-import { Sparks } from '../world/Sparks.js?v=20261222221150';
-import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261222221150';
-import { writeSave } from '../utils/storage.js?v=20261222221150';
-import { LiveReflections } from '../world/LiveReflections.js?v=20261222221150';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261222221150';
+import { City, N, roadLine, PITCH, ROAD, SIZE } from './City.js?v=20261222230348';
+import { IslandCity } from './IslandCity.js?v=20261222230348';
+import { Traffic } from './Traffic.js?v=20261222230348';
+import { PursuitExtras } from './Extras.js?v=20261222230348';
+import { makeStreetCar } from './StreetCar.js?v=20261222230348';
+import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261222230348';
+import { Environment } from '../world/Environment.js?v=20261222230348';
+import { Car } from '../car/Car.js?v=20261222230348';
+import { resolveCollisions } from '../race/Collisions.js?v=20261222230348';
+import { Sparks } from '../world/Sparks.js?v=20261222230348';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261222230348';
+import { writeSave } from '../utils/storage.js?v=20261222230348';
+import { LiveReflections } from '../world/LiveReflections.js?v=20261222230348';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261222230348';
 
 // 🚨 Verfolgungsjagd: frei durch das Neon-Viertel fahren, die Polizei abhängen.
 // Kein Rennen – keine Runden, kein Ziel. Fahndungs-Sterne 1–6:
@@ -47,6 +48,13 @@ const node = (i, j) => new THREE.Vector3(roadLine(i), 0, roadLine(j));
 // Fährt über die Kreuzungen (Raster) zum Ziel; sieht sie dich, fährt sie direkt auf dich zu (mit Vorhalt).
 class PoliceAI {
   constructor(p) { this.p = p; this.wp = null; this.stuck = 0; this.rev = 0; this.goal = null; }
+
+  // neue Follower City: über das echte Straßennetz (Punkt ein Stück voraus auf dem kürzesten Weg)
+  planNet(car, goal) {
+    const ph = car.physics, p = ph.position, r = this.p.city.net.route(p.x, p.z, goal.x, goal.z, 9 + Math.max(0, ph.speed) * 0.55, this, ph.forward.x, ph.forward.z);
+    (this.wp ||= new THREE.Vector3()).set(r.x, 0, r.z);
+    this.direct = r.end; this.turn = r.turn;
+  }
 
   replan(car) {
     const P = this.p, ph = car.physics, pos = ph.position;
@@ -126,6 +134,13 @@ class PoliceAI {
         tx = m.x; tz = m.y;
       }
       this.wp = null;
+      // Haus oder Wasser zwischen uns und dem Ziel: Straße nehmen statt gegen die Wand
+      if (P.city.net && dPl > 14) {
+        const px = ph.position.x, pz = ph.position.z;
+        let clear = true;
+        for (let k = 1; k <= 6 && clear; k++) clear = P.city.isFree(px + (tx - px) * k / 6, pz + (tz - pz) * k / 6, 1.0);
+        if (!clear) { this.planNet(car, pl.position); tx = this.wp.x; tz = this.wp.z; follow = true; want = Math.min(want, this.turn > 0.25 ? Math.max(12, 32 - this.turn * 16) : 1e3); }
+      }
     } else if (myCurve && chasing) {
       // in der Kurven-Straße, ohne Sicht: einfach weiter durch
       const c = myCurve.c, n = c.pts.length - 1;
@@ -136,9 +151,14 @@ class PoliceAI {
     } else {
       this.goal = chasing ? (car.searchGoal && car.searchAt === P.lastSeenAt ? car.searchGoal : P.lastSeen) : car.patrol;
       if (!chasing && (!car.patrol || ph.position.distanceTo(car.patrol) < 20)) {
-        car.patrol = node(Math.floor(Math.random() * (N + 1)), Math.floor(Math.random() * (N + 1)));
+        car.patrol = P.city.net ? P.spot(0, 1e9) : node(Math.floor(Math.random() * (N + 1)), Math.floor(Math.random() * (N + 1)));
       }
       this.replanT = (this.replanT || 0) - dt;
+      if (P.city.net) {
+        this.goal ||= car.patrol || P.lastSeen;
+        if (this.direct && chasing && ph.position.distanceTo(this.goal) < 14) { P.searchNear(car); this.goal = car.searchGoal; this.direct = false; }
+        if (!this.wp || this.replanT <= 0) { this.planNet(car, this.goal); this.replanT = 0.12; }
+      } else {
       // Wegpunkt schon hinter mir (Kreuzung verpasst)?
       const past = this.wp && (this.wp.x - ph.position.x) * ph.forward.x + (this.wp.z - ph.position.z) * ph.forward.z < -2 && ph.position.distanceTo(this.wp) < 30;
       if (!this.wp || ph.position.distanceTo(this.wp) < 9 || past || (this.replanT <= 0 && !this.direct)) {
@@ -147,11 +167,13 @@ class PoliceAI {
         this.replan(car);
         this.replanT = 1.2;
       }
+      }
       tx = this.wp.x; tz = this.wp.z;
       const d = Math.hypot(tx - ph.position.x, tz - ph.position.z);
       want = chasing ? P.copSpeed : COP_SPEED[0];
       // vor einer Abbiegung rechtzeitig bremsen (Bremsweg: v² = 13² + 2·a·d)
-      if (this.turnAhead) want = Math.min(want, Math.sqrt(169 + 2 * 9 * Math.max(0, d - 6)));
+      if (P.city.net) want = Math.min(want, this.turn > 0.25 ? Math.max(11, 30 - this.turn * 17) : 1e3);
+      else if (this.turnAhead) want = Math.min(want, Math.sqrt(169 + 2 * 9 * Math.max(0, d - 6)));
     }
     // Hindernis (Baustelle, Laster, Hauswand) auf dem Weg? -> seitlich daran vorbei
     if (!follow) {
@@ -190,6 +212,7 @@ export class Pursuit {
     this.game = game;
     this.quick = !!opts.quick;   // "Nochmal": gleiches Auto ohne Nachfragen
     this.fc = opts.follower || null;   // Follower-City-Daten (sonst Neon-Viertel)
+    this.H = (this.fc?.island ? 1680 : SIZE) / 2;   // halbe Kartengröße
     this.mapName = this.fc ? 'FOLLOWER CITY' : 'NEON-VIERTEL';
     this.stars = 0; this.maxStars = 0;
     this.chaseT = 0; this.hiddenT = 0; this.bustT = 0; this.starT = 0;
@@ -198,6 +221,19 @@ export class Pursuit {
     this.roadblocks = [];
     this.over = false;
     this.rammedAt = -99; this.nearAt = -99; this.blockAt = -99;
+  }
+
+  // zufällige Stelle auf der Straße in passendem Abstand zum Spieler (neue Follower City)
+  spot(minD, maxD) {
+    const n = this.city.net, pp = this.player.physics.position;
+    let v = null;
+    for (let t = 0; t < 30; t++) {
+      const q = n.randomSpot(), a = n.at(q.e, q.s, -2.6);
+      v = new THREE.Vector3(a.x, 0, a.z); v.yaw = a.yaw; v.q = q;
+      const d = v.distanceTo(pp);
+      if (d >= minD && d <= maxD && n.isFree(a.x, a.z, 1.6)) return v;
+    }
+    return minD > 0 ? null : v;
   }
 
   get copSpeed() { return COP_SPEED[this.stars]; }
@@ -219,7 +255,7 @@ export class Pursuit {
     g.trackTheme = { scenery: 'city' };
     const fcMap = !!this.fc, time = fcMap ? 'sunset' : 'night';
     if (fcMap) { g.track.layout.name = g.track.layout.short = 'Follower City'; }
-    this.city = new City({ night: !fcMap, follower: this.fc });
+    this.city = this.fc?.island ? new IslandCity(this.fc, { quality: q }) : new City({ night: !fcMap, follower: this.fc });
     if (fcMap) this.city.far = { low: 330, medium: 450, high: 600, ultra: 800 }[q] || 500;
     g.scene.add(this.city.group);
     const theme = fcMap ? { ...(TRACK_LAYOUTS.followerCity?.theme || {}), scenery: 'city' } : { scenery: 'city' };
@@ -253,7 +289,8 @@ export class Pursuit {
     if (ultra) { ultraPaint(g.player.body); tyreText(g.player); g.reflect = new LiveReflections(); g.reflect.attach(g.player); g.reflectHide = null; }
     this.player = g.player;
     const [si, sj] = [3, 5];
-    this.#place(g.player, node(si, sj).add(new THREE.Vector3(3.5, 0, -30)), 0);
+    if (this.city.net) { const n = this.city.net, e = n.edges.find((x) => x.name === 'nord') || n.edges[0], a = n.at(e, e.len * 0.25, -2.6); this.#place(g.player, new THREE.Vector3(a.x, 0, a.z), a.yaw); }
+    else this.#place(g.player, node(si, sj).add(new THREE.Vector3(3.5, 0, -30)), 0);
     // Stadtverkehr
     this.traffic = new Traffic(this.city, q === 'low' ? 24 : 44);
     g.scene.add(this.traffic.group);
@@ -435,9 +472,10 @@ export class Pursuit {
     const pp = this.player.physics.position;
     // Kreuzung in passendem Abstand, möglichst außer Sicht
     let best = null, bs = -1;
-    for (let t = 0; t < 30; t++) {
-      const i = Math.floor(Math.random() * (N + 1)), j = Math.floor(Math.random() * (N + 1));
-      const v = node(i, j), d = v.distanceTo(pp);
+    for (let t = 0; t < (this.city.net ? 8 : 30); t++) {
+      const v = this.city.net ? this.spot(minDist, minDist + 200) : node(Math.floor(Math.random() * (N + 1)), Math.floor(Math.random() * (N + 1)));
+      if (!v) continue;
+      const d = v.distanceTo(pp);
       if (d < minDist || d > minDist + 200) continue;
       const hidden = !this.city.sees(v.x, v.z, pp.x, pp.z);
       const s = (hidden ? 2 : 1) + Math.random();
@@ -445,14 +483,15 @@ export class Pursuit {
     }
     if (!best) return null;
     const yaw = Math.atan2(pp.x - best.x, pp.z - best.z);
-    const snap = Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2);
+    const snap = best.yaw != null ? best.yaw : Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2);
     free.sleep = false; free.parked = false;
     free.object.visible = true;
     free.controller.wp = null;
     free.patrol = null;
     free.sees = false;
     free.role = Math.random() < 0.38 ? 'cut' : 'chase';
-    this.#place(free, best.clone().add(new THREE.Vector3(Math.cos(snap) * 3.5, 0, -Math.sin(snap) * 3.5)), snap);
+    if (best.yaw != null) this.#place(free, best, best.yaw);
+    else this.#place(free, best.clone().add(new THREE.Vector3(Math.cos(snap) * 3.5, 0, -Math.sin(snap) * 3.5)), snap);
     if (!this.game.cars.includes(free)) this.game.cars.push(free);
     return free;
   }
@@ -467,6 +506,22 @@ export class Pursuit {
   // Straßensperre: zwei quer stehende Polizeiautos an der Kreuzung vor dir
   #roadblock() {
     const ph = this.player.physics;
+    if (this.city.net) {   // auf der Straße, die du gerade fährst, ein Stück voraus
+      const n = this.city.net, a = n.nearest(ph.position.x, ph.position.z), p0 = n.at(a.e, a.s), dir = p0.dx * ph.forward.x + p0.dz * ph.forward.z > 0 ? 1 : -1;
+      let e = a.e, s = a.s + dir * 110;
+      if (s < 12 || s > e.len - 12) {
+        const over = s < 12 ? -s : s - e.len, nd = s < 12 ? e.a : e.b, o = n.adj[nd].filter((q) => q.e !== e && q.e.len > 50);
+        if (!o.length) return;
+        const q = o[Math.floor(Math.random() * o.length)]; e = q.e; const u = Math.min(e.len - 15, Math.max(22, over)); s = e.a === nd ? u : e.len - u;
+      }
+      const block = [];
+      for (const off of [-0.23, 0.23]) {
+        const c = this.#spawnCop(0); if (!c) break;
+        const p = n.at(e, s, off * e.w); this.#place(c, new THREE.Vector3(p.x, 0, p.z), p.yaw + Math.PI / 2 + off); c.parked = true; block.push(c);
+      }
+      if (block.length) { this.roadblocks.push({ cars: block, until: this.time + 40 }); this.#banner('STRASSENSPERRE!', 'Vor dir – nimm eine andere Straße', 2.5); }
+      return;
+    }
     const alongX = Math.abs(ph.forward.x) > Math.abs(ph.forward.z);
     const [ci, cj] = this.city.nodeAt(ph.position.x, ph.position.z);
     const di = alongX ? Math.sign(ph.forward.x) : 0, dj = alongX ? 0 : Math.sign(ph.forward.z);
@@ -656,6 +711,12 @@ export class Pursuit {
 
   // Polizei sucht in der Nähe des letzten bekannten Orts (zufällige Kreuzung ringsum)
   searchNear(car) {
+    if (this.city.net) {
+      let g = null;
+      for (let t = 0; t < 12; t++) { const v = this.spot(0, 1e9); if (!g || v.distanceTo(this.lastSeen) < g.distanceTo(this.lastSeen)) g = v; if (g.distanceTo(this.lastSeen) < 180) break; }
+      car.controller.goal = car.searchGoal = g; car.searchAt = this.lastSeenAt;
+      return;
+    }
     const [i, j] = this.city.nodeAt(this.lastSeen.x, this.lastSeen.z);
     const ri = Math.max(0, Math.min(N, i + Math.round((Math.random() - 0.5) * 4)));
     const rj = Math.max(0, Math.min(N, j + Math.round((Math.random() - 0.5) * 4)));
@@ -838,7 +899,21 @@ export class Pursuit {
   #mapBackground() {
     const c = document.createElement('canvas');
     c.width = c.height = 440;
-    const x = c.getContext('2d'), k = 440 / SIZE, H = SIZE / 2;
+    const x = c.getContext('2d'), H = this.H, k = 440 / (H * 2);
+    if (this.city.net) {
+      const C = this.city, im = x.createImageData(440, 440), D = im.data;
+      for (let j = 0; j < 440; j++) for (let i = 0; i < 440; i++) {
+        const px = (i + 0.5) / k - H, pz = (j + 0.5) / k - H, gi = Math.floor((px - C.ox) / C.cell), gj = Math.floor((pz - C.oz) / C.cell), o = (j * 440 + i) * 4;
+        const v = gi < 0 || gj < 0 || gi >= C.w || gj >= C.h ? 3 : C.grid[gj * C.w + gi];
+        const col = v === 3 ? [20, 66, 98] : v === 2 ? [92, 98, 128] : [44, 84, 58];
+        D[o] = col[0]; D[o + 1] = col[1]; D[o + 2] = col[2]; D[o + 3] = 255;
+      }
+      x.putImageData(im, 0, 0);
+      x.lineJoin = x.lineCap = 'round';
+      for (const [col, ex] of [['#10131c', 6], ['#a9afc6', 0]]) { x.strokeStyle = col; for (const e of C.edges) { x.lineWidth = (e.w + ex) * k; x.beginPath(); e.pts.forEach((p, i) => (i ? x.lineTo((p[0] + H) * k, (p[1] + H) * k) : x.moveTo((p[0] + H) * k, (p[1] + H) * k))); x.stroke(); } }
+      x.fillStyle = '#ff8a1e'; for (const o of C.obstacles) x.fillRect((o.x + H) * k - 1, (o.z + H) * k - 1, 2.4, 2.4);
+      return c;
+    }
     const fcMap = this.city.kind === 'follower';
     x.fillStyle = fcMap ? '#2d4a3a' : '#141522'; x.fillRect(0, 0, 440, 440);
     if (fcMap) { x.fillStyle = '#1b4d6e'; for (const b of this.city.boxes) if (b.w) x.fillRect((b.x0 + H) * k, (b.z0 + H) * k, (b.x1 - b.x0) * k + 0.6, (b.z1 - b.z0) * k + 0.6); }
@@ -899,7 +974,7 @@ export class Pursuit {
     this.mapT = (this.mapT || 0) - dt;
     if (this.mapT > 0) return;
     this.mapT = 1 / 20;
-    const x = u.ctx, W = 220, H = SIZE / 2, k = 440 / SIZE, zoom = 1.25;
+    const x = u.ctx, W = 220, H = this.H, k = 440 / (H * 2), zoom = this.city.net ? 2.3 : 1.25;
     x.save();
     x.clearRect(0, 0, W, W);
     x.beginPath(); x.arc(W / 2, W / 2, W / 2 - 2, 0, Math.PI * 2); x.clip();

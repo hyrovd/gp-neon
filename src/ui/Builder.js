@@ -1,7 +1,7 @@
-import { icon } from './icons.js?v=20261222221150';
-import { PART_SLOTS, RIMS, FINISHES, PATTERNS, COLOR_PRESETS, DEFAULT_CUSTOM, newCustom, ownsPart, customBonus, missingSlots, slotUnlocked, findOption } from '../progress/Parts.js?v=20261222221150';
-import { writeSave } from '../utils/storage.js?v=20261222221150';
-import { esc } from './Menu.js?v=20261222221150';
+import { icon } from './icons.js?v=20261222230348';
+import { PART_SLOTS, RIMS, FINISHES, PATTERNS, COLOR_PRESETS, DEFAULT_CUSTOM, newCustom, ownsPart, customBonus, missingSlots, slotUnlocked, findOption } from '../progress/Parts.js?v=20261222230348';
+import { writeSave } from '../utils/storage.js?v=20261222230348';
+import { esc } from './Menu.js?v=20261222230348';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const FX_NAMES = { speed: 'Tempo', accel: 'Beschl.', grip: 'Kurven', aero: 'Abtrieb', brake: 'Bremse', ers: 'ERS', surface: 'Offroad' };

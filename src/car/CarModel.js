@@ -1,6 +1,7 @@
+import { enhanceTemplate, addBodyText } from './CarDetails.js?v=20261222230348';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadModel } from '../utils/models.js?v=20261222221150';
+import { loadModel } from '../utils/models.js?v=20261222230348';
 
 // Lädt das Auto-Modell aus Blender einmal und erzeugt daraus beliebig viele lackierte Kopien.
 // Die Lackier-Slots heißen wie die Materialien in blender/build_car.py.
@@ -12,6 +13,7 @@ export async function loadCarTemplate(onProgress) {
   const gltf = await loadModel('f1car');
   onProgress?.(1);
   template = gltf.scene.getObjectByName('F1Car') || gltf.scene;
+  try { enhanceTemplate(template); } catch (e) { console.warn('Auto-Details:', e); }
   addCarSpaceAttribute(template);
   return template;
 }
@@ -70,7 +72,7 @@ export function createCarModel(livery, opts = {}) {
       let m;
       if (name.startsWith('Livery_') || name === 'WheelCover') {
         m = carDetail === 'high' || carDetail === 'ultra'
-          ? new THREE.MeshPhysicalMaterial({ color: slots[name], ...fin, clearcoatRoughness: 0.15 })
+          ? new THREE.MeshPhysicalMaterial({ color: slots[name], ...fin, clearcoatRoughness: 0.05 })
           : new THREE.MeshStandardMaterial({ color: slots[name], roughness: fin.roughness, metalness: fin.metalness });
         if (name === 'Livery_Primary' && livery.pattern && livery.pattern !== 'none') applyPattern(m, livery);
       } else if (name === 'Rim' && livery.rim) {
@@ -85,6 +87,7 @@ export function createCarModel(livery, opts = {}) {
     }
     o.material = cache[name];
   });
+  if (carDetail === 'low') { const l = []; root.traverse((o) => { if (o.name.startsWith('Detail_') && !o.name.startsWith('Detail_Wheel')) l.push(o); }); for (const o of l) o.removeFromParent(); }
   const parts = {};
   for (const n of ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR', 'RearWingFlap', 'Nose', 'FrontWing', 'RearWing', 'Sidepods', 'Chassis']) {
     parts[n] = root.getObjectByName(n);
@@ -97,6 +100,7 @@ export function createCarModel(livery, opts = {}) {
   if (opts.engine) addEngine(root, opts.engine, cache);
   const missing = new Set(opts.missing || []);
   if ((opts.number != null || opts.text) && !missing.has('RearWing')) addDecals(parts.RearWing, opts.number, opts.text, livery);
+  if ((opts.number != null || opts.text) && !missing.has('Sidepods') && !missing.has('Nose') && !opts.shape) addBodyText(root, template.userData.bodyText, opts.number, opts.text, livery);
   if (missing.size) markMissing(root, missing, opts.hologram !== false);
   if (livery.glow) addUnderglow(root, livery.glow, livery.glowStrength ?? 1);
   return { root, parts, materials: cache };

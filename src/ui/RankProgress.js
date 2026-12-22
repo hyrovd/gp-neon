@@ -1,8 +1,8 @@
 // Nach jedem Ranked-Rennen: Rang-Abzeichen mit Fortschritts-Ring drumherum (wie in Fortnite).
 // Der Ring füllt sich mit den gewonnenen RP – ist er voll, kommt das nächste Abzeichen und der Ring fängt neu an.
 // Bei Verlust läuft er rückwärts.
-import { rankOf } from '../race/Ranked.js?v=20261222221150';
-import { rankBadge } from './RankedView.js?v=20261222221150';
+import { rankOf } from '../race/Ranked.js?v=20261222230348';
+import { rankBadge } from './RankedView.js?v=20261222230348';
 
 const PER = 100;
 const absRp = (r) => r.step * PER + r.into;

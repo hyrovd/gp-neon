@@ -180,7 +180,7 @@ export function tyreText(car) {
   let compound = null;
   car.body.traverse((o) => { if (o.isMesh && !compound) for (const m of [].concat(o.material)) if (m?.name === 'Compound') compound = m.color; });
   const hex = '#' + (compound ? compound.getHexString() : 'ffd400');
-  const mat = new THREE.MeshStandardMaterial({ map: wheelTexture(hex), transparent: true, alphaTest: 0.3, roughness: 0.45, metalness: 0.5 });
+  const mat = new THREE.MeshStandardMaterial({ map: wheelTexture(hex), transparent: true, alphaTest: 0.03, depthWrite: false, roughness: 0.45, metalness: 0.5 });
   // Drehunschärfe: die Textur wird über den Winkel verschmiert, den das Rad in einer halben Bildzeit dreht
   const blur = { value: 0 };
   car.wheelBlur = blur;
@@ -199,6 +199,8 @@ export function tyreText(car) {
           }
           sampledDiffuseColor /= 12.0;
         }
+        // im Stand sieht man die echte 3D-Felge, erst bei Tempo die verwischte Scheibe davor
+        sampledDiffuseColor.a *= mix(smoothstep(0.0, 0.5, uBlur), 1.0, step(0.445, length(vMapUv - 0.5)));
         diffuseColor *= sampledDiffuseColor;`);
   };
   mat.customProgramCacheKey = () => 'wheelBlur';
