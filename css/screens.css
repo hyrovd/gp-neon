@@ -1207,3 +1207,81 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 .party-race .lu-go { height: 100%; }
 @media (max-width: 700px), (max-height: 520px) { .party-race { grid-template-columns: 1fr; } .pr-txt b { font-size: 16px; } }
 .party-race .lu-go { font-size: 16px; padding: 10px 14px; white-space: normal; line-height: 1.15; text-align: center; justify-content: center; }
+
+/* ---------- Lade-Kreis, Anfragen-Zahl ---------- */
+.spin { display: inline-block; width: 1em; height: 1em; vertical-align: -.12em; margin-right: 6px; border-radius: 50%; border: 3px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.nbadge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #ff3048; color: #fff; font: 800 13px var(--font); font-style: normal; vertical-align: 2px; }
+.fl-tabs { display: flex; gap: 6px; }
+.fl-tabs button { flex: 1; min-height: 40px; }
+.fl-row.rq { flex-wrap: wrap; } .fl-row.rq .fl-who { cursor: default; min-width: 110px; }
+.rq-st { font: 700 13px var(--font); font-style: normal; color: var(--gold); } .rq-st.ok { color: #3ee08f; } .rq-st.bad { color: #ff6b7d; }
+
+/* ---------- Verfolgungsjagd auswählen ---------- */
+.ps-wrap { position: absolute; left: max(clamp(16px, 4vw, 50px), env(safe-area-inset-left)); right: max(clamp(16px, 4vw, 50px), env(safe-area-inset-right)); top: 100px; bottom: 24px; max-width: 1100px; display: flex; flex-direction: column; gap: 18px; }
+.ps-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; overflow-y: auto; }
+.ps-cols section { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; background: rgba(10,14,26,.72); border-radius: 16px; }
+.ps-cols h3 { margin: 0; font: italic 900 20px var(--font); text-transform: uppercase; color: var(--cyan); }
+.ps-card { position: relative; display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 10px 14px; border-radius: 12px; border: 2px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: var(--white); text-align: left; cursor: pointer; font-family: var(--font); }
+.ps-card > i { font-style: normal; font-size: 32px; } .ps-card span { min-width: 0; display: grid; }
+.ps-card b { font: italic 900 19px/1.1 var(--font); text-transform: uppercase; } .ps-card small { color: var(--muted); font-size: 13px; }
+.ps-card em { position: absolute; top: 6px; right: 9px; font: 900 16px var(--font); color: var(--cyan); opacity: 0; }
+.ps-card.on { border-color: var(--cyan); background: rgba(0,229,255,.14); box-shadow: 0 0 18px rgba(0,229,255,.25); } .ps-card.on em { opacity: 1; }
+.ps-lvl { display: flex; align-items: center; justify-content: space-between; } .ps-lvl.off { opacity: .45; }
+.ps-lvl b { font: italic 900 20px var(--font); color: var(--gold); }
+.ps-lvl button { width: 52px; height: 44px; border: 0; border-radius: 10px; background: rgba(255,255,255,.12); color: var(--white); font-size: 18px; cursor: pointer; } .ps-lvl button:disabled { opacity: .3; }
+.btn.ps-go { align-self: flex-end; min-width: 260px; text-align: center; font-size: 24px; }
+
+/* ---------- Pause: Knöpfe, die am Handy beim Fahren nicht oben sind ---------- */
+.pz-extra { display: none; }
+body.touch-mode .pz-extra { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+.pz-btn { min-height: 44px; padding: 8px 16px; border: 0; border-radius: 10px; background: rgba(255,255,255,.1); color: var(--white); font: 700 16px var(--font); cursor: pointer; } .pz-btn.off { opacity: .5; }
+body.touch-mode:not(.in-menu) #top-buttons .icon-btn:not([data-action=pause]):not([data-action=horn]) { display: none; }
+body.touch-mode.in-menu #top-buttons :is([data-action=line], [data-action=horn]) { display: none; }
+
+/* ---------- Handy: Finger-große Knöpfe im Menü ---------- */
+body.touch-mode .btn.small, body.touch-mode .tc-buy.btn, body.touch-mode .view-cars .btn, body.touch-mode .seg button, body.touch-mode .tab, body.touch-mode .sh-tabs button, body.touch-mode .pf-av-btn { min-height: 40px; }
+body.touch-mode .sh-try { min-height: 40px; padding: 8px 4px; font-size: 14px; }
+body.touch-mode .swatches { gap: 8px; } body.touch-mode .swatches > * { width: 40px; height: 40px; }
+body.touch-mode .fl-rm { width: 40px; height: 40px; } body.touch-mode .lu-emotes button { width: 40px; height: 40px; }
+body.touch-mode .dl-own input { min-height: 40px; } body.touch-mode .lu-tabs button { min-height: 40px; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .m-main { left: max(12px, env(safe-area-inset-left)); width: min(440px, calc(54vw - 12px)); top: 8px; }
+  .m-main .daily-chip { min-height: 40px; }
+  .m-start .m-race { padding: 9px 12px; font-size: 20px; } .m-start .m-friends > small { display: none !important; }
+  .m-tile { min-height: 52px; flex-direction: column; justify-content: center; gap: 3px; text-align: center; } .m-tile b { font-size: 13px; } .m-tile small { display: none; }
+  .view-main .m-car-info { display: none; }
+  .m-back { left: max(8px, env(safe-area-inset-left)); }
+  .friends:not(.lobby) { left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); width: auto; top: 54px; }
+  .fl-mycode b { white-space: nowrap; font-size: 22px; } .fl-me { grid-template-columns: auto minmax(0, 1fr); } .fl-add input { min-height: 42px; }
+  .view-cars .dl-wrap { left: max(10px, env(safe-area-inset-left)); width: min(480px, 60vw); top: 58px; max-height: calc(100vh - 64px); }
+  .view-cars .dl-models { max-height: none; overflow: visible; }
+  .view-cars .dl-own { flex-wrap: wrap; }
+  .ps-wrap { top: 54px; bottom: 8px; gap: 8px; } .ps-cols { gap: 8px; } .ps-cols section { padding: 8px; gap: 6px; } .ps-cols h3 { font-size: 15px; }
+  .ps-card { min-height: 58px; padding: 6px 10px; gap: 8px; } .ps-card > i { font-size: 24px; } .ps-card b { font-size: 16px; } .ps-card small { font-size: 11.5px; } .ps-lvl button { height: 40px; }
+  .btn.ps-go { padding: 10px 24px; min-height: 48px; font-size: 21px; min-width: 220px; }
+  #pause .card { transform: scale(.9); max-height: 108vh; overflow-y: auto; } #pause .neon-title { font-size: 40px !important; margin: 0 0 6px; }
+  #pause .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #pause .buttons .btn { padding: 11px 14px; font-size: 18px; min-width: 0; }
+}
+/* ---------- Handy: Anzeigen beim Fahren größer, nichts übereinander ---------- */
+@media (max-height: 520px) {
+  body.touch-mode #lap-panel { left: max(8px, env(safe-area-inset-left)); transform: scale(.74); }
+  body.touch-mode #speedo { transform: translateX(50%) scale(.56); }
+  body.touch-mode #coins { right: max(6px, env(safe-area-inset-right)); }
+  body.touch-mode #minimap { right: max(8px, env(safe-area-inset-right)); transform: scale(.58); }
+  body.touch-mode:not(.in-menu) #top-buttons { right: calc(max(6px, env(safe-area-inset-right)) + 116px); transform: none; }
+  body.touch-mode #pursuit .pu-top { top: 10px; left: max(12px, env(safe-area-inset-left)); }
+  body.touch-mode #pursuit .pu-stars { gap: 3px; } body.touch-mode #pursuit .pu-stars i { font-size: 27px; }
+  body.touch-mode #pursuit .pu-map { top: 70px; left: max(12px, env(safe-area-inset-left)); width: 112px; height: 112px; }
+  body.touch-mode #pursuit .pu-mission { top: 8px; }
+  body.touch-mode #pursuit .pu-coins { top: 60px; right: max(14px, env(safe-area-inset-right)); }
+  body.touch-mode #pursuit .pu-speed { top: 90px; right: max(14px, env(safe-area-inset-right)); } body.touch-mode #pursuit .pu-speed b { font-size: 48px; }
+  body.touch-mode #pursuit .pu-nitro { top: 162px; right: max(14px, env(safe-area-inset-right)); width: 130px; } body.touch-mode #pursuit .pu-nitro div { height: 11px; }
+}
+body.touch-mode #pause .key { display: none; }
+@media (max-height: 520px) {
+  body.touch-mode #top-buttons, body.touch-mode:not(.in-menu) #top-buttons { right: calc(max(6px, env(safe-area-inset-right)) + 132px); }
+  body.touch-mode #speedo { transform: translateX(50%) scale(.52); }
+  body.touch-mode #pursuit :is(.pu-speed small, .pu-nitro span) { color: #fff; text-shadow: 0 0 4px #000, 0 1px 3px #000; }
+}
+.friends:not(.lobby) .fr-card p b { font: 800 13px var(--font); text-transform: none; }

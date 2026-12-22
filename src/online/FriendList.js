@@ -3,12 +3,14 @@
 // - Mein Status ("im Menü", "fährt Ranked", offener Race-Code …) liegt unter einem Thema, das aus MEINEM
 //   Freundes-Code berechnet wird. Nur wer meinen Code kennt, findet und entschlüsselt ihn.
 // - Einladungen landen in meinem "Briefkasten" (ebenfalls aus meinem Code berechnet).
-// - Wer meinen Code einträgt, legt eine Freundschafts-Anfrage in meinen Briefkasten -> ich kann "zurück" annehmen.
+// - Wer meinen Code einträgt, schickt mir eine Freundschafts-Anfrage. Sie liegt als "gemerkte" Nachricht im Fach
+//   <mein Thema>/r/<Absender> und wird zusätzlich wiederholt, bis ich antworte ("Annehmen"/"Ablehnen").
+//   Bekommene und gesendete Anfragen stehen im Spielstand (save.friendReq), damit nichts verloren geht.
 // - Der Status enthält ein kleines Profil (Name, Bild, Level, Rang, Auto-Farben, Statistik) für die Profil-Ansicht.
-import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261221212623';
-import { writeSave, levelInfo } from '../utils/storage.js?v=20261221212623';
-import { validAvatar } from '../utils/avatar.js?v=20261221212623';
-import { rankOf } from '../race/Ranked.js?v=20261221212623';
+import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261222221150';
+import { writeSave, levelInfo } from '../utils/storage.js?v=20261222221150';
+import { validAvatar } from '../utils/avatar.js?v=20261222221150';
+import { rankOf } from '../race/Ranked.js?v=20261222221150';
 
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BEAT_MS = 25000;        // "bin online" alle 25 s
@@ -34,6 +36,14 @@ export class FriendList {
       this.game.save.friendCode = c;
       writeSave(this.game.save);
     }
+    const fq = (this.game.save.friendReq ||= {});
+    fq.in ||= []; fq.no ||= {};
+    if (!fq.out) {
+      // früher gingen Anfragen manchmal verloren -> für alle bisherigen Freunde einmal neu schicken
+      fq.out = this.friends.map((f) => ({ code: f.code, name: f.name || '', at: f.added || Date.now(), state: 'wait' }));
+      writeSave(this.game.save);
+    }
+    this.sentAt = new Map();     // code -> wann zuletzt geschickt
     // immer verbinden: sonst erreicht mich niemand, der mich gerade neu hinzufügt
     setTimeout(() => this.#start(), 1500);
     // Mit der Handy-Kamera den Freundes-QR gescannt -> Spiel öffnet sich mit ?f=CODE -> fragen
@@ -59,6 +69,12 @@ export class FriendList {
   info(code) { return this.status.get(code) || null; }
   get onlineCount() { return this.friends.filter((f) => this.isOnline(f.code)).length; }
 
+  // Anfragen: bekommen / gesendet
+  get requestsIn() { return this.game.save.friendReq.in; }
+  get requestsOut() { return this.game.save.friendReq.out; }
+  get newRequests() { return this.requestsIn.length; }
+  get connected() { return this.links.some((l) => l.open); }
+
   isFriend(code) { return this.friends.some((f) => f.code === code); }
 
   add(raw, name = '', silent = false) {
@@ -72,24 +88,98 @@ export class FriendList {
     this.friends.push({ code, name: String(name || '').slice(0, 16), added: Date.now() });
     writeSave(this.game.save);
     if (!this.started) this.#start(); else this.#watch(code).then(() => setTimeout(() => this.#ping([code]), 400));
-    if (!silent) this.#sendReq(code);
+    const q = this.game.save.friendReq;
+    q.in = q.in.filter((r) => r.code !== code);
+    delete q.no[code];
+    if (this.req?.code === code) this.req = null;
+    if (silent) this.#answer(code, true);
+    else {
+      q.out = q.out.filter((r) => r.code !== code);
+      q.out.unshift({ code, name: String(name || '').slice(0, 16), at: Date.now(), state: 'wait' });
+      q.out.length = Math.min(q.out.length, 40);
+      this.#sendReq(code);
+    }
+    writeSave(this.game.save);
     this.#changed();
   }
 
-  // Anfrage in den Briefkasten des anderen: "Ich habe dich hinzugefügt" (wird wiederholt, bis er antwortet)
-  async #sendReq(code) {
-    const c = await this.#crypt(code);
-    const bytes = await c.seal({ t: 'req', from: this.myCode, name: this.#myName(), at: Date.now() });
+  // Nachricht ins Anfrage-Fach des anderen legen. Der Server merkt sie sich (retain) – klappt das bei einem
+  // Server nicht, hilft die Wiederholung, sobald beide gleichzeitig online sind.
+  async #slot(code, msg) {
+    const c = await this.#crypt(code), me = await this.#crypt(this.myCode);
+    const bytes = await c.seal({ ...msg, from: this.myCode, name: this.#myName(), sent: Date.now() });
+    const topic = c.topic + '/r/' + me.topic.split('/').pop();
     let sent = false;
-    for (const l of this.links) if (l.open) { l.publish(c.topic + '/i', bytes); sent = true; }
-    (this.reqAt ||= new Map()).set(code, sent ? Date.now() : 0);
+    for (const l of this.links) if (l.open) {
+      l.publish(topic, bytes, true);
+      if (msg.t === 'req') l.publish(c.topic + '/i', bytes);   // ältere Spiel-Versionen hören nur hier
+      sent = true;
+    }
+    return sent;
+  }
+  // erledigte Nachricht aus meinem Fach löschen (leere gemerkte Nachricht)
+  async #clearSlot(code) {
+    const c = await this.#crypt(code), me = await this.#crypt(this.myCode);
+    for (const l of this.links) if (l.open) l.publish(me.topic + '/r/' + c.topic.split('/').pop(), new Uint8Array(0), true);
+  }
+
+  async #sendReq(code) {
+    const o = this.requestsOut.find((r) => r.code === code);
+    if (!o || o.state !== 'wait') return;
+    this.sentAt.set(code, Date.now());
+    if (!(await this.#slot(code, { t: 'req', at: o.at }))) this.sentAt.delete(code);   // keine Verbindung -> beim Verbinden nochmal
+  }
+  async #answer(code, yes) {
+    await this.#clearSlot(code);
+    await this.#slot(code, { t: 'ans', yes: !!yes, at: Date.now() });
+    if (yes) this.#publish();
+  }
+
+  #sendWaiting(minGap) {
+    for (const r of this.requestsOut) if (r.state === 'wait' && Date.now() - (this.sentAt.get(r.code) || 0) > minGap) this.#sendReq(r.code);
+  }
+
+  // gesendete Anfrage hat eine Antwort
+  #answered(code, yes, name = '') {
+    const o = this.requestsOut.find((r) => r.code === code);
+    if (!o || o.state === 'yes' || (o.state === 'no' && !yes)) return;
+    o.state = yes ? 'yes' : 'no'; o.done = Date.now();
+    if (name) o.name = String(name).slice(0, 16);
+    writeSave(this.game.save);
+    this.#changed();
+  }
+
+  // gesendete Anfrage zurückziehen (oder erledigte aus der Liste nehmen)
+  withdraw(code) {
+    const q = this.game.save.friendReq, o = q.out.find((r) => r.code === code);
+    if (!o) return;
+    q.out = q.out.filter((r) => r !== o);
+    if (o.state === 'wait') { this.#slot(code, { t: 'wd', at: Date.now() }); this.remove(code); }
+    writeSave(this.game.save);
+    this.#changed();
+  }
+
+  // bekommene Anfrage beantworten
+  answer(code, yes) {
+    const q = this.game.save.friendReq, r = q.in.find((x) => x.code === code);
+    if (!r) return;
+    if (yes && !this.isFriend(code) && this.friends.length >= MAX_FRIENDS) throw new Error(`Höchstens ${MAX_FRIENDS} Freunde.`);
+    q.in = q.in.filter((x) => x.code !== code);
+    if (this.req?.code === code) this.req = null;
+    if (yes) { if (!this.isFriend(code)) this.add(code, r.name, true); else this.#answer(code, true); }
+    else { q.no[code] = Date.now(); this.#answer(code, false); }
+    writeSave(this.game.save);
+    this.#changed();
   }
 
   remove(code) {
-    (this.declined ||= new Set()).add(code);   // seine Anfragen in dieser Sitzung nicht mehr zeigen
     const i = this.friends.findIndex((f) => f.code === code);
     if (i < 0) return;
     this.friends.splice(i, 1);
+    const q = this.game.save.friendReq;
+    if (q.out.some((o) => o.code === code && o.state === 'wait')) this.#slot(code, { t: 'wd', at: Date.now() });
+    q.out = q.out.filter((o) => o.code !== code);
+    q.no[code] = Date.now();   // alte Anfragen von ihm nicht mehr zeigen (eine neue schon)
     writeSave(this.game.save);
     this.crypt.get(code) && this.links.forEach((l) => l.unsubscribe(this.crypt.get(code).topic + '/s'));
     this.status.delete(code);
@@ -106,20 +196,28 @@ export class FriendList {
 
   dismissInvite() { this.invite = null; this.#changed(); }
 
-  // Freundschafts-Anfrage von jemandem aus derselben Lobby (kommt über den Raum, nicht über die Server)
-  request(code, name, src = 'lobby') {
+  // Freundschafts-Anfrage merken und als Meldung zeigen (aus der Lobby, per Code oder aus dem QR-Link)
+  request(code, name, src = 'lobby', at = Date.now()) {
     code = normFriendCode(code);
     if (code.length !== 6 || code === this.myCode || this.isFriend(code)) return;
-    this.req = { code, name: String(name || '').slice(0, 16), src, at: Date.now() };
+    name = String(name || '').slice(0, 16);
+    if (src !== 'qr') {
+      const q = this.game.save.friendReq, old = q.in.find((r) => r.code === code);
+      if (old) { if (name && old.name !== name) { old.name = name; writeSave(this.game.save); this.#changed(); } return; }
+      q.in.unshift({ code, name, at, src });
+      q.in.length = Math.min(q.in.length, 40);
+      writeSave(this.game.save);
+    }
+    this.req = { code, name, src, at: Date.now() };
     this.#changed();
   }
+  // Meldung ausblenden – die Anfrage bleibt unter "Anfragen"
+  hideRequest() { this.req = null; this.#changed(); }
   answerRequest(yes) {
     const r = this.req;
     this.req = null;
-    if (r && !yes) (this.declined ||= new Set()).add(r.code);
-    if (yes && r && !this.isFriend(r.code)) try { this.add(r.code, r.name, r.src === 'code'); } catch {}
-    // wer mich per Code hinzugefügt hat: sofort Bescheid geben (Status schicken)
-    if (yes && r?.src === 'code') { this.declined?.delete(r.code); this.#publish(); }
+    if (r?.src === 'qr') { if (yes) try { this.add(r.code, r.name); } catch {} }
+    else if (r) try { this.answer(r.code, yes); } catch {}
     this.#changed();
   }
 
@@ -186,7 +284,8 @@ export class FriendList {
       rank: Number.isInteger(m.rank) && m.rank >= 0 && m.rank < 16 ? m.rank : null,
       pf: cleanProfile(m.pf),
     });
-    this.reqAt?.delete(code);   // er ist da -> keine Anfrage mehr nötig
+    // er ist gerade online und hat noch nicht geantwortet -> Anfrage jetzt nochmal schicken
+    if (m.state !== 'offline' && Date.now() - seen < ONLINE_MS && Date.now() - (this.sentAt.get(code) || 0) > 2000) this.#sendReq(code);
     const f = this.friends.find((x) => x.code === code);
     if (f && name && f.name !== name) { f.name = name; writeSave(this.game.save); }
     this.#changed();
@@ -205,15 +304,10 @@ export class FriendList {
 
   async #onInvite(bytes, me) {
     const m = await me.open(bytes);
-    if (m?.t === 'req') {
-      const from = normFriendCode(m.from);
-      if (from.length !== 6 || from === this.myCode || Date.now() - (Number(m.at) || 0) > 24 * 3600e3) return;
-      if (this.isFriend(from)) { if (Date.now() - (this.lastPong || 0) > 4000) { this.lastPong = Date.now(); this.#publish(); } return; }
-      if (this.declined?.has(from) || this.req?.code === from) return;
-      this.request(from, m.name, 'code');
-      return;
-    }
+    if (m?.t === 'req') return this.#onReq(m);
     if (m?.t === 'ping') {
+      // wer mich anpingt, hat mich als Freund -> meine Anfrage an ihn ist damit beantwortet
+      this.#answered(normFriendCode(m.from), true);
       // nur Freunden antworten, und höchstens alle 4 s
       if (this.friends.some((f) => f.code === normFriendCode(m.from)) && Date.now() - (this.lastPong || 0) > 4000) { this.lastPong = Date.now(); this.#publish(); }
       return;
@@ -227,6 +321,42 @@ export class FriendList {
     this.#changed();
   }
 
+  #onReq(m) {
+    const from = normFriendCode(m.from), at = Math.min(Date.now(), Number(m.at) || 0);
+    if (from.length !== 6 || from === this.myCode || Date.now() - at > 60 * 24 * 3600e3) return;
+    const said = (this.saidAt ||= new Map());
+    const no = this.game.save.friendReq.no[from];
+    if (this.isFriend(from) || (no && at <= no)) {   // schon Freunde oder schon abgelehnt -> nochmal antworten (höchstens alle 5 s)
+      if (Date.now() - (said.get(from) || 0) > 5000) { said.set(from, Date.now()); this.#answer(from, this.isFriend(from)); }
+      return;
+    }
+    this.request(from, m.name, 'code', at);
+  }
+
+  // Mein Anfrage-Fach: Anfragen, Antworten und zurückgezogene Anfragen
+  async #onSlot(bytes, me) {
+    if (!bytes.length) return;
+    const m = await me.open(bytes);
+    const from = normFriendCode(m?.from);
+    if (!m || from.length !== 6) return;
+    if (m.t === 'req') return this.#onReq(m);
+    if (m.t === 'ans') {
+      const o = this.requestsOut.find((r) => r.code === from);
+      if (o && Number(m.at) >= o.at - 60000) this.#answered(from, !!m.yes, m.name);
+      this.#clearSlot(from);
+    }
+    if (m.t === 'wd') {
+      const q = this.game.save.friendReq, r = q.in.find((x) => x.code === from);
+      if (r && Number(m.at) >= r.at) {
+        q.in = q.in.filter((x) => x !== r);
+        if (this.req?.code === from) this.req = null;
+        writeSave(this.game.save);
+        this.#changed();
+      }
+      this.#clearSlot(from);
+    }
+  }
+
   async #start() {
     if (this.started) return;
     this.started = true;
@@ -237,22 +367,19 @@ export class FriendList {
       this.links.push(l);
       l.onClose = () => { this.links = this.links.filter((x) => x !== l); setTimeout(() => this.#reconnect(url), 5000); };
       l.subscribe(me.topic + '/i', (b) => this.#onInvite(b, me));
+      l.subscribe(me.topic + '/r/+', (b) => this.#onSlot(b, me));
       for (const f of this.friends) {
         const c = await this.#crypt(f.code);
         l.subscribe(c.topic + '/s', (b) => this.#onStatus(f.code, c, b));
       }
       this.#publish();
       setTimeout(() => this.#ping(this.friends.map((f) => f.code)), 600);
-      setTimeout(() => { for (const f of this.friends) if (!this.status.has(f.code) && !this.reqAt?.get(f.code)) this.#sendReq(f.code); }, 1500);
+      setTimeout(() => this.#sendWaiting(0), 1500);   // jeder Server bekommt die offenen Anfragen
+      this.#changed();
     });
     this.beat = setInterval(() => {
       this.#publish();
-      for (const f of this.friends) {
-        if (this.status.has(f.code)) continue;
-        const t = this.reqAt?.get(f.code);
-        if (t === undefined && Date.now() - (f.added || 0) > 7 * 24 * 3600e3) continue;   // alte Freunde nicht ewig anfragen
-        if (!t || Date.now() - t > 60000) this.#sendReq(f.code);
-      }
+      this.#sendWaiting(60000);
     }, BEAT_MS);
   }
 
@@ -264,9 +391,11 @@ export class FriendList {
     this.links.push(l);
     l.onClose = () => { this.links = this.links.filter((x) => x !== l); setTimeout(() => this.#reconnect(url), 5000); };
     l.subscribe(me.topic + '/i', (b) => this.#onInvite(b, me));
+    l.subscribe(me.topic + '/r/+', (b) => this.#onSlot(b, me));
     for (const f of this.friends) { const c = await this.#crypt(f.code); l.subscribe(c.topic + '/s', (b) => this.#onStatus(f.code, c, b)); }
     this.#publish();
     setTimeout(() => this.#ping(this.friends.map((f) => f.code)), 600);
+    setTimeout(() => this.#sendWaiting(0), 1500);
   }
 }
 

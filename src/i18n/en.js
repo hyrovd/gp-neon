@@ -208,6 +208,8 @@ export default {
   'Karte an/aus': 'Map on/off', 'Ideallinie an/aus': 'Racing line on/off', 'Taste drücken…': 'Press a key…', 'Leertaste': 'Space', 'Strg L': 'Ctrl L', 'Strg R': 'Ctrl R',
   'Handy/PC-Modus umschalten': 'Toggle phone/PC mode', 'Ton (M': 'Sound (M', 'Karte': 'Map',
   'Ziehen = drehen · Mausrad = Zoom · Screenshot mit deinem Gerät': 'Drag = rotate · mouse wheel = zoom · take a screenshot with your device',
+  'Weiter': 'Continue', '1. Karte': '1. Map', '2. Modus': '2. Mode', '3. Auto': '3. Car', 'Nachtstadt mit Gassen': 'Night city with alleys', 'Inseln und Brücken': 'Islands and bridges', 'Tuning-Auto mit Nitro': 'Tuned car with nitro', 'Schneller, aber riskant': 'Faster but risky',
+  'Anfragen': 'Requests', 'Bekommen': 'Received', 'Gesendet': 'Sent', 'Annehmen': 'Accept', 'Ablehnen': 'Decline', 'Zurückziehen': 'Withdraw', 'wartet auf Antwort': 'waiting for answer', '✓ angenommen': '✓ accepted', 'abgelehnt': 'declined', 'Keine neuen Anfragen.': 'No new requests.', 'Neue Anfrage!': 'New request!', 'Zurück ins Menü …': 'Back to menu …', 'Ideallinie': 'Racing line', 'Ton aus': 'Mute', 'Ton an': 'Unmute', 'PC-Modus': 'PC mode',
   'Bitte quer halten': 'Please rotate', 'Apex Rush spielt man im Querformat.': 'Apex Rush is played in landscape.', 'Lädt …': 'Loading …', 'Lädt neu …': 'Reloading …',
   'Fehler beim Laden. Bitte über start.command öffnen (nicht direkt die HTML-Datei).': 'Loading error. Please open via start.command (not the HTML file directly).',
   'Follower City konnte nicht geladen werden': 'Follower City could not be loaded',

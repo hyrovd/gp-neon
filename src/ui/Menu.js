@@ -1,16 +1,16 @@
-import { rankOf, rankedState } from '../race/Ranked.js?v=20261221212623';
-import { getCounts } from '../online/Counter.js?v=20261221212623';
-import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261221212623';
-import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261221212623';
-import { icon } from './icons.js?v=20261221212623';
-import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261221212623';
-import { PUBLIC } from '../brand.js?v=20261221212623';
-import { levelInfo, writeSave } from '../utils/storage.js?v=20261221212623';
-import { formatTime } from '../utils/format.js?v=20261221212623';
-import { CALENDAR } from '../progress/Championship.js?v=20261221212623';
-import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261221212623';
-import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261221212623';
-import { findTrack } from '../audio/MusicTracks.js?v=20261221212623';
+import { rankOf, rankedState } from '../race/Ranked.js?v=20261222221150';
+import { getCounts } from '../online/Counter.js?v=20261222221150';
+import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261222221150';
+import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261222221150';
+import { icon } from './icons.js?v=20261222221150';
+import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261222221150';
+import { PUBLIC } from '../brand.js?v=20261222221150';
+import { levelInfo, writeSave } from '../utils/storage.js?v=20261222221150';
+import { formatTime } from '../utils/format.js?v=20261222221150';
+import { CALENDAR } from '../progress/Championship.js?v=20261222221150';
+import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261222221150';
+import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261222221150';
+import { findTrack } from '../audio/MusicTracks.js?v=20261222221150';
 
 // Menüs: Hauptmenü, Autohaus (Autos kaufen/wählen), Profil, Online.
 // Weitere Bildschirme (Garage, Baukasten, Meisterschaft) melden sich über `registerView` an.
@@ -89,7 +89,8 @@ export class Menu {
     const lu = this.view === 'friends' ? this.views.friends?.lineup?.() : this.view === 'main' ? this.views.friends?.lineup?.(true) : null;
     g.showroom.setLineup(lu);
     g.showroom.lineupExtra = lu && this.view === 'main' ? 3.2 : 0;
-    if (lu && this.view === 'main') { g.showroom.offsetX = portrait || innerWidth < 900 ? 0 : 0.24; g.showroom.offsetY = portrait ? 0.12 : -0.02; }
+    g.showroom.lineupFar = lu && this.view === 'main' && !portrait && innerHeight <= 520;   // Handy quer: Autos kleiner rechts neben das Menü
+    if (lu && this.view === 'main') { g.showroom.offsetX = portrait ? 0 : innerHeight <= 520 ? 0.27 : innerWidth < 900 ? 0 : 0.24; g.showroom.offsetY = portrait ? 0.12 : -0.02; }
     else if (lu) { g.showroom.offsetX = portrait || innerWidth < 900 ? -0.08 : -0.12; g.showroom.offsetY = portrait ? 0.1 : -0.1; }
     if (this.view !== 'music') { this.views.music?.leave?.(); g.lobbyMusic?.(); }
     this.views[this.view]?.mounted?.(this);
@@ -155,7 +156,7 @@ export class Menu {
         <div class="m-start">
           ${party > 1 ? this.views.friends.mainRace()
             : `<button class="m-race" data-go="play"><span>Fahren</span><small>Rennen · Zeitfahren · Meisterschaft</small><b>${icon('play')}</b></button>`}
-          <button class="m-race m-friends" data-go="friends"><span>Freunde</span><small>${fr?.inRoom ? `Im Raum ${esc(fr.code)} · ${fr.players().length} Fahrer` : g.friendList?.onlineCount ? `<i class="fl-dot inl"></i>${g.friendList.onlineCount} online` : 'Freundesliste · Beitreten'}</small><b>${icon('friends')}</b></button>
+          <button class="m-race m-friends" data-go="friends"><span>Freunde${g.friendList?.newRequests ? ` <em class="nbadge">${g.friendList.newRequests}</em>` : ''}</span><small>${g.friendList?.newRequests ? 'Neue Anfrage!' : fr?.inRoom ? `Im Raum ${esc(fr.code)} · ${fr.players().length} Fahrer` : g.friendList?.onlineCount ? `<i class="fl-dot inl"></i>${g.friendList.onlineCount} online` : 'Freundesliste · Beitreten'}</small><b>${icon('friends')}</b></button>
         </div>
         <nav class="m-grid">
           ${tiles.map(([id, ic, name, sub, badge], i) => `
@@ -327,7 +328,6 @@ export class Menu {
     g.audio.click();
     if (d.go) {
       if (d.go === 'settings') return g.openSettings();
-      if (d.go === 'pursuit') return g.startPursuit();
       if (d.go === 'cars') {
         this.teamPick = false;
         g.showPlayerCar();
@@ -389,7 +389,7 @@ export class Menu {
     if ('daily' in d) return g.daily.show();
     if ('drivercard' in d) {
       b.disabled = true;
-      import('./DriverCard.js?v=20261221212623').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
+      import('./DriverCard.js?v=20261222221150').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
       return;
     }
     if (d.helmet || d.helmet2) {

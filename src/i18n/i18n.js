@@ -1,6 +1,6 @@
 // Sprache umschalten ohne jede Datei umzubauen: Bei "English" werden alle Texte auf der Seite
 // beim Anzeigen automatisch übersetzt (Wörterbuch in en.js). Deutsch = Original.
-import EN from './en.js?v=20261221212623';
+import EN from './en.js?v=20261222221150';
 
 const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'CANVAS', 'svg']);
 const ATTRS = ['title', 'placeholder', 'aria-label'];

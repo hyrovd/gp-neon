@@ -537,3 +537,8 @@ body.touch-mode #pursuit .pu-mission { top: 56px; }
   #pursuit .pu-mission { top: 50px; padding: 4px 12px 6px 8px; }
 }
 @media (max-height: 520px) { #pursuit .pu-mapsel small { display: none; } #pursuit .pu-mapsel button { padding: 6px 10px; } }
+
+/* Ladebildschirm im Spiel: über allem, Balken läuft durch */
+#loading { z-index: 90; }
+#loading .bar.run i { width: 40% !important; transition: none; animation: loadrun 1.1s ease-in-out infinite; }
+@keyframes loadrun { from { transform: translateX(-110%); } to { transform: translateX(260%); } }

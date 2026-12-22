@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { makeXmas, isXmas } from './Xmas.js?v=20261221212623';
+import { makeXmas, isXmas } from './Xmas.js?v=20261222221150';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { createCarModel } from '../car/CarModel.js?v=20261221212623';
-import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261221212623';
-import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261221212623';
+import { createCarModel } from '../car/CarModel.js?v=20261222221150';
+import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261222221150';
+import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261222221150';
 
 // Weicher Schatten direkt unter dem Auto (Reifen stehen auf dem Boden statt zu schweben)
 let contactTex = null;
@@ -363,7 +363,7 @@ export class Showroom {
       const n = this.lineup.pos?.length || 4, t = performance.now() / 1000;
       if (this.car) this.car.root.visible = false;
       const portrait = innerWidth < innerHeight;
-      const dist = (portrait ? 9 : 5.2) + n * (portrait ? 2.6 : 1.55) + (this.lineupExtra || 0);
+      const dist = (portrait ? 9 : 5.2) + n * (portrait ? 2.6 : 1.55) + (this.lineupExtra || 0) + (this.lineupFar ? 2.6 : 0);
       this.camera.position.set(Math.sin(t * 0.15) * 0.8, 2.3 + Math.sin(t * 0.3) * 0.1, dist);
       this.camera.lookAt(0, 0.5, -0.6);
       this.camera.setViewOffset(innerWidth, innerHeight, -innerWidth * this.offsetX, innerHeight * this.offsetY, innerWidth, innerHeight);

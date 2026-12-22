@@ -1,17 +1,17 @@
 import * as THREE from 'three';
-import { City, N, roadLine, PITCH, ROAD, SIZE } from './City.js?v=20261221212623';
-import { Traffic } from './Traffic.js?v=20261221212623';
-import { PursuitExtras } from './Extras.js?v=20261221212623';
-import { makeStreetCar } from './StreetCar.js?v=20261221212623';
-import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261221212623';
-import { Environment } from '../world/Environment.js?v=20261221212623';
-import { Car } from '../car/Car.js?v=20261221212623';
-import { resolveCollisions } from '../race/Collisions.js?v=20261221212623';
-import { Sparks } from '../world/Sparks.js?v=20261221212623';
-import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261221212623';
-import { writeSave } from '../utils/storage.js?v=20261221212623';
-import { LiveReflections } from '../world/LiveReflections.js?v=20261221212623';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261221212623';
+import { City, N, roadLine, PITCH, ROAD, SIZE } from './City.js?v=20261222221150';
+import { Traffic } from './Traffic.js?v=20261222221150';
+import { PursuitExtras } from './Extras.js?v=20261222221150';
+import { makeStreetCar } from './StreetCar.js?v=20261222221150';
+import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261222221150';
+import { Environment } from '../world/Environment.js?v=20261222221150';
+import { Car } from '../car/Car.js?v=20261222221150';
+import { resolveCollisions } from '../race/Collisions.js?v=20261222221150';
+import { Sparks } from '../world/Sparks.js?v=20261222221150';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261222221150';
+import { writeSave } from '../utils/storage.js?v=20261222221150';
+import { LiveReflections } from '../world/LiveReflections.js?v=20261222221150';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261222221150';
 
 // 🚨 Verfolgungsjagd: frei durch das Neon-Viertel fahren, die Polizei abhängen.
 // Kein Rennen – keine Runden, kein Ziel. Fahndungs-Sterne 1–6:
@@ -299,53 +299,16 @@ export class Pursuit {
     this.#chooseCar();
   }
 
-  // Vor dem Losfahren: eigenes F1-Auto oder Sportwagen "Neon GT"?
+  // Auto, Modus und Level wurden im Menü gewählt (PursuitSetup.js) -> Auto fertig machen und los
   #chooseCar() {
     const g = this.game, sv = g.save.pursuit || {}, last = sv.car || 'gt';
     const unlocked = Math.max(1, sv.level || 1);
     let mode = sv.mode || 'free', lvl = Math.min(unlocked, sv.playLevel || unlocked);
-    const map = this.fc ? 'follower' : 'neon';
     this.choosing = true;
     this.player.frozen = true;
-    const el = document.createElement('div');
-    el.className = 'pu-choose';
-    const render = () => {
-      el.innerHTML = `<h3>Verfolgungsjagd</h3>
-        <div class="pu-mode pu-mapsel">
-          <button data-map="neon" class="${map === 'neon' ? 'sel' : ''}"><b>🌃 Neon-Viertel</b><small>Nachtstadt · Gassen · Kurven</small></button>
-          <button data-map="follower" class="${map === 'follower' ? 'sel' : ''}"><b>🏝️ Follower City</b><small>Inseln · Brücken · Durchfahrten</small></button>
-        </div>
-        <div class="pu-mode">
-          <button data-mode="free" class="${mode === 'free' ? 'sel' : ''}"><b>🗺️ Freie Fahrt</b><small>Fahr, wohin du willst</small></button>
-          <button data-mode="mission" class="${mode === 'mission' ? 'sel' : ''}"><b>🏁 Mission</b>
-            <span class="pu-lvl"><i data-lvl="-1">◀</i> Level ${lvl} <i data-lvl="1">▶</i></span>
-            <small>${checkpointsFor(lvl)} Checkpoints · je 1 s drin bleiben${startStarsFor(lvl) ? ` · ${'★'.repeat(startStarsFor(lvl))} von Anfang an` : ''}</small></button>
-        </div>
-        <div class="pu-ch-row">
-          <button data-car="gt" class="${last === 'gt' ? 'sel' : ''}"><b>🚗 Neon GT</b><small>Tuning-Sportwagen · Nitro · driftet super</small><kbd>1</kbd></button>
-          <button data-car="f1" class="${last === 'f1' ? 'sel' : ''}"><b>🏎️ Dein F1-Auto</b><small>Schneller, aber riskant in engen Straßen</small><kbd>2</kbd></button>
-        </div><p>Handbremse = DRS-Taste · Nitro = ERS-Taste · Enter = Los</p>`;
-      el.querySelectorAll('[data-car]').forEach((b) => (b.onclick = () => pick(b.dataset.car)));
-      el.querySelectorAll('[data-map]').forEach((b) => (b.onclick = () => switchMap(b.dataset.map)));
-      el.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = (e) => { if (e.target.dataset.lvl) return; mode = b.dataset.mode; g.audio.click(); render(); }));
-      el.querySelectorAll('[data-lvl]').forEach((b) => (b.onclick = () => { mode = 'mission'; lvl = Math.max(1, Math.min(unlocked, lvl + Number(b.dataset.lvl))); g.audio.click(); render(); }));
-    };
-    this.el.appendChild(el);
-    // andere Karte: Einstellungen merken und die Jagd dort neu aufbauen
-    const switchMap = (m) => {
-      if (m === map || !this.choosing) return;
-      this.choosing = false;
-      removeEventListener('keydown', key);
-      g.audio.click();
-      g.save.pursuit = { escapes: 0, best: 0, bestTime: 0, level: 1, ...(g.save.pursuit || {}), map: m, mode, playLevel: lvl };
-      writeSave(g.save);
-      g.startPursuit(false);
-    };
     const pick = (kind) => {
       if (!this.choosing) return;
       this.choosing = false;
-      removeEventListener('keydown', key);
-      el.remove();
       g.audio.click();
       g.save.pursuit = { escapes: 0, best: 0, bestTime: 0, level: 1, ...(g.save.pursuit || {}), car: kind, mode, playLevel: lvl };
       writeSave(g.save);
@@ -366,17 +329,8 @@ export class Pursuit {
       if (mode === 'mission') this.#startMission(lvl);
       else this.#banner(this.mapName, 'Fahr, wohin du willst. Rase an der Polizei vorbei oder ramm sie – dann geht die Jagd los!', 5);
     };
-    const key = (e) => {
-      if (e.code === 'Digit1') pick('gt'); else if (e.code === 'Digit2') pick('f1'); else if (e.code === 'Enter') pick(last);
-      else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { mode = 'mission'; lvl = Math.max(1, Math.min(unlocked, lvl + (e.code === 'ArrowLeft' ? -1 : 1))); render(); }
-      else if (e.code === 'KeyF') { mode = 'free'; render(); } else if (e.code === 'KeyM') { mode = 'mission'; render(); }
-      else if (e.code === 'KeyK') switchMap(map === 'neon' ? 'follower' : 'neon');
-    };
-    addEventListener('keydown', key);
-    render();
     this.pickCar = pick;
-    this.setMode = (m, l) => { mode = m; if (l) lvl = l; };
-    if (this.quick && sv.car) pick(sv.car);
+    pick(last);
   }
 
   #startMission(level) {

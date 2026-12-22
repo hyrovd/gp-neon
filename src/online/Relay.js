@@ -106,7 +106,8 @@ export function mqttConnect(url, timeoutMs = 20000) {   // Mosquitto braucht man
         } else if (type === 0x30) {   // PUBLISH (QoS 0)
           const tl = (body[0] << 8) | body[1];
           const topic = dec.decode(body.slice(2, 2 + tl));
-          handlers.get(topic)?.(body.slice(2 + tl));
+          const h = handlers.get(topic) || handlers.get(topic.slice(0, topic.lastIndexOf('/') + 1) + '+');   // '…/+' = alle darunter
+          h?.(body.slice(2 + tl), topic);
         }
       }
     };
