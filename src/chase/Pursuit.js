@@ -1,18 +1,18 @@
 import * as THREE from 'three';
-import { City, N, roadLine, PITCH, ROAD, SIZE } from './City.js?v=20261222230348';
-import { IslandCity } from './IslandCity.js?v=20261222230348';
-import { Traffic } from './Traffic.js?v=20261222230348';
-import { PursuitExtras } from './Extras.js?v=20261222230348';
-import { makeStreetCar } from './StreetCar.js?v=20261222230348';
-import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261222230348';
-import { Environment } from '../world/Environment.js?v=20261222230348';
-import { Car } from '../car/Car.js?v=20261222230348';
-import { resolveCollisions } from '../race/Collisions.js?v=20261222230348';
-import { Sparks } from '../world/Sparks.js?v=20261222230348';
-import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261222230348';
-import { writeSave } from '../utils/storage.js?v=20261222230348';
-import { LiveReflections } from '../world/LiveReflections.js?v=20261222230348';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261222230348';
+import { City, N, roadLine, PITCH, ROAD, SIZE, carBeam } from './City.js?v=20261222231928';
+import { IslandCity } from './IslandCity.js?v=20261222231928';
+import { Traffic } from './Traffic.js?v=20261222231928';
+import { PursuitExtras } from './Extras.js?v=20261222231928';
+import { makeStreetCar } from './StreetCar.js?v=20261222231928';
+import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261222231928';
+import { Environment } from '../world/Environment.js?v=20261222231928';
+import { Car } from '../car/Car.js?v=20261222231928';
+import { resolveCollisions } from '../race/Collisions.js?v=20261222231928';
+import { Sparks } from '../world/Sparks.js?v=20261222231928';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261222231928';
+import { writeSave } from '../utils/storage.js?v=20261222231928';
+import { LiveReflections } from '../world/LiveReflections.js?v=20261222231928';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261222231928';
 
 // 🚨 Verfolgungsjagd: frei durch das Neon-Viertel fahren, die Polizei abhängen.
 // Kein Rennen – keine Runden, kein Ziel. Fahndungs-Sterne 1–6:
@@ -259,7 +259,14 @@ export class Pursuit {
     if (fcMap) this.city.far = { low: 330, medium: 450, high: 600, ultra: 800 }[q] || 500;
     g.scene.add(this.city.group);
     const theme = fcMap ? { ...(TRACK_LAYOUTS.followerCity?.theme || {}), scenery: 'city' } : { scenery: 'city' };
-    g.env = new Environment(g.scene, g.renderer, new THREE.Vector3(), { ...theme, time, weather: 'clear', cloudOctaves: q === 'low' ? 2 : 4, ultra });
+    g.env = new Environment(g.scene, g.renderer, new THREE.Vector3(), { ...theme, time, weather: 'clear', cloudOctaves: q === 'low' ? 2 : 4, ultra, photo: q === 'high', ...(fcMap ? { warmSky: 0.88 } : {}) });
+    if (fcMap) {   // goldene Stunde: Sonne etwas höher (lange, weiche Schatten) und wärmer, Schatten bläulich
+      const e = g.env, d = e.sunDir, k = Math.hypot(d.x, d.z) || 1, el = 0.3;
+      d.set(d.x / k * Math.cos(el), Math.sin(el), d.z / k * Math.cos(el));
+      e.sun.color.set('#ffa257'); e.sun.intensity = 3.1; if (g.scene.fog) g.scene.fog.color.set('#dba487'); e.hemi.color.set('#9fb0ea'); e.hemi.groundColor.set('#6a4a3c'); e.hemi.intensity = 0.35;
+      // weniger Umgebungslicht auf der Stadt -> Sonne und Schatten kommen richtig raus (three r160: nur je Material einstellbar)
+      if (e.photoSkyOn) this.city.group.traverse((o) => { const m = o.material; if (m?.isMeshStandardMaterial && o.name !== 'Sea' && !(m.metalness > 0.4)) m.envMapIntensity = 0.36; });
+    }
     // Boden der Umgebung brauchen wir nicht (eigener Straßenboden/Meer), Hügel weit weg dürfen bleiben
     g.scene.traverse((o) => { if (o.name === 'Ground') o.visible = false; });
     if (!fcMap) {
@@ -580,6 +587,9 @@ export class Pursuit {
       this.acc -= STEP;
     }
     // Verkehr (einmal pro Bild reicht)
+    { const ph = this.player.physics, y = ph.yaw; carBeam.value.set(ph.position.x, ph.position.z, Math.sin(y), Math.cos(y));
+      // Sonne/Mond und ihr Schatten-Bereich fahren mit (etwas vor dem Auto, auf 2 m gerundet -> Schatten zittern nicht)
+      const a = this.sunAt ||= new THREE.Vector3(); a.set(Math.round((ph.position.x + Math.sin(y) * 26) / 2) * 2, 0, Math.round((ph.position.z + Math.cos(y) * 26) / 2) * 2); g.env.follow(a, g.camera, dt); if (g.env.flood) g.env.flood.visible = false; }
     const th = this.traffic.update(dt, g.cars, this.player);
     for (const [car, v] of th) if (v > 3) this.sparks.emit(car.physics.position, car.physics.forward, 8, 0.4);
     const tv = th.get(this.player) || 0;

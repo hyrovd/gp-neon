@@ -1,5 +1,5 @@
-import { icon } from './icons.js?v=20261222230348';
-import { writeSave } from '../utils/storage.js?v=20261222230348';
+import { icon } from './icons.js?v=20261222231928';
+import { writeSave } from '../utils/storage.js?v=20261222231928';
 
 // "Was ist neu?" – erscheint einmal nach einem Update, damit man neue Sachen findet.
 const NEWS_VERSION = 7;

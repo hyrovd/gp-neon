@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261222230348';
-import { RENDER } from '../config.js?v=20261222230348';
-import { ultraFog } from './UltraAtmosphere.js?v=20261222230348';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261222231928';
+import { RENDER } from '../config.js?v=20261222231928';
+import { ultraFog } from './UltraAtmosphere.js?v=20261222231928';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
 
@@ -20,7 +20,7 @@ const GROUND_NOISE = `
 const GRASS_PHOTO = { tex: { value: null }, on: { value: 0 } };
 let grassPhotoLoading = null;
 function loadGrassPhoto() {
-  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261222230348').then((m) => {
+  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261222231928').then((m) => {
     const img = new Image();
     img.onload = () => {
       const t = new THREE.Texture(img);
@@ -146,7 +146,8 @@ export class Environment {
     }
     this.opts = opts;
     this.sunDir = new THREE.Vector3();
-    this.photoSkyOn = !!opts.ultra && !this.time.night && (this.weather === 'clear' || this.weather === 'cloudy');
+    const photo = opts.ultra || opts.photo;   // photo: Himmelsfoto + echte Spiegelungen schon auf 'Hoch'
+    this.photoSkyOn = !!photo && !this.time.night && (this.weather === 'clear' || this.weather === 'cloudy');
     this.#sky(renderer);
     if (this.photoSkyOn) this.#photoSun();
     this.#lights();
@@ -154,10 +155,10 @@ export class Environment {
     this.#hills();
     this.#clouds();
     if (this.weather === 'rain') this.#rain();
-    if (opts.ultra) this.#photoSky(renderer);
+    if (photo) this.#photoSky(renderer);
     if (this.photoSkyOn) this.#skyDome();
-    if (opts.ultra) {
-      ultraFog(this.scene.fog);   // Luftperspektive (Dunst + Sonnenstreuung)
+    if (photo) {
+      if (opts.ultra) ultraFog(this.scene.fog);   // Luftperspektive (Dunst + Sonnenstreuung)
       // klare Luft: Dunst erst weiter weg, leicht bläulich (sonst wirkt alles milchig)
       if (this.weather === 'clear' && !this.time.night) {
         this.scene.fog.near *= 1.3; this.scene.fog.far *= 1.55;
@@ -204,9 +205,9 @@ export class Environment {
       const mat = new THREE.ShaderMaterial({
         depthWrite: false, side: THREE.BackSide, fog: false,
         uniforms: { uMap: { value: tex }, uFog: { value: (this.scene.fog?.color || fog).clone() }, uBright: { value: meta.bright * (this.weather === 'cloudy' ? 0.85 : 1) }, uGrey: { value: this.weather === 'cloudy' ? 0.35 : 0 },
-          uSunset: { value: which === 'sunset' ? (this.weather === 'cloudy' ? 0.5 : 1) : 0 }, uSunDir: { value: this.sunDir.clone() } },
+          uSunset: { value: which === 'sunset' ? (this.weather === 'cloudy' ? 0.5 : 1) : 0 }, uSunDir: { value: this.sunDir.clone() }, uWarm: { value: this.opts.warmSky || 0 } },
         vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`,
-        fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog, uSunDir; uniform float uBright, uGrey, uSunset; varying vec3 vDir;
+        fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog, uSunDir; uniform float uBright, uGrey, uSunset, uWarm; varying vec3 vDir;
           void main(){
             vec3 d = normalize(vDir);
             float u = atan(d.z, d.x) * 0.15915494 + 0.5;
@@ -231,6 +232,10 @@ export class Environment {
               g = (g - 0.45) * 1.12 + 0.45;                                  // mehr Kontrast in den Wolken
               c = mix(c, max(g, 0.0), uSunset);
             }
+            // goldene Stunde: ringsum warmes Glühen am Horizont, nach oben sanft blau-rosa
+            if (uWarm > 0.0) { float h = max(d.y, 0.0), l2 = dot(c, vec3(0.3, 0.59, 0.11)), to = 0.5 + 0.5 * dot(normalize(d.xz + 1e-4), normalize(uSunDir.xz));
+              vec3 sky = mix(mix(vec3(1.0, 0.62, 0.36), vec3(0.93, 0.56, 0.5), 1.0 - to), mix(vec3(0.42, 0.5, 0.74), vec3(0.3, 0.42, 0.7), smoothstep(0.3, 0.9, h)), smoothstep(0.02, 0.38, h));
+              vec3 cl = mix(vec3(0.62, 0.42, 0.5), vec3(1.15, 0.72, 0.5), smoothstep(0.2, 0.6, l2)); c = mix(c, mix(sky, sky * 0.45 + cl * 0.6, smoothstep(0.03, 0.2, h) * smoothstep(0.24, 0.5, l2)), uWarm); }
             // unten in die Nebelfarbe übergehen (kein harter Rand hinter den Hügeln)
             c = mix(uFog, c, smoothstep(0.47, 0.52, v));
             gl_FragColor = vec4(c, 1.0);
