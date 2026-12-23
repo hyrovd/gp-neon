@@ -542,3 +542,29 @@ body.touch-mode #pursuit .pu-mission { top: 56px; }
 #loading { z-index: 90; }
 #loading .bar.run i { width: 40% !important; transition: none; animation: loadrun 1.1s ease-in-out infinite; }
 @keyframes loadrun { from { transform: translateX(-110%); } to { transform: translateX(260%); } }
+
+/* ---------- Aussteigen / Einsteigen / Fliegen ---------- */
+#pursuit .pu-use { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); pointer-events: auto; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 20px 8px 12px; border: 2px solid rgba(255,210,58,.75); border-radius: 14px; background: rgba(10,10,26,.82); color: #fff; font: 800 18px var(--font); cursor: pointer; white-space: nowrap; touch-action: none; }
+#pursuit .pu-use.hidden { display: none; }
+#pursuit .pu-use.dim { opacity: .62; bottom: 26px; min-height: 40px; font-size: 15px; border-color: rgba(255,255,255,.3); }
+#pursuit .pu-use kbd { display: grid; place-items: center; min-width: 28px; height: 28px; border-radius: 7px; background: #ffd23a; color: #10131c; font: 900 16px var(--font); }
+body.touch-mode #pursuit .pu-use { bottom: 18px; } body.touch-mode #pursuit .pu-use kbd { display: none; } body.touch-mode #pursuit .pu-use { padding: 8px 20px; }
+body.touch-mode #pursuit .pu-use.dim { bottom: 12px; opacity: .8; }
+body.pu-foot #touch .t-ers, body.pu-fly #touch :is(.t-ers, .t-drs) { font-size: 10px; letter-spacing: 0; padding: 0; }
+body.pu-fly #pursuit .pu-nitro { display: none; }
+#pursuit .pu-mission:not(.hidden) ~ .pu-banner { top: 34%; }
+
+/* ---------- Der große Coup ---------- */
+#pursuit .coup-safe { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 22px; border-radius: 20px; background: rgba(8,9,20,.88); border: 2px solid rgba(216,178,90,.7); color: #fff; touch-action: none; cursor: pointer; z-index: 3; }
+#pursuit .coup-safe.hidden, #pursuit .coup-sus.hidden { display: none; }
+#pursuit .coup-safe canvas { width: min(300px, 50vh); height: min(300px, 50vh); } #pursuit .coup-safe b { font: 900 20px var(--font); } #pursuit .coup-safe small { opacity: .8; font: 600 13px var(--font); text-align: center; }
+#pursuit .coup-safe button { min-height: 40px; padding: 6px 18px; border-radius: 10px; border: 1px solid rgba(255,255,255,.35); background: none; color: #fff; font: 700 14px var(--font); }
+#pursuit .coup-sus { position: absolute; left: 50%; top: 116px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 6px 14px; border-radius: 12px; background: rgba(8,9,20,.75); color: #fff; font: 800 14px var(--font); }
+#pursuit .coup-sus i { width: 150px; height: 10px; border-radius: 5px; background: rgba(255,255,255,.18); overflow: hidden; } #pursuit .coup-sus i b { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#ffd23a,#ff3b3b); }
+/* Handy quer: alles passt auf den Bildschirm */
+@media (max-height: 520px) {
+  .ps-wrap .ps-card { min-height: 44px; padding-top: 4px; padding-bottom: 4px; } .ps-wrap .ps-cols section { gap: 5px; } .ps-wrap .ps-card small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .ps-wrap .ps-lvl b { white-space: nowrap; font-size: 13px; } .ps-wrap .ps-lvl { margin-top: 0; }
+  #pursuit .pu-res-btns { flex-wrap: nowrap; gap: 8px; } #pursuit .pu-res-btns .btn { padding: 10px 14px; font-size: 14px; min-width: 0; white-space: nowrap; }
+  body.touch-mode #pursuit .pu-mission { max-width: 190px; left: 46%; } body.touch-mode #pursuit .pu-mission b, body.touch-mode #pursuit .pu-mission span { font-size: 12px; white-space: nowrap; }
+}

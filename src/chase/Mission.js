@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { N, ROAD, PITCH, roadLine } from './City.js?v=20261223173500';
+import { N, ROAD, PITCH, roadLine } from './City.js?v=20261223225016';
 
 // Mission: nacheinander Checkpoints anfahren und jeweils 1 Sekunde im Kreis bleiben.
 // Level L: 2 + L Checkpoints (max. 12). Ab Level 2 bist du schon von Anfang an gesucht.
@@ -102,7 +102,7 @@ export class Mission {
     this.progMat.uniforms.uT.value = this.time;
     this.arrow.rotation.y += dt * 2.5;
     this.arrow.position.y = 6 + Math.sin(this.time * 3) * 0.6;
-    const inside = Math.hypot(pp.x - t.x, pp.z - t.z) < RADIUS;
+    const inside = pp.y < 5 && Math.hypot(pp.x - t.x, pp.z - t.z) < RADIUS;
     this.hold = inside ? this.hold + dt : Math.max(0, this.hold - dt * 2);
     this.progMat.uniforms.uP.value = Math.min(1, this.hold / HOLD);
     if (this.hold >= HOLD) {

@@ -1,7 +1,7 @@
 // QR-Codes für die Freundesliste: eigenen Freundes-Code als QR zeigen und den QR eines Freundes scannen.
 // Erstellen: qrcode-generator. Lesen: eingebauter BarcodeDetector (Chrome/Android), sonst jsQR (lädt erst beim Scannen).
-import qrcode from '../vendor/qrcode.js?v=20261223173500';
-import { normFriendCode } from '../online/FriendList.js?v=20261223173500';
+import qrcode from '../vendor/qrcode.js?v=20261223225016';
+import { normFriendCode } from '../online/FriendList.js?v=20261223225016';
 
 export const FRIEND_URL = 'https://hyrovd.github.io/gp-neon/';
 
@@ -25,7 +25,7 @@ export function codeFromQr(text) {
 }
 
 let jsqrP = null;
-const loadJsQR = () => (jsqrP ||= import('../vendor/jsqr.js?v=20261223173500').then((m) => m.default));
+const loadJsQR = () => (jsqrP ||= import('../vendor/jsqr.js?v=20261223225016').then((m) => m.default));
 
 async function detector() {
   try {

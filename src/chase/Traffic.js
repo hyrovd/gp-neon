@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { N, roadLine, PITCH } from './City.js?v=20261223173500';
-import { SHAPES, buildShell, buildWheel, colored, section, lerpT } from './CarLoft.js?v=20261223173500';
+import { N, roadLine, PITCH } from './City.js?v=20261223225016';
+import { SHAPES, buildShell, buildWheel, colored, section, lerpT } from './CarLoft.js?v=20261223225016';
 
 // Stadtverkehr: einfache Autos (Kleinwagen, Taxis, Lieferwagen) fahren auf der LINKEN Spur (wie in Japan),
 // biegen an Kreuzungen zufällig ab und bremsen vor Hindernissen. Zwei Zeichen-Aufträge für alle
@@ -95,6 +95,7 @@ export class Traffic {
   update(dt, others, player) {
     const hits = new Map();
     const pp = player.physics.position;
+    const walk = player.isWalker ? player.physics.position : null;   // Autos halten für Fußgänger
     for (const c of this.cars) {
       if (c.knock) {
         // nach einem Crash: rutscht und dreht sich, bleibt dann stehen; weit weg -> neu einsetzen
@@ -116,7 +117,8 @@ export class Traffic {
         const dx = x - c.pos.x, dz = z - c.pos.z, a = dx * fx + dz * fz, lat = Math.abs(dx * fz - dz * fx);
         return a > 2 && a < 9 + c.v * 0.6 && lat < 2.4;
       };
-      for (const o of others) if (!o.sleep && check(o.physics.position.x, o.physics.position.z)) { block = true; break; }
+      for (const o of others) if (!o.sleep && !o.curb && check(o.physics.position.x, o.physics.position.z)) { block = true; break; }
+      if (!block && walk && check(walk.x, walk.z)) block = true;
       if (!block) for (const o of this.cars) if (o !== c && !o.sleep && check(o.pos.x, o.pos.z)) { block = true; break; }
       if (this.city.net) { this.#netStep(c, dt, block); continue; }
       // Baustelle / Laster in meiner Spur voraus -> auf die andere Spur ausweichen

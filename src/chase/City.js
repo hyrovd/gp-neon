@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FC_SCALE, FC_OFFSET, FC_BOUNDS, G_MAX, fcSampler, groundTexture } from './FollowerChase.js?v=20261223173500';
+import { FC_SCALE, FC_OFFSET, FC_BOUNDS, G_MAX, fcSampler, groundTexture } from './FollowerChase.js?v=20261223225016';
 
 // Neon-Viertel: eine erfundene Großstadt bei Nacht (Tokio-Stimmung) für die Verfolgungsjagd.
 // Alles wird beim Start aus Zufallszahlen (fester Startwert) gebaut – wenige Zeichen-Aufträge:
@@ -94,7 +94,7 @@ float shopOn(float cell, float key) { return 0.35 + 0.65 * step(0.22, bH(vec3(ce
 `;
 const FKEY = (v) => `floor((${v} + ${(HALF - ROAD / 2).toFixed(1)}) / ${(PITCH / 2).toFixed(1)})`;
 
-function buildingMaterial(night) {
+export function buildingMaterial(night) {
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8, metalness: 0.05 });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uNight = { value: night ? 1 : 0 };
@@ -137,7 +137,7 @@ vec3 room(vec2 p, vec2 size, float depth, vec3 v, float seed, float shop) {
       float cell = floor(a / 7.0), sx = fract(a / 7.0) * 7.0, aw = pa + 0.01;
       float shop = bandAA(sx, 0.7, 6.3, aw) * bandAA(y, 0.5, 2.9, py + 0.01), fr = shop * (1.0 - bandAA(fract((sx - 0.7) / 1.4), 0.03, 0.97, aw)) ;
       vec3 sc = shopCol(cell, key); float on = shopOn(cell, key);
-      vec3 rm = mix(room(vec2(sx, y), vec2(7.0, 3.0), 5.0, v, cell + key * 3.1, 1.0), vec3(0.45), far);
+      vec3 rm = far > 0.97 ? vec3(0.45) : mix(room(vec2(sx, y), vec2(7.0, 3.0), 5.0, v, cell + key * 3.1, 1.0), vec3(0.45), far);
       winLight = sc * rm * shop * (1.0 - fr) * on * (0.18 + 0.85 * uNight); winGlass = shop;
       float sign = bandAA(sx, 0.9, 6.1, aw) * bandAA(y, 3.15, 3.75, py + 0.01);                                      // Leuchtschild über dem Laden
       winLight += mix(sc, sc.zxy, 0.6) * sign * (0.25 + 0.9 * uNight) * on * (0.55 + 0.45 * mix(step(0.4, bH(vec3(floor(a / 0.3), key, 6.0))) * bandAA(y, 3.27, 3.63, 0.02), 0.6, far));
@@ -148,7 +148,7 @@ vec3 room(vec2 p, vec2 size, float depth, vec3 v, float seed, float shop) {
       float frame = win * (1.0 - bandAA(f.x, lo + 0.035, 1.0 - lo - 0.035, e.x)) + win * (1.0 - glassy) * bandAA(f.y, 0.62, 0.64, e.y);
       float h = bH(vec3(fl, floor(cl / (glassy > 0.5 ? 2.0 : 1.0)), dot(vOrg.xz, vec2(0.13, 0.071))));
       vec3 wc = h > 0.93 ? vec3(0.5, 0.75, 1.0) : h > 0.88 ? vec3(1.0, 0.45, 0.75) : vec3(1.0, 0.74, 0.44);
-      vec3 rm = mix(room(vec2(fract(a / 3.4) * 3.4, f.y * 3.2), vec2(3.4, 3.2), 4.0, v, h * 57.0, 0.0), vec3(0.42), far);
+      vec3 rm = far > 0.97 || (h < 0.62 && uNight < 0.5) ? vec3(0.42) : mix(room(vec2(fract(a / 3.4) * 3.4, f.y * 3.2), vec2(3.4, 3.2), 4.0, v, h * 57.0, 0.0), vec3(0.42), far);
       float cur = step(0.45, fract(h * 23.0)) * (1.0 - bandAA(f.x, 0.36, 0.64, 0.02)) + step(0.8, fract(h * 41.0)) * step(0.55, f.y); rm = mix(rm, vec3(0.42, 0.36, 0.3) * (0.8 + 0.2 * sin(a * 40.0) * (1.0 - far)), clamp(cur, 0.0, 1.0) * 0.85);   // Vorhänge
       winLight = wc * rm * step(0.62, h) * win * (1.0 - clamp(frame, 0.0, 1.0)) * (0.1 + 0.75 * uNight) * (0.45 + 0.75 * fract(h * 13.7));
       winGlass = win * (1.0 - clamp(frame, 0.0, 1.0));
@@ -431,7 +431,7 @@ export class City {
 
   // ------------------------------------------------------------ Kollision
   #addBox(x0, x1, z0, z1) {
-    const b = { x0, x1, z0, z1 };
+    const b = { x0, x1, z0, z1, h: 3 };
     this.boxes.push(b);
     for (let gx = Math.floor(x0 / 30); gx <= Math.floor(x1 / 30); gx++)
       for (let gz = Math.floor(z0 / 30); gz <= Math.floor(z1 / 30); gz++) {
@@ -439,6 +439,34 @@ export class City {
         if (!this.grid.has(k)) this.grid.set(k, []);
         this.grid.get(k).push(b);
       }
+    return b;
+  }
+
+  // Höhe des höchsten Dachs an dieser Stelle (0 = Straße) – für den Hubschrauber
+  roofAt(x, z) {
+    let y = 0;
+    for (const b of this.near(x, z)) if (!b.w && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) {
+      y = Math.max(y, b.h);
+      if (b.h2) { const u = Math.abs(x - (b.x0 + b.x1) / 2) / (b.x1 - b.x0), v = Math.abs(z - (b.z0 + b.z1) / 2) / (b.z1 - b.z0); if (u < 0.31 && v < 0.31) y = Math.max(y, b.h2); }
+    }
+    if (this.train && Math.abs(x - this.train.x) < 6.2 && Math.abs(z) < this.train.len / 2) y = Math.max(y, 11.4);
+    return y;
+  }
+
+  // Kreis (Figur, Unfallauto) aus Häusern und Leitplanken schieben -> { nx, nz, depth } oder null
+  push(x, z, r) {
+    for (const b of this.near(x, z)) {
+      const px = Math.max(b.x0, Math.min(x, b.x1)), pz = Math.max(b.z0, Math.min(z, b.z1)), dx = x - px, dz = z - pz, d = Math.hypot(dx, dz);
+      if (d >= r) continue;
+      if (d > 1e-4) return { nx: dx / d, nz: dz / d, depth: r - d };
+      const o = [x - b.x0, b.x1 - x, z - b.z0, b.z1 - z], m = Math.min(...o), i = o.indexOf(m);
+      return { nx: [-1, 1, 0, 0][i], nz: [0, 0, -1, 1][i], depth: m + r };
+    }
+    for (const w of this.nearWalls(x, z)) {
+      const ex = w.bx - w.ax, ez = w.bz - w.az, t = Math.max(0, Math.min(1, ((x - w.ax) * ex + (z - w.az) * ez) / (ex * ex + ez * ez))), dx = x - w.ax - ex * t, dz = z - w.az - ez * t, d = Math.hypot(dx, dz);
+      if (d < r && d > 1e-4) return { nx: dx / d, nz: dz / d, depth: r - d };
+    }
+    return null;
   }
 
   near(x, z) {
@@ -682,9 +710,9 @@ export class City {
           const bx = lx + (a + 0.5) * (lw / nx), bz = lz + (b + 0.5) * (ld / nz);
           const h = 12 + r() * r() * (28 + 110 * Math.max(0, 1 - center)) + (r() < 0.08 ? 60 : 0);
           tall.push([bx, bz, w, d, h, r()]);
-          this.#addBox(bx - w / 2, bx + w / 2, bz - d / 2, bz + d / 2);
+          const hb = this.#addBox(bx - w / 2, bx + w / 2, bz - d / 2, bz + d / 2); hb.h = h;
           // Aufbau oben (zurückgesetzt) bei hohen Häusern -> spannendere Skyline
-          if (h > 45 && r() < 0.6) tall.push([bx, bz, w * 0.62, d * 0.62, h + 8 + r() * 25, r(), h]);
+          if (h > 45 && r() < 0.6) { const h2 = h + 8 + r() * 25; hb.h2 = h2; tall.push([bx, bz, w * 0.62, d * 0.62, h2, r(), h]); }
         }
       }
     }
@@ -804,7 +832,7 @@ export class City {
       if (dmin < RW / 2 + 1.6) continue;
       const h = 8 + r() * r() * 50;
       tall.push([bx, bz, C - 0.2, C - 0.2, h, r()]);
-      this.#addBox(bx - C / 2 + 0.1, bx + C / 2 - 0.1, bz - C / 2 + 0.1, bz + C / 2 - 0.1);
+      this.#addBox(bx - C / 2 + 0.1, bx + C / 2 - 0.1, bz - C / 2 + 0.1, bz + C / 2 - 0.1).h = h;
     }
     this.curves.push({ pts, RW, axis, x0, x1: x0 + BLOCK, z0, z1: z0 + BLOCK, len });
   }

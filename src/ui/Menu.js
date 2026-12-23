@@ -1,16 +1,17 @@
-import { rankOf, rankedState } from '../race/Ranked.js?v=20261223173500';
-import { getCounts } from '../online/Counter.js?v=20261223173500';
-import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261223173500';
-import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261223173500';
-import { icon } from './icons.js?v=20261223173500';
-import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261223173500';
-import { PUBLIC } from '../brand.js?v=20261223173500';
-import { levelInfo, writeSave } from '../utils/storage.js?v=20261223173500';
-import { formatTime } from '../utils/format.js?v=20261223173500';
-import { CALENDAR } from '../progress/Championship.js?v=20261223173500';
-import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261223173500';
-import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261223173500';
-import { findTrack } from '../audio/MusicTracks.js?v=20261223173500';
+import { rankOf, rankedState } from '../race/Ranked.js?v=20261223225016';
+import { getCounts } from '../online/Counter.js?v=20261223225016';
+import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261223225016';
+import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261223225016';
+import { icon } from './icons.js?v=20261223225016';
+import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261223225016';
+import { PUBLIC } from '../brand.js?v=20261223225016';
+import { levelInfo, writeSave } from '../utils/storage.js?v=20261223225016';
+import { formatTime } from '../utils/format.js?v=20261223225016';
+import { CALENDAR } from '../progress/Championship.js?v=20261223225016';
+import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261223225016';
+import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261223225016';
+import { COUPS } from '../chase/Coup.js?v=20261223225016';
+import { findTrack } from '../audio/MusicTracks.js?v=20261223225016';
 
 // Menüs: Hauptmenü, Autohaus (Autos kaufen/wählen), Profil, Online.
 // Weitere Bildschirme (Garage, Baukasten, Meisterschaft) melden sich über `registerView` an.
@@ -47,7 +48,7 @@ export class Menu {
 
   hide() {
     this.lastView = null;
-    this.root.classList.add('hidden');
+    this.root.classList.add('hidden'); document.body.classList.remove('on-home');
   }
 
   get isOpen() {
@@ -67,7 +68,7 @@ export class Menu {
         </button>
       </header>`;
     let body = '';
-    if (this.view === 'main') body = this.#main();
+    if (this.view === 'main') body = this.#party ? this.#main() : this.#home();
     else if (this.view === 'cars') body = this.#cars();
     else if (this.view === 'play') body = this.#play();
     else if (this.view === 'profile') body = this.#profile(lv);
@@ -94,7 +95,11 @@ export class Menu {
     // Rennauswahl: Strecken oben, Einstellungen rechts -> Auto unten in die Mitte
     if (this.view === 'race' && !portrait && innerWidth >= 700) { g.showroom.offsetX = -0.08; g.showroom.offsetY = -0.24; }
     // Freunde-Lobby: alle Autos nebeneinander (wie in Fortnite)
-    const lu = this.view === 'friends' ? this.views.friends?.lineup?.() : this.view === 'main' ? this.views.friends?.lineup?.(true) : null;
+    const lu = this.view === 'friends' ? this.views.friends?.lineup?.() : this.view === 'main' && this.#party ? this.views.friends?.lineup?.(true) : null;
+    const st = this.view === 'main' && !this.#party ? 'home' : this.view === 'play' ? 'f1' : this.view === 'pursuit' ? 'police' : null, col = g.playerCarInfo().colors || {};
+    g.showroom.onHover ||= (h) => { if (Date.now() - (this.hoverAt || 0) < 1500 || !this.isOpen) return; this.hoverAt = Date.now(); h === 'f1' ? g.audio.hoverF1() : g.audio.hoverPolice(); };
+    g.showroom.setStage(st, { primary: col.primary || '#ff2e88', glow: col.accent || '#27e7ff' });
+    this.root.classList.toggle('home', st === 'home'); document.body.classList.toggle('on-home', st === 'home');
     g.showroom.setLineup(lu);
     g.showroom.lineupExtra = lu && this.view === 'main' ? 3.2 : 0;
     g.showroom.lineupFar = lu && this.view === 'main' && !portrait && innerHeight <= 520;   // Handy quer: Autos kleiner rechts neben das Menü
@@ -124,7 +129,6 @@ export class Menu {
     const modes = [
       ['race', 'play', 'Rennen', 'Gegen 10 Computer-Fahrer', 'big'],
       ['friends', 'friends', 'Freunde', fr?.inRoom ? `Im Raum ${fr.code} · ${fr.players().length} Fahrer` : 'Race mit Code erstellen oder beitreten', 'big'],
-      ['pursuit', 'siren', 'Verfolgungsjagd', save.pursuit?.escapes ? `Neon-Viertel · ${save.pursuit.escapes}x entkommen · Rekord ${'★'.repeat(save.pursuit.best)}` : 'Neon-Viertel: fahr wohin du willst – häng die Polizei ab!', 'big'],
       ...(this.views.ranked ? [['ranked', 'trophy', 'Ranked', `${rankOf(rankedState(save).rp).name} · Bots werden mit dem Rang stärker`]] : []),
       ['timetrial', 'timer', 'Zeitfahren', 'Allein gegen die Uhr und dein Geister-Auto'],
       ['drift', 'fire', 'Drift-Challenge', '60 Sekunden: Bremsen + Lenken = Drift!'],
@@ -143,7 +147,47 @@ export class Menu {
       </div>`;
   }
 
-  // ------------------------------------------------------------ Hauptmenü
+  // ------------------------------------------------------------ Startseite: zwei große Filmszenen (F1 / Police Chase)
+  // In einer Lobby mit Freunden bleibt die Aufstellung mit allen Autos (siehe #main).
+  get #party() { const f = this.game.friends; return f?.inRoom && f.players().length > 1; }
+
+  #home() {
+    const g = this.game, save = this.save, lv = levelInfo(save.profile.xp), fr = g.friends, team = g.playerCarInfo(), sv = save.pursuit || {};
+    const canTune = TUNING_PARTS.some((p) => { const l = tuningOf(save, save.selectedCar)[p.id] || 0; return l < MAX_LEVEL && save.coins >= upgradeCost(l); });
+    const nextModel = CAR_MODELS.find((m) => !save.models.includes(m.id)), canCar = nextModel && save.coins >= nextModel.price;
+    const req = g.friendList?.newRequests, on = g.friendList?.onlineCount, open = g.challenges ? 3 - g.challenges.doneCount : 0;
+    const coup = COUPS[Math.min(COUPS.length, sv.coup || 1) - 1], rank = this.views.ranked ? rankOf(rankedState(save).rp).name : '';
+    const item = (id, ic, name, badge) => `<button class="hm-i" data-go="${id}">${icon(ic)}<b>${name}</b>${badge ? `<em class="${badge === '!' ? 'hot' : ''}">${badge}</em>` : ''}</button>`;
+    const more = [...(this.views.builder ? [['builder', 'build', 'Eigenes Auto']] : []), ...(this.views.music ? [['music', 'music', 'Musik']] : []), ['profile', 'user', 'Profil'], ['settings', 'settings', 'Einstellungen']];
+    return `
+      <div class="hm">
+        <button class="hm-half f1" data-go="play" aria-label="F1">
+          <span class="hm-txt"><small>${esc(team.name)}${rank ? ` · ${esc(rank)}` : ''}</small><b>F1</b><i>Rennen · Ranked · Zeitfahren</i><em>Fahren ${icon('play')}</em></span>
+        </button>
+        <button class="hm-half po" data-go="pursuit" aria-label="Police Chase">
+          <span class="hm-txt"><small>${sv.escapes ? `${sv.escapes}x entkommen · Rekord ${'★'.repeat(sv.best || 0)}` : 'Häng die Polizei ab'}</small><b>Police<br>Chase</b><i>Nächster Coup: ${coup.icon} ${coup.name}</i><em>Fliehen ${icon('play')}</em></span>
+        </button>
+        <i class="hm-seam"></i>
+        <div class="hm-top">
+          <h1 class="hm-logo">Apex <span>Rush</span></h1>
+          <button class="hm-me" data-go="profile"><span class="helmet tiny" style="--h:${safeColor(save.profile.helmet)};--h2:${safeColor(save.profile.helmet2, '#0A0E1A')}"></span><b>${esc(save.profile.name)}</b><small>Level ${lv.level}</small><i class="xp"><i style="width:${Math.round(lv.progress * 100)}%"></i></i></button>
+          ${g.daily?.available ? g.daily.bannerHtml() : ''}
+        </div>
+        ${this.more ? `<div class="hm-more">${more.map(([id, ic, n]) => item(id, ic, n)).join('')}</div>` : ''}
+        <nav class="hm-bar">
+          ${item('friends', 'friends', 'Freunde', req || (on ? `${on} online` : ''))}
+          ${this.views.garage ? item('garage', 'wrench', 'Garage', canTune && '!') : ''}
+          ${item('cars', 'car', 'Autohaus', canCar && '!')}
+          ${this.views.shop ? item('shop', 'gift', 'Shop', canSpin(save) && '!') : ''}
+          ${g.challenges ? item('challenges', 'flag', 'Aufgaben', open || '') : ''}
+          <button class="hm-i ${this.more ? 'on' : ''}" data-hmmore><svg viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5" cy="12" r="2.3"/><circle cx="12" cy="12" r="2.3"/><circle cx="19" cy="12" r="2.3"/></g></svg><b>Mehr</b></button>
+          ${fr?.inRoom ? '' : '<span class="party-bar hm-lob"><button class="hm-i" data-partyopen><strong>+</strong><b>Lobby</b></button></span>'}
+        </nav>
+      </div>
+      ${this.views.friends?.mainParty?.(true) || ''}`;
+  }
+
+  // ------------------------------------------------------------ Startseite in einer Lobby
 
   #main() {
     const g = this.game, save = this.save, team = g.playerCarInfo();
@@ -345,7 +389,9 @@ export class Menu {
     const d = b.dataset;
     const g = this.game;
     g.audio.click();
+    if ('hmmore' in d) { this.more = !this.more; return this.render(); }
     if (d.go) {
+      this.more = false;
       if (d.go === 'settings') return g.openSettings();
       if (d.go === 'cars') {
         this.teamPick = false;
@@ -408,7 +454,7 @@ export class Menu {
     if ('daily' in d) return g.daily.show();
     if ('drivercard' in d) {
       b.disabled = true;
-      import('./DriverCard.js?v=20261223173500').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
+      import('./DriverCard.js?v=20261223225016').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
       return;
     }
     if (d.helmet || d.helmet2) {

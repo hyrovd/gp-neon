@@ -372,6 +372,10 @@ export class Audio {
   }
   click() { this.#tone(1800, 0.05, { vol: 0.08, type: 'square' }); }
   // Einladung von einem Freund: freundlicher Drei-Ton-Gong
+  // Startseite: kurzer Gasstoß bzw. leise Sirene beim Drüberfahren
+  hoverF1() { for (const [f, v] of [[95, 0.07], [190, 0.045], [288, 0.02]]) this.#tone(f, 0.75, { type: 'sawtooth', vol: v, slide: f * 3.6 }); }
+  hoverPolice() { this.#tone(620, 0.5, { type: 'triangle', vol: 0.05, slide: 1080 }); this.#tone(1080, 0.5, { type: 'triangle', vol: 0.05, slide: 620, delay: 0.5 }); }
+
   invite() {
     this.#tone(880, 0.18, { vol: 0.14, type: 'triangle' });
     this.#tone(1109, 0.18, { vol: 0.14, type: 'triangle', delay: 0.12 });

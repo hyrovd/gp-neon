@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SHAPES, buildShell, buildWheel, caliper, seam, path, section, lerpT, clean } from './CarLoft.js?v=20261223173500';
+import { SHAPES, buildShell, buildWheel, caliper, seam, path, section, lerpT, clean } from './CarLoft.js?v=20261223225016';
 
 // Straßenautos für die Verfolgungsjagd (eigene Formen, gewölbte Karosserie aus CarLoft.js):
 //  'gt' – "Neon GT" (Breitbau, Flügel, Neon, Nitro) · 'police' – Streifenwagen · 'interceptor' – Sport-Streifenwagen · 'swat' – Geländewagen
@@ -76,7 +76,7 @@ const rbox = (w, h, l, r = 0.03) => {   // Kasten mit runden Kanten
 };
 
 export function buildStreetCar(kind = 'gt', colors = {}) {
-  const P = SHAPES[kind] || SHAPES.gt, gt = kind === 'gt', cop = !gt, sport = P === SHAPES.gt, swat = kind === 'swat';
+  const P = SHAPES[kind] || SHAPES.gt, gt = kind === 'gt', civil = kind === 'sedan' || kind === 'suv', cop = !gt && !civil, sport = P === SHAPES.gt, swat = kind === 'swat';
   const root = new THREE.Group(); root.name = 'StreetCar';
   const primary = colors.primary || (gt ? '#ff2e88' : swat ? '#15171c' : '#f4f6fa'), accent = colors.glow || (gt ? '#27e7ff' : '#ff2a2a');
   const std = (o) => new THREE.MeshStandardMaterial(o), lit = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), toneMapped: false });
@@ -88,7 +88,7 @@ export function buildStreetCar(kind = 'gt', colors = {}) {
     grille: std({ map: grilleTexture(), roughness: 0.5, metalness: 0.4 }), seat: std({ color: gt ? '#7a1020' : '#22252c', roughness: 0.8 }), dash: std({ color: '#15171b', roughness: 0.7 }), plate: std({ color: '#e8e8e0', roughness: 0.5 }), white: std({ color: '#f4f4f8', roughness: 0.3 }), screen: lit(0.25, 0.9, 1.3),
     tyre: std({ color: '#121315', roughness: 0.88 }), rim: std({ color: colors.rim || (gt ? '#b8913c' : swat ? '#1d1f23' : '#9aa0aa'), roughness: 0.24, metalness: 0.95 }), cap: std({ color: gt ? accent : '#777c86', roughness: 0.3, metalness: 0.8 }), disc: std({ color: '#8d9198', roughness: 0.35, metalness: 0.9 }), caliper: std({ color: gt ? '#e01f2d' : '#3c3f46', roughness: 0.4 }),
   };
-  const B = buildShell(P, cop ? 0.6 : 1, cop && !swat ? 'pillar' : null), C = P.cab, [zr, zf] = P.L, W = P.W;
+  const B = buildShell(P, gt ? 1 : 0.6, cop && !swat ? 'pillar' : null), C = P.cab, [zr, zf] = P.L, W = P.W;
   const add = (m, g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const n = clean(g); if (rx || ry || rz) n.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz))); n.translate(x, y, z); (B[m] ||= []).push(n); };
   const both = (f) => { f(1); f(-1); };
   const at = (z, v) => section(P, z, v), hoodY = (z) => lerpT(P.hood, z);
@@ -169,7 +169,7 @@ export function buildStreetCar(kind = 'gt', colors = {}) {
   // --- Schrift/Folierung an den Türen (liegt an der gewölbten Tür an)
   const deco = (tex, zc, len, v0, v1) => { const m = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 }); for (const s of [1, -1]) { const g = new THREE.PlaneGeometry(1, 1, 24, 8), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i), z = zc - s * u * len, [x, y] = section(P, z, v0 + (v1 - v0) * (p.getY(i) + 0.5)); p.setXYZ(i, s * (x + 0.006), y, z); } g.computeVertexNormals(); const q = new THREE.Mesh(g, m); q.renderOrder = 1; root.add(q); } };
   if (gt) deco(livery(accent), 0.02, 1.75, 0.12, 0.47);
-  else deco(sideText(swat ? 'SPEZIAL · 特殊' : 'POLIZEI · 警察', swat ? '#ff3b3b' : '#ffffff'), 0, 1.7, swat ? 0.2 : 0.1, 0.4);
+  else if (cop) deco(sideText(swat ? 'SPEZIAL · 特殊' : 'POLIZEI · 警察', swat ? '#ff3b3b' : '#ffffff'), 0, 1.7, swat ? 0.2 : 0.1, 0.4);
   if (gt) {
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(W * 2 + 0.7, 5.0).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(accent).multiplyScalar(1.5), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, map: glowTexture() }));
     glow.position.y = 0.03; glow.renderOrder = 1; root.add(glow);

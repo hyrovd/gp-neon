@@ -1,4 +1,4 @@
-import { PUBLIC, REAL_NAMES } from './brand.js?v=20261223173500';
+import { PUBLIC, REAL_NAMES } from './brand.js?v=20261223225016';
 // Zentrale Einstellungen des Spiels. Fast alles, was man anpassen möchte, steht hier.
 
 export const PALETTE = {
@@ -24,6 +24,7 @@ export const CONTROLS = {
   map: ['KeyN'],
   line: ['KeyL'],
   horn: ['KeyH'],       // Hupe (Item-Shop)       // Ideallinie an/aus
+  enter: ['KeyF'],      // Verfolgungsjagd: aus- und einsteigen
   drs: ['KeyE'],        // ab Etappe 3
   boost: ['ShiftLeft', 'ShiftRight'], // ab Etappe 3
 };

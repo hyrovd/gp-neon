@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SURFACES } from '../config.js?v=20261223173500';
+import { SURFACES } from '../config.js?v=20261223225016';
 
 // Fahrphysik im Stil eines F1-Autos (zugänglich, aber mit echten Effekten):
 // Traktion/Leistung, 8 Gänge mit Schaltpausen, Abtrieb, Bremsen mit Abtrieb, Reibungskreis, Übersteuern am Kurvenausgang.
@@ -102,7 +102,9 @@ export class CarPhysics {
     // --- Bremse: mit Abtrieb stärker (bei 300 km/h ~5 g, bei 100 km/h ~2,3 g)
     let braking = 0;
     if (controls.brake > 0) {
-      if (vLong > 0.5) braking = controls.brake * st.brakeDecel * 0.6 * Math.sqrt(df) * (0.7 + 0.3 * surf.grip);
+      // hold = Handbremse eines leeren/abgestellten Autos: nur anhalten, nie rückwärts fahren
+      if (controls.hold) { if (v > 0.3) accel -= Math.sign(vLong) * st.brakeDecel * 0.6; }
+      else if (vLong > 0.5) braking = controls.brake * st.brakeDecel * 0.6 * Math.sqrt(df) * (0.7 + 0.3 * surf.grip);
       else if (vLong > -st.reverseSpeed) accel -= controls.brake * st.acceleration * 0.5; // rückwärts
       accel -= braking;
     }
@@ -111,7 +113,9 @@ export class CarPhysics {
     // Widerstände
     accel -= Math.sign(vLong) * (dragC * vLong * vLong + st.rolling + surf.drag * Math.abs(vLong) * 0.25);
     const newLong = vLong + accel * dt;
-    vLong = Math.sign(vLong) !== Math.sign(newLong) && controls.throttle === 0 && Math.abs(vLong) < 1 ? 0 : newLong;
+    // aus dem Stand rückwärts: Spieler mit der Bremse, Polizei beim Freifahren (alle anderen bleiben stehen)
+    const back = vLong <= 0 && controls.brake > 0 && !controls.hold && (this.isPlayerCar || controls.back);
+    vLong = !back && Math.sign(vLong) !== Math.sign(newLong) && controls.throttle === 0 && (controls.hold || Math.abs(vLong) < 1) ? 0 : newLong;
     this.longAccel = accel;
 
     // --- Drehung: Einspurmodell, begrenzt durch Haftung (Abtrieb steigt mit Tempo).

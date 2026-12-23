@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261223173500';
-import { CarPhysics } from './CarPhysics.js?v=20261223173500';
-import { createCarModel, bakeStatic } from './CarModel.js?v=20261223173500';
+import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261223225016';
+import { CarPhysics } from './CarPhysics.js?v=20261223225016';
+import { createCarModel, bakeStatic } from './CarModel.js?v=20261223225016';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Werte eines Autos aus Team-Multiplikatoren und Tuning/Bau-Boni zusammenrechnen.
@@ -137,8 +137,9 @@ export class Car {
 
   update(dt) {
     this.controls = this.controller.update(this, dt);
-    if (this.frozen) this.controls = { throttle: 0, brake: 1, steer: this.controls.steer };
+    if (this.frozen) this.controls = { throttle: 0, brake: 1, steer: this.controls.steer, hold: true };
     const c = this.controls, ph = this.physics;
+    ph.isPlayerCar = this.isPlayer;
 
     // DRS: nur in der Zone, wenn freigegeben; Bremsen schließt ihn
     this.inDrsZone = this.track.inDrsZone(this.proj.s);

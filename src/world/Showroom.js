@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { makeXmas, isXmas } from './Xmas.js?v=20261223173500';
+import { makeXmas, isXmas } from './Xmas.js?v=20261223225016';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { createCarModel } from '../car/CarModel.js?v=20261223173500';
-import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261223173500';
-import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261223173500';
+import { createCarModel } from '../car/CarModel.js?v=20261223225016';
+import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261223225016';
+import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261223225016';
+import { HomeStage } from './HomeStage.js?v=20261223225016';
 
 // Weicher Schatten direkt unter dem Auto (Reifen stehen auf dem Boden statt zu schweben)
 let contactTex = null;
@@ -281,6 +282,24 @@ export class Showroom {
     } catch (e) { console.warn('Garage-Auto', e); }
   }
 
+  // Startseite: 'home' = zwei Filmszenen, 'f1'/'police' = nur eine davon (Hintergrund der Auswahl), null = Garage
+  setStage(mode, gtColors) {
+    this.stageMode = mode;
+    if (!mode) return;
+    const key = `${this.quality}|${gtColors?.primary}|${gtColors?.glow}`;
+    if (this.stage && this.stageKey !== key) { const o = this.stage; this.stage = null; for (const S of [o.left, o.right]) S.scene.traverse((q) => { q.geometry?.dispose?.(); }); }
+    if (!this.stage) { this.stage = new HomeStage(this, gtColors); this.stageKey = key; this.stage.split = mode === 'f1' ? 1 : mode === 'police' ? 0 : 0.5; this.stage.onHover = this.onHover; }
+    this.stage.setMode(mode);
+  }
+
+  // Kopie des eigenen Autos für andere Szenen
+  copyCar(group) {
+    const [lv, op] = this.lastCar.args, m = createCarModel({ ...lv, helmet: op.helmet || lv.helmet }, op);
+    group.add(m.root);
+    this.#upgrade(m, lv, -0.008);
+    return m;
+  }
+
   // Freunde-Lobby wie in Fortnite: alle Autos nebeneinander, freie Plätze mit Leuchtring.
   // slots = [{ key, livery, num, text, me } | null] oder null = normale Garage
   setLineup(slots) {
@@ -358,6 +377,7 @@ export class Showroom {
   }
 
   render(dt) {
+    if (this.stageMode) return this.stage.render(dt);
     if (this.lineup) {
       // Lobby: Kamera von vorne auf die ganze Reihe
       const n = this.lineup.pos?.length || 4, t = performance.now() / 1000;

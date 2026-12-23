@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261223173500';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261223225016';
 
 // Extras für die Verfolgungsjagd: Neon-Chips zum Sammeln, Blitzer, Nagelbänder.
 
@@ -126,7 +126,7 @@ export class PursuitExtras {
       q.setFromAxisAngle(up, t * 2 + i);
       m.compose(v.set(c.x, 1.3 + Math.sin(t * 2.5 + i) * 0.25, c.z), q, s.set(1, 1.4, 1));
       this.chipMesh.setMatrixAt(i, m);
-      if (Math.abs(c.x - pp.x) < 3.2 && Math.abs(c.z - pp.z) < 3.2) {
+      if (pp.y < 5 && Math.abs(c.x - pp.x) < 3.2 && Math.abs(c.z - pp.z) < 3.2) {
         this.chipTaken[i] = true;
         this.taken++;
         P.earnChip(this.taken, this.chipPos.length);
@@ -135,7 +135,7 @@ export class PursuitExtras {
     this.chipMesh.instanceMatrix.needsUpdate = true;
     this.chipRing.instanceMatrix.needsUpdate = true;
     // Blitzer: über 120 km/h vorbei -> Blitz (+ gesucht, falls noch nicht)
-    for (const c of this.cams) {
+    if (P.driving) for (const c of this.cams) {
       const d = c.axis === 0 ? Math.abs(pp.z - c.pos.z) : Math.abs(pp.x - c.pos.x);
       const lat = c.axis === 0 ? Math.abs(pp.x - c.pos.x) : Math.abs(pp.z - c.pos.z);
       if ((c.net ? Math.hypot(pp.x - c.pos.x, pp.z - c.pos.z) < 12 : d < 4 && lat < ROAD) && pl.kmh > 120 && t - c.at > 6) {
@@ -149,7 +149,7 @@ export class PursuitExtras {
       const d = sp.alongX ? Math.abs(pp.x - sp.pos.x) : Math.abs(pp.z - sp.pos.z);
       const lat = sp.alongX ? Math.abs(pp.z - sp.pos.z) : Math.abs(pp.x - sp.pos.x);
       const hit = sp.w ? Math.abs((pp.x - sp.pos.x) * sp.dx + (pp.z - sp.pos.z) * sp.dz) < 1.6 && Math.abs((pp.x - sp.pos.x) * sp.dz - (pp.z - sp.pos.z) * sp.dx) < sp.w / 2 : d < 1.2 && lat < ROAD / 2;
-      if (hit && !sp.hit) { sp.hit = true; P.popTyres(); }
+      if (hit && !sp.hit && P.driving) { sp.hit = true; P.popTyres(); }
       if (t > sp.until) { this.group.remove(sp.mesh); sp.done = true; }
     }
     this.spikes = this.spikes.filter((x) => !x.done);
