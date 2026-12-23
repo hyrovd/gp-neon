@@ -1,22 +1,22 @@
 import * as THREE from 'three';
-import { City, N, roadLine, PITCH, ROAD, SIZE, carBeam } from './City.js?v=20261223225016';
-import { IslandCity } from './IslandCity.js?v=20261223225016';
-import { BigCity, BIG_SIZE } from './BigCity.js?v=20261223225016';
-import { Traffic } from './Traffic.js?v=20261223225016';
-import { PursuitExtras } from './Extras.js?v=20261223225016';
-import { makeStreetCar } from './StreetCar.js?v=20261223225016';
-import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261223225016';
-import { Environment } from '../world/Environment.js?v=20261223225016';
-import { Car } from '../car/Car.js?v=20261223225016';
-import { resolveCollisions } from '../race/Collisions.js?v=20261223225016';
-import { Sparks } from '../world/Sparks.js?v=20261223225016';
-import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261223225016';
-import { writeSave } from '../utils/storage.js?v=20261223225016';
-import { LiveReflections } from '../world/LiveReflections.js?v=20261223225016';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261223225016';
-import { Crew, roofAt } from './Crew.js?v=20261223225016';
-import { Coup, COUPS } from './Coup.js?v=20261223225016';
-import { buildHelicopter } from './Figure.js?v=20261223225016';
+import { City, N, roadLine, PITCH, ROAD, SIZE, carBeam } from './City.js?v=20261223225557';
+import { IslandCity } from './IslandCity.js?v=20261223225557';
+import { BigCity, BIG_SIZE } from './BigCity.js?v=20261223225557';
+import { Traffic } from './Traffic.js?v=20261223225557';
+import { PursuitExtras } from './Extras.js?v=20261223225557';
+import { makeStreetCar } from './StreetCar.js?v=20261223225557';
+import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261223225557';
+import { Environment } from '../world/Environment.js?v=20261223225557';
+import { Car } from '../car/Car.js?v=20261223225557';
+import { resolveCollisions } from '../race/Collisions.js?v=20261223225557';
+import { Sparks } from '../world/Sparks.js?v=20261223225557';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261223225557';
+import { writeSave } from '../utils/storage.js?v=20261223225557';
+import { LiveReflections } from '../world/LiveReflections.js?v=20261223225557';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261223225557';
+import { Crew, roofAt } from './Crew.js?v=20261223225557';
+import { Coup, COUPS } from './Coup.js?v=20261223225557';
+import { buildHelicopter } from './Figure.js?v=20261223225557';
 
 // 🚨 Verfolgungsjagd: frei durch das Neon-Viertel fahren, die Polizei abhängen.
 // Kein Rennen – keine Runden, kein Ziel. Fahndungs-Sterne 1–6:

@@ -1,2 +1,145 @@
-export const prepareIslandCity = null;
-export class IslandCity {}
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { NetCity, NOISE, worldPos } from './NetCity.js?v=20261223225557';
+
+// Follower City (neue Stadt): Inseln mit echten Straßen UM die Häuser, Ringstraßen und Brücken.
+// Daten: assets/follower/stadt26.model.js (Häuser) + stadt26.map.js (Raster: frei/niedrig/hoch/Wasser + Straßen-Graph).
+// Kollision über ein Abstandsfeld (glatt, keine unsichtbaren Kanten), Straßen als Netz aus Kreuzungen und Kanten.
+
+export const S = 4.5;                       // Meter pro Modell-Einheit
+const CX = 15, CY = -79;                    // Mitte des Modells
+export const ISLAND_SIZE = 1680;
+const wx = (x) => (x - CX) * S, wz = (y) => -(y - CY) * S;
+
+let prep = null;
+export function prepareIslandCity() {
+  if (!prep) {
+    prep = Promise.all([import('../../assets/follower/stadt26.model.js?v=20261223225557'), import('../../assets/follower/stadt26.map.js?v=20261223225557')]).then(async ([m, map]) => {
+      const bin = atob(m.default), buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
+      const g = await new GLTFLoader().setDRACOLoader(draco).parseAsync(buf.buffer, '');
+      draco.dispose();
+      return { island: true, model: g.scene, map: map.default };
+    }).catch((e) => { prep = null; throw e; });
+  }
+  return prep;
+}
+
+function unpack(map) {
+  const b = atob(map.grid), out = new Uint8Array(map.w * map.h);
+  for (let i = 0, o = 0; i < b.length;) {
+    const c = b.charCodeAt(i++), v = c >> 6; let n = c & 63;
+    if (!n) { n = b.charCodeAt(i) | b.charCodeAt(i + 1) << 8; i += 2; }
+    out.fill(v, o, o += n);
+  }
+  return out;
+}
+
+// Modell-Einheiten -> Meter
+const metres = (p) => p.map((v, i) => (i % 2 ? wz(v) : wx(v)));
+
+export class IslandCity extends NetCity {
+  constructor(data, { quality = 'high' } = {}) {
+    const m = data.map;
+    super({
+      w: m.w, h: m.h, cell: S / m.res, ox: wx(m.x0), oz: wz(m.y1), grid: unpack(m), nodes: m.nodes.map(metres),
+      edges: m.edges.map(([a, b, w, k, name, p]) => [a, b, w * S, k, name, metres(p)]), roads: m.roads.map(([w, k, p]) => [w * S, k, metres(p)]),
+    }, { quality, size: ISLAND_SIZE });
+    this.kind = 'follower'; this.island = true;
+    this.#model(data.model);
+  }
+
+  // Dachhöhen für den Hubschrauber: größte Modell-Höhe je 2-m-Zelle (beim ersten Gebrauch berechnet)
+  #roofs() {
+    const c = this.rc = 2, n = this.rn = Math.ceil(ISLAND_SIZE / c), F = this.roofF = new Float32Array(n * n), H = ISLAND_SIZE / 2, X = [0, 0, 0], Y = [0, 0, 0], Z = [0, 0, 0];
+    for (const ch of this.chunks) {
+      if (ch.flat || ch.mesh.name === 'durch') continue;
+      const g = ch.mesh.geometry, P = g.attributes.position, I = g.index, N = I ? I.count : P.count;
+      for (let i = 0; i < N; i += 3) {
+        for (let k = 0; k < 3; k++) { const v = I ? I.getX(i + k) : i + k; X[k] = ((P.getX(v) - CX) * S + H) / c; Y[k] = P.getY(v) * S; Z[k] = ((P.getZ(v) + CY) * S + H) / c; }
+        const top = Math.max(Y[0], Y[1], Y[2]); if (top < 1.2) continue;
+        const x0 = Math.max(0, Math.floor(Math.min(X[0], X[1], X[2]))), x1 = Math.min(n - 1, Math.floor(Math.max(X[0], X[1], X[2]))), z0 = Math.max(0, Math.floor(Math.min(Z[0], Z[1], Z[2]))), z1 = Math.min(n - 1, Math.floor(Math.max(Z[0], Z[1], Z[2])));
+        const d = (X[1] - X[0]) * (Z[2] - Z[0]) - (X[2] - X[0]) * (Z[1] - Z[0]), small = (x1 - x0) * (z1 - z0) < 6 || Math.abs(d) < 0.01;
+        for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) {
+          let y = top;
+          if (!small) { const px = a + 0.5, pz = b + 0.5, u = ((px - X[0]) * (Z[2] - Z[0]) - (X[2] - X[0]) * (pz - Z[0])) / d, v = ((X[1] - X[0]) * (pz - Z[0]) - (px - X[0]) * (Z[1] - Z[0])) / d; if (u < -0.1 || v < -0.1 || u + v > 1.1) continue; y = Y[0] + (Y[1] - Y[0]) * u + (Y[2] - Y[0]) * v; }
+          if (y > F[b * n + a]) F[b * n + a] = y;
+        }
+      }
+    }
+  }
+  roofAt(x, z) {
+    if (!this.roofF) this.#roofs();
+    const a = Math.floor((x + ISLAND_SIZE / 2) / this.rc), b = Math.floor((z + ISLAND_SIZE / 2) / this.rc);
+    return a < 0 || b < 0 || a >= this.rn || b >= this.rn ? 0 : this.roofF[b * this.rn + a];
+  }
+
+  #model(src) {
+    const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o });
+    const ground = (dark, amp) => {
+      const m = std({ roughness: 1 });
+      m.onBeforeCompile = (sh) => {
+        worldPos(sh);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; ${NOISE}`).replace('#include <color_fragment>', `#include <color_fragment>
+          { vec2 p = vWp.xz; float f = clamp(length(vViewPosition) / 70.0, 0.0, 1.0);
+            float a = iN(p * 0.09), b = iN(p * 0.8), c = mix(iN(p * vec2(9.0, 5.0)), 0.5, f), d = mix(iN(p * vec2(23.0, 31.0)), 0.5, f);
+            diffuseColor.rgb *= ${dark} * (1.0 + ${amp} * (a * 0.5 + b * 0.3 + c * 0.5 + d * 0.6 - 0.95)); }`);
+      };
+      m.customProgramCacheKey = () => 'icG' + dark + amp; return m;
+    };
+    const glass = std({ roughness: 0.07, metalness: 0.55, envMapIntensity: 1.5 });
+    glass.onBeforeCompile = (sh) => {
+      worldPos(sh);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; ${NOISE}`)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float k = iH(floor(vWp.xz / 3.5) + floor(vWp.y / 3.2) * 7.0); totalEmissiveRadiance += vec3(1.0, 0.62, 0.28) * step(0.52, k) * (0.35 + 0.5 * k); }');
+    };
+    const matt = std({ roughness: 0.82 });
+    matt.onBeforeCompile = (sh) => {
+      worldPos(sh);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; ${NOISE}`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec3 N = normalize((vec4(normal, 0.0) * viewMatrix).xyz), c = diffuseColor.rgb, p = vWp; float dist = length(vViewPosition), nah = 1.0 - smoothstep(25.0, 110.0, dist), up = abs(N.y);
+          vec2 q = up > 0.6 ? p.xz : vec2(abs(N.x) > abs(N.z) ? p.z : p.x, p.y);
+          float a = iN(q * 0.45), b = iN(q * 3.1), k = 1.0;
+          bool leaf = c.g > c.r * 1.25 && c.g > c.b * 1.7 && c.g < 0.6, wood = c.r > c.g * 1.35 && c.g > c.b * 1.2 && c.r < 0.35;
+          if (leaf) { float l = iN(q * 5.5) * 0.6 + iN(q * 13.0) * 0.5; k = mix(1.0, 0.45 + 1.0 * l, 0.35 + 0.65 * nah) * (0.72 + 0.4 * smoothstep(-0.6, 0.8, N.y)); normal = normalize(normal + (viewMatrix * vec4(iN(q * 4.0) - 0.5, iN(q * 4.0 + 17.0) - 0.5, iN(q * 4.0 + 31.0) - 0.5, 0.0)).xyz * 1.1 * nah); }
+          else if (wood) k = 0.75 + 0.5 * mix(0.5, iN(vec2(q.x * 9.0, q.y * 0.9)), nah);
+          else if (up > 0.25 && up < 0.93 && N.y > 0.0) {   // schräges Dach: Ziegelreihen
+            float r = p.y / (0.34 * sqrt(max(0.05, 1.0 - up * up))) , ro = floor(r), hz = (abs(N.x) > abs(N.z) ? p.z : p.x) / 0.42 + 0.5 * mod(ro, 2.0), ff = fract(r), gg = fract(hz);
+            k = mix(1.0, (0.78 + 0.34 * iH(vec2(floor(hz), ro))) * (0.62 + 0.45 * smoothstep(0.0, 0.3, ff)) * (0.75 + 0.25 * smoothstep(0.0, 0.1, min(gg, 1.0 - gg))), nah); }
+          else if (up < 0.25) { k = 0.86 + 0.16 * a + 0.12 * mix(0.5, b, nah); k *= 1.0 - 0.13 * smoothstep(0.55, 0.85, iN(vec2(q.x * 1.3, q.y * 0.15))); }
+          else k = 0.85 + 0.3 * mix(0.5, b, nah);
+          k *= mix(0.68, 1.0, smoothstep(0.0, 1.6, p.y));                     // unten dunkler (Schmutz, wenig Licht)
+          diffuseColor.rgb *= k; }`);
+    };
+    const licht = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.7, 1.7, 1.7), toneMapped: false });
+    licht.onBeforeCompile = (sh) => { worldPos(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; ${NOISE}`).replace('#include <color_fragment>', `#include <color_fragment>
+      if (diffuseColor.r > 1.2 && diffuseColor.g > diffuseColor.b * 1.2) { float k = iH(floor(vec2(vWp.x + vWp.z, vWp.y) / 3.1)), y = fract(vWp.y / 3.1); diffuseColor.rgb = vec3(1.55, 0.95, 0.42) * (0.5 + 0.55 * k) * (0.7 + 0.45 * iN(vec2(vWp.x + vWp.z, vWp.y) * 1.4)) * (0.8 + 0.4 * y); }`); };
+    const mats = {
+      matt, glanz: std({ roughness: 0.28 }), metall: std({ roughness: 0.3, metalness: 0.85 }), glas: glass, licht,
+      gras: ground('0.62', '0.75'), sand: ground('0.85', '0.35'), durch: std({ roughness: 0.1, transparent: true, opacity: 0.4, depthWrite: false }), bild: new THREE.MeshStandardMaterial({ roughness: 0.6, alphaTest: 0.4 }),
+    };
+    this.chunks = [];
+    const holder = new THREE.Group(); holder.scale.setScalar(S); holder.position.set(-CX * S, 0, CY * S);
+    src.updateMatrixWorld(true);
+    src.traverse((o) => {
+      if (!o.isMesh) return;
+      const k = (o.material.name || '').replace('k_', '');
+      if (k === 'bild' && !mats.bild.map) { mats.bild.map = o.material.map; mats.bild.map.anisotropy = 4; mats.bild.emissive = new THREE.Color('#ffffff'); mats.bild.emissiveMap = o.material.map; mats.bild.emissiveIntensity = 0.3; }
+      const m = new THREE.Mesh(o.geometry, mats[k] || mats.matt);
+      const flat = k === 'gras' || k === 'sand';
+      m.receiveShadow = true; m.castShadow = !flat && k !== 'durch' && k !== 'licht'; m.matrixAutoUpdate = false; m.name = k;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      const b = o.geometry.boundingBox, c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
+      holder.add(m);
+      this.chunks.push({ mesh: m, tile: (o.name || o.parent.name).split('_')[1], x: (c.x - CX) * S, z: (c.z + CY) * S, r: Math.hypot(s.x, s.z) / 2 * S, h: b.max.y * S, shadow: m.castShadow, flat });
+    });
+    this.group.add(holder);
+    // alles aus einem Viertel erscheint gemeinsam (sonst schweben in der Ferne Dächer ohne Wände)
+    const T = new Map();
+    for (const c of this.chunks) { const t = T.get(c.tile) || { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9, h: 0 }; T.set(c.tile, t); t.x0 = Math.min(t.x0, c.x - c.r); t.x1 = Math.max(t.x1, c.x + c.r); t.z0 = Math.min(t.z0, c.z - c.r); t.z1 = Math.max(t.z1, c.z + c.r); t.h = Math.max(t.h, c.h); }
+    for (const c of this.chunks) { const t = T.get(c.tile); c.x = (t.x0 + t.x1) / 2; c.z = (t.z0 + t.z1) / 2; c.r = Math.min(170, Math.max(t.x1 - t.x0, t.z1 - t.z0) / 2); c.h = t.h; }
+  }
+}
