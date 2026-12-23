@@ -1204,7 +1204,8 @@ body.in-menu [data-action="pause"], body.in-menu [data-action="photo"] { display
 .m-start:has(.party-race) { grid-template-columns: 1fr; }
 .m-start:has(.party-race) .m-friends { display: none; }
 .party-race { grid-template-columns: 1.3fr 1fr; align-items: stretch; }
-.party-race .lu-go { height: 100%; }
+.lu-bottom .lu-go { position: static; }
+.party-race .lu-go { position: static; height: auto; min-height: 48px; }   /* am Handy ist .go-btn sonst fixed und füllt mit height 100% den ganzen Bildschirm */
 @media (max-width: 700px), (max-height: 520px) { .party-race { grid-template-columns: 1fr; } .pr-txt b { font-size: 16px; } }
 .party-race .lu-go { font-size: 16px; padding: 10px 14px; white-space: normal; line-height: 1.15; text-align: center; justify-content: center; }
 
@@ -1285,3 +1286,4 @@ body.touch-mode #pause .key { display: none; }
   body.touch-mode #pursuit :is(.pu-speed small, .pu-nitro span) { color: #fff; text-shadow: 0 0 4px #000, 0 1px 3px #000; }
 }
 .friends:not(.lobby) .fr-card p b { font: 800 13px var(--font); text-transform: none; }
+body.touch-mode .party-bar .pb-code { min-height: 40px; }

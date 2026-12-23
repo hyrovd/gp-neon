@@ -1,16 +1,16 @@
-import { rankOf, rankedState } from '../race/Ranked.js?v=20261222232530';
-import { getCounts } from '../online/Counter.js?v=20261222232530';
-import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261222232530';
-import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261222232530';
-import { icon } from './icons.js?v=20261222232530';
-import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261222232530';
-import { PUBLIC } from '../brand.js?v=20261222232530';
-import { levelInfo, writeSave } from '../utils/storage.js?v=20261222232530';
-import { formatTime } from '../utils/format.js?v=20261222232530';
-import { CALENDAR } from '../progress/Championship.js?v=20261222232530';
-import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261222232530';
-import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261222232530';
-import { findTrack } from '../audio/MusicTracks.js?v=20261222232530';
+import { rankOf, rankedState } from '../race/Ranked.js?v=20261223065319';
+import { getCounts } from '../online/Counter.js?v=20261223065319';
+import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261223065319';
+import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261223065319';
+import { icon } from './icons.js?v=20261223065319';
+import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261223065319';
+import { PUBLIC } from '../brand.js?v=20261223065319';
+import { levelInfo, writeSave } from '../utils/storage.js?v=20261223065319';
+import { formatTime } from '../utils/format.js?v=20261223065319';
+import { CALENDAR } from '../progress/Championship.js?v=20261223065319';
+import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261223065319';
+import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261223065319';
+import { findTrack } from '../audio/MusicTracks.js?v=20261223065319';
 
 // Menüs: Hauptmenü, Autohaus (Autos kaufen/wählen), Profil, Online.
 // Weitere Bildschirme (Garage, Baukasten, Meisterschaft) melden sich über `registerView` an.
@@ -78,7 +78,15 @@ export class Menu {
     this.lastView = this.view;
     this.root.className = `screen menu-screen view-${this.view}${again ? ' re' : ''}`;
     const html = header + body;
-    if (!again || html !== this.lastHtml) this.root.innerHTML = html;
+    if (!again || html !== this.lastHtml) {
+      // Neu zeichnen, ohne dass Listen nach oben springen (z. B. nach "Upgraden" in der Garage)
+      const pos = again ? this.#scrollPos() : [];
+      this.root.innerHTML = html;
+      for (const [cls, n, top, left] of pos) {
+        const el = this.root.getElementsByClassName(cls)[n];
+        if (el) { el.scrollTop = top; el.scrollLeft = left; }
+      }
+    }
     this.lastHtml = html;
     const portrait = innerHeight > innerWidth;
     g.showroom.offsetX = (innerWidth < 700 && this.view !== 'builder') || portrait ? 0 : this.view === 'main' ? 0.16 : this.view === 'cars' ? 0.18 : this.view === 'builder' ? 0.24 : 0.2;
@@ -95,6 +103,17 @@ export class Menu {
     if (this.view !== 'music') { this.views.music?.leave?.(); g.lobbyMusic?.(); }
     this.views[this.view]?.mounted?.(this);
     if (this.view === 'profile') this.#loadOnline();
+  }
+
+  // Wie weit ist was gescrollt? [erste Klasse, wievieltes Element damit, oben, links]
+  #scrollPos() {
+    const out = [];
+    for (const el of this.root.querySelectorAll('[class]')) {
+      if (!el.scrollTop && !el.scrollLeft) continue;
+      const cls = el.classList[0];
+      if (cls) out.push([cls, [...this.root.getElementsByClassName(cls)].indexOf(el), el.scrollTop, el.scrollLeft]);
+    }
+    return out;
   }
 
   // ------------------------------------------------------------ Fahren: Modus wählen
@@ -389,7 +408,7 @@ export class Menu {
     if ('daily' in d) return g.daily.show();
     if ('drivercard' in d) {
       b.disabled = true;
-      import('./DriverCard.js?v=20261222232530').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
+      import('./DriverCard.js?v=20261223065319').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
       return;
     }
     if (d.helmet || d.helmet2) {

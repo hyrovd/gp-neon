@@ -7,10 +7,10 @@
 //   <mein Thema>/r/<Absender> und wird zusätzlich wiederholt, bis ich antworte ("Annehmen"/"Ablehnen").
 //   Bekommene und gesendete Anfragen stehen im Spielstand (save.friendReq), damit nichts verloren geht.
 // - Der Status enthält ein kleines Profil (Name, Bild, Level, Rang, Auto-Farben, Statistik) für die Profil-Ansicht.
-import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261222232530';
-import { writeSave, levelInfo } from '../utils/storage.js?v=20261222232530';
-import { validAvatar } from '../utils/avatar.js?v=20261222232530';
-import { rankOf } from '../race/Ranked.js?v=20261222232530';
+import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261223065319';
+import { writeSave, levelInfo } from '../utils/storage.js?v=20261223065319';
+import { validAvatar } from '../utils/avatar.js?v=20261223065319';
+import { rankOf } from '../race/Ranked.js?v=20261223065319';
 
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BEAT_MS = 25000;        // "bin online" alle 25 s

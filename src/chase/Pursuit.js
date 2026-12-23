@@ -1,18 +1,18 @@
 import * as THREE from 'three';
-import { City, N, roadLine, PITCH, ROAD, SIZE, carBeam } from './City.js?v=20261222232530';
-import { IslandCity } from './IslandCity.js?v=20261222232530';
-import { Traffic } from './Traffic.js?v=20261222232530';
-import { PursuitExtras } from './Extras.js?v=20261222232530';
-import { makeStreetCar } from './StreetCar.js?v=20261222232530';
-import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261222232530';
-import { Environment } from '../world/Environment.js?v=20261222232530';
-import { Car } from '../car/Car.js?v=20261222232530';
-import { resolveCollisions } from '../race/Collisions.js?v=20261222232530';
-import { Sparks } from '../world/Sparks.js?v=20261222232530';
-import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261222232530';
-import { writeSave } from '../utils/storage.js?v=20261222232530';
-import { LiveReflections } from '../world/LiveReflections.js?v=20261222232530';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261222232530';
+import { City, N, roadLine, PITCH, ROAD, SIZE, carBeam } from './City.js?v=20261223065319';
+import { IslandCity } from './IslandCity.js?v=20261223065319';
+import { Traffic } from './Traffic.js?v=20261223065319';
+import { PursuitExtras } from './Extras.js?v=20261223065319';
+import { makeStreetCar } from './StreetCar.js?v=20261223065319';
+import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261223065319';
+import { Environment } from '../world/Environment.js?v=20261223065319';
+import { Car } from '../car/Car.js?v=20261223065319';
+import { resolveCollisions } from '../race/Collisions.js?v=20261223065319';
+import { Sparks } from '../world/Sparks.js?v=20261223065319';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261223065319';
+import { writeSave } from '../utils/storage.js?v=20261223065319';
+import { LiveReflections } from '../world/LiveReflections.js?v=20261223065319';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261223065319';
 
 // 🚨 Verfolgungsjagd: frei durch das Neon-Viertel fahren, die Polizei abhängen.
 // Kein Rennen – keine Runden, kein Ziel. Fahndungs-Sterne 1–6:
