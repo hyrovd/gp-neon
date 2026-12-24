@@ -1404,3 +1404,20 @@ body.touch-mode .party-bar .pb-code { min-height: 40px; }
 }
 @media (max-height: 520px) and (max-width: 740px) and (orientation: landscape) { .view-main .lu-tag:not(.lu-plus) { max-width: 60px; padding: 3px 3px; } .view-main .lu-tag b { font-size: 10px; max-width: 54px; } .view-main .lu-tag b em { margin-left: 2px; font-size: 9px; } .view-main .lu-tag .lu-st { font-size: 8px; padding: 1px 3px; } }
 @media (min-height: 521px) { .view-main .lu-tag:not(.lu-plus) { min-width: 0; padding-left: 10px; padding-right: 10px; } .view-main .lu-tag b { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+.lf-duo { margin: 14px auto 0; display: block; }
+/* Freunde: Spielmodus direkt wählen, Meldung "ist online" */
+.fr-modes { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.fr-modes button { min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid rgba(255,255,255,.16); border-radius: 10px; background: rgba(255,255,255,.06); color: #fff; font: 800 14px var(--font); cursor: pointer; text-align: left; }
+.fr-modes button i { font-style: normal; font-size: 19px; } .fr-modes button:hover { background: rgba(0,229,255,.16); border-color: var(--cyan, #00e5ff); } .fr-modes button:disabled { opacity: .5; }
+.fl-more { margin-top: 8px; }
+#friend-on { position: fixed; left: 18px; bottom: 18px; z-index: 59; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: rgba(12,15,26,.94); border: 1px solid rgba(62,224,143,.5); color: #fff; animation: m-in .3s; }
+#friend-on.hidden { display: none; }
+/* Niedrige Fenster und Handys quer: Spielmodus links, Freundesliste gleich daneben; Race-Code nach links, wenn die Liste offen ist */
+@media (max-height: 520px) and (min-width: 600px) {
+  .friends:not(.lobby) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 10px; align-items: start; align-content: start; }
+  .friends:not(.lobby) > :not(.fr-choice):not(.fl) { grid-column: 1 / -1; }
+  .friends:not(.lobby) .fr-choice { grid-template-columns: 1fr; margin: 0; }
+  .friends:not(.lobby) .fl { margin: 0; }
+  :has(> .lu-side.is-fl) > .lu-code { left: 12px; right: auto; }
+}
+@media (max-height: 520px) and (min-width: 600px) { .friends:not(.lobby) .fl-me { grid-template-columns: 1fr 1fr; } }

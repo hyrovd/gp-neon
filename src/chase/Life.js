@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { buildFigure, person } from './Figure.js?v=20261224121652';
-import { People } from './Venue.js?v=20261224121652';
-import { rng } from './NetCity.js?v=20261224121652';
-import { Ski } from './Ski.js?v=20261224121652';
-import { writeSave } from '../utils/storage.js?v=20261224121652';
+import { buildFigure, person } from './Figure.js?v=20261224131619';
+import { People } from './Venue.js?v=20261224131619';
+import { rng } from './NetCity.js?v=20261224131619';
+import { Ski } from './Ski.js?v=20261224131619';
+import { writeSave } from '../utils/storage.js?v=20261224131619';
 
 // Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
 const T = THREE, HI = 3.4;
@@ -31,22 +31,83 @@ export class Life {
     if (this.look) this.#dress();
     // Fußgänger auf den Gehwegen
     const low = P.game.settings.data.graphics.quality === 'low'; this.folk = Array.from({ length: low ? 4 : 10 }, (_, k) => { const f = buildFigure(person(k * 3 + 2, 'guest', k % 3 === 0)); this.group.add(f.root); return { f, k, v: 1.1 + (k % 4) * 0.13, t: 0, off: 0 }; }); for (const q of this.folk) this.#place(q, 12, 90);
+    this.#spots(low ? 8 : 20);
   }
   #place(q, a, b) {
     const n = this.P.city.net, C = this.P.city, pp = this.P.player.physics.position; q.f.root.visible = false; q.e = null;
     for (let t = 0; t < 24; t++) { const s = n.randomSpot(6), side = Math.random() < 0.5 ? -1 : 1, p = n.at(s.e, s.s, side * (s.e.w / 2 + 1.7)), d = Math.hypot(p.x - pp.x, p.z - pp.z); if (d < a || d > b || !C.isFree(p.x, p.z, 0.5) || C.waterAt(p.x, p.z)) continue; Object.assign(q, { e: s.e, s: s.s, side, dir: Math.random() < 0.5 ? -1 : 1, x: p.x, z: p.z, off: 0, stop: 0 }); q.yaw = p.yaw; q.f.root.visible = true; return; }
   }
+  // Angefahren: Der Körper fliegt je nach Tempo, Richtung und Trefferpunkt (Stoß, Schwerkraft, Abprallen, Rutschen), bleibt kurz liegen und steht wieder auf.
+  #hit(q, vx, vz, nx, nz, power) {
+    const sp = Math.hypot(vx, vz); if (sp > 24) { vx *= 24 / sp; vz *= 24 / sp; } power = Math.min(power, 32); q.flee = 0; q.stop = 0; q.h = { x: q.x, y: 0.95, z: q.z, vx: vx * 0.85 + nx * power * 0.35, vz: vz * 0.85 + nz * power * 0.35, vy: Math.min(8.5, 1.1 + power * 0.2), a: 0, wa: Math.min(11, 1.6 + power * 0.32), ws: (Math.random() - 0.5) * Math.min(7, power * 0.25), t: 0, lie: 0, up: 0, s: 0 };
+    if (sp > 0.5) q.yaw = Math.atan2(-vx, -vz); q.h.s0 = q.yaw;   // schaut zum Auto und kippt nach hinten weg
+  }
+  #fly(q, dt) {
+    const h = q.h, C = this.P.city, o = q.f.root; h.t += dt;
+    if (!h.lie) {
+      for (let left = Math.min(dt, 0.1); left > 1e-4; left -= 0.017) {   // kleine Schritte, damit niemand durch Wände fliegt
+        const s = Math.min(left, 0.017), ground = 0.17 + 0.1 * Math.abs(Math.cos(h.a)); h.vy -= 13 * s; const x = h.x + h.vx * s, z = h.z + h.vz * s;
+        if (!C.isFree(x, z, 0.35) && C.isFree(h.x, h.z, 0.2)) { if (!C.isFree(x, h.z, 0.35)) h.vx *= -0.35; else h.vz *= -0.35; h.vx *= 0.7; h.vz *= 0.7; h.ws *= -0.6; } else { h.x = x; h.z = z; }
+        h.y += h.vy * s; h.a -= h.wa * s; q.yaw += h.ws * s;
+        if (h.y <= ground) { h.y = ground; if (h.vy < -2.4) { this.P.game.audio.crash?.(Math.min(0.12, -h.vy * 0.012)); h.vy *= -0.32; h.wa *= 0.62; h.vx *= 0.78; h.vz *= 0.78; } else { h.vy = 0; const v = Math.hypot(h.vx, h.vz), f = Math.max(0, v - 9 * s) / (v || 1); h.vx *= f; h.vz *= f; h.ws *= 1 - 4 * s; const to = Math.round((h.a - Math.PI / 2) / Math.PI) * Math.PI + Math.PI / 2; h.a += (to - h.a) * Math.min(1, s * 11); h.wa *= 1 - Math.min(1, 9 * s); if (v < 0.35 && Math.abs(to - h.a) < 0.09) { h.lie = 1.9 + Math.random() * 1.6; h.a = to; break; } } }
+      }
+    } else if (h.lie > 0) { h.lie -= dt; if (h.lie <= 0) { h.lie = -1; const e = Math.PI * 2; h.a = ((h.a % e) + e) % e; if (h.a > Math.PI) h.a -= e; h.a0 = h.a; } }
+    else { h.up += dt / 1.15; const k = Math.min(1, h.up), e = k * k * (3 - 2 * k); h.a = h.a0 * (1 - e); h.y = 0.17 + 0.78 * e; }
+    q.x = h.x; q.z = h.z; q.f.animate(dt, 0, h.lie < 0 ? (h.up < 0.75 ? 'crouch' : null) : h.y > 0.6 && !h.lie ? 'flail' : 'limp');
+    o.rotation.order = 'YXZ'; o.rotation.set(h.a, q.yaw, 0); const c = Math.cos(h.a) * 0.95, s = Math.sin(h.a) * 0.95; o.position.set(q.x - Math.sin(q.yaw) * s, h.y - c, q.z - Math.cos(q.yaw) * s);
+    if (h.up >= 1) { o.rotation.set(0, q.yaw, 0); q.h = null; if (q.spot) return; q.home = 14; q.off = 0; const n = this.P.city.nearest?.(q.x, q.z); if (n?.e) { q.e = n.e; q.s = Math.max(3, Math.min(n.e.len - 3, n.s)); const N = this.P.city.net, a = N.at(q.e, q.s, q.e.w / 2 + 1.7), b = N.at(q.e, q.s, -q.e.w / 2 - 1.7); q.side = Math.hypot(a.x - q.x, a.z - q.z) < Math.hypot(b.x - q.x, b.z - q.z) ? 1 : -1; } }
+  }
+  // Hitbox: Rechteck vom Auto gegen Kreis vom Menschen, auch wenn das Auto in einem Bild weit fährt
+  #carHits(q, dt) {
+    const P = this.P, ph = P.player.physics, p = ph.position, v = ph.velocity, sp = Math.hypot(v.x, v.z); if (sp < 1.2 || p.y > 1.6) return; const bike = P.player.streetKind === 'bike', hw = (bike ? 0.35 : 1.02) + 0.3, hl = (bike ? 1.1 : 2.35) + 0.3, sy = Math.sin(ph.yaw), cy = Math.cos(ph.yaw);
+    const dx = q.x - p.x, dz = q.z - p.z, f = dx * sy + dz * cy, r = dx * cy - dz * sy, vf = v.x * sy + v.z * cy, sweep = Math.abs(vf) * dt; if (Math.abs(r) > hw || f > hl + (vf < 0 ? sweep : 0) || f < -hl - (vf > 0 ? sweep : 0)) return;
+    const side = r / hw, nx = cy * side, nz = -sy * side; this.#hit(q, v.x, v.z, nx, nz, sp); q.h.ws += side * Math.min(5, sp * 0.18); const k = bike ? 0.82 : 0.95; v.multiplyScalar(k); ph.speed *= k;
+    P.game.audio.crash?.(Math.min(0.4, 0.08 + sp * 0.008)); if (sp > 6 && !(this.upsT > this.time)) { this.upsT = this.time + 6; P.banner('UPS!', 'Alles gut, gleich wieder auf den Beinen. Pass besser auf!', 1.8); }
+  }
   #folk(dt) {
     const P = this.P, n = P.city.net, C = P.city, pp = P.player.physics.position, sp = Math.abs(P.player.physics.speed), driving = P.driving; this.near = null; let nd = 2.1;
     for (const q of this.folk) {
       if (this.away) { q.f.root.visible = false; continue; } q.wait = (q.wait || 0) - dt; const d = q.e ? Math.hypot(q.x - pp.x, q.z - pp.z) : 999; if (d > 130) { if (q.wait <= 0) { q.wait = 0.5 + Math.random(); this.#place(q, 45, 110); } continue; } q.f.root.visible = true;
+      if (q.h) { this.#fly(q, dt); if (q.h && !q.h.lie && Math.hypot(q.h.vx, q.h.vz) > 3.5) for (const o of this.folk) if (o !== q && o.e && !o.h && o.f.root.visible && q.h.y < 1.7 && Math.hypot(o.x - q.x, o.z - q.z) < 0.75) { const a = q.h; this.#hit(o, a.vx * 0.6, a.vz * 0.6, 0, 0, Math.hypot(a.vx, a.vz) * 0.6); a.vx *= 0.55; a.vz *= 0.55; } continue; }
+      if (driving && d < 9 + sp * dt) { this.#carHits(q, dt); if (q.h) continue; }
       let v = q.v, pose = null; q.stop = Math.max(0, (q.stop || 0) - dt); if (q.stop > 0) { v = 0; pose = 'talk'; }
-      if (driving && d < 13 && sp > 5) q.flee = 0.9; q.flee = Math.max(0, (q.flee || 0) - dt); q.off += ((q.flee > 0 ? 2.6 : 0) - q.off) * Math.min(1, dt * (q.flee > 0 ? 4.5 : 1.2)); if (q.flee > 0) { v = 3.4; pose = 'panic'; }   // springt zur Seite, wenn ein Auto kommt
+      if (driving && d < 13 && sp > 5 && q.k % 3) q.flee = 0.9; q.flee = Math.max(0, (q.flee || 0) - dt); q.off += ((q.flee > 0 ? 2.6 : 0) - q.off) * Math.min(1, dt * (q.flee > 0 ? 4.5 : 1.2)); if (q.flee > 0) { v = 3.4; pose = 'panic'; }   // springt zur Seite, wenn ein Auto kommt
       q.s += q.dir * v * dt; if (q.s < 3 || q.s > q.e.len - 3) { q.dir *= -1; q.s = Math.max(3, Math.min(q.e.len - 3, q.s)); }
       const a = n.at(q.e, q.s, q.side * (q.e.w / 2 + 1.7 + q.off)); let x = a.x, z = a.z; if (!C.isFree(x, z, 0.4)) { const b = n.at(q.e, q.s, q.side * (q.e.w / 2 + 0.5)); x = b.x; z = b.z; if (!C.isFree(x, z, 0.3)) { q.dir *= -1; q.s += q.dir * 1.2; } }
+      if (q.home > 0) { q.home -= dt; const ax = x - q.x, az = z - q.z, L = Math.hypot(ax, az); if (L < 0.4) q.home = 0; else { q.s -= q.dir * v * dt; v = 1.5; const m = Math.min(1, v * dt / L); x = q.x + ax * m; z = q.z + az * m; q.x = x; q.z = z; a.yaw = Math.atan2(ax, az) + (q.dir < 0 ? Math.PI : 0); } }   // nach dem Aufstehen zurück auf den Gehweg gehen
       const k = Math.min(1, dt * 6); q.x += (x - q.x) * k; q.z += (z - q.z) * k; const ty = q.stop > 0 ? Math.atan2(pp.x - q.x, pp.z - q.z) : a.yaw + (q.dir < 0 ? Math.PI : 0); q.yaw += Math.atan2(Math.sin(ty - q.yaw), Math.cos(ty - q.yaw)) * Math.min(1, dt * 7);
       q.f.root.position.set(q.x, 0, q.z); q.f.root.rotation.y = q.yaw; q.acc = (q.acc || 0) + dt; q.n = (q.n || 0) + 1; if (d < 30 || (q.n + q.k) % 3 === 0) { q.f.animate(q.acc, v, pose); q.acc = 0; }
       if (!driving && d < 0.7 && d > 0.01) { const w = P.crew.walker.physics.position, m = (0.7 - d) / d; w.x += (w.x - q.x) * m; w.z += (w.z - q.z) * m; } if (!driving && d < nd && !q.flee) { nd = d; this.near = q; }
+    }
+  }
+  // Menschen auf dem Weihnachtsmarkt und den Plätzen: stehen in kleinen Gruppen, reden, winken; Verkäufer hinter den Ständen
+  #spots(n) {
+    const E = this.P.city.extra; this.crowd = []; this.spots = []; if (!E) return; const C = this.P.city, left = E.people.map((p) => [...p]), r = rng(77);
+    for (const [x, z, yaw] of E.stalls) {   // Verkäufer neben der Theke, davor Kunden
+      const s = Math.sin(yaw), c = Math.cos(yaw), at = (f, q) => [x + s * f + c * q, z + c * f - s * q], [vx, vz] = at(1.5, 1.75); this.spots.push({ x: vx, z: vz, yaw: yaw - 0.5, pose: 'talk', stall: true });
+      for (const [f, q] of [[2.9, -0.5], [3.3, 0.6]].slice(0, 1 + (r() < 0.6 ? 1 : 0))) { const [kx, kz] = at(f, q); if (C.isFree(kx, kz, 0.3)) this.spots.push({ x: kx, z: kz, yaw: yaw + Math.PI, pose: 'talk' }); }
+    }
+    while (left.length) {
+      const a = left.shift(); let bi = -1, bd = 13; left.forEach((b, i) => { const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d < bd) { bd = d; bi = i; } });
+      const w = r() * 6.28; this.spots.push({ x: a[0], z: a[1], yaw: w, pose: bi >= 0 ? 'talk' : null }); if (bi < 0) continue; left.splice(bi, 1);
+      const x = a[0] + Math.sin(w) * 1.15, z = a[1] + Math.cos(w) * 1.15; if (C.isFree(x, z, 0.3)) this.spots.push({ x, z, yaw: w + Math.PI, pose: 'talk' });
+    }
+    this.crowd = Array.from({ length: n }, (_, k) => { const f = buildFigure(person(k * 5 + 1, 'guest', k % 2 === 0)); f.root.visible = false; this.group.add(f.root); return { f, k, x: 0, z: 0, yaw: 0, spot: null }; });
+  }
+  #crowdTick(dt) {
+    const P = this.P, pp = P.player.physics.position, sp = Math.abs(P.player.physics.speed), driving = P.driving; let nd = 2.1; if (!this.crowd.length) return;
+    if ((this.spotT = (this.spotT || 0) - dt) <= 0) {   // die nächsten Plätze bekommen Menschen
+      this.spotT = 0.6; for (const s of this.spots) s.d = Math.hypot(s.x - pp.x, s.z - pp.z); const want = this.spots.filter((s) => s.d < 95).sort((a, b) => a.d - b.d).slice(0, this.crowd.length);
+      for (const q of this.crowd) if (q.spot && !want.includes(q.spot) && !q.h) { q.spot.q = null; q.spot = null; }
+      for (const s of want) if (!s.q) { const q = this.crowd.find((c) => !c.spot); if (!q) break; q.spot = s; s.q = q; q.x = s.x; q.z = s.z; q.yaw = s.yaw; q.stop = 0; }
+    }
+    for (const q of this.crowd) {
+      const s = q.spot, on = !!s && !this.away; q.f.root.visible = on; if (!on) continue; if (q.h) { this.#fly(q, dt); continue; } const d = Math.hypot(q.x - pp.x, q.z - pp.z);
+      if (driving && !s.stall && d < 9 + sp * dt) { this.#carHits(q, dt); if (q.h) continue; }
+      q.stop = Math.max(0, (q.stop || 0) - dt); const ax = s.x - q.x, az = s.z - q.z, L = Math.hypot(ax, az), go = L > 0.25; let ty = q.stop > 0 ? Math.atan2(pp.x - q.x, pp.z - q.z) : go ? Math.atan2(ax, az) : s.yaw; if (go) { const m = Math.min(1, 1.4 * dt / L); q.x += ax * m; q.z += az * m; }
+      q.yaw += Math.atan2(Math.sin(ty - q.yaw), Math.cos(ty - q.yaw)) * Math.min(1, dt * 6); q.f.root.position.set(q.x, 0, q.z); q.f.root.rotation.set(0, q.yaw, 0); q.acc = (q.acc || 0) + dt; q.n = (q.n || 0) + 1;
+      if (d < 25 || (q.n + q.k) % 4 === 0) { const t = Math.floor(this.time / 3.5 + q.k * 0.5) % 3; q.f.animate(q.acc, go ? 1.4 : 0, go ? null : q.stop > 0 || (s.pose && t < 2 && (q.k + t) % 2) ? 'talk' : null); q.acc = 0; }
+      if (!driving && !s.stall && d < 0.7 && d > 0.01) { const w = P.crew.walker.physics.position, m = (0.7 - d) / d; w.x += (w.x - q.x) * m; w.z += (w.z - q.z) * m; } if (!driving && d < (s.stall ? 3.2 : nd)) { nd = Math.min(nd, d); this.near = q; }
     }
   }
   get solids() { return this.room?.solids || []; }
@@ -56,7 +117,9 @@ export class Life {
   // ------------------------------------------------------------ Haustüren: an echten Hauswänden neben der Straße
   #findDoors() {
     const C = this.P.city, n = C.net, r = rng(4242), out = [], pp = this.P.player.physics.position, avoid = [...Object.values(C.places || {}).map((q) => [q.x, q.z]), ...(C.pads || []).map((q) => [q.x ?? q[0], q.z ?? q[1]])], hoch = (x, z) => C.roofAt(x, z);
-    for (let t = 0; t < 2600 && out.length < 15; t++) {
+    // Follower City: nur an echten Haustüren im Modell, gut verteilt und nah an der Straße
+    if (C.extra) { const L = C.extra.doors.filter((d) => d.r < 24 && [2.4, 3.2].every((k) => C.isFree(d.x + d.nx * k, d.z + d.nz * k, 0.4) && !C.waterAt(d.x + d.nx * k, d.z + d.nz * k))).sort((a, b) => Math.hypot(a.x - pp.x, a.z - pp.z) - Math.hypot(b.x - pp.x, b.z - pp.z)); for (const gap of [70, 34]) for (const d of L) if (out.length < 15 && !out.some((o) => Math.hypot(o.x - d.x, o.z - d.z) < gap)) out.push({ x: d.x, z: d.z, nx: d.nx, nz: d.nz, yaw: Math.atan2(d.nx, d.nz), k: 1.6 }); }
+    for (let t = 0; t < 2600 && out.length < 15 && !C.extra; t++) {
       const q = n.randomSpot(8, r), side = r() < 0.5 ? -1 : 1; let hit = null; for (let l = q.e.w / 2 + 1; l < q.e.w / 2 + 26; l += 0.4) { const a = n.at(q.e, q.s, side * l); if (C.waterAt(a.x, a.z)) break; if (!C.isFree(a.x, a.z, 0.06)) { hit = a; break; } } if (!hit) continue;
       const h = C.push(hit.x, hit.z, 1.2); if (!h) continue; const x = hit.x + h.nx * 0.05, z = hit.z + h.nz * 0.05, tx = -h.nz, tz = h.nx, y = hoch(x - h.nx * 2, z - h.nz * 2);
       if (y < 6.5 || y > 90 || hoch(x - h.nx * 2 + tx, z - h.nz * 2 + tz) < 3.6 || hoch(x - h.nx * 2 - tx, z - h.nz * 2 - tz) < 3.6) continue;
@@ -80,13 +143,13 @@ export class Life {
       const g = new T.Group(), K = KINDS[d.kind], col = K?.col || '#ffffff', add = (w, h, dp, x, y, z, m) => { const q = new T.Mesh(new T.BoxGeometry(w, h, dp), m); q.position.set(x, y, z); q.castShadow = true; g.add(q); return q; };
       if (d.kind === 'ski') {
         for (const s of [-1, 1]) add(0.25, 3.4, 0.25, s * 1.9, 1.7, 0, frame); add(4.6, 0.25, 2.6, 0, 3.5, 0, new T.MeshStandardMaterial({ color: '#eef4ff', roughness: 0.6 })); add(1.9, 2, 1.7, 0, 1.3, 0, new T.MeshStandardMaterial({ color: '#e0243f', roughness: 0.3, metalness: 0.3 })); add(1.94, 0.75, 1.5, 0, 1.75, 0, glass);
-        const s = new T.Mesh(new T.PlaneGeometry(4.4, 0.95), this.#sign('🎿 SKIPARK', '#7fd8ff')); s.position.set(0, 4.15, 0); g.add(s);
+        const s = new T.Mesh(new T.PlaneGeometry(4.4, 0.95), this.#sign('🎿 SKIPARK', '#7fd8ff')); s.material.side = T.FrontSide; s.position.set(0, 4.15, 0.02); g.add(s); const s2 = s.clone(); s2.rotation.y = Math.PI; s2.position.z = -0.02; g.add(s2);
       } else {
         for (const s of [-1, 1]) add(0.16, 2.7, 0.34, s * 0.86, 1.35, 0.1, frame); add(1.9, 0.18, 0.4, 0, 2.72, 0.12, frame); add(1.56, 2.6, 0.14, 0, 1.32, 0.04, wood); for (const s of [-1, 1]) add(0.5, 0.95, 0.04, s * 0.36, 1.75, 0.13, glass); add(0.05, 0.3, 0.09, 0.62, 1.15, 0.14, new T.MeshStandardMaterial({ color: '#e8c34a', metalness: 0.9, roughness: 0.25 }));
         add(2.3, 0.14, 1.1, 0, 0.07, 0.55, step); const aw = add(2.5, 0.09, 1.15, 0, 3.02, 0.6, new T.MeshStandardMaterial({ color: col, roughness: 0.7 })); aw.rotation.x = 0.22; const s = new T.Mesh(new T.PlaneGeometry(2.7, 0.6), signs[d.kind] ||= this.#sign(`${K.icon} ${K.name}`, col)); s.position.set(0, 3.55, 0.2); g.add(s);
       }
       const ring = new T.Mesh(new T.RingGeometry(0.75, 0.95, 32).rotateX(-Math.PI / 2), rings[d.kind] ||= new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false, side: T.DoubleSide })); ring.position.set(0, 0.17, 1.5); if (d.kind === 'ski') ring.position.z = 2.2; g.add(ring);
-      g.position.set(d.x, 0, d.z); g.rotation.y = d.yaw; this.group.add(g); d.g = g; d.sx = d.x + Math.sin(d.yaw) * (d.kind === 'ski' ? 2.2 : 1.5); d.sz = d.z + Math.cos(d.yaw) * (d.kind === 'ski' ? 2.2 : 1.5);
+      const K2 = d.k || 1, far = d.kind === 'ski' ? 2.2 : 1.5 * K2; g.scale.setScalar(K2); g.position.set(d.x, 0, d.z); g.rotation.y = d.yaw; this.group.add(g); d.g = g; d.sx = d.x + Math.sin(d.yaw) * far; d.sz = d.z + Math.cos(d.yaw) * far;
     }
   }
 
@@ -180,7 +243,7 @@ export class Life {
     this.time += dt; const c = this.P.game.camera.position, pulse = 1 + Math.sin(this.time * 3) * 0.08; for (const d of this.doors) { d.g.visible = !this.away && Math.hypot(d.x - c.x, d.z - c.z) < 260; d.g.children[d.g.children.length - 1].scale.set(pulse, 1, pulse); }
     const w = this.away; if (w !== this.awayWas) { this.awayWas = w; this.P.el.classList.toggle('away', w); }
     if (this.holdT > 0 && !this.P.game.paused && (this.holdT -= dt) <= 0) { const C = this.P.crew; C.busy = false; C.busyPose = null; const f = this.holdFn; this.holdFn = null; f?.(); }
-    if (!this.P.game.paused) this.#folk(dt);
+    if (!this.P.game.paused) { this.#folk(dt); this.#crowdTick(dt); }
     if (!this.inside) return; const R = this.room, ph = this.P.crew.walker.physics; R.time += dt; R.people.tick(dt, ph.position.x - R.place.x, ph.position.z, true, ph.speed, false); for (const s of R.spin) s.rotation.y += dt * 0.8;
     if (R.tiles) { const b = Math.floor(R.time * 2.1), q = 1 - (R.time * 2.1) % 1; R.tiles.forEach((m, i) => m.color.setHSL(((i * 7 + b * 5) % 12) / 12, 0.9, 0.12 + 0.42 * q * ((i * 5 + b * 3) % 4 === 0 ? 1 : 0.35))); this.lamps[0].color.setHSL((b % 6) / 6, 0.9, 0.6); this.lamps[1].color.setHSL(((b + 3) % 6) / 6, 0.9, 0.6); if (b !== this.beat) { this.beat = b; this.P.game.audio.discoBeat?.(b); } }
     if (R.tv && (this.tvT = (this.tvT || 0) - dt) <= 0) {   // im Fernsehen läuft ein Rennen

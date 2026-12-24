@@ -1,13 +1,13 @@
-import { COUPS, DIFFS } from '../chase/Coup.js?v=20261224121652';
-import { validAvatar } from '../utils/avatar.js?v=20261224121652';
-import { icon } from './icons.js?v=20261224121652';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261224121652';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261224121652';
-import { trackSvg } from './trackSvg.js?v=20261224121652';
-import { normalizeCode, EMOTES } from '../online/Friends.js?v=20261224121652';
-import { esc } from './Menu.js?v=20261224121652';
-import { normFriendCode, fmtFriendCode, friendStateText, friendRank } from '../online/FriendList.js?v=20261224121652';
-import { friendQrSvg, openQrScanner } from './QrScan.js?v=20261224121652';
+import { COUPS, DIFFS } from '../chase/Coup.js?v=20261224131619';
+import { validAvatar } from '../utils/avatar.js?v=20261224131619';
+import { icon } from './icons.js?v=20261224131619';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261224131619';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261224131619';
+import { trackSvg } from './trackSvg.js?v=20261224131619';
+import { normalizeCode, EMOTES } from '../online/Friends.js?v=20261224131619';
+import { esc } from './Menu.js?v=20261224131619';
+import { normFriendCode, fmtFriendCode, friendStateText, friendRank } from '../online/FriendList.js?v=20261224131619';
+import { friendQrSvg, openQrScanner } from './QrScan.js?v=20261224131619';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const QR_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm8-2h3v3h-3zm3 3h2v2h-2zm2-3h3v3h-3zm-5 5h3v3h-3zm5 0h3v3h-3z"/><path d="M6 6h2v2H6zm10 0h2v2h-2zM6 16h2v2H6z"/></svg>';
@@ -67,14 +67,14 @@ export class FriendsView {
         <div class="fr-choice">
           <div class="fr-card panel">
             <div class="fr-big">${icon('flag')}</div>
-            <b>Race erstellen</b>
-            <p>Du bekommst einen Race-Code. Schick ihn deinen Freunden – sie geben ihn bei <b>Beitreten</b> ein.</p>
-            <button class="btn" data-frcreate ${this.busy ? 'disabled' : ''}>${this.busy === 'create' ? SPIN + 'Erstelle …' : 'Code erstellen'}</button>
+            <b>Zusammen spielen</b>
+            <p>Such dir aus, was ihr spielt. Dann lädst du deine Freunde mit einem Tipp ein.</p>
+            <div class="fr-modes">${[['race', '🏁', 'Rennen'], ['coup', '💰', 'Coup zu zweit'], ['life', '🏙️', 'Freies Leben'], ['knockout', '🥊', 'Knockout']].map(([m, ic, n]) => `<button data-frplay="${m}" ${this.busy ? 'disabled' : ''}><i>${ic}</i>${this.busy === 'create' && this.playMode === m ? SPIN : ''}${n}</button>`).join('')}</div>
           </div>
           <div class="fr-card panel">
             <div class="fr-big">${icon('key')}</div>
             <b>Beitreten</b>
-            <p>Gib den Race-Code von deinem Freund ein.</p>
+            <p>Gib den Code von deinem Freund ein.</p>
             <input id="fr-code" class="fr-code-in" maxlength="5" placeholder="CODE" value="${esc(this.codeInput)}" autocomplete="off" autocapitalize="characters" spellcheck="false">
             <button class="btn cyan" data-frjoin ${this.busy || this.codeInput.length !== 5 ? 'disabled' : ''}>${this.busy === 'join' ? SPIN + 'Verbinde …' : 'Beitreten'}</button>
           </div>
@@ -145,6 +145,7 @@ export class FriendsView {
   mainRace() {
     const f = this.game.friends, lob = f.lobby || {}, L = TRACK_LAYOUTS[lob.track];
     if (lob.fmode === 'coup') { const c = COUPS[(lob.coup || 1) - 1], d = DIFFS[lob.diff ?? 1]; return `<div class="party-race"><button class="pr-card ${this.partyOpen === 'settings' ? 'on' : ''}" data-partyset title="${f.isHost ? 'Modus ändern' : 'Einstellungen ansehen'}"><span class="pr-map pr-coup">${c.icon}</span><span class="pr-txt"><small>Coup zu zweit</small><b>${c.name}</b><em>${d.icon} ${d.name} · Apex City</em></span><span class="pr-edit">${f.isHost ? '✎ Ändern' : 'Host wählt'}</span></button>${this.#action(f)}</div>`; }
+    if (lob.fmode === 'life') { const fc = lob.city === 'follower'; return `<div class="party-race"><button class="pr-card ${this.partyOpen === 'settings' ? 'on' : ''}" data-partyset title="${f.isHost ? 'Modus ändern' : 'Einstellungen ansehen'}"><span class="pr-map pr-coup">${fc ? '🏝️' : '🌆'}</span><span class="pr-txt"><small>Freies Leben zu zweit</small><b>${fc ? 'Follower City' : 'Apex City'}</b><em>${fc ? 'mit Skipark' : 'Häuser, Autos, Hubschrauber'}</em></span><span class="pr-edit">${f.isHost ? '✎ Ändern' : 'Host wählt'}</span></button>${this.#action(f)}</div>`; }
     const mode = { race: 'Rennen', hotlap: 'Schnellste Runde', knockout: 'Knockout' }[lob.fmode || 'race'];
     const det = [lob.fmode === 'hotlap' ? `${lob.dur || 3} Min` : lob.fmode === 'knockout' ? 'bis einer übrig ist' : `${lob.laps || 3} ${lob.laps === 1 ? 'Runde' : 'Runden'}`,
       TIMES[lob.time]?.name, WEATHER[lob.weather]?.name].filter(Boolean).join(' · ');
@@ -201,9 +202,9 @@ export class FriendsView {
     const seg = (key, opts) => `<div class="seg">${Object.entries(opts).map(([v, n]) => `<button class="${String(lob[key]) === v ? 'on' : ''}" data-frset="${key}" data-val="${v}" ${isHost ? '' : 'disabled'}>${n}</button>`).join('')}</div>`;
     const tName = TRACK_LAYOUTS[lob.track]?.name || '';
     return `
-          <div class="opt"><div class="label">Modus</div>${seg('fmode', { race: 'Rennen', hotlap: 'Schnellste Runde', knockout: 'Knockout', coup: '💰 Coup zu zweit' })}</div>
-          <p class="lu-mode-info">${{ race: 'Wer zuerst ins Ziel kommt, gewinnt.', hotlap: 'Fahrt so viele Runden ihr wollt – die schnellste Runde gewinnt. Keine Zusammenstöße.', knockout: 'Nach jeder Runde fliegt der Letzte raus. Wer übrig bleibt, gewinnt.', coup: 'Raubt zusammen aus: Einer lenkt den Wachmann ab, der andere holt die Beute. Genau 2 Spieler. Jeder bekommt die volle Beute!' }[lob.fmode || 'race']}</p>
-          ${lob.fmode === 'coup' ? `<div class="opt"><div class="label">Ziel</div>${seg('coup', Object.fromEntries(COUPS.map((c, i) => [i + 1, c]).filter(([n]) => !isHost || n <= (this.game.save.pursuit?.coup || 1)).map(([n, c]) => [n, `${c.icon} ${c.name}`])))}</div>
+          <div class="opt"><div class="label">Modus</div>${seg('fmode', { race: 'Rennen', hotlap: 'Schnellste Runde', knockout: 'Knockout', coup: '💰 Coup zu zweit', life: '🏙️ Freies Leben zu zweit' })}</div>
+          <p class="lu-mode-info">${{ race: 'Wer zuerst ins Ziel kommt, gewinnt.', hotlap: 'Fahrt so viele Runden ihr wollt – die schnellste Runde gewinnt. Keine Zusammenstöße.', knockout: 'Nach jeder Runde fliegt der Letzte raus. Wer übrig bleibt, gewinnt.', coup: 'Raubt zusammen aus: Einer lenkt den Wachmann ab, der andere holt die Beute. Genau 2 Spieler. Jeder bekommt die volle Beute!', life: 'Keine Polizei, keine Zeit. Fahrt zusammen herum, geht in Häuser und fahrt Ski. Genau 2 Spieler.' }[lob.fmode || 'race']}</p>
+          ${lob.fmode === 'life' ? `<div class="opt"><div class="label">Stadt</div>${seg('city', { big: '🌆 Apex City', follower: '🏝️ Follower City' })}</div>` : lob.fmode === 'coup' ? `<div class="opt"><div class="label">Ziel</div>${seg('coup', Object.fromEntries(COUPS.map((c, i) => [i + 1, c]).filter(([n]) => !isHost || n <= (this.game.save.pursuit?.coup || 1)).map(([n, c]) => [n, `${c.icon} ${c.name}`])))}</div>
           <div class="opt"><div class="label">Level</div>${seg('diff', Object.fromEntries(DIFFS.map((d, i) => [i, `${d.icon} ${d.name}`])))}</div>` : `<div class="label">${isHost ? 'Strecke wählen' : `Strecke: ${esc(tName)} (wählt der Host)`}</div>
           <div class="fr-tracks">${tracks}</div>
           ${lob.fmode === 'hotlap' ? `<div class="opt"><div class="label">Zeit</div>${seg('dur', { 2: '2 Min', 3: '3 Min', 5: '5 Min' })}</div>`
@@ -217,9 +218,9 @@ export class FriendsView {
     const ps = f.players(), host = f.host(), isHost = f.isHost;
     const waiting = ps.filter((p) => p !== host && !p.presence.ready).length;
     const all = f.allReady();
-    if (isHost && (f.lobby || {}).fmode === 'coup' && ps.length !== 2) return `<button class="btn go-btn lu-go" disabled>${ps.length < 2 ? 'Lade einen Freund ein' : 'Nur für 2 Spieler'}</button>`;
+    if (isHost && ['coup', 'life'].includes((f.lobby || {}).fmode) && ps.length !== 2) return `<button class="btn go-btn lu-go" disabled>${ps.length < 2 ? 'Lade einen Freund ein' : 'Nur für 2 Spieler'}</button>`;
     const action = isHost
-      ? `<button class="btn go-btn lu-go" data-frstart ${all ? '' : 'disabled'}>${!all ? `Warte auf ${waiting} ${waiting === 1 ? 'Fahrer' : 'Fahrer'} …` : ps.length < 2 ? 'Allein starten' : (f.lobby || {}).fmode === 'coup' ? 'Coup starten' : `Rennen starten · ${ps.length} Fahrer`}</button>`
+      ? `<button class="btn go-btn lu-go" data-frstart ${all ? '' : 'disabled'}>${!all ? `Warte auf ${waiting} ${waiting === 1 ? 'Fahrer' : 'Fahrer'} …` : ps.length < 2 ? 'Allein starten' : (f.lobby || {}).fmode === 'coup' ? 'Coup starten' : (f.lobby || {}).fmode === 'life' ? 'Zusammen losfahren' : `Rennen starten · ${ps.length} Fahrer`}</button>`
       : `<button class="btn go-btn lu-go ${f.myReady ? 'is-ready' : ''}" data-frready>${f.myReady ? '✓ Bereit – warte auf Host' : 'Bereit'}</button>`;
     return action;
   }
@@ -266,16 +267,11 @@ export class FriendsView {
         <button class="fl-who" data-flprof="${fr.code}" title="Profil ansehen">${validAvatar(st?.pf?.av) ? `<img class="avatar fl-av" src="${st.pf.av}" alt="">` : ''}<span><b>${esc(fr.name || 'Neuer Freund')}${rk ? ` <em class="fl-rank" style="--rk:${rk.color}">${esc(rk.name)}</em>` : ''}</b><small>${on ? esc(friendStateText(st)) : fl.requestsOut.some((q) => q.code === fr.code && q.state === 'wait') ? 'Anfrage gesendet' : 'offline'} · ${fmtFriendCode(fr.code)}</small></span></button>
         ${inLobby ? (on && (!room.inRoom || st?.room !== room.code) ? (Date.now() - (this.sentInv.get(fr.code) || 0) < 20000
             ? '<button class="btn small ghost" disabled>✓ Eingeladen</button>' : `<button class="btn small cyan" data-flinv="${fr.code}">Einladen</button>`) : '')
-          : canJoin ? `<button class="btn small cyan" data-fljoin="${st.room}">Beitreten</button>` : ''}
+          : canJoin ? `<button class="btn small cyan" data-fljoin="${st.room}">Beitreten</button>` : on ? `<button class="btn small" data-flinv="${fr.code}">Einladen</button>` : ''}
         <button class="icon-btn fl-rm" data-flrm="${fr.code}" aria-label="Entfernen" title="Entfernen">×</button>
       </div>`;
     }).join('');
-    return `
-      <div class="fl ${inLobby ? 'fl-lobby' : 'panel'}">
-        <div class="fl-head">
-          <b>Freundesliste</b>
-          <span class="muted">${!fl.connected ? `${SPIN}Verbinde …` : fl.friends.length ? `${fl.onlineCount} von ${fl.friends.length} online` : ''}</span>
-        </div>
+    const mine = `
         <div class="fl-me">
           <div class="fl-mine">
             <button class="fl-mycode" data-flcopy title="Code kopieren"><span class="label">Dein Freundes-Code</span><b>${fmtFriendCode(fl.myCode)}</b><small>${this.flCopied ? '✓ Kopiert' : 'Tippen zum Kopieren'}</small></button>
@@ -287,7 +283,14 @@ export class FriendsView {
             <button class="btn small" data-fladd ${normFriendCode(this.addInput).length === 6 ? '' : 'disabled'}>Hinzufügen</button>
             <button class="btn small cyan fl-scan" data-flscan title="QR-Code vom Freund scannen">${SCAN_ICON} Scannen</button>
           </div>
+        </div>`;
+    return `
+      <div class="fl ${inLobby ? 'fl-lobby' : 'panel'}">
+        <div class="fl-head">
+          <b>Freundesliste</b>
+          <span class="muted">${!fl.connected ? `${SPIN}Verbinde …` : fl.friends.length ? `${fl.onlineCount} von ${fl.friends.length} online` : ''}</span>
         </div>
+        ${list.length ? '' : mine}
         ${this.flMsg ? `<div class="fr-error ${this.flOk ? 'ok' : ''}">${esc(this.flMsg)}</div>` : ''}
         ${this.profile ? this.#profileCard(this.profile, inLobby) : ''}
         <div class="lu-tabs fl-tabs">
@@ -295,6 +298,7 @@ export class FriendsView {
           <button class="${this.flTab === 'req' ? 'on' : ''}" data-fltab="req">Anfragen${fl.newRequests ? ` <em class="nbadge">${fl.newRequests}</em>` : ''}</button>
         </div>
         ${this.flTab === 'req' ? this.#requests(fl) : rows || '<p class="muted fl-empty">Noch keine Freunde. Schick deinen Code an Freunde und trag ihren Code ein – dann siehst du, wann sie online sind.</p>'}
+        ${list.length ? `<div class="label fl-more">Neuen Freund hinzufügen</div>${mine}` : ''}
         ${inLobby ? '' : `<p class="muted fl-note">Wer deinen Code hat, sieht, ob du online bist, sieht dein Spiel-Profil und kann dich einladen. Trägst du einen Code ein, bekommt dein Freund eine Anfrage und kann sie annehmen. Läuft verschlüsselt über öffentliche Nachrichten-Server.</p>`}
       </div>`;
   }
@@ -403,7 +407,7 @@ export class FriendsView {
       const code = d.flinv;
       const send = () => {
         this.sentInv.set(code, Date.now());
-        fl.sendInvite(code, f.code);
+        fl.sendInvite(code, f.code, f.lobby?.fmode);
         menu.render();
         setTimeout(() => this.game.inMenu && menu.render(), 20500);
       };
@@ -424,6 +428,7 @@ export class FriendsView {
       return;
     }
     if ('frretry' in d) return f.retry();
+    if (d.frplay) { this.playMode = d.frplay; return this.openFor({ fmode: d.frplay }, menu); }
     if ('frcreate' in d) return this.#run(menu, () => f.create(), 'create');
     if ('frjoin' in d) return this.#run(menu, () => f.join(this.codeInput));
     if ('frleave' in d) { f.leave(); return; }
@@ -448,6 +453,13 @@ export class FriendsView {
     if ('frstart' in d) return f.start();
     if ('frready' in d) return f.setReady(!f.myReady);
     if (d.fremo) return f.emote(d.fremo);
+  }
+
+  // Direkt aus einem Spielmodus: Lobby erstellen, Modus einstellen, Freunde zum Einladen zeigen
+  openFor(lobby, menu) {
+    const f = this.game.friends; this.sideTab = 'friends'; this.game.openMenu('friends');
+    if (!f.available) return; if (f.inRoom) { if (f.isHost) f.setLobby(lobby); return; }
+    this.#run(menu, async () => { await f.create(); f.setLobby(lobby); }, 'create');
   }
 
   async #run(menu, fn, what = 'join') {

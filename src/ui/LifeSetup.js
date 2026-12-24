@@ -7,8 +7,8 @@ export class LifeSetup {
     return `<div class="m-back"><button class="icon-btn" data-go="main" aria-label="Zurück">${BACK}</button><h2>Freies Leben</h2></div>
       <div class="lf-wrap"><p>Keine Polizei, keine Zeit. Fahr herum, steig aus und geh in Häuser.</p><div class="lf-cards">
         ${card('big', '🌴', 'Apex City', ['Strand, Berge und Flugplatz', 'Hubschrauber, Flugzeug und Boot', 'Zuhause, Café, Disco, Laden'])}
-        ${card('follower', '🎿', 'Follower City', ['Inseln und Brücken', best ? `Skiberg · Rekord ${String(best).replace('.', ',')} s` : 'Skiberg mit Toren und Schanzen', 'Zuhause, Café, Disco, Laden'])}
-      </div></div>`;
+        ${card('follower', '🎿', 'Follower City', ['Inseln und Brücken', best ? `Skipark · Rekord ${String(best).replace('.', ',')} s` : 'Skipark mit Lift, Toren und Schanzen', 'Zuhause, Café, Disco, Laden'])}
+      </div><button class="btn cyan lf-duo" data-lfduo>👥 Mit einem Freund spielen</button></div>`;
   }
-  click(b) { if (b.dataset.lf) this.game.startPursuit(true, b.dataset.lf); }
+  click(b, menu) { if ('lfduo' in b.dataset) { const m = menu || this.game.menu; m.views.friends.openFor({ fmode: 'life' }, m); return; } if (b.dataset.lf) this.game.startPursuit(true, b.dataset.lf); }
 }

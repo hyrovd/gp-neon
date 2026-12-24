@@ -1,12 +1,12 @@
-import { validAvatar } from '../utils/avatar.js?v=20261224121652';
+import { validAvatar } from '../utils/avatar.js?v=20261224131619';
 import * as THREE from 'three';
-import { createCarModel, bakeStatic } from '../car/CarModel.js?v=20261224121652';
-import { lanRoomService } from './LanRoom.js?v=20261224121652';
-import { p2pRoomService } from './P2PRoom.js?v=20261224121652';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261224121652';
-import { registerSharedTrack } from '../track/CustomTracks.js?v=20261224121652';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261224121652';
-import { resolveCollisions } from '../race/Collisions.js?v=20261224121652';
+import { createCarModel, bakeStatic } from '../car/CarModel.js?v=20261224131619';
+import { lanRoomService } from './LanRoom.js?v=20261224131619';
+import { p2pRoomService } from './P2PRoom.js?v=20261224131619';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261224131619';
+import { registerSharedTrack } from '../track/CustomTracks.js?v=20261224131619';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261224131619';
+import { resolveCollisions } from '../race/Collisions.js?v=20261224131619';
 
 // Zeit vom Startsignal bis "Ampel aus": Kameraflug (~4 s) + Startampel (5,6 s)
 export const LIGHTS_SEQ = 5.6;
@@ -26,7 +26,8 @@ function cleanLobby(l) {
     track: shared ? shared.id : builtIn ? o.track : 'neonRing',
     ...(shared ? { custom: shared.custom } : {}),
     laps: Math.max(1, Math.min(10, Math.round(Number(o.laps) || 3))),
-    fmode: ['race', 'hotlap', 'knockout', 'coup'].includes(o.fmode) ? o.fmode : 'race',
+    fmode: ['race', 'hotlap', 'knockout', 'coup', 'life'].includes(o.fmode) ? o.fmode : 'race', city: o.city === 'follower' ? 'follower' : 'big',   // Freies Leben zu zweit: welche Stadt
+   
     coup: Math.max(1, Math.min(3, Math.round(Number(o.coup) || 1))), diff: Math.max(0, Math.min(3, Math.round(Number(o.diff ?? 1) || 0))),   // Coup zu zweit
     dur: [2, 3, 5].includes(Number(o.dur)) ? Number(o.dur) : 3,
     time: own(TIMES, o.time) ? o.time : 'day',
@@ -209,7 +210,7 @@ export class Friends {
   // Host: Rennen für alle starten. lo = Uhrzeit "Ampel aus" -> alle starten auf die Zehntel gleichzeitig.
   start() {
     if (!this.isHost || !this.r || !this.allReady()) return;
-    const duo = this.lobby.fmode === 'coup', ps = this.players(); if (duo && ps.length !== 2) return;
+    const duo = ['coup', 'life'].includes(this.lobby.fmode), ps = this.players(); if (duo && ps.length !== 2) return;
     const go = Date.now(), lo = go + START_DELAY;
     this.r.presence({ host: true, lobby: this.lobby, go, lo, clk: Date.now(), state: 'race', ready: true, mate: duo ? ps.find((p) => !p.sameTab).peer : null }).catch(() => {});
     this.#begin(go, this.lobby, lo);
@@ -261,10 +262,10 @@ export class Friends {
   #begin(go, lobby, lightsOut) {
     this.lastGo = go;
     const ps = this.players();
-    if (lobby.fmode === 'coup') {   // Der große Coup zu zweit: nur Host und sein Partner (wer später dazukommt, bleibt in der Lobby)
+    if (lobby.fmode === 'coup' || lobby.fmode === 'life') {   // Freies Leben oder Der große Coup zu zweit: nur Host und sein Partner (wer später dazukommt, bleibt in der Lobby)
       const h = this.host(); if (!this.isHost && h?.presence.mate !== this.me?.peer) return;
       this.#clearRemote(); if (!this.isHost) this.r.presence({ state: 'race', ready: false }).catch(() => {});
-      return this.game.startCoupDuo({ go, host: this.isHost, level: lobby.coup || 1, diff: lobby.diff ?? 1 });
+      return this.game.startCoupDuo({ go, host: this.isHost, level: lobby.coup || 1, diff: lobby.diff ?? 1, life: lobby.fmode === 'life' ? lobby.city || 'big' : null });
     }
     const slot = Math.max(0, ps.findIndex((p) => p.sameTab));
     this.racing = true;

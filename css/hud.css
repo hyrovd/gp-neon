@@ -460,8 +460,8 @@ body.flyover-mode #coin-feed, body.flyover-mode #coins, body.flyover-mode #slip-
 #pursuit .pu-speed small { font: 700 13px system-ui; color: #9fb3d9; }
 #pursuit .pu-coins { position: absolute; right: 26px; top: 76px; font: 800 18px system-ui; color: #ffd23a; text-shadow: 0 1px 4px #000; }
 #pursuit .pu-banner { position: absolute; top: 26%; left: 50%; transform: translateX(-50%); text-align: center; }
-#pursuit .pu-banner b { display: block; font: 900 64px/1 system-ui; letter-spacing: .04em; background: linear-gradient(90deg, #ff3b5c, #fff, #3b8bff); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 10px rgba(0,0,0,.7)); }
-#pursuit .pu-banner small { display: block; margin-top: 8px; font: 700 17px system-ui; color: #e6ecff; text-shadow: 0 1px 4px #000; }
+#pursuit .pu-banner b { display: block; font: 900 34px/1.05 system-ui; letter-spacing: .03em; background: linear-gradient(90deg, #ff3b5c, #fff, #3b8bff); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 10px rgba(0,0,0,.7)); }
+#pursuit .pu-banner small { display: block; margin-top: 5px; font: 700 14px system-ui; color: #e6ecff; text-shadow: 0 1px 4px #000; }
 #pursuit .pu-banner.pop { animation: puPop .45s cubic-bezier(.2,1.6,.4,1); }
 @keyframes puPop { from { transform: translateX(-50%) scale(.6); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
 #pursuit .pu-result { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); pointer-events: auto; min-width: 360px; padding: 26px 30px; text-align: center; background: rgba(10,10,24,0.88); border: 2px solid rgba(255,59,92,0.6); border-radius: 18px; box-shadow: 0 0 40px rgba(255,59,92,0.35), 0 0 80px rgba(59,139,255,0.25); }
@@ -472,7 +472,7 @@ body.flyover-mode #coin-feed, body.flyover-mode #coins, body.flyover-mode #slip-
 #pursuit .pu-res-btns { display: flex; gap: 12px; justify-content: center; }
 #pursuit .hidden { display: none !important; }
 body.in-menu #pursuit { display: none; }
-@media (max-width: 760px) { #pursuit .pu-map { width: 120px; height: 120px; bottom: auto; top: 12px; left: 12px; } #pursuit .pu-stars i { font-size: 24px; } #pursuit .pu-speed b { font-size: 40px; } #pursuit .pu-banner b { font-size: 40px; } }
+@media (max-width: 760px) { #pursuit .pu-map { width: 120px; height: 120px; bottom: auto; top: 12px; left: 12px; } #pursuit .pu-stars i { font-size: 24px; } #pursuit .pu-speed b { font-size: 40px; } #pursuit .pu-banner b { font-size: 26px; } }
 /* Touch: unten liegen die Knöpfe -> Karte und Tempo nach oben */
 body.touch-mode #pursuit .pu-map { bottom: auto; top: 8px; left: 184px; width: 86px; height: 86px; border-width: 2px; }   /* oben neben den Sternen: links unten liegt die Lenkung */
 body.touch-mode #pursuit .pu-stars i { font-size: 24px; }
@@ -494,8 +494,8 @@ body.touch-mode #pursuit .pu-speed b { font-size: 38px; }
 @media (max-width: 760px) { #pursuit .pu-ch-row { flex-direction: column; } #pursuit .pu-choose button { width: 260px; } }
 @media (max-height: 520px) {
   #pursuit .pu-banner { top: 22%; }
-  #pursuit .pu-banner b { font-size: 34px; white-space: nowrap; }
-  #pursuit .pu-banner small { font-size: 13px; max-width: 60vw; margin: 6px auto 0; }
+  #pursuit .pu-banner b { font-size: 22px; white-space: nowrap; }
+  #pursuit .pu-banner small { font-size: 12px; max-width: 60vw; margin: 6px auto 0; }
   #pursuit .pu-choose { padding: 12px 16px; top: 58%; }
   #pursuit .pu-choose h3 { font-size: 20px; margin-bottom: 8px; }
   #pursuit .pu-ch-row { flex-direction: row; }
@@ -579,7 +579,7 @@ body.pu-fly #pursuit .pu-nitro { display: block; }
 #pursuit .cine-tag { position: absolute; left: max(26px, env(safe-area-inset-left)); top: calc(5.5vh - 11px); font: italic 900 19px var(--font); letter-spacing: .06em; color: #ff3b5c; }
 #pursuit .cine-black { position: absolute; inset: 0; background: #000; opacity: 0; }
 #pursuit.film > :not(.cine):not(.pu-banner):not(.pu-result) { visibility: hidden; }
-#pursuit.film .pu-banner { top: auto !important; bottom: 14vh; z-index: 7; } #pursuit.film .pu-banner b { font-size: clamp(28px, 5vw, 56px); }
+#pursuit.film .pu-banner { top: auto !important; bottom: 14vh; z-index: 7; } #pursuit.film .pu-banner b { font-size: clamp(20px, 2.8vw, 34px); }
 body:has(#pursuit.film) :is(#touch, #top-buttons, .top-buttons, #wallet, .wallet) { visibility: hidden; }
 #pursuit .pu-result { z-index: 8; }
 #touch .t-jump { display: none; } body:is(.pu-foot, .pu-bike) #touch .t-jump { display: block; font-size: 10px; letter-spacing: 0; padding: 0; } body.pu-foot #touch .t-drs { font-size: 10px; letter-spacing: 0; padding: 0; }
@@ -659,3 +659,6 @@ body.pu-plane #touch .t-stick.run { box-shadow: none; }
 body.touch-mode.pu-fly #pursuit .pu-status { max-width: 27vw; white-space: normal; line-height: 1.15; }
 /* Motorrad am Handy: großer Wheelie-Knopf statt DRS */
 body.pu-bike #touch .t-drs { display: none; } body.pu-bike #touch .t-jump { width: 74px; height: 56px; font-size: 12px; background: rgba(255, 46, 136, .55); }
+/* Ergebnis passt auch in niedrige Fenster */
+#pursuit .pu-result h2 { font-size: clamp(24px, 6vh, 40px); }
+@media (max-height: 520px) { #pursuit .pu-result { padding: 12px 18px; max-height: 92vh; overflow: auto; } }

@@ -7,10 +7,10 @@
 //   <mein Thema>/r/<Absender> und wird zusätzlich wiederholt, bis ich antworte ("Annehmen"/"Ablehnen").
 //   Bekommene und gesendete Anfragen stehen im Spielstand (save.friendReq), damit nichts verloren geht.
 // - Der Status enthält ein kleines Profil (Name, Bild, Level, Rang, Auto-Farben, Statistik) für die Profil-Ansicht.
-import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261224121652';
-import { writeSave, levelInfo } from '../utils/storage.js?v=20261224121652';
-import { validAvatar } from '../utils/avatar.js?v=20261224121652';
-import { rankOf } from '../race/Ranked.js?v=20261224121652';
+import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261224131619';
+import { writeSave, levelInfo } from '../utils/storage.js?v=20261224131619';
+import { validAvatar } from '../utils/avatar.js?v=20261224131619';
+import { rankOf } from '../race/Ranked.js?v=20261224131619';
 
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BEAT_MS = 25000;        // "bin online" alle 25 s
@@ -187,9 +187,9 @@ export class FriendList {
   }
 
   // Einladung in den Briefkasten eines Freundes legen
-  async sendInvite(code, room) {
+  async sendInvite(code, room, mode = 'race') {
     const c = await this.#crypt(code);
-    const bytes = await c.seal({ t: 'inv', from: this.myCode, name: this.#myName(), room, at: Date.now() });
+    const bytes = await c.seal({ t: 'inv', from: this.myCode, name: this.#myName(), room, mode, at: Date.now() });
     for (const l of this.links) if (l.open) l.publish(c.topic + '/i', bytes);
     return this.links.some((l) => l.open);
   }
@@ -275,7 +275,7 @@ export class FriendList {
     const seen = Math.min(Date.now(), Number(m.at) || 0);   // alte (gemerkte) Nachricht = lange her
     const old = this.status.get(code);
     if (old && old.seen > seen) return;                      // zwei Server: neuere gewinnt
-    const name = String(m.name || '').slice(0, 16);
+    const name = String(m.name || '').slice(0, 16), was = this.isOnline(code);
     this.status.set(code, {
       name, seen,
       state: ['menu', 'room', 'race', 'ranked', 'friendsRace', 'offline'].includes(m.state) ? m.state : 'menu',
@@ -287,6 +287,8 @@ export class FriendList {
     // er ist gerade online und hat noch nicht geantwortet -> Anfrage jetzt nochmal schicken
     if (m.state !== 'offline' && Date.now() - seen < ONLINE_MS && Date.now() - (this.sentAt.get(code) || 0) > 2000) this.#sendReq(code);
     const f = this.friends.find((x) => x.code === code);
+    // gerade online gekommen (nicht gleich beim eigenen Start melden)
+    this.bornAt ??= Date.now(); if (f && !was && this.isOnline(code) && Date.now() - this.bornAt > 12000 && Date.now() - (this.hello?.[code] || 0) > 5 * 60000) { (this.hello ||= {})[code] = Date.now(); this.cameOn = { code, name: name || f.name || 'Ein Freund', at: Date.now() }; }
     if (f && name && f.name !== name) { f.name = name; writeSave(this.game.save); }
     this.#changed();
   }
@@ -317,7 +319,7 @@ export class FriendList {
     const from = normFriendCode(m.from);
     // nur Einladungen von Leuten, die ich selbst als Freund eingetragen habe (kein Spam von Fremden)
     if (!this.friends.some((f) => f.code === from)) return;
-    this.invite = { from, name: String(m.name || 'Ein Freund').slice(0, 16), room: m.room, at: Date.now() };
+    this.invite = { from, name: String(m.name || 'Ein Freund').slice(0, 16), room: m.room, mode: ['race', 'hotlap', 'knockout', 'coup', 'life'].includes(m.mode) ? m.mode : 'race', at: Date.now() };
     this.#changed();
   }
 

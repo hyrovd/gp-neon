@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { buildFigure, buildHelicopter, buildPlane } from './Figure.js?v=20261224121652';
-import { makeStreetCar } from './StreetCar.js?v=20261224121652';
-import { Car } from '../car/Car.js?v=20261224121652';
-import { Boats } from './Boats.js?v=20261224121652';
-import { makeBike } from './Bike.js?v=20261224121652';
-import { Entry, doorOf } from './Entry.js?v=20261224121652';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261224121652';
+import { buildFigure, buildHelicopter, buildPlane } from './Figure.js?v=20261224131619';
+import { makeStreetCar } from './StreetCar.js?v=20261224131619';
+import { Car } from '../car/Car.js?v=20261224131619';
+import { Boats } from './Boats.js?v=20261224131619';
+import { makeBike } from './Bike.js?v=20261224131619';
+import { Entry, doorOf } from './Entry.js?v=20261224131619';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261224131619';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -192,7 +192,7 @@ export class Crew {
     const duo = this.P.duo;
     if (this.mode === 'spec' || duo?.cuffed) return null;
     if (this.mode === 'ride') {
-      const k = this.ride, ph = this.rider.physics; if (k.kind === 'car' && !(duo?.d?.m === 'car' && duo.cars[duo.d.c] === k.car) && Math.abs(ph.speed) < 5) return { text: 'Ans Steuer', go: () => { this.walker.fig.root.scale.setScalar(1); this.enterCar(k.car); } };
+      const k = this.ride, ph = this.rider.physics;
       if (Math.abs(ph.speed) < 4 && (k.kind === 'car' || this.air < 0.7)) return { text: 'Aussteigen', go: () => this.exitRide() };
       return duo?.jamReady && P.stars > 0 ? { text: 'Polizeifunk stören', go: () => duo.jam() } : null;
     }

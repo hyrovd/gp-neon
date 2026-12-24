@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildFigure } from './Figure.js?v=20261224121652';
-import { Tricks } from './Tricks.js?v=20261224121652';
-import { writeSave } from '../utils/storage.js?v=20261224121652';
+import { buildFigure } from './Figure.js?v=20261224131619';
+import { Tricks } from './Tricks.js?v=20261224131619';
+import { writeSave } from '../utils/storage.js?v=20261224131619';
 
 // Motorrad: ersetzt die Karosserie eines Car-Objekts (Physik bleibt die vom Auto), legt sich in Kurven. Fahrer nur sichtbar, wenn jemand fährt.
 // Leertaste = Wheelie, in der Luft S = Backflip, W = Frontflip, A/D = 360. P = Verfolgungsjagd (für Meldungen und Coins)
@@ -43,9 +43,9 @@ export function makeBike(car, { primary = '#e01f3d', P = null } = {}) {
   };
   car.syncVisual = (dt) => {
     root.rotation.x = rx; root.rotation.y = 0; sync(dt); rx = root.rotation.x; const own = P && car.isPlayer && !P.over && P.crew?.mode === 'car'; if (own && dt) stunt(dt); else if (!own) { W.a = 0; W.dist = 0; if (W.air) { W.air = false; tr.reset(); } }
-    const y = root.position.y, air = tr.busy, fl = tr.flip; root.rotation.x = rx - W.a + fl; root.rotation.y = tr.spin; root.position.x = root.position.z = 0;
+    const N = !own && car.remote && car.netStunt; if (N) W.a = N[0]; const y = root.position.y, air = N ? Math.abs(N[1]) + Math.abs(N[2]) > 0.03 : tr.busy, fl = N ? N[1] : tr.flip; root.rotation.x = rx - W.a + fl; root.rotation.y = N ? N[2] : tr.spin; root.position.x = root.position.z = 0;
     if (W.a > 0.001 || air) { const c = air ? C.set(0, 0.75, 0) : C.set(0, 0.02, -0.72), cy = c.y, cz = c.z; root.rotation.z = 0; c.applyEuler(root.rotation); root.position.set(-c.x, y + cy - c.y, cz - c.z); }
-    const ph = car.physics; f.root.visible = !!car.isPlayer; lean += (THREE.MathUtils.clamp(ph.yawRate * ph.speed * 0.045, -0.75, 0.75) - lean) * Math.min(1, dt * 7); root.rotation.z = air ? 0 : (-lean * (1 - W.a * 0.7)) + (car.isPlayer ? 0 : 0.2);
+    const ph = car.physics; const used = car.isPlayer || car.remote; f.root.visible = !!used; lean += (THREE.MathUtils.clamp(ph.yawRate * ph.speed * 0.045, -0.75, 0.75) - lean) * Math.min(1, dt * 7); root.rotation.z = air ? 0 : (-lean * (1 - W.a * 0.7)) + (used ? 0 : 0.2);
   };
   return car;
 }

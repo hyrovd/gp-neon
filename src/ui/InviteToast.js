@@ -1,6 +1,6 @@
 // Einladung von einem Freund: kleine Meldung oben (auch mitten im Rennen) mit "Beitreten" / "Später"
-import { esc } from './Menu.js?v=20261224121652';
-import { fmtFriendCode } from '../online/FriendList.js?v=20261224121652';
+import { esc } from './Menu.js?v=20261224131619';
+import { fmtFriendCode } from '../online/FriendList.js?v=20261224131619';
 
 export class InviteToast {
   constructor(game) {
@@ -19,9 +19,19 @@ export class InviteToast {
       if (b.dataset.inv === 'join' && inv) this.#join(inv.room);
     });
     game.friendList.onChange(() => this.render());
+    // kleine Meldung: Freund ist online gekommen
+    this.on = document.createElement('div'); this.on.id = 'friend-on'; this.on.className = 'hidden'; document.body.appendChild(this.on);
+    this.on.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); game.audio?.click?.(); this.on.className = 'hidden'; if (game.inMenu) { game.openMenu('friends'); game.menu.views.friends.click({ dataset: { flinv: b.dataset.code } }, game.menu); } });
+  }
+
+  #hello() {
+    const g = this.game, c = g.friendList.cameOn; if (!c || c.at === this.onAt) return; this.onAt = c.at; if (!g.inMenu) return;
+    this.on.innerHTML = `<i class="fl-dot inl"></i><span><b>${esc(c.name)}</b> ist jetzt online</span><button class="btn small cyan" data-code="${esc(c.code)}">Einladen</button>`; this.on.className = '';
+    clearTimeout(this.onT); this.onT = setTimeout(() => { this.on.className = 'hidden'; }, 7000);
   }
 
   render() {
+    this.#hello();
     const inv = this.game.friendList.invite;
     const show = !!inv && !(this.game.friends.inRoom && this.game.friends.code === inv.room);
     const req = !show && this.game.friendList.req;
@@ -39,7 +49,7 @@ export class InviteToast {
     }
     if (show && this.shownAt !== inv.at) {
       this.shownAt = inv.at;
-      this.el.innerHTML = `<span class="it-ic">🏁</span><div><b>${esc(inv.name)}</b> lädt dich ein!<small>Race-Code ${esc(inv.room)}</small></div>
+      this.el.innerHTML = `<span class="it-ic">🏁</span><div><b>${esc(inv.name)}</b> lädt dich ein!<small>${{ race: 'Rennen', hotlap: 'Schnellste Runde', knockout: 'Knockout', coup: '💰 Coup zu zweit', life: '🏙️ Freies Leben zu zweit' }[inv.mode] || 'Rennen'} · Code ${esc(inv.room)}</small></div>
         <button class="btn small cyan" data-inv="join">Beitreten</button><button class="btn small ghost" data-inv="later">Später</button>`;
       this.game.audio?.invite?.();
       clearTimeout(this.hideT);

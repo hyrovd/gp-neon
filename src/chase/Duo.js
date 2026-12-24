@@ -1,16 +1,17 @@
 import * as THREE from 'three';
-import { buildFigure } from './Figure.js?v=20261224121652';
-import { nameTag } from '../online/Friends.js?v=20261224121652';
-import { validAvatar } from '../utils/avatar.js?v=20261224121652';
+import { buildFigure } from './Figure.js?v=20261224131619';
+import { nameTag } from '../online/Friends.js?v=20261224131619';
+import { validAvatar } from '../utils/avatar.js?v=20261224131619';
 
 // Der große Coup ZU ZWEIT. Läuft über denselben Raum wie die Freunde-Rennen:
 //  d  = mein Zustand (Position, Auto, Haltung …), ev = wichtige Ereignisse (werden wiederholt, bis sie angekommen sind),
 //  w  = nur vom Host: Polizei, Wachleute, Sterne. Der Host rechnet die Polizei, der andere zeigt sie an.
 // Alles, was ankommt, wird geprüft (nur Zahlen in sinnvollen Grenzen, nur bekannte Ereignisse).
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
+const P0 = (d) => d.P.lifeMap, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
 const num = (v, lo = -3000, hi = 3000, d = 0) => (Number.isFinite(+v) && v !== null ? Math.max(lo, Math.min(hi, +v)) : d);
 const MODES = ['car', 'foot', 'ride', 'fly', 'plane', 'boat', 'cuffed', 'out'];
-const POSES = [null, 'crouch', 'jump', 'land', 'work', 'pickup', 'prone', 'door', 'carIn', 'sit', 'vault', 'talk', 'free', 'kneelCuffed', 'cheer'];
+const POSES = [null, 'crouch', 'jump', 'land', 'work', 'pickup', 'prone', 'door', 'carIn', 'sit', 'vault', 'talk', 'free', 'kneelCuffed', 'cheer', 'sit', 'dance', 'ski', 'skiTuck', 'skiAir'];
+const FAR = 12000;   // Zimmer und Skipark liegen weit außerhalb der Stadt
 const OFF = ['off', 'run', 'back', 'late', 'watch', 'down'];
 const EVENTS = ['card', 'safe', 'bag', 'lose', 'dia', 'alarm', 'grab', 'talkend', 'reset', 'park', 'heli', 'fleet', 'course', 'win', 'lost', 'free', 'stars', 'esc', 'jam', 'left', 'noise'];
 const SEND = 1 / 14, FREE_S = 45;
@@ -33,7 +34,7 @@ export class Duo {
     this.f.r?.presence({ duo: this.go, d: null, ev: null, w: null, av: null }).catch(() => {});
   }
   // beide geladen? Dann geht es los (Host: Autos und Hubschrauber mitteilen)
-  begin() { const C = this.P.crew; if (this.host) { this.send('fleet', this.cars.slice(1).map((c) => this.#at(c.physics))); this.helidrop(); C.driveStart?.(); } else C.enterRide('car', this.main); }
+  begin() { const C = this.P.crew; if (this.host) { this.send('fleet', this.cars.slice(1).map((c) => this.#at(c.physics))); this.helidrop(); if (!P0(this)) C.driveStart?.(); } else C.enterRide('car', this.main); }
   helidrop() { if (this.host) this.send('heli', this.#at3(this.P.crew.heli.physics)); }
   #at(p) { return [r1(p.position.x), r1(p.position.z), r2(p.yaw)]; }
   #at3(p) { return [r1(p.position.x), r1(p.position.y), r1(p.position.z), r2(p.yaw)]; }
@@ -46,7 +47,7 @@ export class Duo {
   get myOut() { const m = this.P.crew.mode; return m === 'spec' || this.cuffed; }
   get riding() { return this.active && this.d.m === 'ride'; }                    // Freund sitzt bei mir
   // Vor dem Abheben auf den Freund warten
-  get waiting() { if (this.gone || !this.d) return false; const k = this.P.crew.mode === 'plane' ? 'a' : 'h'; return !(this.d.m === 'ride' && this.d.c === k); }
+  get waiting() { if (this.gone || !this.d || this.P.lifeMap) return false; const k = this.P.crew.mode === 'plane' ? 'a' : 'h'; return !(this.d.m === 'ride' && this.d.c === k); }
   // Wen kann die Polizei jagen? (nur Host)
   targets() {
     const P = this.P, out = []; if (!this.myOut && !P.coup?.inside) out.push({ me: true, a: P.player, ph: P.player.physics, foot: P.crew.mode === 'foot', fly: P.crew.flying, plane: P.crew.airKind === 'plane' });
@@ -83,7 +84,7 @@ export class Duo {
   }
   #state(d) {
     if (!d || typeof d !== 'object' || !Array.isArray(d.p)) return; const m = MODES[num(d.m, 0, 7)] || 'foot', o = this.d;
-    this.d = { m, x: num(d.p[0]), y: num(d.p[1], -2, 300), z: num(d.p[2]), yaw: num(d.y, -40, 40), s: num(d.s, -90, 140), vx: num(d.v?.[0], -140, 140), vz: num(d.v?.[1], -140, 140), vy: num(d.v?.[2], -40, 40), pose: POSES[num(d.o, 0, POSES.length - 1)] || null, c: typeof d.c === 'string' ? (d.c === 'a' ? 'a' : 'h') : num(d.c, 0, 9), st: num(d.st, -1, 1), in: !!d.i, sus: num(d.u, 0, 1), tk: num(d.t, -1, 3, -1), nit: !!d.n, fl: Array.isArray(d.f) ? d.f.map((v) => num(v, 0, 40)) : null };
+    this.d = { m, x: num(d.p[0], -FAR, FAR), y: num(d.p[1], -2, 700), z: num(d.p[2], -FAR, FAR), k: Array.isArray(d.k) ? [num(d.k[0], -99, 99), num(d.k[1], -99, 99), num(d.k[2], -9, 9), num(d.k[3], 0, 1)] : null, yaw: num(d.y, -40, 40), s: num(d.s, -90, 140), vx: num(d.v?.[0], -140, 140), vz: num(d.v?.[1], -140, 140), vy: num(d.v?.[2], -40, 40), pose: POSES[num(d.o, 0, POSES.length - 1)] || null, c: typeof d.c === 'string' ? (d.c === 'a' ? 'a' : 'h') : num(d.c, 0, 9), st: num(d.st, -1, 1), in: !!d.i, sus: num(d.u, 0, 1), tk: num(d.t, -1, 3, -1), nit: !!d.n, fl: Array.isArray(d.f) ? d.f.map((v) => num(v, 0, 40)) : null };
     this.age = 0; if (!o || Math.hypot(o.x - this.d.x, o.z - this.d.z) > 25 || o.in !== this.d.in) this.snap = true; if (o && o.m !== m) this.#modeChange(o, this.d);
   }
   #modeChange(o, n) {
@@ -99,13 +100,17 @@ export class Duo {
     const lead = Math.min(this.age, 0.3), k = this.snap ? 1 : 1 - Math.exp(-dt * 11), gx = d.x + d.vx * lead, gz = d.z + d.vz * lead, gy = d.y + d.vy * lead;
     b.position.x += (gx - b.position.x) * k; b.position.z += (gz - b.position.z) * k; b.position.y += (gy - b.position.y) * k; const dy = wrap(d.yaw - b.yaw) * (this.snap ? 1 : 1 - Math.exp(-dt * 10)); b.yaw += dy; b.yawRate = dy / Math.max(dt, 1e-3); b.velocity.set(d.vx, d.vy, d.vz); b.speed = d.s; this.snap = false;
     this.air = (d.m === 'fly' || d.m === 'plane' || d.m === 'ride' && typeof d.c === 'string') && b.position.y > 3;
-    if (d.m === 'car') { const c = this.cars[d.c]; if (c && !(C.mode === 'car' && C.car === c)) C.netCar(c, b, d, dt); } else if (d.m === 'fly' || d.m === 'plane') C.netAir(d.m, b, dt);
+    if (d.m === 'car') { const c = this.cars[d.c]; if (c) c.netStunt = d.k; if (c && !(C.mode === 'car' && C.car === c)) C.netCar(c, b, d, dt); } else if (d.m === 'fly' || d.m === 'plane') C.netAir(d.m, b, dt);
     // Figur: zu Fuß, gefesselt oder als Mitfahrer im selben Fahrzeug sichtbar
-    const f = this.fig, foot = d.m === 'foot' || d.m === 'cuffed', mine = !!P.coup?.inside, vis = !this.left && !P.cine.puppet && (foot ? d.in === mine : d.m === 'ride'); if (this.party) return;
+    const f = this.fig, foot = d.m === 'foot' || d.m === 'cuffed', mine = !!P.coup?.inside, vis = !this.left && !P.cine.puppet && (foot ? !!P.lifeMap || d.in === mine : d.m === 'ride'); if (this.party) return;
     f.root.visible = vis; if (!vis) return;
-    if (foot) { f.root.position.copy(b.position); f.root.rotation.set(0, b.yaw, 0); f.root.scale.setScalar(1); f.animate(dt, d.m === 'cuffed' ? 0 : d.s, d.m === 'cuffed' ? 'kneelCuffed' : d.tk >= 0 ? 'talk' : d.pose); } else this.seat(f, d.c, dt); this.tag.visible = foot;
+    if (foot) { this.#skiGear(f, !!d.k?.[3]); f.root.rotation.order = 'YXZ'; f.root.position.copy(b.position); f.root.rotation.set(0, b.yaw, 0);
+      if (d.k?.[3]) { const q = this.kk ||= [0, 0, 0]; for (let i = 0; i < 3; i++) q[i] += (d.k[i] - q[i]) * (Math.abs(d.k[i] - q[i]) > 4 ? 1 : k); const v = this.fv ||= new THREE.Vector3(); f.root.rotation.set(q[0], b.yaw + q[1], q[2]); if (Math.abs(d.k[1]) > 0.02 || Math.abs(q[0]) > 1) { v.set(0, 0.85, 0).applyEuler(f.root.rotation); f.root.position.x -= v.x; f.root.position.y += 0.85 - v.y; f.root.position.z -= v.z; } }
+      f.root.scale.setScalar(1); f.animate(dt, d.m === 'cuffed' ? 0 : d.s, d.m === 'cuffed' ? 'kneelCuffed' : d.tk >= 0 ? 'talk' : d.pose); } else this.seat(f, d.c, dt); this.tag.visible = foot;
     this.bubble.visible = foot && d.tk >= 0; if (this.bubble.visible) this.#say(this.bubble, Math.floor(this.time / 3));
   }
+  // Ski an- und ausziehen, wenn der Freund auf der Piste ist
+  #skiGear(f, on) { if (on === !!this.skiOff) return; if (on) this.skiOff = this.P.life?.ski?.gear(f, this.col.primary) || null; else { this.skiOff(); this.skiOff = null; } }
   // Figur auf den Beifahrersitz setzen
   seat(f, c, dt) {
     const C = this.P.crew, air = typeof c === 'string', o = air ? (c === 'a' ? C.plane : C.heli)?.object : this.cars[c]?.object; if (!o || !o.visible || !air && this.cars[c].streetKind === 'bike' && false) { f.root.visible = false; return; }
@@ -132,17 +137,22 @@ export class Duo {
   #movePolice(dt) {
     const P = this.P, C = P.crew; this.wAge = (this.wAge || 0) + dt; const lead = Math.min(this.wAge, 0.3), k = 1 - Math.exp(-dt * 10);
     for (const c of P.cops) { if (c.sleep || !c.net) continue; const n = c.net, ph = c.physics, p = ph.position, gx = n.x + Math.sin(n.yaw) * n.s * lead, gz = n.z + Math.cos(n.yaw) * n.s * lead, far = Math.hypot(gx - p.x, gz - p.z) > 20, q = far ? 1 : k; p.x += (gx - p.x) * q; p.z += (gz - p.z) * q; ph.yaw += wrap(n.yaw - ph.yaw) * q; ph.speed = n.s; ph.velocity.set(Math.sin(n.yaw) * n.s, 0, Math.cos(n.yaw) * n.s); }
-    for (const o of C.officers) { if (o.state === 'off' || !o.net) continue; const n = o.net, gx = n.x + Math.sin(n.yaw) * n.s * lead, gz = n.z + Math.cos(n.yaw) * n.s * lead; o.pos.x += (gx - o.pos.x) * k; o.pos.z += (gz - o.pos.z) * k; o.pos.y = C.ground(o.pos.x, o.pos.z); o.yaw += wrap(n.yaw - o.yaw) * k; o.fig.root.position.copy(o.pos); o.fig.root.rotation.y = o.yaw; o.fig.animate(dt, n.s, o.state === 'down' ? 'down' : o.state === 'run' && n.s < 3 && o.pos.distanceTo(P.player.physics.position) < 1.8 ? 'grab' : null); }
+    for (const o of C.officers) { if (o.state === 'off' || !o.net) continue; const n = o.net, gx = n.x + Math.sin(n.yaw) * n.s * lead, gz = n.z + Math.cos(n.yaw) * n.s * lead; o.pos.x += (gx - o.pos.x) * k; o.pos.z += (gz - o.pos.z) * k; o.pos.y = P.city.groundAt?.(o.pos.x, o.pos.z) ?? 0; o.yaw += wrap(n.yaw - o.yaw) * k; o.fig.root.position.copy(o.pos); o.fig.root.rotation.y = o.yaw; o.fig.animate(dt, n.s, o.state === 'down' ? 'down' : o.state === 'run' && n.s < 3 && o.pos.distanceTo(P.player.physics.position) < 1.8 ? 'grab' : null); }
   }
 
   // ------------------------------------------------------------ meinen Zustand schicken
   post(dt) {
     this.#hud(); this.sendT -= dt; if (this.sendT > 0) return; this.sendT = SEND;
     const P = this.P, C = P.crew, K = P.coup, ph = P.player.physics, m = this.cuffed ? 'cuffed' : C.mode === 'spec' ? 'out' : C.mode, rk = C.ride, car = m === 'ride' ? (rk.kind === 'car' ? this.cars.indexOf(rk.car) : rk.kind === 'plane' ? 'a' : 'h') : m === 'plane' ? 'a' : m === 'fly' ? 'h' : Math.max(0, this.cars.indexOf(C.car)), F = K?.flight, p = ph.position, v = ph.velocity;
-    const d = { m: MODES.indexOf(m), p: [r2(p.x), r2(p.y), r2(p.z)], y: r2(wrap(ph.yaw)), s: r1(ph.speed), v: [r1(v.x), r1(v.z), r1(v.y)], o: Math.max(0, POSES.indexOf(m === 'foot' ? C.pose : null)), c: car, st: r2(P.player.controls?.steer || 0), i: K?.inside ? 1 : 0, u: r2(K?.sus || 0), t: this.talk, n: P.player.ersActive ? 1 : 0, ...(F && !F.passive ? { f: [F.i, F.hit, F.miss, F.combo] } : {}) };
+    const d = { m: MODES.indexOf(m), p: [r2(p.x), r2(p.y), r2(p.z)], y: r2(wrap(ph.yaw)), s: r1(ph.speed), v: [r1(v.x), r1(v.z), r1(v.y)], o: Math.max(0, POSES.indexOf(m === 'foot' ? C.pose : null)), c: car, st: r2(P.player.controls?.steer || 0), i: K?.inside || P.life?.inside ? 1 : 0, ...this.#stunt(m, C), u: r2(K?.sus || 0), t: this.talk, n: P.player.ersActive ? 1 : 0, ...(F && !F.passive ? { f: [F.i, F.hit, F.miss, F.combo] } : {}) };
     this.f.r?.presence({ d, ev: this.evs, ...(this.host ? { w: this.#pack() } : {}) }).catch(() => {});
   }
 
+  // Tricks mitschicken: Motorrad (Wheelie, Salto) oder Ski (Neigung, Drehung)
+  #stunt(m, C) {
+    const s = this.P.life?.ski; if (m === 'foot' && s?.on) { const t = s.air ? s.tricks : null; return { k: [r2((s.pi || 0) + (t?.flip || 0)), r2(t?.spin || 0), r2(s.fall > 0.4 ? 0 : s.ro || 0), 1] }; }
+    const w = m === 'car' && C.car.wheel, t = C.car.tricks; return w && (w.a > 0.02 || t.busy) ? { k: [r2(w.a), r2(t.flip), r2(t.spin), 0] } : {};
+  }
   // ------------------------------------------------------------ gepackt / befreien
   caught() {
     const P = this.P, C = P.crew; if (this.cuffed || C.mode === 'spec') return; C.cuff(); this.endTalk(); this.cuffed = true; this.caughtT = FREE_S; P.bustT = 0; P.game.audio.coinLoss?.();
@@ -163,7 +173,7 @@ export class Duo {
     if (this.freeing > 0) { this.freeing -= dt; const C = this.P.crew; if (this.freeing <= 0) { C.busy = false; C.busyPose = null; if (this.d?.m === 'cuffed') { this.send('free'); C.scareOfficers(this.body.position); this.P.earn(25, 'Freund befreit!'); } } }
   }
   // Störsender: Mitfahrer macht die Polizei kurz blind
-  get jamReady() { return this.jamT <= 0; }
+  get jamReady() { return this.jamT <= 0 && !this.P.lifeMap; }
   jam() { this.send('jam'); this.#jam(); }
   #jam() { const P = this.P; this.jamT = 24; P.jammed = 3.5; for (const h of P.helis) h.lag = 5; P.banner('FUNK GESTÖRT!', 'Die Polizei sieht euch kurz nicht', 1.8); P.game.audio.crash?.(0.08); }
 
@@ -178,7 +188,7 @@ export class Duo {
   #mateLeft() { this.left = true; if (this.d?.m === 'car') { const c = this.cars[this.d.c]; if (c) c.remote = false; } this.fig.root.visible = false; const P = this.P; P.banner(`${this.name.toUpperCase()} IST WEG`, 'Du spielst allein weiter', 3); if (this.cuffed) { this.cuffed = false; P.lose('Erwischt!'); } if (P.crew.mode === 'ride') P.crew.exitRide(); if (P.coup && this.host === false) P.lose('Die Verbindung zum Host ist weg.'); }
   #hud() {
     const d = this.d, P = this.P; if (!d) { this.sub.textContent = 'lädt noch …'; return; } const p = P.player.physics.position, D = Math.round(Math.hypot(this.body.position.x - p.x, this.body.position.z - p.z));
-    const t = this.left ? 'nicht mehr da' : this.cuffed ? `Du bist gefesselt · ${Math.ceil(this.caughtT)} s` : { car: 'fährt', foot: d.tk >= 0 ? 'lenkt den Wachmann ab' : d.in ? 'im Gebäude' : 'zu Fuß', ride: 'fährt mit', fly: 'fliegt', plane: 'fliegt', boat: 'im Boot', cuffed: 'GEFESSELT, hilf!', out: 'ist raus' }[d.m] + (D > 4 && d.m !== 'out' ? ` · ${D} m` : ''); if (t !== this.subT) this.sub.textContent = this.subT = t; this.el.classList.toggle('alarm', d.m === 'cuffed' || !!this.cuffed);
+    const t = this.left ? 'nicht mehr da' : this.cuffed ? `Du bist gefesselt · ${Math.ceil(this.caughtT)} s` : { car: 'fährt', foot: d.tk >= 0 ? 'lenkt den Wachmann ab' : d.k?.[3] ? 'fährt Ski' : d.in ? 'im Gebäude' : 'zu Fuß', ride: 'fährt mit', fly: 'fliegt', plane: 'fliegt', boat: 'im Boot', cuffed: 'GEFESSELT, hilf!', out: 'ist raus' }[d.m] + (D > 4 && d.m !== 'out' ? ` · ${D} m` : ''); if (t !== this.subT) this.sub.textContent = this.subT = t; this.el.classList.toggle('alarm', d.m === 'cuffed' || !!this.cuffed);
   }
   draw(x, H, k) { if (!this.d || this.gone) return; const p = this.body.position; x.fillStyle = '#10131c'; x.beginPath(); x.arc((p.x + H) * k, (p.z + H) * k, 4.6, 0, 7); x.fill(); x.fillStyle = this.d.m === 'cuffed' && this.time % 0.6 < 0.3 ? '#ff4a4a' : '#5bffa0'; x.beginPath(); x.arc((p.x + H) * k, (p.z + H) * k, 3.5, 0, 7); x.fill(); }
   // Schlussbild: Freund jubelt neben mir

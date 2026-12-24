@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure } from './Figure.js?v=20261224121652';
-import { rng } from './NetCity.js?v=20261224121652';
-import { Tricks } from './Tricks.js?v=20261224121652';
-import { writeSave } from '../utils/storage.js?v=20261224121652';
+import { buildFigure } from './Figure.js?v=20261224131619';
+import { rng } from './NetCity.js?v=20261224131619';
+import { Tricks } from './Tricks.js?v=20261224131619';
+import { writeSave } from '../utils/storage.js?v=20261224131619';
 
 // Skipark von Follower City: eigene Piste weit außerhalb der Stadt. Unten steht der Sessellift, mit dem man wirklich hochfährt.
 // z läuft talwärts (0 = Start, LEN = Ziel), Höhe kommt aus hill(x, z).
@@ -134,7 +134,7 @@ export class Ski {
 
   tick(dt) {
     if (!dt) return; dt = Math.min(dt, 0.05);
-    if (this.lift) { this.#world(dt); this.lift.p = Math.min(0.5, this.lift.p + dt * this.rate); this.#seat(); this.P.crew.walker.fig.animate(dt, 0, 'sit'); if (this.lift.p > 0.488) this.top(); return; }
+    if (this.lift) { this.#world(dt); this.lift.p = Math.min(0.5, this.lift.p + dt * this.rate); this.#seat(); this.P.crew.pose = 'sit'; this.P.crew.walker.fig.animate(dt, 0, 'sit'); if (this.lift.p > 0.488) this.top(); return; }
     const P = this.P, C = P.crew, i = P.game.input, lock = this.L.fading || P.game.paused, K = lock || this.done ? { fwd: this.done ? -1 : 0, side: 0 } : C.keys(), jump = !lock && (i.keys.has('Space') || i.virtual.has('jump'));
     this.fall = Math.max(0, this.fall - dt); const ok = this.fall <= 0; let sp = Math.hypot(this.vx, this.vz);
     // lenken: bei hohem Tempo weitere Kurven
@@ -179,7 +179,7 @@ export class Ski {
     o.position.copy(ph.position); o.rotation.set(this.pi, this.yaw + (this.brk && !this.air && sp > 1.5 ? 0.9 : 0), down ? 0 : this.ro);
     // Salto und Drehung um die Körpermitte, nicht um die Füße
     if (this.air && this.tricks.busy) { const f = this.tricks.flip, c = 0.85; o.rotation.x += f; o.rotation.y += this.tricks.spin; const v = (this.cv ||= new THREE.Vector3()).set(0, c, 0).applyEuler(o.rotation); o.position.x -= v.x; o.position.y += c - v.y; o.position.z -= v.z; } w.ers = 1; w.ersActive = false;
-    w.fig.animate(dt, 0, down ? 'prone' : this.done && sp < 3 ? 'cheer' : this.air ? (this.tricks.cur.f ? 'skiTuck' : 'skiAir') : this.land > 0 ? 'land' : this.tuck ? 'skiTuck' : 'ski');
+    w.fig.animate(dt, 0, this.P.crew.pose = down ? 'prone' : this.done && sp < 3 ? 'cheer' : this.air ? (this.tricks.cur.f ? 'skiTuck' : 'skiAir') : this.land > 0 ? 'land' : this.tuck ? 'skiTuck' : 'ski');
   }
   #cabs() { for (let k = 0; k < 16; k++) { const u = ((k / 16 + this.lp) % 1) * 2, up = u < 1, z = LEN * (up ? 1 - u : u - 1), [x, y] = this.cab(z); this.cabs.setMatrixAt(k, this.M.makeRotationY(up ? 0 : Math.PI).setPosition(x + (up ? 2.2 : -2.2), y, z)); } this.cabs.instanceMatrix.needsUpdate = true; }
   #world(dt) {
