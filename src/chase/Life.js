@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { buildFigure, person } from './Figure.js?v=20261224112347';
-import { People } from './Venue.js?v=20261224112347';
-import { rng } from './NetCity.js?v=20261224112347';
-import { Ski } from './Ski.js?v=20261224112347';
-import { writeSave } from '../utils/storage.js?v=20261224112347';
+import { buildFigure, person } from './Figure.js?v=20261224113059';
+import { People } from './Venue.js?v=20261224113059';
+import { rng } from './NetCity.js?v=20261224113059';
+import { Ski } from './Ski.js?v=20261224113059';
+import { writeSave } from '../utils/storage.js?v=20261224113059';
 
 // Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
 const T = THREE, HI = 3.4;
@@ -187,5 +187,8 @@ export class Life {
   }
   draw(x, H, k) { for (const d of this.doors) { x.save(); x.translate((d.x + H) * k, (d.z + H) * k); x.rotate(-(Math.PI + this.P.mapYaw)); x.font = `${d.kind === 'home' || d.kind === 'ski' ? 10 : 7}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(d.kind === 'ski' ? '🎿' : KINDS[d.kind].icon, 0, 0); x.restore(); } }
   showAll(on) { for (const R of Object.values(this.rooms)) R.room.visible = on; if (this.ski) this.ski.group.visible = on || this.ski.on; }
-  dispose() { this.gone = true; this.ski?.dispose(); this.group.removeFromParent(); }
+  dispose() {   // alles freigeben, damit der Speicher beim Wechseln nicht voll läuft
+    this.gone = true; this.ski?.dispose(); this.group.removeFromParent();
+    this.group.traverse((o) => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.dispose(); } });
+  }
 }

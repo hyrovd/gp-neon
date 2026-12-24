@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { buildFigure, buildHelicopter, buildPlane } from './Figure.js?v=20261224112347';
-import { makeStreetCar } from './StreetCar.js?v=20261224112347';
-import { Car } from '../car/Car.js?v=20261224112347';
-import { Boats } from './Boats.js?v=20261224112347';
-import { makeBike } from './Bike.js?v=20261224112347';
-import { Entry, doorOf } from './Entry.js?v=20261224112347';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261224112347';
+import { buildFigure, buildHelicopter, buildPlane } from './Figure.js?v=20261224113059';
+import { makeStreetCar } from './StreetCar.js?v=20261224113059';
+import { Car } from '../car/Car.js?v=20261224113059';
+import { Boats } from './Boats.js?v=20261224113059';
+import { makeBike } from './Bike.js?v=20261224113059';
+import { Entry, doorOf } from './Entry.js?v=20261224113059';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261224113059';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -293,7 +293,7 @@ export class Crew {
   }
   enterPlane() {
     this.walker.fig.root.visible = false; this.mode = 'plane'; this.camYaw = this.plane.physics.yaw; this.airT = 0; this.flown = false; this.#become(this.plane); this.#recall(); this.lift = false;
-    this.P.banner('VOLLGAS!', this.touch ? 'Es rollt von selbst los: Hoch halten zum Abheben' : 'Es rollt von selbst los · W halten zum Abheben · S runter · A/D lenken · Shift Boost', 4.2);
+    this.P.banner('VOLLGAS!', this.touch ? 'Es rollt von selbst los · Joystick nach hinten ziehen = hoch, nach vorn = runter' : 'Es rollt von selbst los · S halten zum Abheben · W runter · A/D lenken · Shift Boost', 4.2);
   }
   exitPlane() { const h = this.plane.physics; this.lift = false; h.velocity.set(0, 0, 0); h.speed = 0; this.#placeWalker(h.position, h.yaw, 2.6); this.mode = 'foot'; this.#become(this.walker); }
   enterBoat(b) {
@@ -350,9 +350,12 @@ export class Crew {
   keys() {
     const i = this.P.game.input, k = (c) => i.keys.has(c), v = (a) => i.virtual.has(a), an = i.analogSteer || 0, b = i.bindings;
     if (i.stick && this.mode === 'foot') return { fwd: i.stick.y, side: i.stick.x, boost: i.stick.run, up: false, dn: false };
-    const back = (b.brake || []).some((c) => c !== 'Space' && k(c)) || v('brake');
-    // Fliegen: W hoch, S runter, A/D lenken, Shift Boost – Gas und Bremse macht der Autopilot
-    if (this.aloft) return { fwd: 0, side: Math.max(-1, Math.min(1, (i.isDown('right') ? 1 : 0) - (i.isDown('left') ? 1 : 0) + an)), boost: i.isDown('boost'), up: (i.isDown('throttle') && !v('boost')) || k('Space'), dn: back || i.isDown('drs'), auto: true };
+    const pull = (b.brake || []).some((c) => c !== 'Space' && k(c)), back = pull || v('brake');
+    // Hubschrauber: W hoch, S runter. Flugzeug wie am echten Steuerknüppel: S (ziehen) = hoch, W (drücken) = runter. Shift Boost – Gas und Bremse macht der Autopilot
+    const push = (b.throttle || []).some(k), pl = this.airKind === 'plane';
+    // Handy-Flugzeug: Joystick zurückziehen = hoch, nach vorn = runter, zur Seite = lenken (alles stufenlos)
+    if (pl && i.stick) { const { x, y } = i.stick, e = Math.max(0, Math.min(1, (Math.abs(y) - 0.22) / 0.6)); return { fwd: 0, side: Math.sign(x) * Math.max(0, Math.min(1, (Math.abs(x) - 0.12) / 0.75)), boost: i.isDown('boost'), up: y < 0 ? e : 0, dn: y > 0 ? e : 0, auto: true }; }
+    if (this.aloft) return { fwd: 0, side: Math.max(-1, Math.min(1, (i.isDown('right') ? 1 : 0) - (i.isDown('left') ? 1 : 0) + an)), boost: i.isDown('boost'), up: (pl ? pull : push) || (v('throttle') && !v('boost')) || k('Space'), dn: (pl ? push : pull) || v('brake') || i.isDown('drs'), auto: true };
     return { fwd: (i.isDown('throttle') ? 1 : 0) - (back ? 1 : 0), side: Math.max(-1, Math.min(1, (i.isDown('right') ? 1 : 0) - (i.isDown('left') ? 1 : 0) + an)), boost: this.mode === 'foot' ? v('boost') || (b.drs || []).some(k) : i.isDown('boost'), up: k('Space') || i.isDown('boost'), dn: i.isDown('drs') };
   }
 
@@ -461,7 +464,7 @@ export class Crew {
     h.power = Math.min(1, h.power + dt * 0.8);
     const want = onG ? (K.fwd > 0 ? 82 : K.fwd === -0.5 ? 0 : K.fwd < 0 ? -4 : ph.speed * 0.985) : fin && !bo ? 46 : bo ? 104 : K.auto ? 68 : 82; ph.speed += Math.max(-(onG ? 15 : 9) * dt, Math.min((onG ? 9.5 : 8) * (bo ? 2 : 1) * h.power * dt, want - ph.speed));
     const steer = -K.side * (onG ? Math.min(1, Math.abs(ph.speed) / 5) * (1.15 - Math.min(0.85, ph.speed / 70)) : 0.62); ph.yawRate += (steer - ph.yawRate) * Math.min(1, dt * (onG ? 6 : 2.2)); ph.yaw += ph.yawRate * dt;
-    const can = ph.speed > 36, vy = onG ? (can && K.up ? 9 : 0) : ph.speed < 32 ? -14 : K.up ? 17 : K.dn ? -15 : 0; ph.velocity.y += (vy - ph.velocity.y) * Math.min(1, dt * (onG ? 3 : 1.7));
+    const can = ph.speed > 36, vy = onG ? (can && K.up ? 9 : 0) : ph.speed < 32 ? -14 : K.up ? 17 * K.up : K.dn ? -15 * K.dn : 0; ph.velocity.y += (vy - ph.velocity.y) * Math.min(1, dt * (onG ? 3 : 1.7));
     const f = ph.forward, k = Math.min(1, dt * (onG ? 9 : 2.6)); ph.velocity.x += (f.x * ph.speed - ph.velocity.x) * k; ph.velocity.z += (f.z * ph.speed - ph.velocity.z) * k;
     // Hindernis voraus: hochziehen, notfalls abprallen
     const ahead = roofAt(C, p.x + f.x * (6 + ph.speed * dt), p.z + f.z * (6 + ph.speed * dt)); if (ahead > p.y + 0.6) { P.game.audio.crash(Math.min(1, Math.abs(ph.speed) / 50)); P.sparks.emit(p, f, 14, 0.6); P.cine.shake = 1; p.x -= f.x * 3; p.z -= f.z * 3; ph.speed *= -0.15; ph.velocity.multiplyScalar(-0.15); if (!onG) ph.velocity.y = 12; }
@@ -654,12 +657,12 @@ export class Crew {
   #labels() {
     const T = document.querySelector('#touch'), m = this.mode; if (!T) return;
     const L = { car: ['Gas', 'Bremse', 'DRS', 'ERS'], foot: ['Vor', 'Zurück', 'Ducken', ''], plane: ['Hoch', 'Runter', '', 'Boost'], fly: ['Hoch', 'Runter', '', 'Boost'], boat: ['Gas', 'Zurück', '', 'Turbo'] }[m] || ['', '', '', ''];
-    T.querySelector('.t-gas span').textContent = L[0]; T.querySelector('.t-gasb span').textContent = m === 'boat' ? 'Turbo' : 'Boost'; if (m !== 'foot') this.P.game.touch?.freeStick?.(); else this.P.game.touch?.freePedals?.(); T.querySelector('.t-brake span').textContent = L[1];
+    T.querySelector('.t-gas span').textContent = L[0]; T.querySelector('.t-gasb span').textContent = m === 'boat' ? 'Turbo' : 'Boost'; this.P.game.touch?.freeStick?.(); if (m === 'foot' || m === 'plane') this.P.game.touch?.freePedals?.(); T.querySelector('.t-brake span').textContent = L[1];
     const d = T.querySelector('.t-drs'), e = T.querySelector('.t-ers'); d.textContent = L[2]; e.textContent = L[3]; d.style.visibility = L[2] ? '' : 'hidden';
     // Tastenhilfe bleibt zu Fuß und in der Luft immer stehen
-    const K = this.P.game.settings?.touchMode ? null : { foot: [['E', 'sprinten'], ['Shift', 'ducken'], ['Leertaste', 'springen']], fly: [['W', 'hoch'], ['S', 'runter'], ['A/D', 'lenken'], ['Shift', 'Boost']], plane: [['W', 'hoch'], ['S', 'runter'], ['A/D', 'lenken'], ['Shift', 'Boost']] }[m];
+    const K = this.P.game.settings?.touchMode ? null : { foot: [['E', 'sprinten'], ['Shift', 'ducken'], ['Leertaste', 'springen']], fly: [['W', 'hoch'], ['S', 'runter'], ['A/D', 'lenken'], ['Shift', 'Boost']], plane: [['S', 'hoch'], ['W', 'runter'], ['A/D', 'lenken'], ['Shift', 'Boost']] }[m];
     if (this.help) { this.help.innerHTML = (K || []).map(([a, b]) => `<span><kbd>${a}</kbd><em>${b}</em></span>`).join(''); this.help.classList.toggle('hidden', !K); }
-    document.body.classList.toggle('pu-foot', m === 'foot'); document.body.classList.toggle('pu-fly', m === 'fly' || m === 'plane');
+    document.body.classList.toggle('pu-foot', m === 'foot'); document.body.classList.toggle('pu-fly', m === 'fly' || m === 'plane'); document.body.classList.toggle('pu-plane', m === 'plane');
     const n = this.P.ui?.nitroBox?.querySelector('span'); if (n) n.textContent = m === 'foot' ? 'AUSDAUER' : m === 'boat' ? 'TURBO' : m === 'fly' || m === 'plane' ? 'BOOST' : 'NITRO';
   }
 
@@ -682,7 +685,7 @@ export class Crew {
   }
 
   dispose() {
-    this.gone = true; if (this.P.game.touch) this.P.game.touch.onHand = null; this.mode = 'car'; this.#labels(); document.body.classList.remove('pu-foot', 'pu-fly');
+    this.gone = true; if (this.P.game.touch) this.P.game.touch.onHand = null; this.mode = 'car'; this.#labels(); document.body.classList.remove('pu-foot', 'pu-fly', 'pu-plane');
     this.dragOff.abort();
     if (this.snd) { try { this.snd.n.stop(); this.snd.lfo.stop(); this.snd.out.disconnect(); } catch {} }
   }
