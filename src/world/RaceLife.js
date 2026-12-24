@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TEAMS } from '../config.js?v=20261224115539';
+import { TEAMS } from '../config.js?v=20261224120127';
 
 // Leben neben der Rennstrecke: gemähter Rasen, Werbebanden, Bremstafeln, Fan-Zonen, Fahnen, Teamlaster,
 // Sponsoren-Bögen, Streckenposten, Heißluftballons und die Flugstaffel beim Start.

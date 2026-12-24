@@ -1396,3 +1396,11 @@ body.touch-mode .party-bar .pb-code { min-height: 40px; }
 @media (max-height: 520px) { .hm-life { top: 40%; padding: 8px 16px 8px 10px; gap: 8px; } .hm-life i { font-size: 24px; } .hm-life small { display: none; } .lf-card { padding: 12px 16px; } .lf-card i { font-size: 30px; } .lf-card b { font-size: 21px; } .lf-card small { font-size: 12.5px; } .lf-wrap > p { margin-bottom: 8px; font-size: 14px; } .lf-card em { margin-top: 5px; } }
 .lf-wrap { padding-left: 18px; padding-right: 18px; box-sizing: border-box; }
 @media (max-height: 520px) { .lf-wrap { padding-top: 58px; } .lf-card { gap: 3px; } .lf-card i { position: absolute; right: 16px; top: 10px; } .lf-card { position: relative; } }
+
+/* Lobby am Handy quer: schmale Namensschilder, damit 4 Leute nebeneinander passen */
+@media (max-height: 520px) and (orientation: landscape) {
+  .view-main .lu-tag:not(.lu-plus) { padding: 3px 5px; max-width: 78px; } .view-main .lu-tag b { font-size: 11px; max-width: 68px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .view-main .lu-tag .lu-st { font-size: 8.5px; letter-spacing: 0; padding: 1px 5px; white-space: nowrap; } .view-main .lu-plus i { width: 40px; height: 40px; font-size: 26px; }
+}
+@media (max-height: 520px) and (max-width: 740px) and (orientation: landscape) { .view-main .lu-tag:not(.lu-plus) { max-width: 60px; padding: 3px 3px; } .view-main .lu-tag b { font-size: 10px; max-width: 54px; } .view-main .lu-tag b em { margin-left: 2px; font-size: 9px; } .view-main .lu-tag .lu-st { font-size: 8px; padding: 1px 3px; } }
+@media (min-height: 521px) { .view-main .lu-tag:not(.lu-plus) { min-width: 0; padding-left: 10px; padding-right: 10px; } .view-main .lu-tag b { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }

@@ -1,12 +1,12 @@
-import { freeOld } from '../utils/free.js?v=20261224115539';
+import { freeOld } from '../utils/free.js?v=20261224120127';
 import * as THREE from 'three';
-import { makeXmas, isXmas } from './Xmas.js?v=20261224115539';
+import { makeXmas, isXmas } from './Xmas.js?v=20261224120127';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { createCarModel } from '../car/CarModel.js?v=20261224115539';
-import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261224115539';
-import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261224115539';
-import { HomeStage } from './HomeStage.js?v=20261224115539';
+import { createCarModel } from '../car/CarModel.js?v=20261224120127';
+import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261224120127';
+import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261224120127';
+import { HomeStage } from './HomeStage.js?v=20261224120127';
 
 // Weicher Schatten direkt unter dem Auto (Reifen stehen auf dem Boden statt zu schweben)
 let contactTex = null;
@@ -373,6 +373,17 @@ export class Showroom {
     }
   }
 
+  // Freier Streifen neben dem Lobby-Menü (Querformat, sonst null)
+  #lineupFree(portrait) {
+    if (portrait) return null;
+    const now = performance.now();
+    if (!this.freeAt || now - this.freeAt > 400 || this.freeW !== innerWidth) {
+      this.freeAt = now; this.freeW = innerWidth; const b = document.querySelector('.view-main .lu-go'), r = b?.getBoundingClientRect(), bar = document.querySelector('.party-bar')?.getBoundingClientRect();
+      const l = r?.width ? r.right + 10 : 0, e = bar?.width ? Math.max(bar.right, innerWidth - 50) : innerWidth - 12; this.freeBox = l > innerWidth * 0.3 && e - l > 150 ? { l, r: e } : null;
+    }
+    return this.freeBox;
+  }
+
   resize() {
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
@@ -385,10 +396,13 @@ export class Showroom {
       const n = this.lineup.pos?.length || 4, t = performance.now() / 1000;
       if (this.car) this.car.root.visible = false;
       const portrait = innerWidth < innerHeight;
-      const dist = (portrait ? 9 : 5.2) + n * (portrait ? 2.6 : 1.55) + (this.lineupExtra || 0) + (this.lineupFar ? 2.6 : 0);
-      this.camera.position.set(Math.sin(t * 0.15) * 0.8, 2.3 + Math.sin(t * 0.3) * 0.1, dist);
+      let dist = (portrait ? 9 : 5.2) + n * (portrait ? 2.6 : 1.55) + (this.lineupExtra || 0) + (this.lineupFar ? 2.6 : 0), ox = this.offsetX, zoom = 1;
+      const free = this.#lineupFree(portrait);   // Handy quer: ganze Reihe in den freien Platz neben dem Menü setzen
+      if (free) { const P = this.lineup.pos, wide = (P ? P[P.length - 1].x - P[0].x : 0) + 2.9, px = free.r - free.l; zoom = Math.min(1, dist * 2 * Math.tan(this.camera.fov * Math.PI / 360) * px / (wide * innerHeight)); ox = ((free.l + free.r) / 2) / innerWidth - 0.5; }
+      this.camera.position.set(Math.sin(t * 0.15) * (free ? 0.25 : 0.8), 2.3 + Math.sin(t * 0.3) * 0.1, dist);
       this.camera.lookAt(0, 0.5, -0.6);
-      this.camera.setViewOffset(innerWidth, innerHeight, -innerWidth * this.offsetX, innerHeight * this.offsetY, innerWidth, innerHeight);
+      this.camera.zoom = zoom;   // zoomen statt wegfahren, sonst verschwinden die Autos im Nebel
+      this.camera.setViewOffset(innerWidth, innerHeight, -innerWidth * ox, innerHeight * this.offsetY, innerWidth, innerHeight);
       for (const r of this.lineup.rings) if (r.userData.empty) r.material.opacity = 0.35 + 0.3 * Math.sin(t * 3);
       this.#xmasFrame(dt);
       (this.draw ? this.draw(this.scene, this.camera, dt) : this.renderer.render(this.scene, this.camera));
@@ -403,6 +417,7 @@ export class Showroom {
     this.camera.position.set(Math.sin(0.5) * dist, 2.6 + Math.sin(t * 0.3) * 0.15, Math.cos(0.5) * dist);
     this.camera.lookAt(this.focus);
     // Auto im Bild verschieben (Menü steht links)
+    this.camera.zoom = 1;
     this.camera.setViewOffset(innerWidth, innerHeight, -innerWidth * this.offsetX, innerHeight * this.offsetY, innerWidth, innerHeight);
     (this.draw ? this.draw(this.scene, this.camera, dt) : this.renderer.render(this.scene, this.camera));
   }
