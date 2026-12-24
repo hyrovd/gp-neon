@@ -2,8 +2,8 @@
 // Die Browser verbinden sich direkt miteinander (WebRTC). Nur zum ersten "Finden" wird ein
 // kostenloser Vermittlungsdienst benutzt (PeerJS) – die Rennen-Daten laufen direkt zwischen den Spielern.
 // Bietet dieselben Funktionen wie die anderen Raum-Dienste (join -> presence / onPeers / peers / leave).
-import { loadPeerJS } from './peerjs.js?v=20261224120627';
-import { relayHost, relayClient } from './Relay.js?v=20261224120627';
+import { loadPeerJS } from './peerjs.js?v=20261224121652';
+import { relayHost, relayClient } from './Relay.js?v=20261224121652';
 const SEND_MS = 60;      // Client -> Host: höchstens ~16x pro Sekunde
 const BROADCAST_MS = 66; // Host -> alle: ~15x pro Sekunde
 
@@ -187,8 +187,11 @@ async function clientRoom(name) {
   // oder die Verbindung braucht über den Umweg (TURN) länger.
   let conn = null, lastErr = 'Kein Rennen mit diesem Code gefunden. Prüf den Code – und ob der Host das Spiel noch offen hat.';
   let blocked = !!window.__forceRelay;   // Host gefunden, aber direkte Verbindung kommt nicht durch -> Ersatz-Weg (Test-Schalter)
-  const deadline = Date.now() + 40000;
-  while (!conn && !blocked && Date.now() < deadline) {
+  const t0 = Date.now(), deadline = t0 + 40000;
+  // Kennt der Vermittlungsdienst den Host nicht, gleichzeitig den Ersatz-Weg probieren (eigene Kennung, damit sich beide nicht stören)
+  let relayTry = null, relayGot = null;
+  const tryRelay = () => { relayTry ||= relayRoom(name, myId + 'r', makeState(myId + 'r')).catch(() => null).then((r) => { relayGot = r; if (!r) relayTry = null; return r; }); };
+  while (!conn && !blocked && !relayGot && Date.now() < deadline) {
     const c = peer.connect(peerId(name), { reliable: true, serialization: 'json' });
     const ok = await new Promise((resolve) => {
       const t = setTimeout(() => { blocked = true; resolve(false); }, 10000);
@@ -197,8 +200,15 @@ async function clientRoom(name) {
       peer.on('error', onErr);
     });
     if (ok) conn = c;
-    else { try { c.close(); } catch {} await new Promise((r) => setTimeout(r, 2500)); }
+    else {
+      try { c.close(); } catch {}
+      if (!blocked && Date.now() - t0 > 2000) tryRelay();
+      await Promise.race([new Promise((r) => setTimeout(r, 2500)), ...(relayTry ? [relayTry] : [])]);
+    }
   }
+  if (!conn && relayTry && !blocked) await relayTry;
+  if (relayTry && (conn || blocked)) relayTry.then((r) => r?.leave());
+  else if (!conn && relayGot) { try { peer.destroy(); } catch {} return relayGot; }
   if (!conn && blocked) {
     const info = { heard: false, link: false };
     const r = await relayRoom(name, myId, st, info).catch(() => null);

@@ -1,20 +1,22 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure } from './Figure.js?v=20261224120627';
-import { rng } from './NetCity.js?v=20261224120627';
+import { buildFigure } from './Figure.js?v=20261224121652';
+import { rng } from './NetCity.js?v=20261224121652';
+import { Tricks } from './Tricks.js?v=20261224121652';
+import { writeSave } from '../utils/storage.js?v=20261224121652';
 
-// Skiberg von Follower City: eigene Piste weit außerhalb der Stadt. Hinauf geht es mit der Gondel.
+// Skipark von Follower City: eigene Piste weit außerhalb der Stadt. Unten steht der Sessellift, mit dem man wirklich hochfährt.
 // z läuft talwärts (0 = Start, LEN = Ziel), Höhe kommt aus hill(x, z).
 const LEN = 1150, TOP = 262, HALF = 260, NX = 84, NZ = 460, Z0 = -70, Z1 = LEN + 150, GATES = 18;
-const KICK = [250, 520, 800];                 // Schanzen
+const KICK = [190, 345, 520, 690, 860, 1000], LX = 40, RIDE = 26;   // Seite der Liftbahn, Schanzen, Seite der Liftbahn, Fahrzeit in s
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const middle = (z) => (Math.sin(z / 118) * 30 + Math.sin(z / 51) * 7) * smooth(20, 140, z) * (1 - smooth(LEN - 120, LEN, z));
 export function hill(x, z) {
   const u = Math.max(0, Math.min(1, z / LEN)), m = x - middle(z), a = Math.abs(m);
   let y = TOP * (1 - u) + Math.sin(u * Math.PI * 7) * 4.5 * smooth(0, 0.08, u) * (1 - smooth(0.9, 1, u)) + 3;
   y += Math.sin(m * 0.21 + z * 0.05) * 0.22 + Math.sin(z * 0.16) * 0.25;
-  if (a > 24) y += (a - 24) ** 1.35 * 0.16 * (0.75 + 0.35 * Math.sin(z * 0.021 + (m > 0 ? 2 : 0)));
-  for (const k of KICK) { const d = z - k; if (d > -16 && d < 0 && a < 7) y += 2.5 * ((d + 16) / 16) ** 1.7 * (1 - smooth(5, 7, a)); }
+  if (a > 24) y += (a - 24) ** 1.35 * 0.16 * (0.75 + 0.35 * Math.sin(z * 0.021 + (m > 0 ? 2 : 0))) * (1 - 0.96 * smooth(LEN - 60, LEN - 8, z) * (1 - smooth(60, 100, a)));   // unten flacher Platz für Lift und Hütte
+  for (const k of KICK) { const d = z - k; if (d > -17 && d < 0 && a < 7) y += 3.4 * ((d + 17) / 17) ** 1.8 * (1 - smooth(5, 7, a)); }
   return y;
 }
 const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
@@ -42,7 +44,7 @@ export class Ski {
     this.#inst(pg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), Array.from({ length: 26 }, (_, k) => { const s = k % 2 ? 1 : -1, h = 220 + r() * 260; return [s * (330 + r() * 170), h * 0.3, -160 + k * 58, h * (0.75 + r() * 0.4), h, r() * 6]; }), false);
     // Tannen mit Schnee am Rand und ein paar auf der Piste
     const tree = [], leaf = (h, w, y, cc) => { const t = new THREE.ConeGeometry(w, h, 8).translate(0, y, 0), n = t.attributes.position, a = []; for (let i = 0; i < n.count; i++) { c.set(cc).lerp(A, n.getY(i) > y ? 0.75 : 0.1); a.push(c.r, c.g, c.b); } t.setAttribute('color', new THREE.Float32BufferAttribute(a, 3)); return t; }, stem = new THREE.CylinderGeometry(0.2, 0.26, 1.4, 6).translate(0, 0.5, 0), sc = []; for (let i = 0; i < stem.attributes.position.count; i++) sc.push(0.24, 0.15, 0.09); stem.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
-    this.trees = []; for (let k = 0; k < (low ? 260 : 620); k++) { const z = -40 + r() * (LEN + 60), on = k % 26 === 0 && z > 120 && z < LEN - 120, m = on ? (r() * 2 - 1) * 20 : (r() < 0.5 ? -1 : 1) * (27 + r() ** 1.5 * 120); if (on && KICK.some((q) => z > q - 30 && z < q + 60 && Math.abs(m) < 11)) continue; const x = middle(z) + m, s = 0.8 + r() * 0.9; tree.push([x, hill(x, z) - 0.15, z, s, s * (0.9 + r() * 0.4), r() * 6]); if (Math.abs(m) < 40) this.trees.push([x, z, 0.42 * s]); }
+    this.trees = []; for (let k = 0; k < (low ? 260 : 620); k++) { const z = -40 + r() * (LEN + 60), on = k % 26 === 0 && z > 120 && z < LEN - 120, m = on ? (r() * 2 - 1) * 20 : (r() < 0.5 ? -1 : 1) * (27 + r() ** 1.5 * 120); if (on && KICK.some((q) => z > q - 30 && z < q + 60 && Math.abs(m) < 11)) continue; if (z > LEN - 45 && m > 18 && m < 80) continue; const x = middle(z) + m, s = 0.8 + r() * 0.9; tree.push([x, hill(x, z) - 0.15, z, s, s * (0.9 + r() * 0.4), r() * 6]); if (Math.abs(m) < 40) this.trees.push([x, z, 0.42 * s]); }
     this.#inst(mergeGeometries([stem, leaf(2.6, 1.7, 2.1, '#1d4a34'), leaf(2.2, 1.3, 3.4, '#235a3e'), leaf(1.7, 0.85, 4.6, '#2a6a49')]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), tree, !low);
     // Tore: abwechselnd rot und blau
     this.gates = Array.from({ length: GATES }, (_, k) => { const z = 95 + k * (LEN - 190) / (GATES - 1); return { z, x: middle(z) + (k % 2 ? 1 : -1) * (5 + r() * 5), red: k % 2 === 0, hit: 0 }; });
@@ -51,10 +53,11 @@ export class Ski {
     for (const k of KICK) { const m = new THREE.Mesh(box(11, 0.05, 0.5), new THREE.MeshStandardMaterial({ color: '#1f7bff' })); m.position.set(middle(k), hill(middle(k), k - 0.6) + 0.04, k - 0.6); m.rotation.x = -0.24; G.add(m); }
     G.add(this.#arch('START', '#1f7bff', 14)); G.add(this.#arch('ZIEL', '#ff2d4a', LEN));
     // Gondelbahn: Stützen, Seil, Kabinen, die fahren
-    const lx = 40, lineY = (z) => hill(lx + middle(z), z) + 13; this.cab = (z) => [lx + middle(z), lineY(z), z];
+    const lx = LX, lineY = (z) => hill(lx + middle(z), z) + 3.7 + 9.3 * Math.min(smooth(0, 70, z), smooth(0, 70, LEN - z));   /* an den Stationen tief zum Einsteigen */ this.cab = (z) => [lx + middle(z), lineY(z), z];
     this.#inst(mergeGeometries([new THREE.CylinderGeometry(0.28, 0.42, 15, 8).translate(0, 6.2, 0), box(5, 0.35, 0.4, 0, 13.5, 0)]), new THREE.MeshStandardMaterial({ color: '#59626e', metalness: 0.5, roughness: 0.45 }), Array.from({ length: 13 }, (_, k) => { const z = k * LEN / 12, x = lx + middle(z); return [x, lineY(z) - 13.6, z, 1, 1, 0]; }), true);
     for (const s of [-2.2, 2.2]) { const pts = []; for (let z = 0; z <= LEN; z += 24) { const [x, y] = this.cab(z); pts.push(new THREE.Vector3(x + s, y, z)); } G.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#20242c' }))); }
-    this.cabs = new THREE.InstancedMesh(mergeGeometries([box(1.9, 2, 2, 0, -2.6, 0), box(0.1, 1.7, 0.1, 0, -0.8, 0)]), new THREE.MeshStandardMaterial({ color: '#e0243f', roughness: 0.3, metalness: 0.3 }), 16); this.cabs.frustumCulled = false; G.add(this.cabs);
+    this.cabs = new THREE.InstancedMesh(mergeGeometries([box(2.1, 0.12, 0.6, 0, -2.6, 0), box(2.1, 0.75, 0.09, 0, -2.2, 0.33), box(0.09, 2.7, 0.09, 1.12, -1.3, 0.36), box(1.2, 0.09, 0.09, 0.56, 0, 0.36), box(0.07, 0.07, 0.8, 1.06, -2.25, -0.05), box(0.07, 0.07, 0.8, -1.06, -2.25, -0.05), box(1.9, 0.06, 0.06, 0, -3.15, -0.42)]), new THREE.MeshStandardMaterial({ color: '#e0243f', roughness: 0.3, metalness: 0.3 }), 16); this.cabs.frustumCulled = false; G.add(this.cabs);
+    this.#park();
     // andere Skifahrer
     this.others = Array.from({ length: low ? 2 : 5 }, (_, k) => { const f = buildFigure({ shirt: ['#ff7a1a', '#7a3cff', '#19b36b', '#ffd23a', '#e0409a'][k], trim: '#ffffff', kind: 'driver' }); this.gear(f, ['#19b36b', '#ffd23a', '#ff2e88', '#1f7bff', '#ff7a1a'][k]); G.add(f.root); return { f, z: 90 + k * 190, v: 9 + k * 1.3, w: k * 1.7, off: (k - 2) * 5 }; });
     // Schneeflocken rund um die Kamera
@@ -63,6 +66,7 @@ export class Ski {
     // Schneestaub hinter den Skiern
     this.dust = Array.from({ length: 70 }, () => ({ t: 0, p: new THREE.Vector3(), v: new THREE.Vector3() })); this.dustM = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.16, 0), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, transparent: true, opacity: 0.8 }), 70); this.dustM.frustumCulled = false; G.add(this.dustM); this.di = 0;
     this.ui = document.createElement('div'); this.ui.className = 'ski-hud hidden'; this.ui.innerHTML = '<b>0,0</b><span></span>'; P.el.appendChild(this.ui);
+    this.tricks = new Tricks(); this.bestTrick = P.game.save.life?.trick || 0; this.lp = 0; this.rate = 0.0045;
     this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(); this.#cabs(0);
   }
   #inst(geo, mat, list, shadow) {
@@ -75,6 +79,43 @@ export class Ski {
     for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 7, 12), m); p.position.set(s * 10, hill(x + s * 10, z) + 3, 0); g.add(p); }
     const b = new THREE.Mesh(new THREE.PlaneGeometry(20, 2.4), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, side: THREE.DoubleSide })); b.rotation.y = Math.PI; b.position.y = hill(x, z) + 6.2; g.add(b); g.position.set(x, 0, z); return g;
   }
+  // Talstation: Liftgebäude mit Schild, Hütte, Schild "SKIPARK"
+  #park() {
+    const G = new THREE.Group(), x0 = LX + middle(LEN), z0 = LEN + 4, y0 = hill(x0, z0); G.position.set(x0, y0, z0); this.group.add(G); this.base = [x0, z0];
+    const M = (c, r = 0.7, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }), wood = M('#7a4a28'), snow = M('#f2f7ff', 0.8), steel = M('#59626e', 0.45, 0.5), red = M('#e0243f', 0.35, 0.2), warm = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 1.15, 0.55), toneMapped: false });
+    const add = (g, m, x, y, z, ry = 0) => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); q.rotation.y = ry; q.castShadow = q.receiveShadow = true; G.add(q); return q; };
+    const top = this.cab(LEN)[1] - y0;
+    for (const [x, z] of [[-4.6, 0], [4.6, 0], [-4.6, 9], [4.6, 9]]) add(new THREE.BoxGeometry(0.4, top + 1.2, 0.4), steel, x, (top + 1.2) / 2, z); add(new THREE.BoxGeometry(11, 0.4, 12), red, 0, top + 1.4, 4.5); add(new THREE.BoxGeometry(11.4, 0.3, 12.4), snow, 0, top + 1.72, 4.5); add(new THREE.CylinderGeometry(2.3, 2.3, 0.35, 32), steel, 0, top, 3);
+    add(new THREE.BoxGeometry(9, 0.16, 9), M('#8f949c', 0.9), 0, 0.02, 5); for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.1, 1, 8), steel, s * 4.3, 0.55, 5);
+    const sign = (t, col, w, h) => { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 200; const c = cv.getContext('2d'); c.fillStyle = col; c.fillRect(0, 0, 1024, 200); c.fillStyle = '#fff'; c.font = 'italic 900 132px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, 512, 108); const x = new THREE.CanvasTexture(cv); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; return add(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: x, roughness: 0.6, emissive: '#ffffff', emissiveMap: x, emissiveIntensity: 0.35 }), 0, 0, 0); };
+    sign('SKILIFT', '#e0243f', 9, 1.76).position.set(0, top + 0.1, 10.75);
+    // gemütliche Hütte neben dem Lift
+    const H = [17, 12]; add(new THREE.BoxGeometry(9, 3.4, 7), wood, H[0], 1.7, H[1]); const roof = new THREE.CylinderGeometry(0.01, 6.3, 3, 4, 1).rotateY(Math.PI / 4); add(roof, snow, H[0], 4.9, H[1]).scale.set(1.15, 1, 0.95); for (const s of [-2.6, 0, 2.6]) add(new THREE.BoxGeometry(1.3, 1.2, 0.1), warm, H[0] + s, 1.9, H[1] + 3.52); add(new THREE.BoxGeometry(0.8, 2, 0.8), steel, H[0] + 2.5, 5.4, H[1] - 1);
+    // Eingangsbogen
+    const A = -LX + 2; for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.35, 0.4, 7.6, 12), wood, A + s * 9, 3.6, 46); sign('SKIPARK', '#1f7bff', 17, 3.3).position.set(A, 6.4, 45.8); const b = sign('SKIPARK', '#1f7bff', 17, 3.3); b.position.set(A, 6.4, 46.2); G.children[G.children.length - 2].rotation.y = Math.PI;
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.9, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7fd8ff', transparent: true, opacity: 0.9, depthWrite: false })); this.ring.position.set(0, 0.16, 9); G.add(this.ring);
+  }
+  get atLift() { return this.valley && Math.hypot(this.x - this.base[0], this.z - this.base[1] - 9) < 4.2; }
+  #ready() {
+    const w = this.P.crew.walker; this.on = true; this.group.visible = true; this.t = 0; this.run = false; this.done = false; this.lift = null; this.v = 0; this.vy = 0; this.vx = 0; this.vz = 0; this.turn = 0; this.air = false; this.airT = 0; this.fall = 0; this.next = GATES; this.got = 0; this.pts = 0; this.tricks.reset(); this.valley = false; this.off ||= this.gear(w.fig, '#ff2e88'); w.object.rotation.order = 'YXZ'; this.ui.classList.remove('hidden'); document.body.classList.add('pu-ski');
+  }
+  #place(x, z, yaw) { this.x = x; this.z = z; this.yaw = yaw; this.y = hill(x, z); this.P.crew.walker.physics.reset(new THREE.Vector3(0, 0, 0), yaw); this.#sync(0.016); }
+  // Ankunft unten im Skipark
+  park() {
+    const C = this.P.crew; this.#ready(); this.valley = true; this.#place(this.base[0] - 9, this.base[1] + 26, Math.PI - 0.45);
+    P_help(C, [['W', 'schieben'], ['A/D', 'drehen'], ['F', 'Skilift']]); this.P.banner('SKIPARK', 'Fahr zum blauen Ring am Skilift und lass dich hochbringen', 4);
+  }
+  stay() { this.done = false; this.valley = true; this.run = false; P_help(this.P.crew, [['W', 'schieben'], ['A/D', 'drehen'], ['F', 'Skilift']]); }
+  // im Sessellift sitzen und wirklich hochfahren
+  ride() {
+    this.#ready(); let k = 0, f = -1; for (let i = 0; i < 16; i++) { const q = (i / 16 + this.lp) % 1; if (q > f) { f = q; k = i; } } this.lp += 1 - f; this.lift = { k, p: 0 }; this.rate = 0.5 / RIDE; this.#seat();
+    this.P.crew.camPitch = 0.16; P_help(this.P.crew, [['F', 'überspringen'], ['Maus', 'umschauen']]); this.P.banner('SKILIFT', 'Genieß die Aussicht!', 2.6); this.uT = ''; this.ui.classList.add('hidden');
+  }
+  #seat() {
+    const z = LEN * (1 - 2 * this.lift.p), [x, y] = this.cab(z), w = this.P.crew.walker, ph = w.physics; this.x = x + 2.2; this.z = z; this.y = y - 3.02; this.yaw = Math.PI;
+    ph.position.set(this.x + this.at.x, this.y, z + this.at.z); ph.velocity.set(0, 0, 0); ph.speed = 0; ph.yaw = this.yaw; ph.yawRate = 0; w.object.position.copy(ph.position); w.object.rotation.set(0, Math.PI, Math.sin((this.time || 0) * 1.3) * 0.015);
+  }
+  top() { if (this.lift && !this.L.fading) this.L.fade(() => this.start()); }
   // Ski, Stöcke und Helm an eine Figur hängen
   gear(f, col) {
     const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.25, metalness: 0.2 }), dark = new THREE.MeshStandardMaterial({ color: '#14161b', roughness: 0.4 });
@@ -85,59 +126,64 @@ export class Ski {
   }
 
   start() {
-    const C = this.P.crew, w = C.walker; this.on = true; this.group.visible = true; this.t = 0; this.run = false; this.done = false; this.got = 0; this.v = 0; this.vy = 0; this.air = false; this.airT = 0; this.fall = 0; this.next = 0; for (const g of this.gates) g.hit = 0;
-    this.off ||= this.gear(w.fig, '#ff2e88'); w.physics.reset(new THREE.Vector3(0, 0, 0), 0); this.x = 0; this.z = 2; this.yaw = 0; this.y = hill(0, 2); this.vx = 0; this.vz = 0; w.object.rotation.order = 'YXZ';
-    C.camYaw = 0; C.camPitch = 0.2; C.camFirst = true; this.ui.classList.remove('hidden'); this.#sync(0.016); P_help(C, [['A/D', 'lenken'], ['W', 'schneller'], ['S', 'bremsen'], ['Leertaste', 'springen']]); document.body.classList.add('pu-ski');
-    this.P.banner('AB AUF DIE PISTE!', C.touch ? 'Joystick zur Seite: lenken · nach vorn: schneller · zurück: bremsen · fahr durch die Tore' : 'A/D lenken · W schneller · S bremsen · Leertaste springen · fahr durch die Tore', 5);
+    const C = this.P.crew; this.#ready(); this.rate = 0.0045; this.got = 0; this.next = 0; for (const g of this.gates) g.hit = 0; this.#place(0, 2, 0);
+    C.camYaw = 0; C.camPitch = 0.2; C.camFirst = true; P_help(C, [['A/D', 'lenken · Luft: 360'], ['W', 'schneller · Luft: Frontflip'], ['S', 'bremsen · Luft: Backflip'], ['Leertaste', 'springen']]);
+    this.P.banner('AB AUF DIE PISTE!', C.touch ? 'Über die Schanzen! In der Luft: Joystick zurück = Backflip, nach vorn = Frontflip, zur Seite = 360' : 'Über die Schanzen! In der Luft: S = Backflip, W = Frontflip, A/D = 360', 5);
   }
   stop() { if (!this.on) return; P_help(this.P.crew, [['E', 'sprinten'], ['Shift', 'ducken'], ['Leertaste', 'springen']]); document.body.classList.remove('pu-ski'); const w = this.P.crew.walker; this.on = false; this.group.visible = false; this.ui.classList.add('hidden'); this.off?.(); this.off = null; w.object.rotation.set(0, 0, 0); w.object.rotation.order = 'XYZ'; }
 
   tick(dt) {
     if (!dt) return; dt = Math.min(dt, 0.05);
+    if (this.lift) { this.#world(dt); this.lift.p = Math.min(0.5, this.lift.p + dt * this.rate); this.#seat(); this.P.crew.walker.fig.animate(dt, 0, 'sit'); if (this.lift.p > 0.488) this.top(); return; }
     const P = this.P, C = P.crew, i = P.game.input, lock = this.L.fading || P.game.paused, K = lock || this.done ? { fwd: this.done ? -1 : 0, side: 0 } : C.keys(), jump = !lock && (i.keys.has('Space') || i.virtual.has('jump'));
     this.fall = Math.max(0, this.fall - dt); const ok = this.fall <= 0; let sp = Math.hypot(this.vx, this.vz);
     // lenken: bei hohem Tempo weitere Kurven
-    this.turn = (this.turn || 0) + ((ok ? -K.side * (this.air ? 1.2 : 2.5 - Math.min(1.2, sp * 0.045)) : 0) - (this.turn || 0)) * Math.min(1, dt * 7); this.yaw = wrap(this.yaw + this.turn * dt);
+    this.turn = (this.turn || 0) + ((ok ? -K.side * (this.air ? (this.tricks.busy ? 0 : 0.5) : 2.5 - Math.min(1.2, sp * 0.045)) : 0) - (this.turn || 0)) * Math.min(1, dt * 7); this.yaw = wrap(this.yaw + this.turn * dt);
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), e = 0.8, sx = (hill(this.x + e, this.z) - hill(this.x - e, this.z)) / (2 * e), sz = (hill(this.x, this.z + e) - hill(this.x, this.z - e)) / (2 * e);
     if (!this.air) {
       const along = this.vx * fx + this.vz * fz, side = this.vx * fz - this.vz * fx, slope = -(sx * fx + sz * fz), tuck = K.fwd > 0.3, br = K.fwd < -0.3;
-      let a = along + (slope * 9.8 - Math.sign(along) * 0.35 - along * Math.abs(along) * (tuck ? 0.0024 : 0.0046) - (br ? Math.sign(along) * Math.min(9, 2 + Math.abs(along) * 0.6) : 0)) * dt; if (ok && !br && a < 5 && !lock) a += dt * 4.5; if (br && Math.abs(a) < 0.5) a = 0; if (!ok) a *= Math.exp(-dt * 3.4);
+      const flat = this.valley && Math.abs(slope) < 0.3;
+      let a = flat ? along - Math.sign(along) * Math.min(Math.abs(along), dt * (tuck ? 0.5 : 4)) + (tuck && along < 5 ? dt * 7 : 0) : along + (slope * 9.8 - Math.sign(along) * 0.35 - along * Math.abs(along) * (tuck ? 0.0024 : 0.0046) - (br ? Math.sign(along) * Math.min(9, 2 + Math.abs(along) * 0.6) : 0)) * dt; if (ok && !br && a < 5 && !lock && !this.valley) a += dt * 4.5; if (br && Math.abs(a) < 0.5) a = 0; if (!ok) a *= Math.exp(-dt * 3.4);
       const s = side * Math.exp(-dt * (br ? 2 : 5)); this.vx = fx * a + fz * s; this.vz = fz * a - fx * s; this.edge = Math.min(1, Math.abs(side) * 0.16 + (br ? 0.8 : 0) + Math.abs(this.turn) * 0.16 * Math.min(1, sp / 12)); this.tuck = tuck; this.brk = br;
     }
     const y0 = hill(this.x, this.z); this.x += this.vx * dt; this.z += this.vz * dt; const y1 = hill(this.x, this.z);
+    if (this.valley && this.z < LEN - 4) { this.z = LEN - 4; this.vz = 0; } if (this.z > LEN + 120) { this.z = LEN + 120; this.vz = 0; }
     if (this.z < -8) { this.z = -8; this.vz = Math.max(0, this.vz); } const lim = middle(this.z), dx = this.x - lim; if (Math.abs(dx) > 62) { this.x = lim + Math.sign(dx) * 62; this.vx *= 0.4; }
-    if (this.air) { this.vy -= 9.8 * dt; this.y += this.vy * dt; this.airT += dt; if (this.y <= y1) { const into = (y1 - y0) / dt - this.vy; this.air = false; this.y = y1; this.land = 0.25; if (this.airT > 0.9) { P.game.audio.coin?.(); P.banner(`${this.airT.toFixed(1).replace('.', ',')} s IN DER LUFT!`, `${Math.round(this.jumpAt ? Math.hypot(this.x - this.jumpAt[0], this.z - this.jumpAt[1]) : 0)} m weit`, 1.6); } if (into > 13) this.#crash(); } }
+    if (this.air) { this.vy -= 8.6 * dt; this.y += this.vy * dt; this.airT += dt; if (this.airT > 0.12 && !lock && !this.done) this.tricks.tick(dt, K.fwd, -K.side, (this.vy + Math.sqrt(Math.max(0, this.vy * this.vy + 17.2 * (this.y - y1)))) / 8.6); if (this.y <= y1) { const into = (y1 - y0) / dt - this.vy; this.air = false; this.y = y1; this.land = 0.25; const tr = this.tricks.land(); if (tr.crash) { this.#crash('MITTEN IN DER DREHUNG!', 'Früher anfangen, dann schaffst du es'); } else if (tr.pts) { this.pts += tr.pts; P.game.audio.fanfare?.(); P.banner(tr.name + '!', `+${tr.pts} Trick-Punkte`, 1.8); } else if (this.airT > 0.9) { P.game.audio.coin?.(); P.banner(`${this.airT.toFixed(1).replace('.', ',')} s IN DER LUFT!`, `${Math.round(this.jumpAt ? Math.hypot(this.x - this.jumpAt[0], this.z - this.jumpAt[1]) : 0)} m weit`, 1.6); } if (into > 14 && !tr.crash) this.#crash(); } }
     else {
-      const vg = (y1 - y0) / dt; if (jump && !this.jw && ok) { this.vy = Math.max(vg, this.vy) + 4.6; this.#off(); } else if (this.vy - 9.8 * dt > vg + 1.1 && sp > 7) { this.#off(); } else { this.y = y1; this.vy = vg; }
+      const vg = (y1 - y0) / dt; if (jump && !this.jw && ok) { this.vy = Math.max(vg, this.vy) + 4.6; this.#off(K, true); } else if (this.vy - 9.8 * dt > vg + 1.1 && sp > 7) { this.#off(K, jump); } else { this.y = y1; this.vy = vg; }
     }
     this.jw = jump; this.land = Math.max(0, (this.land || 0) - dt);
     if (ok && this.y - y1 < 2) for (const [tx, tz, r] of this.trees) if (Math.abs(tz - this.z) < 1 && Math.hypot(tx - this.x, tz - this.z) < r + 0.25 && sp > 2) { this.#crash(); this.x += Math.sign(this.x - tx || 1) * 1.1; break; }
     // Uhr und Tore
-    if (!this.run && this.z > 14 && !this.done) { this.run = true; this.t = 0; P.game.audio.click(); } if (this.run) this.t += dt;
+    if (!this.run && this.z > 14 && !this.done && !this.valley) { this.run = true; this.t = 0; P.game.audio.click(); } if (this.run) this.t += dt;
     for (; this.next < GATES && this.z > this.gates[this.next].z; this.next++) { const g = this.gates[this.next]; g.hit = Math.abs(this.x - g.x) < 3.4 ? 1 : -1; if (g.hit > 0) { this.got++; P.game.audio.coin?.(); } }
     if (this.run && this.z > LEN) this.#finish();
     sp = Math.hypot(this.vx, this.vz); if (!this.air && sp > 5 && this.edge > 0.18 && !P.game.paused) for (let k = 0; k < (this.edge > 0.5 ? 3 : 1); k++) { const d = this.dust[this.di = (this.di + 1) % 70]; d.t = 0.5; d.p.set(this.x - fx * 0.7 + (Math.random() - 0.5) * 0.5, this.y + 0.05, this.z - fz * 0.7); d.v.set(this.vx * 0.35 + (Math.random() - 0.5) * 3 + fz * Math.sign(this.turn || 1) * 2.5, 1.2 + Math.random() * 2.2, this.vz * 0.35 + (Math.random() - 0.5) * 2); }
     this.#sync(dt); this.#world(dt);
-    const T = `${this.t.toFixed(1).replace('.', ',')} s`, s2 = `Tore ${this.got}/${GATES}${this.best ? ` · Rekord ${this.best.toFixed(1).replace('.', ',')} s` : ''}`; if (this.uT !== T + s2) { this.uT = T + s2; this.ui.firstChild.textContent = T; this.ui.lastChild.textContent = s2; }
+    const T = this.valley ? 'Skipark' : `${this.t.toFixed(1).replace('.', ',')} s`, s2 = this.valley ? 'Zum Lift: blauer Ring' : `Tore ${this.got}/${GATES} · Tricks ${this.pts}${this.best ? ` · Rekord ${this.best.toFixed(1).replace('.', ',')} s` : ''}`; if (this.uT !== T + s2) { this.uT = T + s2; this.ui.firstChild.textContent = T; this.ui.lastChild.textContent = s2; }
   }
-  #off() { this.air = true; this.airT = 0; this.jumpAt = [this.x, this.z]; this.y += 0.02; }
-  #crash() { this.fall = 1.5; this.vx *= 0.35; this.vz *= 0.35; this.P.game.audio.crash(0.3); this.P.banner('HINGEFALLEN!', 'Aufstehen und weiter!', 1.2); }
+  #off(K, wanted) { this.tricks.start(K.fwd, -K.side, wanted); this.air = true; this.airT = 0; this.jumpAt = [this.x, this.z]; this.y += 0.02; }
+  #crash(a = 'HINGEFALLEN!', b = 'Aufstehen und weiter!') { this.tricks.reset(); this.fall = 1.5; this.vx *= 0.35; this.vz *= 0.35; this.P.game.audio.crash(0.3); this.P.banner(a, b, 1.4); }
   #finish() {
     // jedes verpasste Tor kostet 2 Sekunden
     const P = this.P, sv = P.game.save, miss = GATES - this.got, t = +(this.t + miss * 2).toFixed(1), rec = !this.best || t < this.best; this.run = false; this.done = true; if (rec) { this.best = t; sv.life = { ...(sv.life || {}), ski: t }; }
-    P.earn(5 + Math.round(this.got * 0.8) + (rec ? 5 : 0), 'Skiabfahrt'); P.game.audio.fanfare?.(); const n = (v) => v.toFixed(1).replace('.', ',');
-    setTimeout(() => { if (!this.on || !this.done) return; P.result(`<h2>${rec ? 'NEUER REKORD!' : 'IM ZIEL!'}</h2><p class="pu-res-sub">${n(t)} s · Tore ${this.got}/${GATES}${miss ? ` (+${miss * 2} s Strafe)` : ' · fehlerfrei!'}${rec ? '' : ` · Rekord ${n(this.best)} s`}</p><div class="pu-res-btns"><button class="btn cyan" data-pu="again">Nochmal hoch</button><button class="btn ghost" data-pu="city">In die Stadt</button></div>`, { again: () => { P.hideResult(); this.L.fade(() => this.start()); }, city: () => { P.hideResult(); this.L.fade(() => this.L.backFromSki()); } }); }, 1500);
+    const tb = this.pts > this.bestTrick; if (tb) { this.bestTrick = this.pts; sv.life = { ...(sv.life || {}), trick: this.pts }; writeSave(sv); }
+    P.earn(5 + Math.round(this.got * 0.8) + (rec ? 5 : 0) + Math.min(20, Math.round(this.pts / 150)), 'Skiabfahrt'); P.game.audio.fanfare?.(); const n = (v) => v.toFixed(1).replace('.', ',');
+    setTimeout(() => { if (!this.on || !this.done) return; P.result(`<h2>${rec ? 'NEUER REKORD!' : 'IM ZIEL!'}</h2><p class="pu-res-sub">${n(t)} s · Tore ${this.got}/${GATES}${miss ? ` (+${miss * 2} s Strafe)` : ' · fehlerfrei!'}${rec ? '' : ` · Rekord ${n(this.best)} s`}<br>Trick-Punkte ${this.pts}${tb && this.pts ? ' · neuer Trick-Rekord!' : this.bestTrick ? ` · Rekord ${this.bestTrick}` : ''}</p><div class="pu-res-btns"><button class="btn cyan" data-pu="again">Mit dem Lift hoch</button><button class="btn ghost" data-pu="stay">Im Skipark bleiben</button><button class="btn ghost" data-pu="city">In die Stadt</button></div>`, { again: () => { P.hideResult(); this.L.fade(() => this.ride()); }, stay: () => { P.hideResult(); this.stay(); }, city: () => { P.hideResult(); this.L.fade(() => this.L.backFromSki()); } }); }, 1500);
   }
   #sync(dt) {
     const w = this.P.crew.walker, ph = w.physics, o = w.object, sp = Math.hypot(this.vx, this.vz), e = 0.7, fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), pitch = this.air ? Math.atan2(-this.vy, 14) * 0.6 : -Math.atan2(hill(this.x + fx * e, this.z + fz * e) - hill(this.x - fx * e, this.z - fz * e), 2 * e);
     ph.position.set(this.x + this.at.x, this.y, this.z + this.at.z); ph.velocity.set(this.vx, 0, this.vz); ph.speed = sp; ph.yaw = this.yaw; ph.yawRate = 0;
     const down = this.fall > 0.4; this.pi = (this.pi || 0) + (pitch - (this.pi || 0)) * Math.min(1, dt * 12); this.ro = (this.ro || 0) + ((this.air ? 0 : -(this.turn || 0) * Math.min(0.24, sp * 0.013)) - (this.ro || 0)) * Math.min(1, dt * 8);
-    o.position.copy(ph.position); o.rotation.set(this.pi, this.yaw + (this.brk && !this.air && sp > 1.5 ? 0.9 : 0), down ? 0 : this.ro); w.ers = 1; w.ersActive = false;
-    w.fig.animate(dt, 0, down ? 'prone' : this.done && sp < 3 ? 'cheer' : this.air ? 'skiAir' : this.land > 0 ? 'land' : this.tuck ? 'skiTuck' : 'ski');
+    o.position.copy(ph.position); o.rotation.set(this.pi, this.yaw + (this.brk && !this.air && sp > 1.5 ? 0.9 : 0), down ? 0 : this.ro);
+    // Salto und Drehung um die Körpermitte, nicht um die Füße
+    if (this.air && this.tricks.busy) { const f = this.tricks.flip, c = 0.85; o.rotation.x += f; o.rotation.y += this.tricks.spin; const v = (this.cv ||= new THREE.Vector3()).set(0, c, 0).applyEuler(o.rotation); o.position.x -= v.x; o.position.y += c - v.y; o.position.z -= v.z; } w.ers = 1; w.ersActive = false;
+    w.fig.animate(dt, 0, down ? 'prone' : this.done && sp < 3 ? 'cheer' : this.air ? (this.tricks.cur.f ? 'skiTuck' : 'skiAir') : this.land > 0 ? 'land' : this.tuck ? 'skiTuck' : 'ski');
   }
-  #cabs(t) { for (let k = 0; k < 16; k++) { const u = ((k / 16 + t * 0.0045) % 1) * 2, up = u < 1, z = LEN * (up ? 1 - u : u - 1), [x, y] = this.cab(z); this.cabs.setMatrixAt(k, this.M.makeTranslation(x + (up ? 2.2 : -2.2), y, z)); } this.cabs.instanceMatrix.needsUpdate = true; }
+  #cabs() { for (let k = 0; k < 16; k++) { const u = ((k / 16 + this.lp) % 1) * 2, up = u < 1, z = LEN * (up ? 1 - u : u - 1), [x, y] = this.cab(z); this.cabs.setMatrixAt(k, this.M.makeRotationY(up ? 0 : Math.PI).setPosition(x + (up ? 2.2 : -2.2), y, z)); } this.cabs.instanceMatrix.needsUpdate = true; }
   #world(dt) {
-    this.time = (this.time || 0) + dt; this.#cabs(this.time);
+    this.time = (this.time || 0) + dt; this.lp += dt * this.rate; this.#cabs(); this.ring.visible = this.valley; this.ring.scale.setScalar(1 + Math.sin(this.time * 3) * 0.07);
     for (const s of this.others) { s.z += s.v * dt; if (s.z > LEN - 5) s.z = 25; s.w += dt * 1.1; const x = middle(s.z) + s.off + Math.sin(s.w) * 5, dx = (middle(s.z + 1) - middle(s.z)) + Math.cos(s.w) * 5 * 1.1 / s.v; s.f.root.position.set(x, hill(x, s.z), s.z); s.f.root.rotation.order = 'YXZ'; s.f.root.rotation.set(Math.atan2(hill(x, s.z - 0.7) - hill(x, s.z + 0.7), 1.4), Math.atan2(dx, 1), Math.sin(s.w) * 0.16); if (Math.abs(s.z - this.z) < 130) s.f.animate(dt, 0, 'ski'); }
     const c = this.P.game.camera.position, a = this.flakes.geometry.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i) - dt * 2.2; if (y < 0) y += 26; a.setY(i, y); } a.needsUpdate = true; this.flakes.position.set(c.x - this.at.x, c.y - 13, c.z - this.at.z);
     this.dust.forEach((d, i) => { d.t = Math.max(0, d.t - dt); d.v.y -= 7 * dt; d.p.addScaledVector(d.v, dt); const s = d.t > 0 ? 0.5 + (0.5 - d.t) * 3 : 0; this.dustM.setMatrixAt(i, this.M.makeScale(s, s, s).setPosition(d.p)); }); this.dustM.instanceMatrix.needsUpdate = true;

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { buildFigure, person } from './Figure.js?v=20261224120627';
-import { People } from './Venue.js?v=20261224120627';
-import { rng } from './NetCity.js?v=20261224120627';
-import { Ski } from './Ski.js?v=20261224120627';
-import { writeSave } from '../utils/storage.js?v=20261224120627';
+import { buildFigure, person } from './Figure.js?v=20261224121652';
+import { People } from './Venue.js?v=20261224121652';
+import { rng } from './NetCity.js?v=20261224121652';
+import { Ski } from './Ski.js?v=20261224121652';
+import { writeSave } from '../utils/storage.js?v=20261224121652';
 
 // Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
 const T = THREE, HI = 3.4;
@@ -80,7 +80,7 @@ export class Life {
       const g = new T.Group(), K = KINDS[d.kind], col = K?.col || '#ffffff', add = (w, h, dp, x, y, z, m) => { const q = new T.Mesh(new T.BoxGeometry(w, h, dp), m); q.position.set(x, y, z); q.castShadow = true; g.add(q); return q; };
       if (d.kind === 'ski') {
         for (const s of [-1, 1]) add(0.25, 3.4, 0.25, s * 1.9, 1.7, 0, frame); add(4.6, 0.25, 2.6, 0, 3.5, 0, new T.MeshStandardMaterial({ color: '#eef4ff', roughness: 0.6 })); add(1.9, 2, 1.7, 0, 1.3, 0, new T.MeshStandardMaterial({ color: '#e0243f', roughness: 0.3, metalness: 0.3 })); add(1.94, 0.75, 1.5, 0, 1.75, 0, glass);
-        const s = new T.Mesh(new T.PlaneGeometry(4.4, 0.95), this.#sign('🎿 SKILIFT', '#7fd8ff')); s.position.set(0, 4.15, 0); g.add(s);
+        const s = new T.Mesh(new T.PlaneGeometry(4.4, 0.95), this.#sign('🎿 SKIPARK', '#7fd8ff')); s.position.set(0, 4.15, 0); g.add(s);
       } else {
         for (const s of [-1, 1]) add(0.16, 2.7, 0.34, s * 0.86, 1.35, 0.1, frame); add(1.9, 0.18, 0.4, 0, 2.72, 0.12, frame); add(1.56, 2.6, 0.14, 0, 1.32, 0.04, wood); for (const s of [-1, 1]) add(0.5, 0.95, 0.04, s * 0.36, 1.75, 0.13, glass); add(0.05, 0.3, 0.09, 0.62, 1.15, 0.14, new T.MeshStandardMaterial({ color: '#e8c34a', metalness: 0.9, roughness: 0.25 }));
         add(2.3, 0.14, 1.1, 0, 0.07, 0.55, step); const aw = add(2.5, 0.09, 1.15, 0, 3.02, 0.6, new T.MeshStandardMaterial({ color: col, roughness: 0.7 })); aw.rotation.x = 0.22; const s = new T.Mesh(new T.PlaneGeometry(2.7, 0.6), signs[d.kind] ||= this.#sign(`${K.icon} ${K.name}`, col)); s.position.set(0, 3.55, 0.2); g.add(s);
@@ -145,9 +145,12 @@ export class Life {
   // ------------------------------------------------------------ was kann ich hier tun? (F)
   action(p) {
     if (this.fading) return { text: '', go() {} }; if (this.seat) return { text: 'Aufstehen', go: () => this.stand() };
+    if (this.ski?.lift) return { text: 'Überspringen', go: () => this.ski.top() };
+    if (this.ski?.atLift) return { text: 'Mit dem Skilift hoch', go: () => this.fade(() => this.ski.ride()) };
+    if (this.ski?.valley) return this.P.crew.walker.physics.speed < 3 ? { text: 'Zurück in die Stadt', go: () => this.fade(() => this.backFromSki()) } : { text: '', go() {} };
     if (this.ski?.on) return !this.ski.done && this.P.crew.walker.physics.speed < 3 && this.ski.t > 1 ? { text: 'Zurück in die Stadt', go: () => this.fade(() => this.backFromSki()) } : { text: '', go() {} };
     if (this.inside) { let b = null, bd = 1e9; for (const a of this.room.acts) { const d = Math.hypot(p.x - this.room.place.x - a.x, p.z - a.z); if (d < a.r && d / a.r < bd) { bd = d / a.r; b = a; } } return b || { text: '', go() {} }; }
-    for (const d of this.doors) if (Math.hypot(p.x - d.sx, p.z - d.sz) < 1.7) return d.kind === 'ski' ? { text: 'Mit der Gondel auf den Skiberg', go: () => this.fade(() => { this.back = d; this.ski.start(); }) } : { text: `${KINDS[d.kind].name} betreten`, go: () => this.fade(() => this.enter(d)) };
+    for (const d of this.doors) if (Math.hypot(p.x - d.sx, p.z - d.sz) < 1.7) return d.kind === 'ski' ? { text: 'Zum Skipark', go: () => this.fade(() => { this.back = d; this.ski.park(); }) } : { text: `${KINDS[d.kind].name} betreten`, go: () => this.fade(() => this.enter(d)) };
     if (this.near && !(this.near.stop > 0)) { const q = this.near; return { text: 'Reden', go: () => { q.stop = 4; this.talk(); } }; }
     return null;
   }

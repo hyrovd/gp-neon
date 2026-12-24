@@ -582,7 +582,7 @@ body.pu-fly #pursuit .pu-nitro { display: block; }
 #pursuit.film .pu-banner { top: auto !important; bottom: 14vh; z-index: 7; } #pursuit.film .pu-banner b { font-size: clamp(28px, 5vw, 56px); }
 body:has(#pursuit.film) :is(#touch, #top-buttons, .top-buttons, #wallet, .wallet) { visibility: hidden; }
 #pursuit .pu-result { z-index: 8; }
-#touch .t-jump { display: none; } body.pu-foot #touch .t-jump { display: block; font-size: 10px; letter-spacing: 0; padding: 0; } body.pu-foot #touch .t-drs { font-size: 10px; letter-spacing: 0; padding: 0; }
+#touch .t-jump { display: none; } body:is(.pu-foot, .pu-bike) #touch .t-jump { display: block; font-size: 10px; letter-spacing: 0; padding: 0; } body.pu-foot #touch .t-drs { font-size: 10px; letter-spacing: 0; padding: 0; }
 #pursuit .coup-sus span { white-space: nowrap; }
 
 @media (max-height: 520px) {
@@ -657,3 +657,5 @@ body.pu-ski #touch .t-drs { visibility: hidden !important; }
 body.pu-plane #touch :is(.t-left, .t-brake, .t-drs, .t-gas:not(.t-gasb)) { display: none; }
 body.pu-plane #touch .t-stick.run { box-shadow: none; }
 body.touch-mode.pu-fly #pursuit .pu-status { max-width: 27vw; white-space: normal; line-height: 1.15; }
+/* Motorrad am Handy: großer Wheelie-Knopf statt DRS */
+body.pu-bike #touch .t-drs { display: none; } body.pu-bike #touch .t-jump { width: 74px; height: 56px; font-size: 12px; background: rgba(255, 46, 136, .55); }

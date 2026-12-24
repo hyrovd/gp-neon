@@ -45,7 +45,8 @@ export class PlayerController {
       }
     }
     let throttle = i.isDown('throttle') ? 1 : 0;
-    let brake = i.isDown('brake') ? 1 : 0;
+    // Motorrad: Leertaste macht dort den Wheelie statt zu bremsen
+    let brake = (car.streetKind === 'bike' ? i.virtual.has('brake') || i.bindings.brake.some((c) => c !== 'Space' && i.keys.has(c)) : i.isDown('brake')) ? 1 : 0;
     return { throttle, brake, steer, drs: i.isDown('drs'), boost: i.isDown('boost'), handbrake: i.isDown('drs') };
   }
 }
