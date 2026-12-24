@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261224114004';
-import { CarPhysics } from './CarPhysics.js?v=20261224114004';
-import { createCarModel, bakeStatic } from './CarModel.js?v=20261224114004';
+import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261224115539';
+import { CarPhysics } from './CarPhysics.js?v=20261224115539';
+import { createCarModel, bakeStatic } from './CarModel.js?v=20261224115539';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Werte eines Autos aus Team-Multiplikatoren und Tuning/Bau-Boni zusammenrechnen.
@@ -26,6 +26,38 @@ const ERS_HARVEST = 0.11;    // pro Sekunde Vollbremsung
 
 // Ein Auto im Spiel: 3D-Modell + Physik + Fahrer (Spieler oder KI).
 // Der `controller` muss nur update(car, dt) -> { throttle, brake, steer, drs, boost } anbieten.
+// Durchschnittsfarbe einer Textur (Reifen, Carbon): das Auto in der Ferne hat keine Texturen mehr
+const tones = new WeakMap();
+function mapTone(map) {
+  if (!tones.has(map)) {
+    const c = new THREE.Color(1, 1, 1);
+    try {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 8; const x = cv.getContext('2d', { willReadFrequently: true });
+      x.drawImage(map.image, 0, 0, 8, 8); const d = x.getImageData(0, 0, 8, 8).data; let r = 0, g = 0, b = 0, a = 0;
+      for (let i = 0; i < d.length; i += 4) { const w = d[i + 3] / 255; r += d[i] * w; g += d[i + 1] * w; b += d[i + 2] * w; a += w; }
+      if (a > 1) c.setRGB(r / a / 255, g / a / 255, b / a / 255, map.colorSpace === THREE.SRGBColorSpace ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace);
+    } catch { /* Bild noch nicht geladen: Farbe bleibt */ }
+    tones.set(map, c);
+  }
+  return tones.get(map);
+}
+const SHADOW_ONLY = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+// Punkte auf ein grobes Raster ziehen und zusammengefallene oder doppelte Dreiecke weglassen
+function shadowShape(geo, cell = 0.12) {
+  const p = geo.attributes.position, ids = new Map(), pos = [], idx = [], seen = new Set(), t = [0, 0, 0];
+  for (let i = 0; i < p.count; i += 3) {
+    for (let k = 0; k < 3; k++) {
+      const x = Math.round(p.getX(i + k) / cell), y = Math.round(p.getY(i + k) / cell), z = Math.round(p.getZ(i + k) / cell), key = `${x},${y},${z}`;
+      let id = ids.get(key); if (id === undefined) { id = pos.length / 3; ids.set(key, id); pos.push(x * cell, y * cell, z * cell); }
+      t[k] = id;
+    }
+    if (t[0] === t[1] || t[1] === t[2] || t[0] === t[2]) continue;
+    const m = Math.min(...t), r = t.indexOf(m), key = `${m},${t[(r + 1) % 3]},${t[(r + 2) % 3]}`; if (seen.has(key)) continue;
+    seen.add(key); idx.push(t[0], t[1], t[2]);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.userData.voll = p.count / 3; return g;
+}
+
 export class Car {
   constructor({ teamId, livery, controller, track, stats, name, model: modelOpts, bare = false }) {
     this.id = (Car.nextId = (Car.nextId || 0) + 1);
@@ -92,12 +124,13 @@ export class Car {
         const mat = Array.isArray(o.material) ? o.material[0] : o.material;
         if (!mat || mat.transparent || mat.visible === false) return;
         let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+        const vc = mat.vertexColors ? g.attributes.color : null;   // Farben, die schon in den Punkten stecken (Teamfarben)
         for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
         if (!g.attributes.normal) g.computeVertexNormals();
         g.applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld));
-        col.copy(mat.color || col.set('#888888'));
+        col.copy(mat.color || col.set('#888888')); if (mat.map) col.multiply(mapTone(mat.map));
         const n = g.attributes.position.count, c = new Float32Array(n * 3);
-        for (let i = 0; i < n; i++) { c[i * 3] = col.r; c[i * 3 + 1] = col.g; c[i * 3 + 2] = col.b; }
+        for (let i = 0; i < n; i++) { c[i * 3] = col.r * (vc ? vc.getX(i) : 1); c[i * 3 + 1] = col.g * (vc ? vc.getY(i) : 1); c[i * 3 + 2] = col.b * (vc ? vc.getZ(i) : 1); }
         g.setAttribute('color', new THREE.BufferAttribute(c, 3));
         g.morphAttributes = {};
         geos.push(g);
@@ -110,7 +143,9 @@ export class Car {
         ? new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.08 })
         : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.28 });
       const mesh = new THREE.Mesh(merged, mat);
-      mesh.castShadow = true;
+      // Schatten in der Ferne: vereinfachte Form (rund 10x weniger Dreiecke), im Bild selbst unsichtbar
+      const sh = new THREE.Mesh(shadowShape(merged), SHADOW_ONLY); sh.castShadow = true; sh.receiveShadow = false; sh.name = 'CarFarShadow'; mesh.add(sh);
+      mesh.castShadow = false;
       mesh.name = 'CarFar';
       mesh.matrixAutoUpdate = false;
       mesh.position.copy(this.body.position);

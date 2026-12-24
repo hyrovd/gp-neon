@@ -33,8 +33,8 @@ export function patchAtmosphere() {
       vec3 sunC = directionalLights[0].color / max(max(directionalLights[0].color.r, directionalLights[0].color.g), 0.001);
       fogC = mix(fogC * vec3(0.92, 0.96, 1.04), fogC * 0.7 + sunC * 0.42, pow(sunA, 5.0) * 0.85);
     #endif
-    float fl = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(fl), fogFactor * 0.35);
+    float atmoLum = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(atmoLum), fogFactor * 0.35);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, fogC, fogFactor);
   #else
     float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);

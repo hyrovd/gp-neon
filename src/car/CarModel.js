@@ -1,7 +1,7 @@
-import { enhanceTemplate, addBodyText } from './CarDetails.js?v=20261224114004';
+import { enhanceTemplate, addBodyText } from './CarDetails.js?v=20261224115539';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadModel } from '../utils/models.js?v=20261224114004';
+import { loadModel } from '../utils/models.js?v=20261224115539';
 
 // Lädt das Auto-Modell aus Blender einmal und erzeugt daraus beliebig viele lackierte Kopien.
 // Die Lackier-Slots heißen wie die Materialien in blender/build_car.py.
@@ -380,7 +380,7 @@ vec3 P = vCarPos; vec3 col = diffuseColor.rgb; float glowMask = 0.0;
   // Pfeile auf der Nase, zur Spitze hin dichter
   float q = P.z + ax * mix(1.6, 2.6, uVar) - 1.5; if (q > 0.0 && P.z < 2.3) { float w = fract(q * 3.0), k = 0.03 + 0.16 * clamp(q * 0.9, 0.0, 1.0); col = mix(col, uAcc, smoothstep(aw * 5.0, 0.0, abs(w - 0.5) - k) * smoothstep(0.0, 0.25, q)); }
   // Metallic-Glitzer, in der Ferne aus
-  float fl = h3(floor(P * 420.0)); col *= 1.0 + (step(0.9, fl) * 0.5 - 0.05) * smoothstep(0.02, 0.003, fwidth(P.z));
+  float glit = h3(floor(P * 420.0)); col *= 1.0 + (step(0.9, glit) * 0.5 - 0.05) * smoothstep(0.02, 0.003, fwidth(P.z));
 #endif
 diffuseColor.rgb = col;`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uAcc * glowMask * 0.9;');
