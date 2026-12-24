@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildFigure } from './Figure.js?v=20261224141318';
-import { nameTag } from '../online/Friends.js?v=20261224141318';
-import { validAvatar } from '../utils/avatar.js?v=20261224141318';
+import { buildFigure } from './Figure.js?v=20261224141704';
+import { nameTag } from '../online/Friends.js?v=20261224141704';
+import { validAvatar } from '../utils/avatar.js?v=20261224141704';
 
 // Der große Coup ZU ZWEIT. Läuft über denselben Raum wie die Freunde-Rennen:
 //  d  = mein Zustand (Position, Auto, Haltung …), ev = wichtige Ereignisse (werden wiederholt, bis sie angekommen sind),
@@ -179,8 +179,8 @@ export class Duo {
   #jam() { const P = this.P; this.jamT = 24; P.jammed = 3.5; for (const h of P.helis) h.lag = 5; P.banner('FUNK GESTÖRT!', 'Die Polizei sieht euch kurz nicht', 1.8); P.game.audio.crash?.(0.08); }
 
   // ------------------------------------------------------------ mit dem Wachmann reden
-  startTalk(k) { this.talk = k; this.talkT = 0; { const K = this.P.coup; if (K) K.sus = Math.min(K.sus, 0.4); } this.P.banner('ABLENKEN', `Solange du redest, schaut er nur dich an. Nach etwa 20 Sekunden wird er misstrauisch!`, 3); }
-  endTalk(angry) { if (this.talk < 0) return; this.talk = -1; if (this.mb) this.mb.visible = false; if (angry) { const K = this.P.coup; if (K) K.sus = Math.min(0.95, K.sus + 0.35); this.P.banner('ER WIRD MISSTRAUISCH!', '„Genug geplaudert. Gehen Sie weiter!“', 2.4); } }
+  startTalk(k) { this.talk = k; this.talkT = 0; { const K = this.P.coup; if (K) K.sus = Math.min(K.sus, 0.4); } this.P.banner('ABLENKEN', `Solange du redest, schaut er nur dich an. Du hast etwa 40 Sekunden Zeit!`, 3); }
+  endTalk(angry) { if (this.talk < 0) return; this.talk = -1; if (this.mb) this.mb.visible = false; if (angry) { const K = this.P.coup; if (K) K.sus = Math.min(0.8, K.sus + 0.2); this.P.banner('ER WIRD MISSTRAUISCH!', '„Genug geplaudert. Gehen Sie weiter!“', 2.4); } }
   #bubble() { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, toneMapped: false })); s.scale.set(2.2, 0.55, 1); s.position.y = 2.65; s.renderOrder = 12; s.visible = false; s.userData = { c, t, k: '' }; this.fig.root.add(s); return s; }
   #say(s, n, answer = false) { const L = answer ? ANSWERS : LINES, q = L[Math.floor(n / 2) % L.length], u = s.userData; if (u.k === q) return; u.k = q; const x = u.c.getContext('2d'); x.clearRect(0, 0, 512, 128); x.fillStyle = 'rgba(255,255,255,.95)'; x.beginPath(); x.roundRect(8, 8, 496, 84, 34); x.fill(); x.beginPath(); x.moveTo(236, 90); x.lineTo(276, 90); x.lineTo(252, 120); x.fill(); x.fillStyle = '#12151f'; x.font = '700 29px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(q, 256, 51, 460); u.t.needsUpdate = true; }
   // Sprechblasen: bei mir und beim Wachmann

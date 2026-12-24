@@ -477,6 +477,7 @@ export default {
   "🙂 Unauffällig": "🙂 Low profile",
   "Jemand hat Verdacht geschöpft!": "Someone got suspicious!",
   "Wachmann: „Ist da jemand?“": "Guard: “Is anybody there?”",
+  "Solange du redest, schaut er nur dich an. Du hast etwa 40 Sekunden Zeit!": "While you talk he only looks at you. You have about 40 seconds!",
   "Gleich wird er misstrauisch. Mach Schluss!": "He is getting suspicious. Wrap it up!",
   "(halbe Beute)": "(half the loot)",
   "An Land gehen": "Go ashore",

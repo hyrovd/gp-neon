@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { buildBag, buildFigure } from './Figure.js?v=20261224141318';
-import { Flight } from './Flight.js?v=20261224141318';
-import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261224141318';
-import { writeSave } from '../utils/storage.js?v=20261224141318';
+import { buildBag, buildFigure } from './Figure.js?v=20261224141704';
+import { Flight } from './Flight.js?v=20261224141704';
+import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261224141704';
+import { writeSave } from '../utils/storage.js?v=20261224141704';
 
 // "Der große Coup": hinfahren, hineinlaufen, Kameras + Laser ausweichen, Tresor knacken, Taschen holen, mit dem Hubschrauber fliehen.
 // Die Räume liegen direkt im Gebäude (Außenhülle wird ausgeblendet, solange man drin ist). Keine Waffen, keine Verletzten.
@@ -206,7 +206,7 @@ export class Coup {
     const b = L === 'beute' && this.bags.find((q) => !q.taken && near(q.x, q.z, 2.1));
     if (b) return { text: `Tasche nehmen (+${this.c.value})`, go: () => this.#take(b) };
     const D = this.p.duo; if (D && D.talk >= 0) return { text: 'Gespräch beenden', go: () => D.endTalk() };
-    if (D && !D.gone && !this.alarm && this.talkCd <= 0 && !(D.d?.tk >= 0)) { const k = this.guards.findIndex((g) => near(g.x, g.z, 2.6) && !(g.down > 0)); if (k >= 0) return { text: 'Mit dem Wachmann reden', go: () => D.startTalk(k) }; }
+    if (D && !D.gone && !this.alarm && this.talkCd <= 0 && !(D.d?.tk >= 0)) { const k = this.guards.findIndex((g) => near(g.x, g.z, 3.8) && !(g.down > 0)); if (k >= 0) return { text: 'Mit dem Wachmann reden', go: () => D.startTalk(k) }; }
     if (near(0, -0.4, 2.4)) return { text: this.carries ? `Raus hier! (${this.loot} Coins)` : 'Rausgehen', go: () => this.#leave() };
     return { text: '', go() {} };
   }
@@ -320,7 +320,7 @@ export class Coup {
   get title() { if (this.flight && this.p.crew.aloft) return this.flight.title; return { fahren: this.c.name, schleichen: this.card ? this.vaultN : 'Schlüsselkarte', beute: this.taken ? `Beute: ${this.loot}` : 'Beute holen', flucht: `${this.d.plane ? 'Flugzeug' : 'Hubschrauber'} · ${this.loot} Coins` }[this.phase] || ''; }
 
   update(dt) {
-    const P = this.p, W = P.crew.walker.physics.position, film = P.cine.locked && !P.duo, D = P.duo; this.talkCd = Math.max(0, this.talkCd - dt); this.time += film ? 0 : dt; if (this.alarm && !film) this.alarmT += dt;
+    const P = this.p, W = P.crew.walker.physics.position, film = P.cine.locked && !P.duo, D = P.duo; this.calmT = Math.max(0, (this.calmT || 0) - dt); this.talkCd = Math.max(0, this.talkCd - dt); this.time += film ? 0 : dt; if (this.alarm && !film) this.alarmT += dt;
     this.#dispatch(film ? dt * 0.5 : dt);
     if (D) this.#duoTick(dt);
     if (this.lockT != null && !film && (!D || D.host) && (this.lockT -= dt) <= 0) this.#alarm('Das Zeitschloss hat den Einbruch gemeldet!');
@@ -364,7 +364,7 @@ export class Coup {
   // liefert, wie deutlich er dich sieht (0 … 1). In offenen Räumen fällt man nur auf, wenn man rennt, schleicht oder im Personalbereich ist
   #guardTick(g, dt, x, z, duck, run, zone) {
     const P = this.p, dx = x - g.x, dz = z - g.z, d = Math.hypot(dx, dz), hall = z > this.zA + 0.2 && z < 1, D = P.duo, tk = D ? this.#talker(g) : null, clear = hall && !this.#blocked(g.x, g.z, x, z, duck), ang = Math.abs(wrap(Math.atan2(dx, dz) - g.yaw)), R = duck ? g.R * 0.75 : g.R;
-    const hit = !tk && g.down <= 0 && clear && ((d < R && ang < 0.44) || (d < 1.5 && !duck)), near = Math.max(0.35, 1.5 - d / R), odd = !this.open || zone ? 1 : run ? 0.55 : duck ? 0.3 : 0;
+    const hit = !tk && g.down <= 0 && clear && ((d < R && ang < 0.44) || (d < 1.5 && !duck)), near = Math.max(0.35, 1.5 - d / R), odd = this.calmT > 0 && !zone ? 0 : (!this.open || zone ? 1 : run ? 0.55 : duck ? 0.3 : 0) * (this.#polite(zone, run, duck, this.carries) ? 0.1 : 1);
     g.see = Math.max(0, Math.min(1, g.see + (hit && odd ? dt * near * 1.6 * odd : -dt * 0.5)));
     const sp = P.crew.walker.physics.speed, loud = tk ? 0 : hall && !duck && (!this.open || zone) && !this.alarm ? (run ? 7.5 : sp > 3 ? 3.4 : 0) : hall && run && !this.alarm ? 5 : 0; g.hear = Math.max(0, Math.min(1, g.hear + (d < loud ? dt * 2.4 : -dt * 0.5)));
     if (D) { const m = this.#mateSense(g, dt, tk); if (!D.host) return this.#guardNet(g, dt, hit, odd, zone); if (m) { g.see = Math.max(g.see, m.see); g.hear = Math.max(g.hear, m.hear); if (m.first) { x = m.x; z = m.z; } } }
@@ -393,17 +393,19 @@ export class Coup {
     if (out && this.carries && this.phase === 'fahren') { this.phase = 'flucht'; this.mark.visible = false; P.banner(this.alarm ? 'ALLE DRAUSSEN!' : 'KEINER HAT WAS GEMERKT!', `${this.loot} Coins dabei. Zusammen zum ${this.d.plane ? 'Flugzeug am Flugplatz' : 'Hubschrauber'}!`, 3.2); }
     if (this.phase === 'leer') this.phase = 'fahren';
     if (D.host && this.alarm && out && !this.carries && P.stars === 0 && this.alarmT > 5) { this.#reset(); D.send('reset'); }
-    // Gespräch mit dem Wachmann: ab 15 s Warnung, ab 20 s misstrauisch, weggehen beendet es
+    // Gespräch mit dem Wachmann: ab 32 s Warnung, ab 40 s misstrauisch, weggehen beendet es
     if (D.talk >= 0) {
-      const g = this.guards[D.talk], [x, z] = this.local(P.crew.walker.physics.position); D.talkT += dt; if (!g || !this.inside || Math.hypot(g.x - x, g.z - z) > 3.4) D.endTalk(); else { const w = P.crew.walker.physics; if (w.speed < 0.4) w.yaw += wrap(Math.atan2(g.x - x, g.z - z) - w.yaw) * Math.min(1, dt * 6); if (D.talkT > 15 && !D.warned) { D.warned = true; P.banner('ER SCHAUT AUF DIE UHR …', 'Gleich wird er misstrauisch. Mach Schluss!', 2.4); } if (D.talkT > 20) { this.talkCd = 25; D.endTalk(true); } }
+      const g = this.guards[D.talk], [x, z] = this.local(P.crew.walker.physics.position); D.talkT += dt; if (!g || !this.inside || Math.hypot(g.x - x, g.z - z) > 5.2) D.endTalk(); else { const w = P.crew.walker.physics; if (w.speed < 0.4) w.yaw += wrap(Math.atan2(g.x - x, g.z - z) - w.yaw) * Math.min(1, dt * 6); this.calmT = 6; this.sus = Math.max(0, this.sus - dt * 0.25); if (D.talkT > 32 && !D.warned) { D.warned = true; P.banner('ER SCHAUT AUF DIE UHR …', 'Gleich wird er misstrauisch. Mach Schluss!', 2.4); } if (D.talkT > 40) { this.talkCd = 12; D.endTalk(true); } }
     } else D.warned = false;
     D.speech(P.crew.walker.fig.root, D.talk >= 0); const k = D.talk >= 0 ? D.talk : D.d?.tk ?? -1; if (this.guards[k]) D.speech(this.guards[k].f.root, true, true); else D.speech(this.guards[0].f.root, false, true);
   }
+  // Zu zweit: wer aufrecht und ruhig auf den Wachmann zugeht, will nur reden – das macht ihn kaum misstrauisch
+  #polite(zone, run, duck, loot) { const D = this.p.duo; return !!D && !D.gone && !this.alarm && !zone && !run && !duck && !loot && !(this.talkCd > 0); }
   // Wer redet gerade mit diesem Wachmann? -> [x, z]
   #talker(g) { const D = this.p.duo, k = this.guards.indexOf(g); if (D.talk === k) return this.local(this.p.crew.walker.physics.position); if (D.mateInside && D.d.tk === k) return this.local(D.body.position); return null; }
   // Host: Sieht oder hört er auch den Freund?
   #mateSense(g, dt, tk) {
-    const D = this.p.duo; if (!D.host || !D.mateInside) { g.see2 = g.hear2 = 0; return null; } const [x, z] = this.local(D.body.position), d = Math.hypot(x - g.x, z - g.z), duck = D.d.pose === 'crouch', sp = Math.abs(D.d.s), hall = z > this.zA + 0.2, zone = !hall || this.staff(x, z), R = duck ? g.R * 0.75 : g.R, odd = !this.open || zone ? 1 : sp > 5.4 ? 0.55 : duck ? 0.3 : 0;
+    const D = this.p.duo; if (!D.host || !D.mateInside) { g.see2 = g.hear2 = 0; return null; } const [x, z] = this.local(D.body.position), d = Math.hypot(x - g.x, z - g.z), duck = D.d.pose === 'crouch', sp = Math.abs(D.d.s), hall = z > this.zA + 0.2, zone = !hall || this.staff(x, z), R = duck ? g.R * 0.75 : g.R, odd = (!this.open || zone ? 1 : sp > 5.4 ? 0.55 : duck ? 0.3 : 0) * (this.#polite(zone, sp > 5.4, duck, false) ? 0.1 : 1);
     const hit = !tk && !(g.down > 0) && hall && odd && !this.#blocked(g.x, g.z, x, z, duck) && ((d < R && Math.abs(wrap(Math.atan2(x - g.x, z - g.z) - g.yaw)) < 0.44) || (d < 1.5 && !duck)), loud = tk || !hall || duck || this.alarm ? 0 : sp > 5.4 ? 7.5 : sp > 3 && (!this.open || zone) ? 3.4 : 0;
     g.see2 = Math.max(0, Math.min(1, (g.see2 || 0) + (hit ? dt * 1.6 * odd * Math.max(0.35, 1.5 - d / R) : -dt * 0.5))); g.hear2 = Math.max(0, Math.min(1, (g.hear2 || 0) + (d < loud ? dt * 2.4 : -dt * 0.5)));
     const [mx, mz] = this.local(this.p.crew.walker.physics.position), me = this.inside && mz > this.zA + 0.2 ? Math.hypot(mx - g.x, mz - g.z) : 1e9; return { see: g.see2, hear: g.hear2, x, z, first: this.alarm ? hall && d < me : me > 1e8 || g.see2 + g.hear2 > g.see + g.hear };
