@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { preloadFollowerCity } from '../world/FollowerCity.js?v=20261224105708';
+import { preloadFollowerCity } from '../world/FollowerCity.js?v=20261224110211';
 
 // Follower City als Verfolgungsjagd-Karte.
 // Einmal von oben "fotografiert" (Höhenkarte): daraus wissen wir, wo Häuser stehen (Kollision),

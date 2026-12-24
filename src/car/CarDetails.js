@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildWheel, clean } from '../chase/CarLoft.js?v=20261224105708';
+import { buildWheel, clean } from '../chase/CarLoft.js?v=20261224110211';
 
 // Feine Bauteile fürs F1-Auto. Sie kommen EINMAL in die Modell-Vorlage und benutzen deren Materialien
 // (Carbon, Dark, Metal, Rim, Livery_*). Beim Zusammenfassen (bakeStatic) landen sie in den vorhandenen

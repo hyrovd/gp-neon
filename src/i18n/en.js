@@ -202,7 +202,7 @@ export default {
   'Kamera-Trägheit': 'Camera smoothing', 'Kamera-Wackeln': 'Camera shake', 'weich': 'soft', 'direkt': 'direct', 'normal': 'normal',
   'Gesamt': 'Master', 'Effekte & Coins': 'Effects & coins', 'Lobby-Musik': 'Lobby music', 'Publikum & Wind': 'Crowd & wind', 'Ton testen': 'Test sound',
   'Automatisch flüssig (Auflösung anpassen': 'Auto smooth (adjust resolution', 'Qualität': 'Quality', 'Niedrig': 'Low', 'Ultra': 'Ultra', 'Schatten': 'Shadows', 'Zuschauer': 'Spectators',
-  'FPS anzeigen': 'Show FPS', 'ms anzeigen': 'Show ms', 'Karte dreht mit': 'Map rotates', 'Positionsliste': 'Position list', 'Streckenkarte': 'Track map', 'Bremshilfe': 'Brake assist',
+  'FPS anzeigen': 'Show FPS', 'Kurze Pause': 'Short break', 'Dein Gerät hat die Grafik angehalten, meistens weil es zu heiß ist. Coins und Fortschritt sind gespeichert.': 'Your device paused the graphics, usually because it is too hot. Coins and progress are saved.', 'Neu laden': 'Reload', 'ms anzeigen': 'Show ms', 'Karte dreht mit': 'Map rotates', 'Positionsliste': 'Position list', 'Streckenkarte': 'Track map', 'Bremshilfe': 'Brake assist',
   'Ideallinie zeigen': 'Show racing line', 'KI-Stärke': 'AI strength', 'Gas': 'Throttle', 'Bremse': 'Brake', 'Links': 'Left', 'Rechts': 'Right', 'ERS-Boost': 'ERS boost',
   'Zurück auf Strecke': 'Back on track', 'zurück auf Strecke': 'back on track', 'Kamera wechseln': 'Change camera', 'Ton an/aus': 'Sound on/off', 'Fotomodus': 'Photo mode', 'Foto': 'Photo',
   'Karte an/aus': 'Map on/off', 'Ideallinie an/aus': 'Racing line on/off', 'Taste drücken…': 'Press a key…', 'Leertaste': 'Space', 'Strg L': 'Ctrl L', 'Strg R': 'Ctrl R',
