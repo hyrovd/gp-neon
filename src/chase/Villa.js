@@ -1,0 +1,101 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildStreetCar } from './StreetCar.js?v=20261224140127';
+import { gtLook } from '../progress/ChaseTuning.js?v=20261224140127';
+
+// Deine Villa im Freien Leben: drei Stockwerke mit Säulen, Garage, Pool und Garten. Sie steht auf einem freien Platz an der Straße.
+const T = THREE, W = 26, D = 24, FRONT = 9.5;   // Grundstück und Abstand der Hauswand zur Straße
+const RECTS = [[-2, -6, 9.2, 6.2, 11.6], [10.2, -6.4, 2, 4.6, 0.4], [-5.4, 2.7, 0.3, 0.3, 4], [5.4, 2.7, 0.3, 0.3, 4]];   // feste Teile: Mitte x/z, halbe Breite/Tiefe, Höhe
+
+// freier Platz: nah am Start, nicht auf dem Flugplatz und nicht vor Bank, Wache oder Hubschrauber
+export function villaSite(P) {
+  const C = P.city, n = C.net, pp = P.player.physics.position, bad = [...Object.values(C.places || {}).map((q) => [q.x, q.z]), ...(C.pads || []).map((q) => [q.x ?? q[0], q.z ?? q[1]]), ...(P.crew.fleet || []).map((c) => [c.physics.position.x, c.physics.position.z])];
+  const free = (x, z) => C.isFree(x, z, 1) && !C.waterAt(x, z) && C.sample(C.roadF, x, z) < -0.3; let best = null;
+  for (const e of n.edges) for (let s = 24; s < e.len - 24; s += 4) for (const sd of [-1, 1]) {
+    const o = n.at(e, s, sd * (e.w / 2 + 1)), q = n.at(e, s, sd * (e.w / 2 + 1 + D / 2)), d0 = Math.hypot(q.x - pp.x, q.z - pp.z); if (best && d0 >= best.d) continue;
+    if (C.runway && q.x < -520 && Math.abs(q.z) < 440 || bad.some((b) => Math.hypot(b[0] - q.x, b[1] - q.z) < 30)) continue;
+    const L = Math.hypot(q.x - o.x, q.z - o.z) || 1, ux = (q.x - o.x) / L, uz = (q.z - o.z) / L; let ok = true;
+    for (let a = -W / 2; a <= W / 2 && ok; a += 2) for (let b = 0; b <= D; b += 2) if (!free(o.x + ux * b - uz * a, o.z + uz * b + ux * a)) { ok = false; break; }
+    if (!ok) continue; let roof = 0; for (let a = 0; a < 6.28; a += 0.4) for (const r of [20, 28, 36]) roof = Math.max(roof, C.roofAt(q.x + Math.sin(a) * r, q.z + Math.cos(a) * r)); const d = d0 + Math.max(0, roof - 11) * 25;
+    if (!best || d < best.d) best = { d, e, s, sd, x: o.x + ux * FRONT, z: o.z + uz * FRONT, yaw: Math.atan2(-ux, -uz) };
+  }
+  return best;
+}
+
+// Wände in die Stadt eintragen (und beim Verlassen wieder herausnehmen)
+export function villaWalls(C, v) {
+  const F = C.sdf, c = Math.cos(v.yaw), s = Math.sin(v.yaw), cell = C.cell, undo = []; C.roofAt(v.x, v.z); const R = C.roofF, n = Math.round(Math.sqrt(R.length)), half = C.rc ? n * C.rc / 2 : null;
+  const loc = (x, z) => { const dx = x - v.x, dz = z - v.z; return [dx * c - dz * s, dx * s + dz * c]; };
+  const i0 = Math.floor((v.x - 40 - C.ox) / cell), j0 = Math.floor((v.z - 40 - C.oz) / cell), m = Math.ceil(80 / cell);
+  for (let j = Math.max(0, j0); j < Math.min(C.h, j0 + m); j++) for (let i = Math.max(0, i0); i < Math.min(C.w, i0 + m); i++) {
+    const [x, z] = loc(C.ox + (i + 0.5) * cell, C.oz + (j + 0.5) * cell), o = j * C.w + i; let d = 1e9;
+    for (const [a, b, hw, hl] of RECTS) { const qx = Math.abs(x - a) - hw, qz = Math.abs(z - b) - hl; d = Math.min(d, Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(0, Math.max(qx, qz))); }
+    if (d < F[o]) { undo.push([F, o, F[o]]); F[o] = d; }
+  }
+  if (half) for (let x = -24; x <= 24; x++) for (let z = -24; z <= 24; z++) { const wx = v.x + x, wz = v.z + z, [a, b] = loc(wx, wz), i = Math.floor((wx + half) / C.rc), j = Math.floor((wz + half) / C.rc); if (i < 0 || j < 0 || i >= n || j >= n) continue; for (const q of RECTS) if (Math.abs(a - q[0]) <= q[2] && Math.abs(b - q[1]) <= q[3] && R[j * n + i] < q[4]) { undo.push([R, j * n + i, R[j * n + i]]); R[j * n + i] = q[4]; } }
+  return () => { for (let k = undo.length - 1; k >= 0; k--) undo[k][0][undo[k][1]] = undo[k][2]; };
+}
+
+export function buildVilla(xmas) {
+  const G = new T.Group(), parts = {}, std = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: 0.75, ...o }), M = {
+    wall: std('#f5f1ea'), dark: std('#2b2e35', { roughness: 0.45, metalness: 0.3 }), wood: std('#8a5a34', { roughness: 0.6 }), stone: std('#c9c2b4', { roughness: 0.9 }), lawn: std('#5fa044', { roughness: 1 }), hedge: std('#2f7a3c', { roughness: 1 }), gold: std('#e0b552', { metalness: 0.85, roughness: 0.25 }),
+    glass: std('#ffdca6', { emissive: '#ffb765', emissiveIntensity: 0.75, roughness: 0.12, metalness: 0.2 }), rail: new T.MeshStandardMaterial({ color: '#bfe4ff', transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0.2 }), water: std('#23b4dc', { roughness: 0.06, metalness: 0.15, emissive: '#0c6f95', emissiveIntensity: 0.55 }), lamp: new T.MeshBasicMaterial({ color: new T.Color(2.4, 2, 1.3), toneMapped: false }), red: std('#c2303a', { roughness: 0.8 }) };
+  const put = (m, g, x, y, z) => { g.translate(x, y, z); (parts[m] ||= []).push(g.index ? g.toNonIndexed() : g); }, box = (m, x0, x1, y0, y1, z0, z1) => put(m, new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), cyl = (m, r, r2, h, x, y, z, n = 20) => put(m, new T.CylinderGeometry(r, r2, h, n), x, y + h / 2, z);
+  // Garten, Wege, Hecke
+  box('lawn', -13, 13, 0, 0.06, -14, 9); box('stone', -10.4, -4.8, 0.02, 0.1, 0, 9.4); box('stone', -1.7, 1.7, 0.02, 0.11, 0, 9.4); box('stone', 7.4, 13, 0.02, 0.12, -12.4, -0.6);
+  box('hedge', -12.9, -12, 0, 1.3, -13.6, 8.6); box('hedge', 12.1, 13, 0, 1.3, -13.6, 8.6); box('hedge', -12.9, 13, 0, 1.3, -14, -13.1); box('hedge', -4.4, -2.3, 0, 0.9, 7.9, 8.6); box('hedge', 2.3, 12.4, 0, 0.9, 7.9, 8.6);
+  // Erdgeschoss
+  box('wall', -11, 7, 0, 4.4, -12, 0); box('dark', -11.5, 7.5, 4.4, 4.75, -12.5, 0.6); box('wood', -4, -1.9, 0.1, 4.3, 0, 0.08); box('wood', 1.9, 2.3, 0.1, 4.3, 0, 0.08);
+  box('dark', -10.3, -4.9, 0, 3.3, 0, 0.07); for (let k = 0; k < 5; k++) box('stone', -10.1, -5.1, 0.12 + k * 0.62, 0.66 + k * 0.62, 0.05, 0.12);
+  for (const x of [2.9, 4.9]) { box('dark', x - 0.1, x + 1.9, 0.5, 3.9, 0, 0.07); box('glass', x, x + 1.8, 0.6, 3.8, 0.05, 0.1); }
+  // Vordach mit Säulen
+  box('dark', -6, 6, 4.05, 4.45, 0, 3.3); box('gold', -6.02, 6.02, 4.2, 4.28, 3.28, 3.34); for (const x of [-5.4, -2.6, 2.6, 5.4]) { cyl('wall', 0.22, 0.26, 3.95, x, 0.1, 2.7); cyl('gold', 0.34, 0.34, 0.14, x, 0.1, 2.7); cyl('gold', 0.32, 0.28, 0.14, x, 3.92, 2.7); } for (const x of [-4, 0, 4]) cyl('lamp', 0.16, 0.16, 0.05, x, 4.02, 1.7);
+  box('stone', -2.2, 2.2, 0, 0.12, 0, 2.2);
+  // erster Stock mit Balkon
+  box('wall', -10.4, 4.4, 4.75, 8.2, -11.4, -1.8); box('dark', -11, 5, 8.2, 8.5, -12, -1); for (const x of [-9.8, -6.9, -4, -1.1, 1.8]) { box('dark', x - 0.1, x + 2.2, 5, 7.9, -1.82, -1.74); box('glass', x, x + 2.1, 5.1, 7.8, -1.78, -1.7); }
+  box('rail', -11.3, 7.3, 4.75, 5.75, 0.42, 0.48); box('gold', -11.35, 7.35, 5.75, 5.82, 0.4, 0.5); box('rail', 7.24, 7.3, 4.75, 5.75, -12.3, 0.48); box('gold', 7.22, 7.34, 5.75, 5.82, -12.3, 0.48);
+  // Dachterrasse mit Glaspavillon
+  box('wall', -9, -1.5, 8.5, 11.2, -10.4, -4.2); box('dark', -9.8, -0.7, 11.2, 11.5, -11.2, -3.2); box('glass', -8.6, -1.9, 8.7, 11, -4.24, -4.12); for (const x of [-6.4, -4.1]) box('dark', x - 0.05, x + 0.05, 8.6, 11.1, -4.2, -4.06);
+  box('rail', -10.8, 4.8, 8.5, 9.4, -1.2, -1.14); box('gold', -10.85, 4.85, 9.4, 9.46, -1.22, -1.12); for (const s of [0, 1]) { box('red', 0.3 + s * 1.9, 1.5 + s * 1.9, 8.5, 8.85, -5.6, -3.4); box('wall', 0.35 + s * 1.9, 1.45 + s * 1.9, 8.85, 8.95, -5.5, -3.5); }
+  // Seitenfenster und Rückseite
+  for (const z of [-9.6, -6.4, -3.2]) { box('glass', 6.98, 7.06, 0.8, 3.6, z - 1, z + 1); box('glass', -11.06, -10.98, 1.6, 3.4, z - 0.8, z + 0.8); } for (const x of [-9, -5, -1, 3]) { box('glass', x, x + 2.2, 1, 3.5, -12.06, -11.98); }
+  // Pool mit Liegen, Schirm und Licht
+  box('wall', 8.1, 12.3, 0.1, 0.42, -11.1, -1.7); box('water', 8.45, 11.95, 0.36, 0.45, -10.75, -2.05); for (const z of [-9.5, -6.4, -3.3]) for (const x of [8.27, 12.13]) cyl('lamp', 0.07, 0.07, 0.1, x, 0.42, z, 8);
+  // Laternen, Büsche, Kugelbäume
+  for (const x of [-2.2, 2.2]) for (const z of [4.4, 7.4]) { cyl('dark', 0.05, 0.07, 1.1, x, 0.1, z, 8); put('lamp', new T.SphereGeometry(0.17, 14, 10), x, 1.3, z); } for (const x of [-11.2, 7.4, 9.4, 11.3]) { cyl('wood', 0.09, 0.12, 1.5, x, 0, 5.4, 8); put('hedge', new T.IcosahedronGeometry(0.95, 2), x, 2.1, 5.4); } for (const x of [-3.2, 3.2]) { cyl('gold', 0.42, 0.3, 0.6, x, 0.1, 1, 16); put('hedge', new T.IcosahedronGeometry(0.55, 2), x, 1.05, 1); }
+  if (xmas) { const c = [['#ff3b5c', 'x1'], ['#ffd23a', 'x2'], ['#3b9bff', 'x3']]; c.forEach(([k, m]) => { M[m] = new T.MeshBasicMaterial({ color: new T.Color(k).multiplyScalar(1.8), toneMapped: false }); }); for (let k = 0; k < 36; k++) put(c[k % 3][1], new T.SphereGeometry(0.085, 8, 6), -11.3 + k * 0.53, 4.36 - Math.abs(Math.sin(k * 0.55)) * 0.16, 0.68); for (let k = 0; k < 3; k++) put('hedge', new T.ConeGeometry(1.25 - k * 0.33, 1.5, 16), 10.2, 1 + k * 0.95, 2.4); for (let k = 0; k < 26; k++) { const u = k / 26, r = 1.2 * (1 - u) + 0.08; put(c[k % 3][1], new T.SphereGeometry(0.08, 8, 6), 10.2 + Math.sin(k * 2.4) * r, 0.5 + u * 3, 2.4 + Math.cos(k * 2.4) * r); } }
+  for (const [k, L] of Object.entries(parts)) { const q = new T.Mesh(mergeGeometries(L), M[k]); q.castShadow = !['lamp', 'rail', 'water', 'lawn', 'x1', 'x2', 'x3'].includes(k); q.receiveShadow = true; G.add(q); }
+  return G;
+}
+
+// Innen: Marmorhalle mit Wohnbereich, Kamin, Küche, Schlafzimmer, Whirlpool, Pokalen und deinem Neon GT auf der Drehscheibe
+export function furnishVilla(L, R, { G, W, D, H, px, box, mat, glow, act, sofa, chair, table, plant, lamp, win }) {
+  const gold = mat('#e0b552', { metalness: 0.85, roughness: 0.25 }), white = mat('#f6f3ee', { roughness: 0.3 }), black = mat('#14161b', { roughness: 0.35 }), wood = mat('#6b4226', { roughness: 0.55 }), mesh = (g, m, x, y, z) => { const q = new T.Mesh(g, m); q.position.set(x, y, z); q.receiveShadow = true; G.add(q); return q; };
+  for (const z of [-3.2, -6.6, -10, -15]) win(z, -1); for (const z of [-3, -6.4, -9.8]) win(z, 1); for (const x of [-7.5, 7.5]) for (const z of [-5, -14]) lamp(x, z);
+  // Säulen, Kronleuchter, roter Teppich
+  for (const x of [-2.6, 2.6]) for (const z of [-3.4, -8.4]) { mesh(new T.CylinderGeometry(0.24, 0.28, H, 20), white, x, H / 2, z); mesh(new T.CylinderGeometry(0.36, 0.36, 0.16, 20), gold, x, 0.08, z); mesh(new T.CylinderGeometry(0.34, 0.28, 0.16, 20), gold, x, H - 0.1, z); R.solids.push({ x0: x - 0.28 + px, x1: x + 0.28 + px, z0: z - 0.28, z1: z + 0.28, low: false }); }
+  box(-0.95, 0.95, -11, -0.6, 0.03, mat('#a3142f', { roughness: 1 }), { deco: true }); for (const s of [-1, 1]) box(s * 0.95 - 0.05, s * 0.95 + 0.05, -11, -0.6, 0.035, gold, { deco: true });
+  const ch = new T.Group(); ch.position.set(0, H - 1.1, -6); G.add(ch); for (const [r, y, n] of [[1.1, 0, 14], [0.7, 0.28, 9]]) { const t = new T.Mesh(new T.TorusGeometry(r, 0.035, 8, 36).rotateX(Math.PI / 2), gold); t.position.y = y; ch.add(t); for (let k = 0; k < n; k++) { const q = new T.Mesh(new T.SphereGeometry(0.065, 8, 6), glow('#ffe7b8', 1.9)); q.position.set(Math.sin(k / n * 6.283) * r, y + 0.09, Math.cos(k / n * 6.283) * r); ch.add(q); } } box(-0.02, 0.02, -6.02, -5.98, 0.85, gold, { y: H - 0.85, deco: true });
+  // Wohnbereich links: Sofas, riesiger Fernseher, Kamin
+  box(-W + 0.9, -4, -7.4, -1.6, 0.025, mat('#d8cdb8', { roughness: 1 }), { deco: true }); sofa(-7.7, -6.4, 0, '#2f4f7a', 'Fernsehen'); sofa(-W + 0.95, -3.9, Math.PI / 2, '#2f4f7a'); table(-7.7, -4.1, 0.75, '#1d2026');
+  const cv = document.createElement('canvas'); cv.width = 160; cv.height = 90; R.tv = { c: cv.getContext('2d'), t: new T.CanvasTexture(cv), on: true }; R.tv.t.colorSpace = T.SRGBColorSpace; box(-9.5, -5.9, -0.2, -0.1, 2.1, black, { y: 1.95, deco: true }); const tv = mesh(new T.PlaneGeometry(3.4, 1.92), new T.MeshBasicMaterial({ map: R.tv.t }), -7.7, 3, -0.22); tv.rotation.y = Math.PI;
+  box(-9.2, -6.2, -0.6, -0.1, 1.5, mat('#8d8a86', { roughness: 0.95 })); box(-8.6, -6.8, -0.66, -0.58, 0.95, black, { y: 0.15, deco: true }); for (let k = 0; k < 6; k++) { const q = mesh(new T.ConeGeometry(0.13, 0.5 + (k % 3) * 0.14, 8), glow(k % 2 ? '#ff7a1a' : '#ffc23a', 1.7), -8.3 + k * 0.24, 0.5, -0.7); q.name = 'feuer'; } box(-9.3, -6.1, -0.68, -0.1, 0.12, white, { y: 1.5, deco: true });
+  // Dein Neon GT auf der Drehscheibe
+  mesh(new T.CylinderGeometry(3, 3.15, 0.16, 48), black, 7.4, 0.08, -5.4); const ring = mesh(new T.TorusGeometry(3.05, 0.045, 8, 64).rotateX(Math.PI / 2), glow('#27e7ff', 2), 7.4, 0.17, -5.4); ring.name = 'ring'; const spin = new T.Group(); spin.position.set(7.4, 0.17, -5.4); G.add(spin); R.spin.push(spin); R.car = () => { if (spin.children.length) return; const g = L.P.game, m = buildStreetCar('gt', gtLook(g.save, g.playerCarInfo().colors)); spin.add(m.root); }; R.solids.push({ x0: 4.7 + px, x1: 10.1 + px, z0: -7.9, z1: -2.9, low: true, h: 1.2 });
+  act(4.1, -5.4, 1.4, 'Auto bewundern', () => L.say('WAS FÜR EIN AUTO!', 'Tunen und lackieren kannst du es in der Garage'));
+  // Pokale an der rechten Wand
+  box(W - 0.45, W, -11.6, -8.6, 2.4, wood); for (let k = 0; k < 9; k++) { const z = -11.2 + (k % 3) * 1.1, y = 0.75 + Math.floor(k / 3) * 0.72; if (k < 3) box(W - 0.62, W - 0.3, -11.6, -8.6, 0.04, gold, { y: y - 0.05, deco: true }); mesh(new T.CylinderGeometry(0.13, 0.05, 0.24, 14), k % 3 === 1 ? gold : mat('#cfd5de', { metalness: 0.9, roughness: 0.2 }), W - 0.55, y + 0.25, z); mesh(new T.CylinderGeometry(0.09, 0.11, 0.09, 14), black, W - 0.55, y + 0.05, z); }
+  // Trennwände hinten: links Schlafzimmer, rechts Küche
+  const wall = mat('#e9e1d3'); box(-W, -6, -12.2, -12, H, wall); box(-3.6, -3.4, -D, -12, H, wall); box(-4.2, -3.4, -12.2, -12, H, wall);
+  box(-W + 0.4, -W + 3.2, -D + 0.6, -D + 3.4, 0.55, mat('#2c3c66', { roughness: 1 })); box(-W + 0.45, -W + 1.2, -D + 0.8, -D + 3.2, 0.18, white, { y: 0.55, deco: true }); box(-W + 0.05, -W + 0.4, -D + 0.3, -D + 3.7, 1.6, mat('#7a5a8a', { roughness: 1 }), { deco: true }); act(-W + 3.7, -D + 2, 1.3, 'Schlafen', () => L.sleep()); box(-6.8, -4, -D + 0.02, -D + 0.7, 2.6, white); for (const x of [-6, -5.4, -4.8]) box(x - 0.02, x + 0.02, -D + 0.7, -D + 0.74, 0.5, gold, { y: 1.1, deco: true }); act(-5.4, -D + 1.3, 1.2, 'Kleiderschrank: umziehen', () => L.outfit());
+  box(4, W - 0.8, -D + 0.05, -D + 0.75, 0.95, white); box(3.95, W - 0.75, -D + 0.05, -D + 0.8, 0.06, black, { y: 0.95, deco: true }); box(4, W - 0.8, -D + 0.05, -D + 0.45, 0.8, white, { y: 1.9, deco: true }); box(W - 0.8, W, -D + 0.05, -D + 0.95, 2.2, mat('#c9ced6', { metalness: 0.8, roughness: 0.25 })); act(W - 1.2, -D + 1.6, 1.2, 'Kühlschrank: etwas essen', () => L.eat('LECKER!', 'Satt und fit'));
+  box(5, 9, -D + 2.6, -D + 3.6, 1, white); box(4.9, 9.1, -D + 2.5, -D + 3.7, 0.07, black, { y: 1, deco: true }); for (const x of [5.8, 7, 8.2]) { mesh(new T.CylinderGeometry(0.22, 0.22, 0.08, 18), mat('#c22a4a'), x, 0.72, -D + 4.2); mesh(new T.CylinderGeometry(0.03, 0.05, 0.7, 8), gold, x, 0.35, -D + 4.2); mesh(new T.SphereGeometry(0.12, 12, 8), glow('#ffe0a0', 1.8), x, 2.5, -D + 3.1); box(x - 0.01, x + 0.01, -D + 3.09, -D + 3.11, H - 2.6, black, { y: 2.6, deco: true }); }
+  for (let k = 0; k < 24; k++) box(4 + k * 0.33, 4.26 + k * 0.33, -0.16, -0.1, H, k % 2 ? wood : mat('#7d5030', { roughness: 0.6 }), { deco: true });
+  const art = (x, y, z, w, h, ry, cs) => { const c = document.createElement('canvas'); c.width = 192; c.height = 128; const q = c.getContext('2d'); q.fillStyle = cs[0]; q.fillRect(0, 0, 192, 128); cs.slice(1).forEach((k, i) => { q.fillStyle = k; q.beginPath(); if (i % 2) q.arc(50 + i * 34, 64 + (i % 3 - 1) * 20, 34 - i * 4, 0, 7); else { q.moveTo(0, 128 - i * 18); q.lineTo(96, 40 + i * 20); q.lineTo(192, 110 - i * 14); q.lineTo(192, 128); q.lineTo(0, 128); } q.fill(); }); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = ry; g.add(new T.Mesh(new T.BoxGeometry(w + 0.16, h + 0.16, 0.06), gold)); const p = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: t, color: '#d8d8d8' })); p.position.z = 0.04; g.add(p); G.add(g); };
+  art(-9.4, 2.7, -11.94, 2.6, 1.7, 0, ['#ff9a5b', '#c22a4a', '#ffe08a', '#5b2a78', '#ff5bd0']); art(-W + 0.06, 2.9, -8.3, 1.5, 1.9, Math.PI / 2, ['#10203f', '#27c7ff', '#ffffff', '#2f6db0', '#ff2e88']); art(-W + 0.06, 2.9, -12.95, 1, 1.4, Math.PI / 2, ['#f3efe8', '#2f8a4a', '#ffd23a', '#1d4a34']); art(-3.33, 2.8, -15.4, 2.4, 1.7, Math.PI / 2, ['#1b1630', '#ff2e88', '#27e7a0', '#7a3cff', '#ffd23a']); art(W - 0.06, 2.9, -13.6, 1.9, 1.3, -Math.PI / 2, ['#bfe4ff', '#2f6db0', '#ffffff', '#5fa044', '#c22a4a']);
+  for (const s of [-1, 1]) box(s * (W - 0.1) - 0.04, s * (W - 0.1) + 0.04, -D + 0.1, -0.2, 0.05, glow('#ffb765', 1.6), { y: H - 0.14, deco: true }); box(-W + 0.1, W - 0.1, -D + 0.05, -D + 0.12, 0.05, glow('#ffb765', 1.6), { y: H - 0.14, deco: true });
+  box(-W + 0.3, -W + 5, -D + 0.4, -D + 4.4, 0.025, mat('#8f7fb0', { roughness: 1 }), { deco: true }); for (const z of [-D + 0.35, -D + 3.95]) { box(-W + 0.1, -W + 0.6, z - 0.25, z + 0.25, 0.5, wood); mesh(new T.CylinderGeometry(0.12, 0.17, 0.24, 16), glow('#ffe0a0', 1.5), -W + 0.35, 0.72, z); }
+  // Whirlpool hinten in der Mitte
+  mesh(new T.CylinderGeometry(1.75, 1.85, 0.6, 36), white, 0.2, 0.3, -D + 2.6); mesh(new T.CylinderGeometry(1.5, 1.5, 0.05, 36), mat('#2cc0ea', { emissive: '#1487b4', emissiveIntensity: 0.8, roughness: 0.05 }), 0.2, 0.6, -D + 2.6); mesh(new T.TorusGeometry(1.62, 0.05, 8, 48).rotateX(Math.PI / 2), glow('#ff5bd0', 1.8), 0.2, 0.62, -D + 2.6); const wp = { x0: -1.4 + px, x1: 1.8 + px, z0: -D + 1, z1: -D + 4.2, low: true, h: 0.6 }; R.solids.push(wp); act(0.2, -D + 4.8, 1.3, 'In den Whirlpool', () => L.sit(0.2, -D + 2.1, 0, wp));
+  plant(-W + 0.6, -0.8); plant(W - 0.6, -0.8); plant(3.2, -0.7); plant(-3.2, -0.7); plant(W - 0.7, -12.6);
+}

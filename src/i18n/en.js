@@ -561,4 +561,11 @@ export default {
   "Aus dem QR-Code": "From the QR code",
   "Aus deiner Lobby": "From your lobby",
   "Später": "Later",
+  "Meine Villa": "My Villa",
+  "MEINE VILLA": "MY VILLA",
+  "Alles gehört dir: Whirlpool, Kamin, Kino und dein Auto": "It's all yours: hot tub, fireplace, cinema and your car",
+  "Auto bewundern": "Admire the car",
+  "WAS FÜR EIN AUTO!": "WHAT A CAR!",
+  "Tunen und lackieren kannst du es in der Garage": "You can tune and paint it in the garage",
+  "In den Whirlpool": "Into the hot tub",
 };

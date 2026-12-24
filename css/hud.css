@@ -662,3 +662,9 @@ body.pu-bike #touch .t-drs { display: none; } body.pu-bike #touch .t-jump { widt
 /* Ergebnis passt auch in niedrige Fenster */
 #pursuit .pu-result h2 { font-size: clamp(24px, 6vh, 40px); }
 @media (max-height: 520px) { #pursuit .pu-result { padding: 12px 18px; max-height: 92vh; overflow: auto; } }
+/* iPad: große Karte, unter dem Namen der Stadt */
+@media (min-height: 600px) and (min-width: 761px) {
+  body.touch-mode #pursuit .pu-map { top: 96px; left: max(20px, env(safe-area-inset-left)); width: clamp(210px, 31vh, 290px); height: clamp(210px, 31vh, 290px); border-width: 3px; }
+  body.touch-mode #pursuit .duo-box { top: calc(110px + clamp(210px, 31vh, 290px)); left: max(20px, env(safe-area-inset-left)); font-size: 14px; }
+  body.touch-mode #minimap { width: 260px; height: 260px; }
+}

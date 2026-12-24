@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { buildBag, buildFigure } from './Figure.js?v=20261224134317';
-import { Flight } from './Flight.js?v=20261224134317';
-import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261224134317';
-import { writeSave } from '../utils/storage.js?v=20261224134317';
+import { buildBag, buildFigure } from './Figure.js?v=20261224140127';
+import { Flight } from './Flight.js?v=20261224140127';
+import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261224140127';
+import { writeSave } from '../utils/storage.js?v=20261224140127';
 
 // "Der große Coup": hinfahren, hineinlaufen, Kameras + Laser ausweichen, Tresor knacken, Taschen holen, mit dem Hubschrauber fliehen.
 // Die Räume liegen direkt im Gebäude (Außenhülle wird ausgeblendet, solange man drin ist). Keine Waffen, keine Verletzten.
@@ -339,10 +339,10 @@ export class Coup {
     if (this.wheelR) { this.wheelR.rotation.y += dt * 1.6; const a = this.time * -3.1; this.ballR.position.set(Math.cos(a) * 0.55, 1.0, Math.sin(a) * 0.55); this.slotM.forEach((m, k) => m.color.setScalar(1.25 + Math.sin(this.time * 5 + k * 2) * 0.25)); }
     for (const c of this.cams) {
       const y = c.yaw + Math.sin(this.time * c.sp + c.ph) * 0.95, dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), a = Math.atan2(dx, dz) - y; c.g.rotation.y = y;
-      const hit = zone && z > this.zA && z < -2.8 && d < c.R && Math.abs(wrap(a)) < 0.38; if (hit) camSeen = true; c.cone.material.opacity = hit ? 0.55 : this.open && !zone ? 0.12 : 0.24;   // direkt an der Tür sieht dich keine Kamera
+      const hit = zone && !(D?.talk >= 0) && z > this.zA && z < -2.8 && d < c.R && Math.abs(wrap(a)) < 0.38; if (hit) camSeen = true; c.cone.material.opacity = hit ? 0.55 : this.open && !zone ? 0.12 : 0.24;   // direkt an der Tür sieht dich keine Kamera
     }
     if (D && D.d?.sus > this.sus + 0.05 && D.mateInside) this.mateSus = D.d.sus; else this.mateSus = 0;
-    for (const g of this.guards) seen = Math.max(seen, this.#guardTick(g, film ? 0 : dt, x, z, duck, run, zone));
+    for (const g of this.guards) { const q = this.#guardTick(g, film ? 0 : dt, x, z, duck, run, zone); if (!D || !this.#talker(g)) seen = Math.max(seen, q || 0); }   // wer gerade redet oder abgelenkt ist, schöpft keinen Verdacht
     this.sight = seen ? 'seen' : camSeen ? 'cam' : this.noise > 0.05 || this.guards.some((g) => g.hear > 0.3) ? 'heard' : duck ? 'quiet' : this.open && !zone ? 'blend' : 'ok';
     for (const l of this.lasers) { const f = ((this.time + l.ph) % l.per) / l.per; l.on = f < this.d.on; l.g.visible = l.on || (f > 0.93 && Math.floor(this.time * 30) % 2 === 0); if (l.on && !film && Math.abs(x - l.x) < 0.38 && z < this.zA && z > this.zB) this.#alarm('Du hast einen Laser berührt!'); }
     if (!film) this.sus = Math.max(0, Math.min(1, this.sus + (seen || camSeen ? dt * this.d.see * (duck ? 0.7 : 1) * (seen || 0.65) : this.safe ? 0 : -dt * 0.12))); if (this.sus >= 1 && !this.alarm) this.#alarm(this.guards.some((g) => g.see > 0.3) ? 'Der Wachmann hat dich entdeckt!' : camSeen ? 'Eine Kamera hat dich gesehen!' : 'Jemand hat Verdacht geschöpft!');

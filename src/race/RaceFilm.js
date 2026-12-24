@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { esc } from '../ui/Menu.js?v=20261224134317';
+import { esc } from '../ui/Menu.js?v=20261224140127';
 
 // Filmszenen im F1-Rennen: Startaufstellung vor der Ampel und Zeitlupe beim Zieleinlauf.
 const V = new THREE.Vector3(), L = new THREE.Vector3();

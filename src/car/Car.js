@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261224134317';
-import { CarPhysics } from './CarPhysics.js?v=20261224134317';
-import { createCarModel, bakeStatic } from './CarModel.js?v=20261224134317';
+import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261224140127';
+import { CarPhysics } from './CarPhysics.js?v=20261224140127';
+import { createCarModel, bakeStatic } from './CarModel.js?v=20261224140127';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Werte eines Autos aus Team-Multiplikatoren und Tuning/Bau-Boni zusammenrechnen.

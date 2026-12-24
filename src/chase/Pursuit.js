@@ -1,27 +1,27 @@
 import * as THREE from 'three';
-import { City, N, roadLine, PITCH, ROAD, SIZE, carBeam } from './City.js?v=20261224134317';
-import { IslandCity } from './IslandCity.js?v=20261224134317';
-import { BigCity, BIG_SIZE } from './BigCity.js?v=20261224134317';
-import { Traffic } from './Traffic.js?v=20261224134317';
-import { PursuitExtras } from './Extras.js?v=20261224134317';
-import { makeStreetCar } from './StreetCar.js?v=20261224134317';
-import { GtCockpit } from './GtCockpit.js?v=20261224134317';
-import { gtApply, gtLook } from '../progress/ChaseTuning.js?v=20261224134317';
-import { Life } from './Life.js?v=20261224134317';
-import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261224134317';
-import { Environment } from '../world/Environment.js?v=20261224134317';
-import { Car } from '../car/Car.js?v=20261224134317';
-import { resolveCollisions } from '../race/Collisions.js?v=20261224134317';
-import { Sparks } from '../world/Sparks.js?v=20261224134317';
-import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261224134317';
-import { writeSave } from '../utils/storage.js?v=20261224134317';
-import { LiveReflections } from '../world/LiveReflections.js?v=20261224134317';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261224134317';
-import { Duo } from './Duo.js?v=20261224134317';
-import { Crew, roofAt } from './Crew.js?v=20261224134317';
-import { Cine, Replay } from './Cine.js?v=20261224134317';
-import { Coup, COUPS } from './Coup.js?v=20261224134317';
-import { buildHelicopter } from './Figure.js?v=20261224134317';
+import { City, N, roadLine, PITCH, ROAD, SIZE, carBeam } from './City.js?v=20261224140127';
+import { IslandCity } from './IslandCity.js?v=20261224140127';
+import { BigCity, BIG_SIZE } from './BigCity.js?v=20261224140127';
+import { Traffic } from './Traffic.js?v=20261224140127';
+import { PursuitExtras } from './Extras.js?v=20261224140127';
+import { makeStreetCar } from './StreetCar.js?v=20261224140127';
+import { GtCockpit } from './GtCockpit.js?v=20261224140127';
+import { gtApply, gtLook } from '../progress/ChaseTuning.js?v=20261224140127';
+import { Life } from './Life.js?v=20261224140127';
+import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261224140127';
+import { Environment } from '../world/Environment.js?v=20261224140127';
+import { Car } from '../car/Car.js?v=20261224140127';
+import { resolveCollisions } from '../race/Collisions.js?v=20261224140127';
+import { Sparks } from '../world/Sparks.js?v=20261224140127';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261224140127';
+import { writeSave } from '../utils/storage.js?v=20261224140127';
+import { LiveReflections } from '../world/LiveReflections.js?v=20261224140127';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261224140127';
+import { Duo } from './Duo.js?v=20261224140127';
+import { Crew, roofAt } from './Crew.js?v=20261224140127';
+import { Cine, Replay } from './Cine.js?v=20261224140127';
+import { Coup, COUPS } from './Coup.js?v=20261224140127';
+import { buildHelicopter } from './Figure.js?v=20261224140127';
 
 // 🚨 Verfolgungsjagd: frei durch das Neon-Viertel fahren, die Polizei abhängen.
 // Kein Rennen – keine Runden, kein Ziel. Fahndungs-Sterne 1–6:
@@ -1026,7 +1026,7 @@ export class Pursuit {
     el.innerHTML = `
       <div class="pu-top"><div class="pu-stars">${Array.from({ length: MAX_STARS }, () => '<i>★</i>').join('')}</div><div class="pu-status"></div></div>
       <div class="pu-bust hidden"><div class="pu-bust-bar"><i></i></div><span>Gleich erwischt – fahr los!</span></div>
-      <canvas class="pu-map" width="220" height="220"></canvas>
+      <canvas class="pu-map" width="440" height="440"></canvas>
       <div class="pu-speed"><b>0</b><small>km/h</small></div>
       <div class="pu-coins"></div>
       <div class="pu-mission hidden"><i class="pu-arrow">➤</i><div><b></b><small></small></div><div class="pu-hold"><i></i></div></div>
@@ -1140,6 +1140,7 @@ export class Pursuit {
     this.mapT = (this.mapT || 0) - dt;
     if (this.mapT > 0) return;
     this.mapT = 1 / 20;
+    u.ctx.setTransform(2, 0, 0, 2, 0, 0);   // doppelt so scharf
     const x = u.ctx, W = 220, H = this.H, k = 440 / (H * 2), zoom = this.city.net ? 2.3 : 1.25;
     x.save();
     x.clearRect(0, 0, W, W);
@@ -1170,7 +1171,7 @@ export class Pursuit {
     x.fillStyle = '#fff';
     if (!this.driving) { x.translate(W / 2, W / 2); x.rotate(this.mapYaw - pl.yaw); x.translate(-W / 2, -W / 2); }
     x.beginPath(); x.moveTo(W / 2, W / 2 - 8); x.lineTo(W / 2 + 6, W / 2 + 6); x.lineTo(W / 2, W / 2 + 2); x.lineTo(W / 2 - 6, W / 2 + 6); x.fill();
-    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.setTransform(2, 0, 0, 2, 0, 0);
   }
 
   // alle Teile einmal sichtbar machen, damit die Grafikkarte ihre Programme vorher übersetzt (kein Ruckler später)
