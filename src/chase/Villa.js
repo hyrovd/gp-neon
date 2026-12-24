@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildStreetCar } from './StreetCar.js?v=20261224140127';
-import { gtLook } from '../progress/ChaseTuning.js?v=20261224140127';
+import { buildStreetCar } from './StreetCar.js?v=20261224141021';
+import { gtLook } from '../progress/ChaseTuning.js?v=20261224141021';
 
 // Deine Villa im Freien Leben: drei Stockwerke mit Säulen, Garage, Pool und Garten. Sie steht auf einem freien Platz an der Straße.
 const T = THREE, W = 26, D = 24, FRONT = 9.5;   // Grundstück und Abstand der Hauswand zur Straße
@@ -98,4 +98,24 @@ export function furnishVilla(L, R, { G, W, D, H, px, box, mat, glow, act, sofa, 
   // Whirlpool hinten in der Mitte
   mesh(new T.CylinderGeometry(1.75, 1.85, 0.6, 36), white, 0.2, 0.3, -D + 2.6); mesh(new T.CylinderGeometry(1.5, 1.5, 0.05, 36), mat('#2cc0ea', { emissive: '#1487b4', emissiveIntensity: 0.8, roughness: 0.05 }), 0.2, 0.6, -D + 2.6); mesh(new T.TorusGeometry(1.62, 0.05, 8, 48).rotateX(Math.PI / 2), glow('#ff5bd0', 1.8), 0.2, 0.62, -D + 2.6); const wp = { x0: -1.4 + px, x1: 1.8 + px, z0: -D + 1, z1: -D + 4.2, low: true, h: 0.6 }; R.solids.push(wp); act(0.2, -D + 4.8, 1.3, 'In den Whirlpool', () => L.sit(0.2, -D + 2.1, 0, wp));
   plant(-W + 0.6, -0.8); plant(W - 0.6, -0.8); plant(3.2, -0.7); plant(-3.2, -0.7); plant(W - 0.7, -12.6);
+}
+
+// Heliplatz: freie Wiese gleich neben dem Grundstück
+export function padSite(P, v) {
+  const C = P.city, c = Math.cos(v.yaw), s = Math.sin(v.yaw), cars = (P.crew.fleet || []).map((q) => q.physics.position), R = 7.5;
+  for (let r = 18; r < 75; r += 1.5) for (let k = 0; k < 40; k++) {   // zuerst vor und neben der Villa suchen
+    const a = v.yaw + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.157, x = v.x + Math.sin(a) * r, z = v.z + Math.cos(a) * r, dx = x - v.x, dz = z - v.z, lx = dx * c - dz * s, lz = dx * s + dz * c;
+    if (Math.hypot(Math.max(Math.abs(lx) - 13, 0), Math.max(Math.abs(lz + 2.5) - 11.5, 0)) < R || cars.some((q) => Math.hypot(q.x - x, q.z - z) < R + 3)) continue;
+    let ok = true; for (let b = 0; b < 6.28 && ok; b += 0.52) for (const q of [0, 3.5, R]) { const X = x + Math.sin(b) * q, Z = z + Math.cos(b) * q; if (!C.isFree(X, Z, 0.8) || C.waterAt(X, Z) || C.sample(C.roadF, X, Z) > -0.6) { ok = false; break; } }
+    if (ok) return { x, z, r };
+  }
+  return null;
+}
+export function buildPad() {
+  const G = new T.Group(), cv = document.createElement('canvas'); cv.width = cv.height = 512; const q = cv.getContext('2d'); q.fillStyle = '#3b3f47'; q.fillRect(0, 0, 512, 512); for (let k = 0; k < 2600; k++) { q.fillStyle = `rgba(${k % 2 ? 0 : 255},${k % 2 ? 0 : 255},${k % 2 ? 0 : 255},.045)`; q.fillRect(Math.random() * 512, Math.random() * 512, 4, 4); }
+  q.lineWidth = 16; q.strokeStyle = '#ffd23a'; q.beginPath(); q.arc(256, 256, 226, 0, 7); q.stroke(); q.lineWidth = 9; q.strokeStyle = '#f4f6fa'; q.beginPath(); q.arc(256, 256, 176, 0, 7); q.stroke(); q.fillStyle = '#f4f6fa'; q.fillRect(172, 146, 40, 220); q.fillRect(300, 146, 40, 220); q.fillRect(172, 236, 168, 40);
+  const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; const top = new T.Mesh(new T.CircleGeometry(7, 56).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: t, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -4 })); top.position.y = 0.07; top.receiveShadow = true; G.add(top);
+  const rim = new T.Mesh(new T.CylinderGeometry(7.05, 7.3, 0.08, 56, 1, true), new T.MeshStandardMaterial({ color: '#8f949c', roughness: 0.9 })); rim.position.y = 0.03; G.add(rim);
+  const n = 16, l = new T.InstancedMesh(new T.SphereGeometry(0.13, 10, 8), new T.MeshBasicMaterial({ color: new T.Color(0.5, 2.6, 1.1), toneMapped: false }), n), M = new T.Matrix4(); for (let k = 0; k < n; k++) l.setMatrixAt(k, M.makeTranslation(Math.sin(k / n * 6.283) * 6.85, 0.14, Math.cos(k / n * 6.283) * 6.85)); G.add(l);
+  return G;
 }

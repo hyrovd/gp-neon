@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { buildFigure, buildHelicopter, buildPlane } from './Figure.js?v=20261224140127';
-import { makeStreetCar } from './StreetCar.js?v=20261224140127';
-import { Car } from '../car/Car.js?v=20261224140127';
-import { Boats } from './Boats.js?v=20261224140127';
-import { makeBike } from './Bike.js?v=20261224140127';
-import { Entry, doorOf } from './Entry.js?v=20261224140127';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261224140127';
+import { buildFigure, buildHelicopter, buildPlane } from './Figure.js?v=20261224141021';
+import { makeStreetCar } from './StreetCar.js?v=20261224141021';
+import { Car } from '../car/Car.js?v=20261224141021';
+import { Boats } from './Boats.js?v=20261224141021';
+import { makeBike } from './Bike.js?v=20261224141021';
+import { Entry, doorOf } from './Entry.js?v=20261224141021';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261224141021';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -213,7 +213,7 @@ export class Crew {
     const t = this.target();
     if (t) { this.P.game.audio.click(); t.go(); }
     else if (this.mode === 'ride' || this.mode === 'spec') return;
-    else if (this.mode === 'car') this.P.banner('ZU SCHNELL', 'Erst anhalten, dann aussteigen', 1.2);
+    else if (this.mode === 'car') { if (this.bail) { this.bail = null; this.car.controller = this.driver; } else { this.bail = this.car; this.car.controller = idle; this.car.ersActive = false; this.P.game.audio.click(); } }   // F beim Fahren: Vollbremsung und sofort raus (nochmal F = doch weiterfahren)
     else if (this.mode === 'boat') this.P.banner('ZU WEIT WEG', 'Fahr langsam ans Ufer', 1.4);
     else if (this.mode === 'plane') this.P.banner('ERST LANDEN', 'Runter auf die Landebahn und bremsen', 1.6);
     else if (this.mode === 'fly') this.P.banner('ERST LANDEN', document.body.classList.contains('touch-mode') ? 'Runter halten – auf dem Boden oder auf einem flachen Dach' : 'Mit S nach unten – auf dem Boden oder auf einem flachen Dach', 1.6);
@@ -233,7 +233,7 @@ export class Crew {
     this.P.banner('BEIFAHRER', this.touch ? 'Schau dich um und sag den Weg an' : 'Maus ziehen = umschauen · F = aussteigen', 2.6);
   }
   rideTick(dt) { const o = this.ride.car, a = o.physics, b = this.rider.physics; b.position.copy(a.position); b.velocity.copy(a.velocity); b.yaw = a.yaw; b.yawRate = a.yawRate; b.speed = a.speed; this.P.duo?.seat(this.walker.fig, this.ride.kind === 'car' ? this.P.duo.cars.indexOf(o) : this.ride.kind === 'plane' ? 'a' : 'h', dt); }
-  exitRide() { const b = this.rider.physics; this.walker.fig.root.scale.setScalar(1); this.walker.fig.root.rotation.set(0, b.yaw, 0); this.#placeWalker(b.position, b.yaw, this.ride.kind === 'car' ? -1.75 : -2.5); this.mode = 'foot'; this.#become(this.walker); this.outT = 0.3; }
+  exitRide() { const b = this.rider.physics; this.walker.fig.root.scale.setScalar(1); this.walker.fig.root.rotation.set(0, b.yaw, 0); this.#placeWalker(b.position, b.yaw, this.ride.kind === 'car' ? -1.75 : -2.5); this.mode = 'foot'; this.#become(this.walker); this.outT = 0.12; }
   #join(c) { const g = this.P.game; c.sleep = false; c.object.visible = true; c.curb = false; if (!g.cars.includes(c)) g.cars = [...g.cars, c]; }
   // Auto wird vom Freund gefahren
   netCar(c, b, d, dt) {
@@ -264,7 +264,7 @@ export class Crew {
     ph.boostFactor = ph.accelBoost = 1;
     this.#placeWalker(ph.position, ph.yaw, 1.75);
     this.mode = 'foot'; this.#become(this.walker);
-    { const p = this.walker.physics.position, s = Math.sin(ph.yaw), k = Math.cos(ph.yaw), side = (p.x - ph.position.x) * k - (p.z - ph.position.z) * s < 0 ? -1 : 1, d = doorOf(c, side); if (d) { this.shut?.d.set(0); this.shut = { d, t: 0.75 }; d.set(1.1); } this.outT = 0.4; }
+    { const p = this.walker.physics.position, s = Math.sin(ph.yaw), k = Math.cos(ph.yaw), side = (p.x - ph.position.x) * k - (p.z - ph.position.z) * s < 0 ? -1 : 1, d = doorOf(c, side); if (d) { this.shut?.d.set(0); this.shut = { d, t: 0.75 }; d.set(1.1); } this.outT = 0.12; }
     if (!this.told) { this.told = true; this.P.banner('ZU FUSS', this.touch ? 'Joystick ganz nach außen = rennen · Hand = einsteigen' : 'WASD laufen · E sprinten · Leertaste springen · Shift ducken · F einsteigen', 3.4); }
   }
 
@@ -579,7 +579,15 @@ export class Crew {
   }
 
   // ------------------------------------------------------------ jedes Bild
+  // Vollbremsung zum Aussteigen: von 100 km/h in etwa einer Sekunde auf null
+  #bailTick(dt) {
+    const c = this.bail; if (!c) return; const ph = c.physics;
+    if (this.mode !== 'car' || c !== this.car || this.P.over) { this.bail = null; if (this.mode === 'car' && c === this.car) c.controller = this.driver; return; }
+    const v = Math.hypot(ph.velocity.x, ph.velocity.z); if (v > 0.01) { const k = Math.max(0, v - 16 * dt) / v; ph.velocity.x *= k; ph.velocity.z *= k; }
+    if (v < 4 && Math.abs(ph.speed) < 5) { this.bail = null; this.exitCar(); }
+  }
   update(dt) {
+    this.#bailTick(dt);
     const puppet = this.P.cine.puppet;
     if (this.mode === 'foot' && !puppet) { if (this.P.life?.ski?.on) this.P.life.ski.tick(dt); else this.#walk(dt); }
     if (this.mode === 'plane') this.#flyPlane(dt);

@@ -1,12 +1,12 @@
-import { validAvatar } from '../utils/avatar.js?v=20261224140127';
+import { validAvatar } from '../utils/avatar.js?v=20261224141021';
 import * as THREE from 'three';
-import { createCarModel, bakeStatic } from '../car/CarModel.js?v=20261224140127';
-import { lanRoomService } from './LanRoom.js?v=20261224140127';
-import { p2pRoomService } from './P2PRoom.js?v=20261224140127';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261224140127';
-import { registerSharedTrack } from '../track/CustomTracks.js?v=20261224140127';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261224140127';
-import { resolveCollisions } from '../race/Collisions.js?v=20261224140127';
+import { createCarModel, bakeStatic } from '../car/CarModel.js?v=20261224141021';
+import { lanRoomService } from './LanRoom.js?v=20261224141021';
+import { p2pRoomService } from './P2PRoom.js?v=20261224141021';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261224141021';
+import { registerSharedTrack } from '../track/CustomTracks.js?v=20261224141021';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261224141021';
+import { resolveCollisions } from '../race/Collisions.js?v=20261224141021';
 
 // Zeit vom Startsignal bis "Ampel aus": Kameraflug (~4 s) + Startampel (5,6 s)
 export const LIGHTS_SEQ = 5.6;
@@ -119,12 +119,12 @@ export class Friends {
     };
   }
 
-  async create() {
+  async create(lobby = null) {
     for (let tries = 0; tries < 4; tries++) {
       let code = '';
       for (let i = 0; i < 5; i++) code += CODE_CHARS[(Math.random() * CODE_CHARS.length) | 0];
       try {
-        await this.#join(code, true);
+        await this.#join(code, true, lobby);
         return code;
       } catch (e) {
         if (e?.message !== 'taken') throw e;   // Code schon vergeben -> neuen probieren
@@ -139,7 +139,7 @@ export class Friends {
     await this.#join(code, false);
   }
 
-  async #join(code, host) {
+  async #join(code, host, lobby = null) {
     if (!this.room) throw new Error('Freunde-Modus ist hier nicht verfügbar.');
     await this.leave();
     this.r = await this.room.join('gp-' + code.toLowerCase(), { host });
@@ -149,6 +149,7 @@ export class Friends {
     if ('onEnd' in this.r) this.r.onEnd = () => { this.endMsg = 'Der Host hat den Raum verlassen.'; this.leave(); if (this.game.mode === 'friends' && !this.game.inMenu && !this.game.pursuit) this.game.openMenu('friends'); };
     this.lastGo = 0;
     this.lobby = { track: 'neonRing', laps: 3, time: 'day', weather: 'clear', fmode: 'race', dur: 3 };
+    this.hosting = !!host; if (host && lobby) this.lobby = cleanLobby({ ...this.lobby, ...lobby });   // gewählter Modus gilt ab der ersten Sekunde
     this.unsub = this.r.onPeers((ch) => this.#onPeers(ch));
     await this.r.presence({ ...this.#myInfo(), host, ready: host, state: 'lobby', ...(host ? { lobby: this.lobby, go: 0 } : {}) });
     this.#changed();
@@ -167,7 +168,7 @@ export class Friends {
 
   // Host ändert Strecke/Runden
   setLobby(patch) {
-    if (!this.isHost || !this.r) return;
+    if (!this.r || !(this.isHost || (this.hosting && !this.me))) return;   // gleich nach dem Erstellen steht man selbst noch nicht in der Liste
     const next = { ...this.lobby, ...patch };
     if (!('custom' in patch) && patch.track) delete next.custom;
     this.lobby = cleanLobby(next);
