@@ -1,27 +1,27 @@
 import * as THREE from 'three';
-import { City, N, roadLine, PITCH, ROAD, SIZE, carBeam } from './City.js?v=20261224141704';
-import { IslandCity } from './IslandCity.js?v=20261224141704';
-import { BigCity, BIG_SIZE } from './BigCity.js?v=20261224141704';
-import { Traffic } from './Traffic.js?v=20261224141704';
-import { PursuitExtras } from './Extras.js?v=20261224141704';
-import { makeStreetCar } from './StreetCar.js?v=20261224141704';
-import { GtCockpit } from './GtCockpit.js?v=20261224141704';
-import { gtApply, gtLook } from '../progress/ChaseTuning.js?v=20261224141704';
-import { Life } from './Life.js?v=20261224141704';
-import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261224141704';
-import { Environment } from '../world/Environment.js?v=20261224141704';
-import { Car } from '../car/Car.js?v=20261224141704';
-import { resolveCollisions } from '../race/Collisions.js?v=20261224141704';
-import { Sparks } from '../world/Sparks.js?v=20261224141704';
-import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261224141704';
-import { writeSave } from '../utils/storage.js?v=20261224141704';
-import { LiveReflections } from '../world/LiveReflections.js?v=20261224141704';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261224141704';
-import { Duo } from './Duo.js?v=20261224141704';
-import { Crew, roofAt } from './Crew.js?v=20261224141704';
-import { Cine, Replay } from './Cine.js?v=20261224141704';
-import { Coup, COUPS } from './Coup.js?v=20261224141704';
-import { buildHelicopter } from './Figure.js?v=20261224141704';
+import { City, N, roadLine, PITCH, ROAD, SIZE, carBeam } from './City.js?v=20261224142234';
+import { IslandCity } from './IslandCity.js?v=20261224142234';
+import { BigCity, BIG_SIZE } from './BigCity.js?v=20261224142234';
+import { Traffic } from './Traffic.js?v=20261224142234';
+import { PursuitExtras } from './Extras.js?v=20261224142234';
+import { makeStreetCar } from './StreetCar.js?v=20261224142234';
+import { GtCockpit } from './GtCockpit.js?v=20261224142234';
+import { gtApply, gtLook } from '../progress/ChaseTuning.js?v=20261224142234';
+import { Life } from './Life.js?v=20261224142234';
+import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261224142234';
+import { Environment } from '../world/Environment.js?v=20261224142234';
+import { Car } from '../car/Car.js?v=20261224142234';
+import { resolveCollisions } from '../race/Collisions.js?v=20261224142234';
+import { Sparks } from '../world/Sparks.js?v=20261224142234';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261224142234';
+import { writeSave } from '../utils/storage.js?v=20261224142234';
+import { LiveReflections } from '../world/LiveReflections.js?v=20261224142234';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261224142234';
+import { Duo } from './Duo.js?v=20261224142234';
+import { Crew, roofAt } from './Crew.js?v=20261224142234';
+import { Cine, Replay } from './Cine.js?v=20261224142234';
+import { Coup, COUPS } from './Coup.js?v=20261224142234';
+import { buildHelicopter } from './Figure.js?v=20261224142234';
 
 // 🚨 Verfolgungsjagd: frei durch das Neon-Viertel fahren, die Polizei abhängen.
 // Kein Rennen – keine Runden, kein Ziel. Fahndungs-Sterne 1–6:
@@ -709,7 +709,7 @@ export class Pursuit {
     this.city.update(dt, this.time, this.game.camera.position);
     this.sparks.update(dt);
     this.#cockpit(dt);
-    if (this.driving) g.chase.update(dt, this.player); else if (!this.cine.puppet && this.coup?.phase !== 'fertig') this.crew.camera(dt);
+    if (this.driving) { if (this.camHome) { g.camera.position.copy(this.camHome); this.camHome = null; } g.chase.update(dt, this.player); this.#camWall(); } else if (!this.cine.puppet && this.coup?.phase !== 'fertig') this.crew.camera(dt);
     this.cine.update(); if (!this.over || this.cine.scene) this.replay.rec();
     g.audio.update(this.player, Infinity, !this.over && this.driving);
     this.#siren();
@@ -1096,6 +1096,14 @@ export class Pursuit {
     return c;
   }
 
+  // Steht das Auto dicht vor einem Haus (z. B. in der Einfahrt), rückt die Kamera vor die Wand statt hinein
+  #camWall() {
+    const C = this.city, cam = this.game.camera, c = cam.position, p = this.player.physics.position; if (!C.roofAt || this.player.kmh > 60) return;
+    const dx = c.x - p.x, dz = c.z - p.z, n = Math.ceil(Math.hypot(dx, dz) / 0.35); if (n < 6) return; let t = 1;
+    for (let i = 6; i <= n; i++) { const x = p.x + dx * i / n, z = p.z + dz * i / n; if (!C.isFree(x, z, 0.25) && C.roofAt(x, z) > c.y) { t = Math.max(0.3, (i - 1.5) / n); break; } }
+    if (t === 1) return; (this.camHome = this.camHomeV ||= new THREE.Vector3()).copy(c);
+    c.set(p.x + dx * t, c.y + (1 - t) * 1.6, p.z + dz * t); cam.lookAt(p.x, p.y + 0.9, p.z); cam.updateMatrixWorld();
+  }
   #drawHud(dt) {
     const u = this.ui;
     if (!u) return;
