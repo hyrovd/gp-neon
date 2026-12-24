@@ -9,6 +9,7 @@
 export const BROKERS = [
   'wss://test.mosquitto.org:8081',
   'wss://broker.emqx.io:8084/mqtt',
+  'wss://broker.emqx.io:8084/mqtt?2',   // zweite Leitung: landet oft auf einem anderen Rechner und hilft, wenn einer hängt
 ];
 const PREFIX = 'apexrush-gpneon/v1/';
 
@@ -57,7 +58,18 @@ export function mqttConnect(url, timeoutMs = 20000) {   // Mosquitto braucht man
     try { ws = new WebSocket(url, 'mqtt'); } catch { resolve(null); return; }
     ws.binaryType = 'arraybuffer';
     const handlers = new Map();   // topic -> fn(bytes)
-    let buf = new Uint8Array(0), ready = false, pid = 1, ping = null;
+    let buf = new Uint8Array(0), ready = false, pid = 1, ping = null, echoT = null, echoAt = 0, sentAt = 0, miss = 0;
+    const echo = PREFIX + 'echo/' + Math.random().toString(36).slice(2, 14);
+    // Tote Leitung erkennen: kleine Nachricht an mich selbst. Kommt sie zweimal nicht zurück -> trennen, dann wird neu verbunden.
+    const beat = () => {
+      const now = Date.now(), wait = miss || !echoAt ? 4000 : 10000;
+      if (sentAt && now - sentAt < 15000) {   // sonst schlief die Seite (Handy gesperrt) -> nicht werten
+        if (echoAt >= sentAt) miss = 0; else if (++miss >= 2) { drop(); return; }
+      } else miss = 0;
+      sentAt = now; client.publish(echo, new Uint8Array([1]));
+      echoT = setTimeout(beat, wait);
+    };
+    const drop = () => { if (!ready) return; ready = false; clearInterval(ping); clearTimeout(echoT); try { ws.close(); } catch {} client.onClose?.(); };
     const fail = setTimeout(() => { try { ws.close(); } catch {} resolve(null); }, timeoutMs);
     const send = (p) => { if (ws.readyState === 1) ws.send(p); };
     const client = {
@@ -80,7 +92,7 @@ export function mqttConnect(url, timeoutMs = 20000) {   // Mosquitto braucht man
         const id = pid++ & 0xffff || 1;
         send(packet(0xa2, new Uint8Array([id >> 8, id & 255, ...str(topic)])));
       },
-      close() { clearInterval(ping); try { send(new Uint8Array([0xe0, 0])); ws.close(); } catch {} },
+      close() { clearInterval(ping); clearTimeout(echoT); try { send(new Uint8Array([0xe0, 0])); ws.close(); } catch {} },
     };
     ws.onopen = () => {
       const id = 'ar' + Math.random().toString(36).slice(2, 12);
@@ -102,6 +114,8 @@ export function mqttConnect(url, timeoutMs = 20000) {   // Mosquitto braucht man
           if (body[1] !== 0) { try { ws.close(); } catch {} resolve(null); return; }
           ready = true;
           ping = setInterval(() => send(new Uint8Array([0xc0, 0])), 20000);
+          client.subscribe(echo, () => { echoAt = Date.now(); });
+          beat();
           resolve(client);
         } else if (type === 0x30) {   // PUBLISH (QoS 0)
           const tl = (body[0] << 8) | body[1];
@@ -112,7 +126,7 @@ export function mqttConnect(url, timeoutMs = 20000) {   // Mosquitto braucht man
       }
     };
     ws.onerror = () => {};
-    ws.onclose = () => { clearInterval(ping); clearTimeout(fail); if (!ready) resolve(null); else { ready = false; client.onClose?.(); } };
+    ws.onclose = () => { clearInterval(ping); clearTimeout(echoT); clearTimeout(fail); if (!ready) resolve(null); else { ready = false; client.onClose?.(); } };
   });
 }
 

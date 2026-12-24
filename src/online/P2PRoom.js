@@ -2,10 +2,11 @@
 // Die Browser verbinden sich direkt miteinander (WebRTC). Nur zum ersten "Finden" wird ein
 // kostenloser Vermittlungsdienst benutzt (PeerJS) – die Rennen-Daten laufen direkt zwischen den Spielern.
 // Bietet dieselben Funktionen wie die anderen Raum-Dienste (join -> presence / onPeers / peers / leave).
-import { loadPeerJS } from './peerjs.js?v=20261224142234';
-import { relayHost, relayClient } from './Relay.js?v=20261224142234';
+import { loadPeerJS } from './peerjs.js?v=20261224150714';
+import { relayHost, relayClient } from './Relay.js?v=20261224150714';
 const SEND_MS = 60;      // Client -> Host: höchstens ~16x pro Sekunde
 const BROADCAST_MS = 66; // Host -> alle: ~15x pro Sekunde
+const RELAY_MS = 135;    // Ersatz-Weg: ~7x pro Sekunde. Gemessen: broker.emqx.io verwirft alles über ~9 pro Sekunde und Verbindung
 
 export async function p2pRoomService() {
   try {
@@ -130,7 +131,7 @@ async function hostRoom(name) {
     players.set(msg.from, pl);
     changed = true;
   }).catch(() => null);
-  let lastRelay = 0;
+  let lastRelay = 0, relayDirty = false, relaySure = 0;
 
   peer.on('disconnected', () => { if (alive && !peer.destroyed) setTimeout(() => alive && !peer.destroyed && peer.reconnect(), 500); });
   document.addEventListener('visibilitychange', () => {
@@ -143,13 +144,17 @@ async function hostRoom(name) {
     // Relay-Spieler ohne Lebenszeichen (12 s) entfernen
     for (const [id, t] of relaySeen) if (now - t > 12000) { relaySeen.delete(id); players.delete(id); changed = true; }
     const beat = relaySeen.size > 0 && now - lastRelay > 3000;   // Relay-Spielern regelmäßig zeigen: Host ist noch da
-    if (!changed && !beat) return;
+    if (changed) relayDirty = true;
+    const sure = relaySure && now >= relaySure;   // letzter Stand nochmal, falls er verloren ging
+    const viaRelay = relaySeen.size > 0 && relay && (beat || sure || (relayDirty && now - lastRelay >= RELAY_MS));
+    if (!changed && !viaRelay) return;
+    const direct = changed;
     changed = false;
     const list = [...players].map(([p, v]) => ({ peer: p, presence: v.presence, rev: v.rev }));
     st.apply(list);
     const msg = { t: 'peers', list };
-    for (const c of conns.values()) if (c.open) c.send(msg);
-    if (relaySeen.size && relay) { lastRelay = now; relay.send(msg); }
+    if (direct) for (const c of conns.values()) if (c.open) c.send(msg);
+    if (viaRelay) { lastRelay = now; relaySure = relayDirty ? now + 500 : 0; relayDirty = false; relay.send(msg); }
   }, BROADCAST_MS);
 
   return {
@@ -257,7 +262,7 @@ async function clientRoom(name) {
 
 // ------------------------------------------------------------ Mitspieler über den Ersatz-Weg (Relay)
 async function relayRoom(name, myId, st, info = {}) {
-  let mine = {}, dirty = true, alive = true, gotList = false, lastDown = Date.now(), lastUp = 0;
+  let mine = {}, dirty = true, alive = true, gotList = false, lastDown = Date.now(), lastUp = 0, sure = 0;
   let room = null, resolveFirst, end = () => {};
   const first = new Promise((r) => (resolveFirst = r));
   const link = await relayClient(name, (msg) => {
@@ -279,7 +284,8 @@ async function relayRoom(name, myId, st, info = {}) {
     if (!alive) return;
     const now = Date.now();
     if (gotList && now - lastDown > 15000) { end(); return; }   // Host antwortet nicht mehr
-    if (dirty) { dirty = false; lastUp = now; link.send({ t: 'p', from: myId, presence: mine }); }
+    if (now - lastUp < RELAY_MS) return;
+    if (dirty || (sure && now >= sure)) { sure = dirty ? now + 500 : 0; dirty = false; lastUp = now; link.send({ t: 'p', from: myId, presence: mine }); }
     else if (now - lastUp > 3000) { lastUp = now; link.send({ t: 'p', from: myId, presence: mine, ping: 1 }); }
   }, SEND_MS);
   // Antwort vom Host abwarten (sonst stimmt der Code nicht oder der Host ist weg)

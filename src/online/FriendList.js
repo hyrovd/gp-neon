@@ -7,10 +7,10 @@
 //   <mein Thema>/r/<Absender> und wird zusätzlich wiederholt, bis ich antworte ("Annehmen"/"Ablehnen").
 //   Bekommene und gesendete Anfragen stehen im Spielstand (save.friendReq), damit nichts verloren geht.
 // - Der Status enthält ein kleines Profil (Name, Bild, Level, Rang, Auto-Farben, Statistik) für die Profil-Ansicht.
-import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261224142234';
-import { writeSave, levelInfo } from '../utils/storage.js?v=20261224142234';
-import { validAvatar } from '../utils/avatar.js?v=20261224142234';
-import { rankOf } from '../race/Ranked.js?v=20261224142234';
+import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261224150714';
+import { writeSave, levelInfo } from '../utils/storage.js?v=20261224150714';
+import { validAvatar } from '../utils/avatar.js?v=20261224150714';
+import { rankOf } from '../race/Ranked.js?v=20261224150714';
 
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BEAT_MS = 25000;        // "bin online" alle 25 s
@@ -97,6 +97,7 @@ export class FriendList {
       q.out = q.out.filter((r) => r.code !== code);
       q.out.unshift({ code, name: String(name || '').slice(0, 16), at: Date.now(), state: 'wait' });
       q.out.length = Math.min(q.out.length, 40);
+      this.tries?.delete(code);
       this.#sendReq(code);
     }
     writeSave(this.game.save);
@@ -127,6 +128,9 @@ export class FriendList {
     const o = this.requestsOut.find((r) => r.code === code);
     if (!o || o.state !== 'wait') return;
     this.sentAt.set(code, Date.now());
+    // frisch verschickt und noch keine Antwort: nach 4, 10 und 25 s nochmal (falls ein Server sie verschluckt hat)
+    const n = (this.tries ||= new Map()).get(code) || 0;
+    if (n < 3) { this.tries.set(code, n + 1); setTimeout(() => this.#sendReq(code), [4000, 6000, 15000][n]); }
     if (!(await this.#slot(code, { t: 'req', at: o.at }))) this.sentAt.delete(code);   // keine Verbindung -> beim Verbinden nochmal
   }
   async #answer(code, yes) {
@@ -363,41 +367,28 @@ export class FriendList {
     if (this.started) return;
     this.started = true;
     const me = await this.#crypt(this.myCode);
-    BROKERS.forEach(async (url) => {
-      const l = await mqttConnect(url);
-      if (!l) { setTimeout(() => this.#reconnect(url), 15000); return; }   // Server gerade weg -> später nochmal
-      this.links.push(l);
-      l.onClose = () => { this.links = this.links.filter((x) => x !== l); setTimeout(() => this.#reconnect(url), 5000); };
-      l.subscribe(me.topic + '/i', (b) => this.#onInvite(b, me));
-      l.subscribe(me.topic + '/r/+', (b) => this.#onSlot(b, me));
-      for (const f of this.friends) {
-        const c = await this.#crypt(f.code);
-        l.subscribe(c.topic + '/s', (b) => this.#onStatus(f.code, c, b));
-      }
-      this.#publish();
-      setTimeout(() => this.#ping(this.friends.map((f) => f.code)), 600);
-      setTimeout(() => this.#sendWaiting(0), 1500);   // jeder Server bekommt die offenen Anfragen
-      this.#changed();
-    });
+    BROKERS.forEach((url) => this.#reconnect(url));
     this.beat = setInterval(() => {
       this.#publish();
       this.#sendWaiting(60000);
     }, BEAT_MS);
   }
 
-  async #reconnect(url) {
+  // Verbinden und verbunden bleiben. Klappt es nicht, bald nochmal: 3 s, 6 s, 12 s … höchstens 30 s
+  async #reconnect(url, gap = 3000) {
     if (this.links.some((l) => l.url === url)) return;
     const me = await this.#crypt(this.myCode);
     const l = await mqttConnect(url);
-    if (!l) { setTimeout(() => this.#reconnect(url), 30000); return; }
+    if (!l) { setTimeout(() => this.#reconnect(url, Math.min(30000, gap * 2)), gap); return; }
     this.links.push(l);
-    l.onClose = () => { this.links = this.links.filter((x) => x !== l); setTimeout(() => this.#reconnect(url), 5000); };
+    l.onClose = () => { this.links = this.links.filter((x) => x !== l); setTimeout(() => this.#reconnect(url), 1000); };
     l.subscribe(me.topic + '/i', (b) => this.#onInvite(b, me));
     l.subscribe(me.topic + '/r/+', (b) => this.#onSlot(b, me));
     for (const f of this.friends) { const c = await this.#crypt(f.code); l.subscribe(c.topic + '/s', (b) => this.#onStatus(f.code, c, b)); }
     this.#publish();
     setTimeout(() => this.#ping(this.friends.map((f) => f.code)), 600);
-    setTimeout(() => this.#sendWaiting(0), 1500);
+    setTimeout(() => this.#sendWaiting(0), 1500);   // jeder Server bekommt die offenen Anfragen
+    this.#changed();
   }
 }
 

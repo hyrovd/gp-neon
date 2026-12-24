@@ -668,3 +668,20 @@ body.pu-bike #touch .t-drs { display: none; } body.pu-bike #touch .t-jump { widt
   body.touch-mode #pursuit .duo-box { top: calc(110px + clamp(210px, 31vh, 290px)); left: max(20px, env(safe-area-inset-left)); font-size: 14px; }
   body.touch-mode #minimap { width: 260px; height: 260px; }
 }
+/* Touch: keine Tastatur-Hilfe, Drift- und Aussteigen-Knopf groß genug zum Treffen */
+body.touch-mode #pursuit .pu-help { display: none; }
+body.pu-car #touch .t-drs { min-width: 64px; min-height: 48px; font-size: 13px; letter-spacing: 0; padding: 0; }
+body.touch-mode #pursuit .pu-use.dim { min-height: 46px; }
+@media (min-height: 600px) and (min-width: 761px) {
+  body.touch-mode #pursuit .pu-coins { font-size: 23px; } body.touch-mode #pursuit .pu-speed b { font-size: 60px; } body.touch-mode #pursuit .pu-speed small { font-size: 16px; }
+  body.touch-mode #pursuit .pu-nitro { top: 208px; width: 180px; } body.touch-mode #pursuit .pu-banner b { font-size: 38px; } body.touch-mode #pursuit .pu-banner small { font-size: 18px; }
+  body.touch-mode #pursuit .pu-use, body.touch-mode #pursuit .pu-use.dim { font-size: 20px; min-height: 58px; padding: 10px 28px; }
+  body:is(.pu-car, .pu-foot) #touch .t-extra .t-small, body.pu-car #touch .t-drs { min-width: 88px; min-height: 60px; font-size: 16px; }
+  body.pu-foot #touch .t-hand em { font-size: 16px; }
+}
+/* Handy zu zweit: Feld des Freundes unter die Karte statt darüber */
+@media (max-height: 520px) { body.touch-mode #pursuit .duo-box { top: 188px; left: max(12px, env(safe-area-inset-left)); padding: 3px 9px; font-size: 11px; } }
+/* Beifahrer: keine Lenkung und Pedale zeigen, er schaut sich nur um */
+body.pu-ride #touch :is(.t-left, .t-right, .t-extra) { display: none; }
+@media (max-height: 520px) { body.touch-mode #pursuit .pu-status { max-width: 225px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; } }
+@media (max-height: 520px) { #touch .t-drs { min-width: 56px; min-height: 42px; } }
