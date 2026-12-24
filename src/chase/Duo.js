@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildFigure } from './Figure.js?v=20261224110211';
-import { nameTag } from '../online/Friends.js?v=20261224110211';
-import { validAvatar } from '../utils/avatar.js?v=20261224110211';
+import { buildFigure } from './Figure.js?v=20261224110836';
+import { nameTag } from '../online/Friends.js?v=20261224110836';
+import { validAvatar } from '../utils/avatar.js?v=20261224110836';
 
 // Der große Coup ZU ZWEIT. Läuft über denselben Raum wie die Freunde-Rennen:
 //  d  = mein Zustand (Position, Auto, Haltung …), ev = wichtige Ereignisse (werden wiederholt, bis sie angekommen sind),
@@ -93,7 +93,10 @@ export class Duo {
   }
   // wer/was wird vom Freund bewegt?
   #moveMate(dt) {
-    const d = this.d, C = this.P.crew, b = this.body, P = this.P; if (!d) return; const lead = Math.min(this.age, 0.3), k = this.snap ? 1 : 1 - Math.exp(-dt * 11), gx = d.x + d.vx * lead, gz = d.z + d.vz * lead, gy = d.y + d.vy * lead;
+    const d = this.d, C = this.P.crew, b = this.body, P = this.P; if (!d) return;
+    // Beide gleichzeitig ans Steuer gesprungen: der Host fliegt/fährt, der andere rutscht auf den Beifahrersitz
+    if (!this.host && !this.left && d.m === C.mode && (d.m === 'fly' || d.m === 'plane' || (d.m === 'car' && this.cars[d.c] === C.car))) C.enterRide(d.m === 'car' ? 'car' : d.m === 'fly' ? 'heli' : 'plane', d.m === 'car' ? C.car : d.m === 'fly' ? C.heli : C.plane);
+    const lead = Math.min(this.age, 0.3), k = this.snap ? 1 : 1 - Math.exp(-dt * 11), gx = d.x + d.vx * lead, gz = d.z + d.vz * lead, gy = d.y + d.vy * lead;
     b.position.x += (gx - b.position.x) * k; b.position.z += (gz - b.position.z) * k; b.position.y += (gy - b.position.y) * k; const dy = wrap(d.yaw - b.yaw) * (this.snap ? 1 : 1 - Math.exp(-dt * 10)); b.yaw += dy; b.yawRate = dy / Math.max(dt, 1e-3); b.velocity.set(d.vx, d.vy, d.vz); b.speed = d.s; this.snap = false;
     this.air = (d.m === 'fly' || d.m === 'plane' || d.m === 'ride' && typeof d.c === 'string') && b.position.y > 3;
     if (d.m === 'car') { const c = this.cars[d.c]; if (c && !(C.mode === 'car' && C.car === c)) C.netCar(c, b, d, dt); } else if (d.m === 'fly' || d.m === 'plane') C.netAir(d.m, b, dt);
