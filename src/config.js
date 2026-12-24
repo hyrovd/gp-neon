@@ -1,4 +1,4 @@
-import { PUBLIC, REAL_NAMES } from './brand.js?v=20261224102530';
+import { PUBLIC, REAL_NAMES } from './brand.js?v=20261224105708';
 // Zentrale Einstellungen des Spiels. Fast alles, was man anpassen möchte, steht hier.
 
 export const PALETTE = {
@@ -150,14 +150,14 @@ export const RENDER = {
 // Coins: was man bekommt und was ein Crash kostet
 export const COINS = {
   start: 500,              // Startguthaben für neue Spieler
-  lap: 20,                 // jede gefahrene Runde
-  cleanLap: 15,            // Runde ohne Crash und ohne Abflug
-  bestLap: 60,            // neue persönliche Bestzeit
-  raceFinish: 80,         // Zeitfahren / Rennen ohne Gegner beendet
-  positions: [200, 140, 100, 80, 65, 55, 45, 38, 32, 26, 20], // Platz 1..11 im Rennen
-  overtake: 4,            // pro gewonnenem Platz (nur neue Bestposition im Rennen)
-  fastestLap: 40,         // schnellste Runde des Rennens
-  topSpeed: { kmh: 300, coins: 4 }, // einmal pro Runde über 300 km/h
+  lap: 12,                 // jede gefahrene Runde
+  cleanLap: 9,            // Runde ohne Crash und ohne Abflug
+  bestLap: 35,            // neue persönliche Bestzeit
+  raceFinish: 50,         // Zeitfahren / Rennen ohne Gegner beendet
+  positions: [120, 85, 60, 50, 40, 35, 25, 25, 20, 15, 12], // Platz 1..11 im Rennen
+  overtake: 2,            // pro gewonnenem Platz (nur neue Bestposition im Rennen)
+  fastestLap: 25,         // schnellste Runde des Rennens
+  topSpeed: { kmh: 300, coins: 2 }, // einmal pro Runde über 300 km/h
   crash: {
     minImpact: 6,          // ab dieser Aufprallgeschwindigkeit (m/s) zählt es als Crash
     perImpact: 3,          // Coins pro m/s Aufprall

@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { makeXmas, isXmas } from './Xmas.js?v=20261224102530';
+import { makeXmas, isXmas } from './Xmas.js?v=20261224105708';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { createCarModel } from '../car/CarModel.js?v=20261224102530';
-import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261224102530';
-import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261224102530';
-import { HomeStage } from './HomeStage.js?v=20261224102530';
+import { createCarModel } from '../car/CarModel.js?v=20261224105708';
+import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261224105708';
+import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261224105708';
+import { HomeStage } from './HomeStage.js?v=20261224105708';
 
 // Weicher Schatten direkt unter dem Auto (Reifen stehen auf dem Boden statt zu schweben)
 let contactTex = null;
@@ -286,7 +286,7 @@ export class Showroom {
   setStage(mode, gtColors) {
     this.stageMode = mode;
     if (!mode) return;
-    const key = `${this.quality}|${gtColors?.primary}|${gtColors?.glow}`;
+    const key = `${this.quality}|${gtColors?.primary}|${gtColors?.glow}|${gtColors?.rim}`;
     if (this.stage && this.stageKey !== key) { const o = this.stage; this.stage = null; for (const S of [o.left, o.right]) S.scene.traverse((q) => { q.geometry?.dispose?.(); }); }
     if (!this.stage) { this.stage = new HomeStage(this, gtColors); this.stageKey = key; this.stage.split = mode === 'f1' ? 1 : mode === 'police' ? 0 : 0.5; this.stage.onHover = this.onHover; }
     this.stage.setMode(mode);

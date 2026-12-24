@@ -1,17 +1,17 @@
 import * as THREE from 'three';
-import { buildBag, buildFigure } from './Figure.js?v=20261224102530';
-import { Flight } from './Flight.js?v=20261224102530';
-import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261224102530';
-import { writeSave } from '../utils/storage.js?v=20261224102530';
+import { buildBag, buildFigure } from './Figure.js?v=20261224105708';
+import { Flight } from './Flight.js?v=20261224105708';
+import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261224105708';
+import { writeSave } from '../utils/storage.js?v=20261224105708';
 
 // "Der große Coup": hinfahren, hineinlaufen, Kameras + Laser ausweichen, Tresor knacken, Taschen holen, mit dem Hubschrauber fliehen.
 // Die Räume liegen direkt im Gebäude (Außenhülle wird ausgeblendet, solange man drin ist). Keine Waffen, keine Verletzten.
 // Raum-Koordinaten: Tür bei z = 0, nach innen negativ, x = links/rechts.
 
 export const COUPS = [
-  { id: 'juwelier', name: 'Juwelier', icon: '💎', cams: 2, lasers: 2, stops: 3, bags: 3, value: 150, stars: 3, floor: '#3a3446', wall: '#d9cfc0' },
-  { id: 'bank', name: 'Bank', icon: '🏦', cams: 3, lasers: 3, stops: 4, bags: 5, value: 260, stars: 3, floor: '#b9ad98', wall: '#e9e2d0' },
-  { id: 'casino', name: 'Casino', icon: '🎰', cams: 5, lasers: 4, stops: 5, bags: 7, value: 420, stars: 4, floor: '#7a1830', wall: '#caa15a' },
+  { id: 'juwelier', name: 'Juwelier', icon: '💎', cams: 2, lasers: 2, stops: 3, bags: 3, value: 90, stars: 3, floor: '#3a3446', wall: '#d9cfc0' },
+  { id: 'bank', name: 'Bank', icon: '🏦', cams: 3, lasers: 3, stops: 4, bags: 5, value: 160, stars: 3, floor: '#b9ad98', wall: '#e9e2d0' },
+  { id: 'casino', name: 'Casino', icon: '🎰', cams: 5, lasers: 4, stops: 5, bags: 7, value: 250, stars: 4, floor: '#7a1830', wall: '#caa15a' },
 ];
 // Schwierigkeit: frei wählbar. Leicht = wenig Polizei und wenig Geld, Extrem = sehr viel von beidem.
 // money = Geld-Faktor, stars = Sterne dazu, delay = Sekunden, bis die Wache ausrückt, lock = Sekunden, bis der offene Tresor Alarm meldet
@@ -214,7 +214,7 @@ export class Coup {
   #enter() {
     const P = this.p, w = P.crew.walker.physics; this.inside = true; this.phase = this.opened ? 'beute' : 'schleichen'; this.place.group.visible = false; this.room.visible = true; this.mark.visible = false; this.#lamps(true);
     P.crew.solids = this.solids; w.reset(this.world(0, -1.6), Math.PI); P.crew.camYaw = Math.PI; P.crew.camFirst = true;
-    P.banner(this.open ? 'UNAUFFÄLLIG!' : 'LEISE!', this.open ? this.hint : `Schleich am Wachmann vorbei und hol die Schlüsselkarte. ${P.crew.touch ? 'Der Knopf „Ducken“ macht dich leiser' : 'E = ducken'}.`, 5);
+    P.banner(this.open ? 'UNAUFFÄLLIG!' : 'LEISE!', this.open ? this.hint : `Schleich am Wachmann vorbei und hol die Schlüsselkarte. ${P.crew.touch ? 'Der Knopf „Ducken“ macht dich leiser' : 'Shift = ducken'}.`, 5);
     P.crew.camFirst = true; const q = this.world(0, -1.6);
     P.cine.play({ lock: true, shots: [{ t: 1.9, k: 1, cam: (u, o) => { const y = this.room.position.y; o.pos.set(q.x + 3.4 - u * 2.2, y + 3.9 - u * 1.4, q.z - 9 + u * 1.5); o.look.set(q.x, y + 1.3, q.z); o.fov = 54; } }] });
   }

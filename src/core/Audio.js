@@ -94,15 +94,19 @@ export class Audio {
     return n;
   }
 
-  // V6-Turbo-Hybrid: zwei Sägezahn-Oszillatoren + Verzerrung + Filter
+  // Motor aus echten Zündfolgen: Obertöne pro Arbeitstakt (Formel: hoher Zehnzylinder-Schrei, Straße: grollender V8 mit Turbo)
+  #wave(h) { const n = 41, re = new Float32Array(n), im = new Float32Array(n); for (const [k, a] of Object.entries(h)) { const p = k * 2.399; re[k] = a * Math.cos(p); im[k] = a * Math.sin(p); } return this.ctx.createPeriodicWave(re, im); }
+
   #engine() {
     const c = this.ctx;
     this.engOsc1 = c.createOscillator();
     this.engOsc2 = c.createOscillator();
     this.engOsc3 = c.createOscillator();
-    this.engOsc1.type = 'sawtooth';
-    this.engOsc2.type = 'square';
-    this.engOsc3.type = 'sawtooth';
+    this.waves = {
+      f1: this.#wave({ 1: 0.05, 2: 0.08, 3: 0.12, 5: 0.75, 7: 0.1, 10: 1, 12: 0.12, 15: 0.5, 20: 0.55, 25: 0.2, 30: 0.25, 40: 0.12 }),
+      gt: this.#wave({ 1: 0.18, 2: 0.4, 3: 0.55, 4: 0.9, 5: 0.5, 6: 0.38, 8: 1, 10: 0.24, 12: 0.4, 16: 0.42, 20: 0.16, 24: 0.18, 32: 0.08 }),
+    };
+    this.engKind = '';
     const shaper = c.createWaveShaper();
     const curve = new Float32Array(1024);
     for (let i = 0; i < 1024; i++) {
@@ -158,21 +162,29 @@ export class Audio {
     this.engGain.connect(this.echo);
     this.echo.connect(fb).connect(this.echo);
     this.echo.connect(this.echoGain).connect(this.engineBus);
+    // Ansaugen/Auspuff-Rauschen und Nitro-Fauchen
+    const air = (type, f, q) => { const b = c.createBiquadFilter(), g = c.createGain(); b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; this.#noise().connect(b).connect(g).connect(this.engineBus); return { f: b, g }; };
+    this.intake = air('bandpass', 500, 1.1); this.jet = air('bandpass', 900, 0.6);
     [this.engOsc1, this.engOsc2, this.engOsc3, this.turbo, this.fireLfo, this.flyOsc].forEach((o) => o.start());
     this.lastGear = 1;
   }
 
   // Hochschalten: kurzer Zündaussetzer + Knall. Runterschalten: Zwischengas.
-  #shift(up, t) {
+  #shift(up, t, gt) {
     this.engGain.gain.cancelScheduledValues(t);
     this.engGain.gain.setValueAtTime(this.engGain.gain.value, t);
     if (up) {
       this.engGain.gain.linearRampToValueAtTime(0.03, t + 0.03);
-      this.#burst(0.05, 1500, 0.09, 'bandpass');
+      if (gt) { this.#pop(1); this.#burst(0.16, 3200, 0.05, 'bandpass', this.engineBus); } else { this.#burst(0.05, 1500, 0.1, 'bandpass', this.engineBus); this.#pop(0.45); }
     } else {
-      this.#tone(180, 0.12, { type: 'sawtooth', vol: 0.05, slide: 320, bus: this.engineBus });
+      this.#tone(gt ? 90 : 260, 0.16, { type: 'sawtooth', vol: 0.05, slide: gt ? 210 : 620, bus: this.engineBus }); if (gt) this.#pop(0.6);
     }
   }
+
+  // Fehlzündung: dumpfer Schlag + helles Knallen
+  #pop(v = 1) { this.#burst(0.09, 190, 0.34 * v, 'lowpass', this.engineBus); this.#burst(0.035, 1300 + Math.random() * 900, 0.16 * v, 'bandpass', this.engineBus); }
+  // Turbo bläst ab: „Pschhh“ mit Flattern
+  #blowOff(v) { for (let i = 0; i < 4; i++) this.#burst(0.09 + i * 0.02, 3600 - i * 520, 0.1 * v * (1 - i * 0.17), 'bandpass', this.engineBus, i * 0.055); }
 
   // Dauergeräusche: Reifenquietschen, Rasen/Kies-Rumpeln, Curbs, Fahrtwind, Publikum
   #loops() {
@@ -208,30 +220,38 @@ export class Audio {
     if (!car) {
       // Menü: alle Fahrgeräusche aus, leises Garagen-Summen über das Publikum
       const t = this.ctx.currentTime;
-      for (const g of [this.flyGain, this.engGain, this.turboGain, this.squeal.g, this.rumble.g, this.wind.g, this.curbGain, this.rain.g]) g.gain.setTargetAtTime(0, t, 0.1);
+      for (const g of [this.flyGain, this.engGain, this.turboGain, this.intake.g, this.jet.g, this.squeal.g, this.rumble.g, this.wind.g, this.curbGain, this.rain.g]) g.gain.setTargetAtTime(0, t, 0.1);
       this.crowd.g.gain.setTargetAtTime(0.012, t, 0.5);
       return;
     }
     const t = this.ctx.currentTime, k = 0.04;
     const ph = car.physics;
     const rpm = ph.rpm, thr = car.controls.throttle;
-    const engineRpm = 4000 + rpm * 8500;
-    const base = (engineRpm / 60) * 1.5;
+    const gt = !!car.streetKind, kind = gt ? 'gt' : 'f1', bike = car.streetKind === 'bike';
+    if (kind !== this.engKind) { this.engKind = kind; for (const o of [this.engOsc1, this.engOsc2, this.engOsc3]) o.setPeriodicWave(this.waves[kind]); }
+    const engineRpm = gt ? 950 + rpm * (bike ? 10500 : 6500) : 4000 + rpm * 8500;
+    const base = engineRpm / 120;   // ein Arbeitstakt
     this.engOsc1.frequency.setTargetAtTime(base, t, 0.03);
-    this.engOsc2.frequency.setTargetAtTime(base * 0.5, t, 0.03);
-    this.engOsc3.frequency.setTargetAtTime(base * 2.01, t, 0.03);
-    this.engFilter.frequency.setTargetAtTime(600 + thr * 2600 + rpm * 1500, t, 0.05);
+    this.engOsc2.frequency.setTargetAtTime(base * 1.006, t, 0.03);
+    this.engOsc3.frequency.setTargetAtTime(base * (gt ? 0.5 : 0.997), t, 0.03);
+    this.engFilter.frequency.setTargetAtTime(gt ? 320 + thr * 1500 + rpm * 1300 : 800 + thr * 3200 + rpm * 2200, t, 0.05);
     this.engGain.gain.setTargetAtTime(active ? (0.1 + thr * 0.12) * (1 + (this.tunnel || 0) * 0.3) : 0, t, 0.08);
     this.echoGain.gain.setTargetAtTime(active ? (this.tunnel || 0) * 0.7 : 0, t, 0.1);
-    this.turbo.frequency.setTargetAtTime(2400 + rpm * 2800, t, 0.05);
-    this.turboGain.gain.setTargetAtTime(active ? thr * rpm * 0.012 : 0, t, 0.1);
-    this.fireLfo.frequency.setTargetAtTime(engineRpm / 60 * 3 / 2, t, 0.03);   // 6 Zylinder, 4-Takt
+    // Ladedruck baut sich auf; Gas weg -> Turbo bläst ab
+    const nitro = active && !!car.ersActive; this.boost = (this.boost || 0) + ((thr > 0.5 ? rpm : 0) - (this.boost || 0)) * (thr > 0.5 ? 0.035 : 0.2);
+    if (gt && active && (this.lastThr || 0) > 0.6 && thr < 0.3 && this.peak > 0.4) { this.#blowOff(this.peak); this.peak = 0; }
+    this.peak = thr > 0.5 ? this.boost : (this.peak || 0) * 0.9; if (thr > 0.5 || thr < 0.3) this.lastThr = thr;
+    this.turbo.frequency.setTargetAtTime(gt ? 1700 + this.boost * 3600 : 2400 + rpm * 2800, t, 0.05);
+    this.turboGain.gain.setTargetAtTime(active ? (gt ? this.boost * 0.02 : thr * rpm * 0.012) : 0, t, 0.1);
+    this.intake.f.frequency.setTargetAtTime(gt ? 260 + rpm * 900 : 900 + rpm * 2200, t, 0.05); this.intake.g.gain.setTargetAtTime(active ? thr * (0.02 + rpm * 0.05) : 0, t, 0.06);
+    this.jet.f.frequency.setTargetAtTime(700 + rpm * 900, t, 0.1); this.jet.g.gain.setTargetAtTime(nitro ? (gt ? 0.09 : 0.03) : 0, t, nitro ? 0.05 : 0.15); if (nitro && !this.wasNitro && gt) this.#pop(1); this.wasNitro = nitro;
+    this.fireLfo.frequency.setTargetAtTime(gt ? base * 2 : base * 5, t, 0.03);
     this.fireDepth.gain.setTargetAtTime(0.15 + thr * 0.3, t, 0.05);
     const gear = ph.gear | 0;
-    if (active && gear !== this.lastGear && gear > 0 && this.lastGear > 0) this.#shift(gear > this.lastGear, t);
+    if (active && gear !== this.lastGear && gear > 0 && this.lastGear > 0) this.#shift(gear > this.lastGear, t, gt);
     this.lastGear = gear;
     // Gas weg bei hoher Drehzahl: Knallen und Knistern aus dem Auspuff
-    if (active && thr < 0.1 && rpm > 0.55 && ph.kmh > 60 && Math.random() < 0.12) this.#burst(0.025, 600 + Math.random() * 900, 0.05 + Math.random() * 0.04, 'bandpass');
+    if (active && thr < 0.1 && rpm > (gt ? 0.4 : 0.55) && ph.kmh > (gt ? 35 : 60) && t > (this.popAt || 0)) { this.popAt = t + 0.05 + Math.random() * 0.2; this.#pop((gt ? 0.35 : 0.2) + Math.random() * 0.4); }
     // Nächster Gegner: Lautstärke nach Abstand, Tonhöhe mit Doppler
     let near = null, nd = 70;
     if (active && others) for (const o of others) {
@@ -243,8 +263,8 @@ export class Audio {
       const dir = near.physics.position.clone().sub(ph.position).normalize();
       const rel = near.physics.velocity.dot(dir) - ph.velocity.dot(dir);   // >0: entfernt sich
       const dop = 343 / (343 + rel);
-      const oRpm = 4000 + (near.physics.rpm || 0.6) * 8500;
-      this.flyOsc.frequency.setTargetAtTime((oRpm / 60) * 1.5 * dop, t, 0.05);
+      const st = !!near.streetKind, oRpm = (st ? 1200 : 4000) + (near.physics.rpm || 0.6) * (st ? 6200 : 8500);
+      this.flyOsc.frequency.setTargetAtTime((oRpm / 60) * (st ? 2 : 2.5) * dop, t, 0.05);
       this.flyGain.gain.setTargetAtTime(0.06 * Math.pow(1 - nd / 70, 2), t, 0.05);
     } else this.flyGain.gain.setTargetAtTime(0, t, 0.2);
 
@@ -279,9 +299,9 @@ export class Audio {
     o.stop(t + dur + 0.05);
   }
 
-  #burst(dur, freq, vol, type = 'lowpass') {
+  #burst(dur, freq, vol, type = 'lowpass', bus = null, delay = 0) {
     if (!this.ctx) return;
-    const c = this.ctx, t = c.currentTime;
+    const c = this.ctx, t = c.currentTime + delay;
     const n = c.createBufferSource();
     n.buffer = this.noiseBuf;
     const f = c.createBiquadFilter();
@@ -290,7 +310,7 @@ export class Audio {
     const g = c.createGain();
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    n.connect(f).connect(g).connect(this.sfxBus);
+    n.connect(f).connect(g).connect(bus || this.sfxBus);
     n.start(t, Math.random());
     n.stop(t + dur);
   }

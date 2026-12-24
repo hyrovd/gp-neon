@@ -1363,3 +1363,21 @@ body.touch-mode .party-bar .pb-code { min-height: 40px; }
   .ps-wrap .ps-diff { gap: 4px; } .ps-wrap .ps-diff button { min-height: 38px; } .ps-wrap .ps-cols h3 { font-size: 14px; line-height: 1.1; }
 }
 @media (max-height: 380px) { .ps-wrap .ps-card { min-height: 40px; } .ps-wrap .ps-lvl button { height: 36px; } .ps-wrap .ps-cols section { gap: 4px; } }
+
+/* Werkstatt für den Neon GT */
+.gt-shop { position: absolute; left: max(18px, env(safe-area-inset-left)); top: 74px; bottom: 16px; width: min(500px, 54vw); overflow-y: auto; }
+.gt-list { display: grid; gap: 8px; }
+.gt-sum, .gt-row, .gt-cols { padding: 10px 14px; border-radius: 12px; background: rgba(8,10,20,.8); border: 1px solid rgba(255,255,255,.1); }
+.gt-sum { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; } .gt-sum b { font: italic 900 18px var(--font); } .gt-sum small { color: var(--muted); font-size: 13px; }
+.gt-row { display: flex; align-items: center; gap: 12px; } .gt-row .btn { min-width: 96px; min-height: 42px; justify-content: center; display: flex; gap: 6px; align-items: center; }
+.gt-mid { flex: 1; min-width: 0; } .gt-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; } .gt-name b { font: italic 900 17px var(--font); text-transform: uppercase; } .gt-name small { color: var(--muted); font-size: 12px; order: 3; width: 100%; } .gt-name em { margin-left: auto; font: 700 13px var(--mono); color: var(--cyan); }
+.gt-bar { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; margin-top: 6px; } .gt-bar i { height: 7px; transform: skewX(-20deg); background: #1d2338; } .gt-bar i.on { background: linear-gradient(90deg, #ff2e88, #27e7ff); }
+.gt-cols { display: flex; align-items: center; gap: 12px; } .gt-cols > b { width: 44px; font: italic 900 15px var(--font); } .gt-cols > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.gt-dot { width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); cursor: pointer; color: #fff; } .gt-dot.team { background: #2a3048; font: 700 10px var(--font); } .gt-dot.on { border-color: #fff; box-shadow: 0 0 0 3px var(--cyan); }
+.ps-shop { width: 100%; margin: -2px 0 4px; min-height: 40px; display: flex; align-items: center; justify-content: center; gap: 8px; } .ps-shop svg { width: 18px; height: 18px; } .ps-shop i { font-style: normal; background: #ffd23a; color: #10131c; border-radius: 50%; width: 18px; height: 18px; line-height: 18px; text-align: center; }
+@media (max-height: 520px) { .gt-shop { top: 56px; bottom: 8px; } }
+@media (orientation: portrait) { .gt-shop { width: auto; right: 18px; top: 46%; } }
+
+.g-tabs { display: inline-flex; gap: 6px; margin-left: 16px; } .g-tabs button { min-height: 40px; padding: 6px 16px; border-radius: 10px; border: 2px solid rgba(255,255,255,.18); background: rgba(8,10,20,.7); color: #cfd6e6; font: italic 900 15px var(--font); cursor: pointer; } .g-tabs button.on { border-color: var(--cyan); color: #fff; background: rgba(0,229,255,.18); } .g-tabs i { font-style: normal; background: #ffd23a; color: #10131c; border-radius: 50%; padding: 0 6px; }
+.gt-shop { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.25) transparent; }
+@media (max-width: 760px) { .g-tabs { margin-left: 8px; gap: 4px; } .g-tabs button { padding: 4px 9px; font-size: 13px; } .m-back:has(.g-tabs) h2 { font-size: 18px; } }

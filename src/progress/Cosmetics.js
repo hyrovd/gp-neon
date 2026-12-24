@@ -1,6 +1,6 @@
 // Item-Shop (wie in Fortnite): Reifenrauch, Lichtspur, Unterbodenlicht und Hupen.
 // Jeden Tag andere Angebote, eins davon im Angebot. Dazu ein Glücksrad (1x am Tag gratis).
-import { writeSave } from '../utils/storage.js?v=20261224102530';
+import { writeSave } from '../utils/storage.js?v=20261224105708';
 
 export const COS_TYPES = {
   smoke: { name: 'Reifenrauch', icon: 'fire' },
@@ -150,16 +150,16 @@ export function shopResetIn() {
 
 // ------------------------------------------------------------ Glücksrad
 export const WHEEL = [
-  { label: '50', coins: 50, w: 20, color: '#2a3350' },
+  { label: '30', coins: 30, w: 20, color: '#2a3350' },
   { label: 'ITEM', item: 'common', w: 13, color: '#1f8fb8' },
-  { label: '100', coins: 100, w: 17, color: '#2a3350' },
+  { label: '60', coins: 60, w: 17, color: '#2a3350' },
   { label: 'SELTEN', item: 'rare', w: 10, color: '#7a3cff' },
-  { label: '250', coins: 250, w: 12, color: '#2a3350' },
+  { label: '150', coins: 150, w: 12, color: '#2a3350' },
   { label: 'EPISCH', item: 'epic', w: 5, color: '#e0217a' },
-  { label: '500', coins: 500, w: 9, color: '#2a3350' },
+  { label: '300', coins: 300, w: 9, color: '#2a3350' },
   { label: 'LEGENDÄR', item: 'legend', w: 1.2, color: '#e0a400' },
-  { label: '1000', coins: 1000, w: 4, color: '#2a3350' },
-  { label: '2500', coins: 2500, w: 1, color: '#b07a00' },
+  { label: '600', coins: 600, w: 4, color: '#2a3350' },
+  { label: '1500', coins: 1500, w: 1, color: '#b07a00' },
 ];
 export const EXTRA_SPIN_COST = 750;   // weitere Drehungen am selben Tag
 
@@ -180,7 +180,7 @@ export function spin(save, paid = false) {
       const free = COSMETICS.filter((x) => !c.owned.includes(x.id) && x.rarity === rar);
       if (free.length) { item = free[Math.floor(Math.random() * free.length)]; break; }
     }
-    if (!item) idx = WHEEL.findIndex((w) => w.coins === 1000);   // alles schon gesammelt -> Coins
+    if (!item) idx = WHEEL.findIndex((w) => w.coins === 600);   // alles schon gesammelt -> Coins
   }
   if (!paid) c.spin = dayKey();
   if (item) c.owned.push(item.id);

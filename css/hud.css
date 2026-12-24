@@ -551,7 +551,7 @@ body.touch-mode #pursuit .pu-mission { top: 56px; }
 body.touch-mode #pursuit .pu-use { bottom: 18px; } body.touch-mode #pursuit .pu-use kbd { display: none; } body.touch-mode #pursuit .pu-use { padding: 8px 20px; }
 body.touch-mode #pursuit .pu-use.dim { bottom: 12px; opacity: .8; }
 body.pu-foot #touch .t-ers, body.pu-fly #touch :is(.t-ers, .t-drs) { font-size: 10px; letter-spacing: 0; padding: 0; }
-body.pu-fly #pursuit .pu-nitro { display: none; }
+body.pu-fly #pursuit .pu-nitro { display: block; }
 #pursuit .pu-mission:not(.hidden) ~ .pu-banner { top: 34%; }
 
 /* ---------- Der große Coup ---------- */
@@ -625,7 +625,7 @@ body.touch-mode #pursuit .duo-box { top: 104px; left: 14px; font-size: 12px; pad
 #touch .t-gasb::before { content: '⚡'; position: absolute; top: 8%; left: 0; right: 0; text-align: center; font: 400 calc(26px * var(--tsize)) system-ui; }
 #touch .t-gasb.on { background: linear-gradient(160deg, #7fe9ff, #1a7bff 75%); box-shadow: inset 0 0 0 2px #7fe9ff, 0 0 36px #27a7ff; }
 #touch .t-stick, #touch .t-hand { display: none; }
-body:not(.pu-fly) #touch .t-ers, body.pu-fly #touch .t-gasb { display: none; }   /* Boost sitzt jetzt auf dem zweiten Pedal */
+body:not(.pu-fly) #touch .t-ers, body.pu-fly #touch .t-ers { display: none; }   /* Boost sitzt jetzt auf dem zweiten Pedal */
 body.pu-foot #touch :is(.t-left, .t-pedal, .t-ers) { display: none; }
 body.pu-foot #touch .t-stick { display: block; position: absolute; left: calc(20px + env(safe-area-inset-left)); bottom: calc(16px + env(safe-area-inset-bottom)); width: clamp(116px, 36vh, 170px); aspect-ratio: 1; border-radius: 50%; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; background: radial-gradient(circle, rgba(10,14,26,.3) 55%, rgba(10,14,26,.62) 57%); box-shadow: inset 0 0 0 2px rgba(255,255,255,.22); }
 #touch .t-stick i { position: absolute; inset: 11%; border-radius: 50%; border: 2px dashed rgba(255,255,255,.22); pointer-events: none; }
@@ -637,3 +637,10 @@ body.pu-foot #touch .t-hand { position: relative; display: grid; place-items: ce
 #touch .t-hand em { position: absolute; right: 0; bottom: calc(100% + 24px); font: 800 14px var(--font); letter-spacing: 0; text-transform: none; white-space: nowrap; color: #fff; padding: 5px 10px; border-radius: 9px; background: rgba(8,9,20,.82); pointer-events: none; } #touch .t-hand em:empty { display: none; }
 body.touch-mode.pu-foot #pursuit .pu-use { display: none; }
 body.pu-foot #touch .t-extra { gap: 10px; } body.pu-foot #touch .t-extra .t-small { min-width: 62px; min-height: 46px; font-size: 12px; }
+
+/* Tastenhilfe beim Laufen und Fliegen */
+#pursuit .pu-help { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 14px; padding: 6px 14px; border-radius: 12px; background: rgba(8, 10, 18, .55); color: #dfe6f2; font: 600 12px var(--font); white-space: nowrap; pointer-events: none; }
+#pursuit .pu-help.hidden { display: none; }
+#pursuit .pu-help span { display: flex; align-items: center; gap: 5px; }
+#pursuit .pu-help em { font-style: normal; }
+#pursuit .pu-help kbd { padding: 2px 6px; border-radius: 5px; background: rgba(255, 255, 255, .16); font: 700 11px var(--font); color: #fff; }

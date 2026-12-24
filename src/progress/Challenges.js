@@ -1,21 +1,21 @@
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261224102530';
-import { writeSave } from '../utils/storage.js?v=20261224102530';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261224105708';
+import { writeSave } from '../utils/storage.js?v=20261224105708';
 
 // Tagesaufgaben: jeden Tag 3 neue Aufgaben (für alle gleich, ausgewählt nach Datum).
 // Fortschritt wird über Ereignisse im Rennen gezählt: challenges.add('laps', 1) usw.
 const TEMPLATES = [
-  { id: 'laps', text: (n) => `Fahre ${n} Runden`, goals: [5, 8, 12], reward: 150 },
-  { id: 'cleanLaps', text: (n) => `Fahre ${n} saubere Runden (ohne Crash, nicht neben der Strecke)`, goals: [2, 3, 5], reward: 250 },
-  { id: 'overtakes', text: (n) => `Überhole ${n} Autos`, goals: [5, 8, 12], reward: 220 },
-  { id: 'speed', text: () => 'Erreiche 320 km/h', goals: [1], reward: 200 },
-  { id: 'podium', text: () => 'Fahre aufs Podium (Platz 1–3)', goals: [1], reward: 350 },
-  { id: 'win', text: () => 'Gewinne ein Rennen', goals: [1], reward: 500 },
-  { id: 'rocket', text: (n) => `Schaffe ${n}× einen Raketenstart`, goals: [1, 2], reward: 200 },
-  { id: 'slip', text: (n) => `Fahre ${n} Sekunden im Windschatten`, goals: [10, 20], reward: 180 },
-  { id: 'rain', text: () => 'Beende ein Rennen im Regen', goals: [1], reward: 300 },
-  { id: 'noCrash', text: () => 'Beende ein Rennen ohne Crash', goals: [1], reward: 280 },
-  { id: 'pit', text: () => 'Mach einen Boxenstopp', goals: [1], reward: 150 },
-  { id: 'track', text: (n, p) => `Fahre ein Rennen auf ${TRACK_LAYOUTS[p]?.short || p}`, goals: [1], reward: 200, param: true },
+  { id: 'laps', text: (n) => `Fahre ${n} Runden`, goals: [5, 8, 12], reward: 90 },
+  { id: 'cleanLaps', text: (n) => `Fahre ${n} saubere Runden (ohne Crash, nicht neben der Strecke)`, goals: [2, 3, 5], reward: 150 },
+  { id: 'overtakes', text: (n) => `Überhole ${n} Autos`, goals: [5, 8, 12], reward: 130 },
+  { id: 'speed', text: () => 'Erreiche 320 km/h', goals: [1], reward: 120 },
+  { id: 'podium', text: () => 'Fahre aufs Podium (Platz 1–3)', goals: [1], reward: 210 },
+  { id: 'win', text: () => 'Gewinne ein Rennen', goals: [1], reward: 300 },
+  { id: 'rocket', text: (n) => `Schaffe ${n}× einen Raketenstart`, goals: [1, 2], reward: 120 },
+  { id: 'slip', text: (n) => `Fahre ${n} Sekunden im Windschatten`, goals: [10, 20], reward: 110 },
+  { id: 'rain', text: () => 'Beende ein Rennen im Regen', goals: [1], reward: 180 },
+  { id: 'noCrash', text: () => 'Beende ein Rennen ohne Crash', goals: [1], reward: 170 },
+  { id: 'pit', text: () => 'Mach einen Boxenstopp', goals: [1], reward: 90 },
+  { id: 'track', text: (n, p) => `Fahre ein Rennen auf ${TRACK_LAYOUTS[p]?.short || p}`, goals: [1], reward: 120, param: true },
 ];
 
 export const today = () => new Date().toISOString().slice(0, 10);

@@ -79,14 +79,14 @@ export class Flight {
       if (flat < 110) r.near = true;
       if (r.s != null && r.s < 0 !== s < 0 && Math.abs(s - r.s) < 30 && side < this.R * 1.02) this.#next(true, side); else if (r.near && (s > 22 || (r.min != null && flat > r.min + 70))) this.#next(false);
       r.s = s; r.min = Math.min(r.min ?? 1e9, flat);
-    } else if (this.kind === 'plane') { if (this.#onStrip(p) && p.y < 0.9 && ph.speed < 9) this.done = true; else if (this.#onStrip(p) && p.y < 0.9 && !this.brake) { this.brake = true; P.banner('GELANDET!', 'Bremsen, bis du stehst!', 1.8); } }
+    } else if (this.kind === 'plane') { if (this.#onStrip(p) && p.y < 0.9 && ph.speed < 9) this.done = true; else if (this.#onStrip(p) && p.y < 0.9 && !this.brake) { this.brake = true; P.banner('GELANDET!', 'Es bremst von selbst!', 1.8); } }
     else if (Math.hypot(p.x - this.end.x, p.z - this.end.z) < 10 && crew.air < 0.5 && Math.hypot(ph.velocity.x, ph.velocity.z) < 5) this.done = true;
   }
   // Landehilfe: im Anflug sanft auf die Bahnmitte ziehen; wer im Wasser landet, darf neu starten
   #assist(dt, ph, p) {
     const a = wrap(ph.yaw + Math.PI / 2), near = p.x > STRIP.x - STRIP.l / 2 && p.x < STRIP.x + STRIP.l / 2 + 330, dz = p.z - STRIP.z;
     if (near && Math.abs(dz) < 60 && Math.abs(a) < 0.75) { const want = -Math.PI / 2 - Math.max(-0.4, Math.min(0.4, dz * 0.03)); ph.yaw += wrap(want - ph.yaw) * Math.min(1, dt * 0.9); }
-    if (!this.#onStrip(p) && p.y < 1.4 && ph.speed < 15 && !this.wet) { this.wet = true; this.p.banner('DANEBEN GELANDET!', `Gib Gas und starte nochmal: ${this.p.crew.touch ? 'Gas und Hoch' : 'W, dann Leertaste'}`, 3); } else if (p.y > 6) this.wet = false;
+    if (!this.#onStrip(p) && p.y < 1.4 && ph.speed < 15 && !this.wet) { this.wet = true; this.p.banner('DANEBEN GELANDET!', `Starte einfach nochmal: ${this.p.crew.touch ? 'Hoch halten' : 'W halten'}`, 3); } else if (p.y > 6) this.wet = false;
   }
   #onStrip(p) { return Math.abs(p.x - STRIP.x) < STRIP.l / 2 + 10 && Math.abs(p.z - STRIP.z) < STRIP.w / 2 + 5; }
   #next(ok, side = 0) {
@@ -97,7 +97,7 @@ export class Flight {
     } else {
       this.miss++; this.combo = 0; this.tail = 6; P.banner('RING VERPASST!', 'Die Polizei holt auf!', 1.6); g.audio.coinLoss?.(); const p = P.player.physics.position; for (const h of P.helis) if (h.group.visible && h.on) { const d = Math.hypot(h.pos.x - p.x, h.pos.z - p.z); if (d > 60) { h.pos.x += (p.x - h.pos.x) * 0.5; h.pos.z += (p.z - h.pos.z) * 0.5; } }
     }
-    if (this.landing) { const all = !this.miss; if (P.stars > 0 && this.miss <= this.rings.length / 2) P.escaped(); if (all) P.earn(60 + this.coup.diff * 40, 'Alle Ringe geschafft!'); P.banner(all ? 'PERFEKT GEFLOGEN!' : 'LETZTER RING!', this.kind === 'plane' ? `Runter auf die Insel: ${P.crew.touch ? 'Runter und Bremse halten' : 'E und S halten'}` : `Lande im grünen Licht am Versteck (${P.crew.touch ? 'Runter' : 'E'} halten)`, 3.6); }
+    if (this.landing) { const all = !this.miss; if (P.stars > 0 && this.miss <= this.rings.length / 2) P.escaped(); if (all) P.earn(35 + this.coup.diff * 25, 'Alle Ringe geschafft!'); P.banner(all ? 'PERFEKT GEFLOGEN!' : 'LETZTER RING!', this.kind === 'plane' ? `Runter auf die Insel: ${P.crew.touch ? 'Runter halten' : 'S halten'}` : `Lande im grünen Licht am Versteck (${P.crew.touch ? 'Runter' : 'S'} halten)`, 3.6); }
   }
   draw(x, H, k) { x.lineWidth = 2; for (let i = this.i; i < Math.min(this.rings.length, this.i + 4); i++) { const q = this.rings[i].pos; x.strokeStyle = i === this.i ? '#ffd23a' : '#57b8ff'; x.beginPath(); x.arc((q.x + H) * k, (q.z + H) * k, i === this.i ? 4.5 : 3, 0, 7); x.stroke(); } if (this.landing) { x.fillStyle = '#5bffa0'; x.beginPath(); x.arc((this.end.x + H) * k, (this.end.z + H) * k, 5, 0, 7); x.fill(); } }
   dispose() { this.p.city.strip = null; this.group.removeFromParent(); this.group.traverse((o) => o.geometry?.dispose?.()); }

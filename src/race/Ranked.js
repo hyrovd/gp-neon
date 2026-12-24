@@ -1,7 +1,7 @@
 // Ranked: Rennen gegen Bots, die mit deinem Rang immer stärker werden.
 // Rang-Punkte (RP): gute Platzierung = Punkte dazu, schlechte = Punkte weg. 100 RP = eine Stufe höher.
 // Die Bot-Stärke kann man NICHT auswählen – sie hängt nur vom Rang ab.
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261224102530';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261224105708';
 
 export const RANK_TIERS = [
   { id: 'bronze', name: 'Bronze', color: '#c77b45' },
@@ -59,7 +59,7 @@ export function rpChange(pos, field, step) {
 }
 
 // Coins zusätzlich zur normalen Rennprämie: höhere Ränge zahlen mehr
-export const rankedBonus = (pos, step) => (pos <= 3 ? Math.round((4 - pos) * 40 * (1 + step / 5)) : 0);
+export const rankedBonus = (pos, step) => (pos <= 3 ? Math.round((4 - pos) * 25 * (1 + step / 5)) : 0);
 
 // Nächstes Ranked-Rennen: zufällige Strecke (keine eigenen), Bedingungen wie bei der Strecke
 export function nextRankedTrack(lastId) {

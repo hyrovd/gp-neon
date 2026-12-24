@@ -1,8 +1,10 @@
 // Verfolgungsjagd auswählen: Karte, Modus und Auto nur antippen – los geht es erst mit "Weiter".
-import { icon } from './icons.js?v=20261224102530';
-import { writeSave } from '../utils/storage.js?v=20261224102530';
-import { checkpointsFor, startStarsFor } from '../chase/Mission.js?v=20261224102530';
-import { COUPS, DIFFS, moneyOf } from '../chase/Coup.js?v=20261224102530';
+import { icon } from './icons.js?v=20261224105708';
+import { writeSave } from '../utils/storage.js?v=20261224105708';
+import { checkpointsFor, startStarsFor } from '../chase/Mission.js?v=20261224105708';
+import { canUpgradeGt } from './GtShop.js?v=20261224105708';
+import { gtTotal } from '../progress/ChaseTuning.js?v=20261224105708';
+import { COUPS, DIFFS, moneyOf } from '../chase/Coup.js?v=20261224105708';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -58,6 +60,7 @@ export class PursuitSetup {
             ${card('mode', 'coup', '💰', 'Der große Coup', `${COUPS[s.coup - 1].name} · nur in Apex City`)}</section>
           <section><h3>3. Auto</h3>
             ${card('car', 'gt', '🚗', 'Neon GT', 'Tuning-Auto mit Nitro')}
+            <button class="btn small ghost ps-shop" data-go="gtshop">${icon('wrench')} Neon GT upgraden · Stufe ${gtTotal(this.game.save)}${canUpgradeGt(this.game.save) ? ' <i>!</i>' : ''}</button>
             ${card('car', 'f1', '🏎️', 'Dein F1-Auto', 'Schneller, aber riskant')}
             <h3>4. ${coup ? 'Ziel und Level' : 'Level'}</h3>
             <div class="ps-lvl ${s.mode === 'free' ? 'off' : ''}"><button data-pslvl="-1" aria-label="Level runter" ${n <= 1 ? 'disabled' : ''}>◀</button><b>${coup ? `${COUPS[n - 1].icon} ${COUPS[n - 1].name}` : `Level ${n}`}</b><button data-pslvl="1" aria-label="Level hoch" ${n >= max ? 'disabled' : ''}>▶</button></div>

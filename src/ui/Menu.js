@@ -1,17 +1,18 @@
-import { rankOf, rankedState } from '../race/Ranked.js?v=20261224102530';
-import { getCounts } from '../online/Counter.js?v=20261224102530';
-import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261224102530';
-import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261224102530';
-import { icon } from './icons.js?v=20261224102530';
-import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261224102530';
-import { PUBLIC } from '../brand.js?v=20261224102530';
-import { levelInfo, writeSave } from '../utils/storage.js?v=20261224102530';
-import { formatTime } from '../utils/format.js?v=20261224102530';
-import { CALENDAR } from '../progress/Championship.js?v=20261224102530';
-import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261224102530';
-import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261224102530';
-import { COUPS } from '../chase/Coup.js?v=20261224102530';
-import { findTrack } from '../audio/MusicTracks.js?v=20261224102530';
+import { rankOf, rankedState } from '../race/Ranked.js?v=20261224105708';
+import { getCounts } from '../online/Counter.js?v=20261224105708';
+import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261224105708';
+import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261224105708';
+import { icon } from './icons.js?v=20261224105708';
+import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261224105708';
+import { PUBLIC } from '../brand.js?v=20261224105708';
+import { levelInfo, writeSave } from '../utils/storage.js?v=20261224105708';
+import { formatTime } from '../utils/format.js?v=20261224105708';
+import { CALENDAR } from '../progress/Championship.js?v=20261224105708';
+import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261224105708';
+import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261224105708';
+import { COUPS } from '../chase/Coup.js?v=20261224105708';
+import { gtLook } from '../progress/ChaseTuning.js?v=20261224105708';
+import { findTrack } from '../audio/MusicTracks.js?v=20261224105708';
 
 // Menüs: Hauptmenü, Autohaus (Autos kaufen/wählen), Profil, Online.
 // Weitere Bildschirme (Garage, Baukasten, Meisterschaft) melden sich über `registerView` an.
@@ -96,9 +97,9 @@ export class Menu {
     if (this.view === 'race' && !portrait && innerWidth >= 700) { g.showroom.offsetX = -0.08; g.showroom.offsetY = -0.24; }
     // Freunde-Lobby: alle Autos nebeneinander (wie in Fortnite)
     const lu = this.view === 'friends' ? this.views.friends?.lineup?.() : this.view === 'main' && this.#party ? this.views.friends?.lineup?.(true) : null;
-    const st = this.view === 'main' && !this.#party ? 'home' : this.view === 'play' ? 'f1' : this.view === 'pursuit' ? 'police' : null, col = g.playerCarInfo().colors || {};
+    const st = this.view === 'main' && !this.#party ? 'home' : this.view === 'play' ? 'f1' : this.view === 'pursuit' || this.view === 'gtshop' ? 'police' : null, col = gtLook(this.save, g.playerCarInfo().colors);
     g.showroom.onHover ||= (h) => { if (Date.now() - (this.hoverAt || 0) < 1500 || !this.isOpen) return; this.hoverAt = Date.now(); h === 'f1' ? g.audio.hoverF1() : g.audio.hoverPolice(); };
-    g.showroom.setStage(st, { primary: col.primary || '#ff2e88', glow: col.accent || '#27e7ff' });
+    g.showroom.setStage(st, col);
     this.root.classList.toggle('home', st === 'home'); document.body.classList.toggle('on-home', st === 'home');
     g.showroom.setLineup(lu);
     g.showroom.lineupExtra = lu && this.view === 'main' ? 3.2 : 0;
@@ -454,7 +455,7 @@ export class Menu {
     if ('daily' in d) return g.daily.show();
     if ('drivercard' in d) {
       b.disabled = true;
-      import('./DriverCard.js?v=20261224102530').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
+      import('./DriverCard.js?v=20261224105708').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
       return;
     }
     if (d.helmet || d.helmet2) {

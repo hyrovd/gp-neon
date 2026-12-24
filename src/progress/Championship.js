@@ -10,7 +10,7 @@ export const CALENDAR = [
 ];
 
 export const POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
-export const CHAMPION_BONUS = [6000, 3000, 1500];  // Coins für Platz 1–3 der Gesamtwertung
+export const CHAMPION_BONUS = [3600, 1800, 900];  // Coins für Platz 1–3 der Gesamtwertung
 
 export function newChampionship(season = 1) {
   return { season, round: 0, points: {}, results: [], done: false };

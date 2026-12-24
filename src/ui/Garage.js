@@ -1,7 +1,11 @@
-import { icon } from './icons.js?v=20261224102530';
-import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, tierOf, totalLevel, TIERS } from '../progress/Tuning.js?v=20261224102530';
-import { writeSave } from '../utils/storage.js?v=20261224102530';
-import { esc } from './Menu.js?v=20261224102530';
+import { icon } from './icons.js?v=20261224105708';
+import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, tierOf, totalLevel, TIERS } from '../progress/Tuning.js?v=20261224105708';
+import { writeSave } from '../utils/storage.js?v=20261224105708';
+import { esc } from './Menu.js?v=20261224105708';
+import { canUpgradeGt } from './GtShop.js?v=20261224105708';
+
+// Reiter oben: welches Auto wird verbessert und lackiert?
+export const garageTabs = (save, on) => `<div class="g-tabs"><button class="${on === 'f1' ? 'on' : ''}" data-go="garage">F1-Auto</button><button class="${on === 'gt' ? 'on' : ''}" data-go="gtshop">Neon GT${canUpgradeGt(save) ? ' <i>!</i>' : ''}</button></div>`;
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -38,7 +42,7 @@ export class GarageView {
     }).join('');
     const tierAll = tierOf(Math.floor(total / TUNING_PARTS.length));
     return `
-      <div class="m-back"><button class="icon-btn" data-go="main" aria-label="Zurück">${BACK}</button><h2>Garage</h2></div>
+      <div class="m-back"><button class="icon-btn" data-go="main" aria-label="Zurück">${BACK}</button><h2>Garage</h2>${garageTabs(save, 'f1')}</div>
       <div class="garage">
         <div class="garage-head panel">
           <div><div class="label">Auto</div><b class="g-car"><i style="background:${(info.livery || info.colors).primary}"></i>${esc(info.name)}</b></div>

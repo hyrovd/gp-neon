@@ -1,10 +1,10 @@
-import { icon } from './icons.js?v=20261224102530';
-import { writeSave } from '../utils/storage.js?v=20261224102530';
+import { icon } from './icons.js?v=20261224105708';
+import { writeSave } from '../utils/storage.js?v=20261224105708';
 
 // "Was ist neu?" – erscheint einmal nach einem Update, damit man neue Sachen findet.
 const NEWS_VERSION = 7;
 const ITEMS = [
-  { ic: 'trophy', title: 'Fahrer des Tages', text: 'Wer die meisten Plätze gutmacht, wird Fahrer des Tages – du bekommst 150 Coins.', go: 'race' },
+  { ic: 'trophy', title: 'Fahrer des Tages', text: 'Wer die meisten Plätze gutmacht, wird Fahrer des Tages – du bekommst 35 Coins.', go: 'race' },
   { ic: 'crown', title: 'Schlauere Gegner', text: 'Die KI plant Überholmanöver, nutzt die Innenseite und ERS – mehr Action im Feld.', go: 'race' },
   { ic: 'timer', title: 'Rennanalyse', text: 'Nach dem Rennen: dein Positionsverlauf und alle Rundenzeiten als Grafik.', go: 'race' },
   { ic: 'flag', title: 'Blaue Flaggen', text: 'Wer überrundet wird, muss Platz machen – die Gegner auch!', go: 'race' },

@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { buildFigure, buildHelicopter, buildPlane } from './Figure.js?v=20261224102530';
-import { makeStreetCar } from './StreetCar.js?v=20261224102530';
-import { Car } from '../car/Car.js?v=20261224102530';
-import { Boats } from './Boats.js?v=20261224102530';
-import { makeBike } from './Bike.js?v=20261224102530';
-import { Entry, doorOf } from './Entry.js?v=20261224102530';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261224102530';
+import { buildFigure, buildHelicopter, buildPlane } from './Figure.js?v=20261224105708';
+import { makeStreetCar } from './StreetCar.js?v=20261224105708';
+import { Car } from '../car/Car.js?v=20261224105708';
+import { Boats } from './Boats.js?v=20261224105708';
+import { makeBike } from './Bike.js?v=20261224105708';
+import { Entry, doorOf } from './Entry.js?v=20261224105708';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261224105708';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -33,7 +33,7 @@ const KINDS = [
   ['sedan', 'Limousine', { v: 0.64, a: 0.72, g: 0.92 }, ['#c9ced8', '#20242c', '#7a1f2b', '#23466e']],
   ['suv', 'Geländewagen', { v: 0.6, a: 0.7, g: 0.9 }, ['#2f3d33', '#e4e2da', '#3a2a20']],
   ['bike', 'Motorrad', { v: 0.88, a: 1.12, g: 1.06 }, ['#e01f3d', '#1f7be0']],
-  ['gt', 'Sportwagen', { v: 0.84, a: 0.93, g: 1.03 }, ['#ffb400', '#1fd07a', '#2a6bff']],
+  ['coupe', 'Sportwagen', { v: 0.84, a: 0.93, g: 1.03 }, ['#ffb400', '#1fd07a', '#2a6bff']],
 ];
 
 export class Crew {
@@ -265,7 +265,7 @@ export class Crew {
     this.#placeWalker(ph.position, ph.yaw, 1.75);
     this.mode = 'foot'; this.#become(this.walker);
     { const p = this.walker.physics.position, s = Math.sin(ph.yaw), k = Math.cos(ph.yaw), side = (p.x - ph.position.x) * k - (p.z - ph.position.z) * s < 0 ? -1 : 1, d = doorOf(c, side); if (d) { this.shut?.d.set(0); this.shut = { d, t: 0.75 }; d.set(1.1); } this.outT = 0.4; }
-    if (!this.told) { this.told = true; this.P.banner('ZU FUSS', this.touch ? 'Joystick ganz nach außen = rennen · Hand = einsteigen' : 'WASD laufen · Shift rennen · Leertaste springen · E ducken · F einsteigen', 3.4); }
+    if (!this.told) { this.told = true; this.P.banner('ZU FUSS', this.touch ? 'Joystick ganz nach außen = rennen · Hand = einsteigen' : 'WASD laufen · E sprinten · Leertaste springen · Shift ducken · F einsteigen', 3.4); }
   }
 
   enterCar(c) {
@@ -289,11 +289,11 @@ export class Crew {
   enterHeli() {
     this.walker.fig.root.visible = false; this.mode = 'fly'; this.camYaw = this.heli.physics.yaw; this.#become(this.heli);
     this.#recall(); this.lift = false;
-    this.P.banner('ABHEBEN!', this.touch ? 'Hoch halten zum Steigen' : 'Leertaste/Shift hoch · E runter · W/S vor und zurück · A/D drehen', 3.6);
+    this.P.banner('ABHEBEN!', this.touch ? 'Hoch halten zum Steigen, vorwärts geht es von selbst' : 'W hoch · S runter · A/D lenken · Shift Boost · vorwärts geht es von selbst', 3.6);
   }
   enterPlane() {
-    this.walker.fig.root.visible = false; this.mode = 'plane'; this.camYaw = this.plane.physics.yaw; this.airT = 0; this.#become(this.plane); this.#recall(); this.lift = false;
-    this.P.banner('VOLLGAS!', this.touch ? 'Vor halten, dann Hoch halten zum Abheben' : 'W Gas geben · ab 130 km/h Leertaste zum Abheben · A/D lenken · E runter', 4.2);
+    this.walker.fig.root.visible = false; this.mode = 'plane'; this.camYaw = this.plane.physics.yaw; this.airT = 0; this.flown = false; this.#become(this.plane); this.#recall(); this.lift = false;
+    this.P.banner('VOLLGAS!', this.touch ? 'Es rollt von selbst los: Hoch halten zum Abheben' : 'Es rollt von selbst los · W halten zum Abheben · S runter · A/D lenken · Shift Boost', 4.2);
   }
   exitPlane() { const h = this.plane.physics; this.lift = false; h.velocity.set(0, 0, 0); h.speed = 0; this.#placeWalker(h.position, h.yaw, 2.6); this.mode = 'foot'; this.#become(this.walker); }
   enterBoat(b) {
@@ -351,13 +351,15 @@ export class Crew {
     const i = this.P.game.input, k = (c) => i.keys.has(c), v = (a) => i.virtual.has(a), an = i.analogSteer || 0, b = i.bindings;
     if (i.stick && this.mode === 'foot') return { fwd: i.stick.y, side: i.stick.x, boost: i.stick.run, up: false, dn: false };
     const back = (b.brake || []).some((c) => c !== 'Space' && k(c)) || v('brake');
-    return { fwd: (i.isDown('throttle') ? 1 : 0) - (back ? 1 : 0), side: Math.max(-1, Math.min(1, (i.isDown('right') ? 1 : 0) - (i.isDown('left') ? 1 : 0) + an)), boost: i.isDown('boost'), up: k('Space') || i.isDown('boost'), dn: i.isDown('drs') };
+    // Fliegen: W hoch, S runter, A/D lenken, Shift Boost – Gas und Bremse macht der Autopilot
+    if (this.aloft) return { fwd: 0, side: Math.max(-1, Math.min(1, (i.isDown('right') ? 1 : 0) - (i.isDown('left') ? 1 : 0) + an)), boost: i.isDown('boost'), up: (i.isDown('throttle') && !v('boost')) || k('Space'), dn: back || i.isDown('drs'), auto: true };
+    return { fwd: (i.isDown('throttle') ? 1 : 0) - (back ? 1 : 0), side: Math.max(-1, Math.min(1, (i.isDown('right') ? 1 : 0) - (i.isDown('left') ? 1 : 0) + an)), boost: this.mode === 'foot' ? v('boost') || (b.drs || []).some(k) : i.isDown('boost'), up: k('Space') || i.isDown('boost'), dn: i.isDown('drs') };
   }
 
   #walk(dt) {
     const w = this.walker, ph = w.physics, frozen = this.P.over || this.busy || this.entering || this.P.cine.locked || this.P.duo?.cuffed || this.P.game.paused, K = frozen ? { fwd: 0, side: 0 } : this.keys(), inp = this.P.game.input;
-    // Ducken (E antippen oder halten), Springen (Leertaste)
-    const dk = !frozen && inp.isDown('drs'); if (dk && !this.dkWas) { this.duck = !this.duck; this.dkAt = w.t0; } if (!dk && this.dkWas && w.t0 - this.dkAt > 0.35) this.duck = false; this.dkWas = dk; w.t0 = (w.t0 || 0) + dt;
+    // Ducken (Shift antippen oder halten), Springen (Leertaste)
+    const dk = !frozen && (inp.virtual.has('drs') || (inp.bindings.boost || []).some((c) => inp.keys.has(c))); if (dk && !this.dkWas) { this.duck = !this.duck; this.dkAt = w.t0; } if (!dk && this.dkWas && w.t0 - this.dkAt > 0.35) this.duck = false; this.dkWas = dk; w.t0 = (w.t0 || 0) + dt;
     const jp = !frozen && (inp.keys.has('Space') || inp.virtual.has('jump')), low0 = this.standOn || 0; if (jp && !this.jpWas && this.jy <= low0 + 0.02 && !(this.down > 0) && !this.tired) { this.vy = 5.5 - this.load * 0.12; this.jy = low0 + 0.03; this.duck = false; this.stamina = Math.max(0, this.stamina - 0.07); } this.jpWas = jp;
     if (this.jy > low0 + 0.02 || this.vy > 0) { this.vy -= 13 * dt; this.jy += this.vy * dt; if (this.jy <= low0) { if (this.vy < -4.6) this.landT = 0.2; this.jy = low0; this.vy = 0; } } else { this.jy = low0; this.vy = 0; }
     this.outT = Math.max(0, (this.outT || 0) - dt); this.landT = Math.max(0, (this.landT || 0) - dt); this.tripT = Math.max(0, (this.tripT || 0) - dt); const inAir = this.jy > low0 + 0.06;
@@ -391,6 +393,8 @@ export class Crew {
   }
 
   // ------------------------------------------------------------ Fliegen
+  // Boost in der Luft: gleiche Anzeige wie Nitro, lädt sich von selbst wieder auf
+  #airBoost(h, dt, want) { h.ers ??= 1; h.ersActive = !!want && h.ers > 0.02 && !(h.spent && h.ers < 0.15); h.spent = want ? h.ers <= 0.02 || (h.spent && h.ers < 0.15) : false; h.ers = Math.max(0, Math.min(1, h.ers + dt * (h.ersActive ? -0.2 : 0.07))); return h.ersActive; }
   #fly(dt) {
     const h = this.heli, ph = h.physics, p = ph.position, C = this.P.city, K = this.P.over ? { fwd: 0, side: 0 } : this.P.cine.locked ? { fwd: 0, side: 0, up: true } : this.keys();
     if (this.air < 0.4 && this.P.duo?.waiting) { if (K.up) this.#waitMsg(); K.up = false; K.fwd = 0; }
@@ -398,8 +402,13 @@ export class Crew {
     this.#closeCall(dt, ph);
     const lift = Math.max(0, (h.power - 0.45) / 0.55), air = this.air > 0.35;
     ph.yawRate += ((air ? -K.side * 1.35 : 0) - ph.yawRate) * Math.min(1, dt * 4); ph.yaw += ph.yawRate * dt;
-    const want = air ? K.fwd * (K.fwd > 0 ? 58 : 20) : 0, f = ph.forward, acc = 1 - Math.exp(-dt * (K.fwd ? 0.75 : 0.9));
-    ph.velocity.x += (f.x * want - ph.velocity.x) * acc; ph.velocity.z += (f.z * want - ph.velocity.z) * acc;
+    // Autopilot: fliegt immer vorwärts, bremst knapp über dem Boden, vor Hauswänden und am Landeplatz
+    const f = ph.forward, F = this.P.coup?.flight, bo = this.#airBoost(h, dt, K.boost && air); let want = K.auto && air ? (bo ? 80 : 55) * Math.max(K.dn ? 0 : this.air > 0.8 ? 0.5 : 0, Math.min(1, (this.air - 1.5) / 9)) : 0, wx = f.x, wz = f.z;
+    if (want > 12) for (const r of [10, 20, 32]) if (r < 12 + want * 0.5 && roofAt(C, p.x + f.x * r, p.z + f.z * r) > p.y + 0.4) { want = Math.min(want, r * 0.7); this.wallT = (this.wallT || 0) + dt * 2; if (this.wallT > 1.4) { this.wallT = -5; this.P.banner('HAUSWAND!', this.touch ? 'Hoch halten: flieg drüber' : 'W halten: flieg drüber', 1.6); } break; }
+    this.wallT = Math.max(-9, (this.wallT || 0) - dt * Math.sign(this.wallT || 0));
+    if (F?.landing && F.kind !== 'plane' && !K.up) { const dx = F.end.x - p.x, dz = F.end.z - p.z, d = Math.hypot(dx, dz); if (d < 60) { want = K.auto ? Math.min(22, d * 0.6) : 0; if (d > 0.1) { wx = dx / d; wz = dz / d; } } else want = Math.min(want, 12 + d * 0.35); }
+    const acc = 1 - Math.exp(-dt * (bo ? 1.3 : want < ph.speed ? 1.5 : 0.85));
+    ph.velocity.x += (wx * want - ph.velocity.x) * acc; ph.velocity.z += (wz * want - ph.velocity.z) * acc;
     const vy = K.up ? 13 : K.dn ? -11 : 0; ph.velocity.y += (vy * lift - ph.velocity.y) * Math.min(1, dt * 2.6);
     // waagrecht: jede Achse einzeln gegen Hauswände (Rotor braucht Platz)
     let hit = 0;
@@ -422,7 +431,7 @@ export class Crew {
     const p = ph.position, P = this.P, C = P.city; let near = 0; if (this.air > 4 && ph.speed > 8) for (let k = 0; k < 8; k++) for (const r of [7, 12]) { const a = k * 0.785; if (roofAt(C, p.x + Math.sin(a) * r, p.z + Math.cos(a) * r) > p.y - 0.5) near = Math.max(near, r < 10 ? 1 : 0.5); }
     this.warn = near; if (near) { P.cine.shake = Math.max(P.cine.shake, near * 0.55); this.warnT = (this.warnT || 0) - dt; if (this.warnT <= 0) { this.warnT = near > 0.8 ? 0.16 : 0.34; P.game.audio.click?.(); } }
     // knapp zwischen Häusern hindurch, während die Polizei jagt -> Bonus
-    if (near > 0.8 && P.stars > 0 && ph.speed > 30) { this.skim = (this.skim || 0) + dt; if (this.skim > 0.9 && P.time - (this.skimAt || -9) > 5) { this.skimAt = P.time; this.skim = 0; P.earn(30, 'Haarscharf am Haus vorbei'); P.replay.mark(45, 'Haarscharf vorbei'); } } else this.skim = 0;
+    if (near > 0.8 && P.stars > 0 && ph.speed > 30) { this.skim = (this.skim || 0) + dt; if (this.skim > 0.9 && P.time - (this.skimAt || -9) > 5) { this.skimAt = P.time; this.skim = 0; P.earn(20, 'Haarscharf am Haus vorbei'); P.replay.mark(45, 'Haarscharf vorbei'); } } else this.skim = 0;
   }
   // Start in letzter Sekunde: Staub, Polizisten rennen herbei, Zeitlupe
   #takeoff(h) {
@@ -436,14 +445,17 @@ export class Crew {
   // Flugzeug: rollen, beschleunigen, abheben. In der Luft zieht es immer vorwärts.
   #flyPlane(dt) {
     const h = this.plane, ph = h.physics, p = ph.position, P = this.P, C = P.city, film = P.cine.locked, K = P.over ? { fwd: 1, side: 0, up: true } : film ? { fwd: 1, side: 0, up: true } : this.keys(), strip = C.strip && Math.abs(p.x - C.strip.x) < C.strip.l / 2 + 22 && Math.abs(p.z - C.strip.z) < 40, ground = strip ? 0.3 : Math.max(roofAt(C, p.x, p.z), C.waterAt?.(p.x, p.z) ? 1 : 0), onG = p.y < ground + 0.12;
-    if (onG && P.duo?.waiting && !P.over) { if (K.fwd > 0) this.#waitMsg(); K.fwd = 0; K.up = false; }
+    // Autopilot: rollt von selbst an, bremst nach der Landung und wird im Landeanflug langsamer
+    if (!onG && (this.airT || 0) > 1.5) this.flown = true; const F = P.coup?.flight, bo = this.#airBoost(h, dt, K.boost && ph.speed > 5), fin = !onG && ((F?.landing && F.kind === 'plane' && Math.hypot(F.end.x - p.x, F.end.z - p.z) < 420) || (K.dn && p.y - ground < 14));
+    if (K.auto) K.fwd = onG ? (K.dn ? -1 : !this.flown || K.up ? 1 : Math.abs(ph.speed) > 1 ? -0.5 : 0) : 0;
+    if (onG && P.duo?.waiting && !P.over) { if (K.up) this.#waitMsg(); K.fwd = 0; K.up = false; }
     h.power = Math.min(1, h.power + dt * 0.8);
-    const want = onG ? (K.fwd > 0 ? 82 : K.fwd < 0 ? -4 : ph.speed * 0.985) : K.fwd > 0 ? 82 : K.fwd < 0 ? 44 : 62; ph.speed += Math.max(-(onG ? 15 : 9) * dt, Math.min((onG ? 9.5 : 8) * h.power * dt, want - ph.speed));
+    const want = onG ? (K.fwd > 0 ? 82 : K.fwd === -0.5 ? 0 : K.fwd < 0 ? -4 : ph.speed * 0.985) : fin && !bo ? 46 : bo ? 104 : K.auto ? 68 : 82; ph.speed += Math.max(-(onG ? 15 : 9) * dt, Math.min((onG ? 9.5 : 8) * (bo ? 2 : 1) * h.power * dt, want - ph.speed));
     const steer = -K.side * (onG ? Math.min(1, Math.abs(ph.speed) / 5) * (1.15 - Math.min(0.85, ph.speed / 70)) : 0.62); ph.yawRate += (steer - ph.yawRate) * Math.min(1, dt * (onG ? 6 : 2.2)); ph.yaw += ph.yawRate * dt;
-    const can = ph.speed > 36, vy = onG ? (can && K.up ? 9 : 0) : ph.speed < 32 ? -14 : K.up ? 17 : K.dn ? -15 : Math.max(-1, Math.min(4, (35 - p.y + ground) * 0.15)); ph.velocity.y += (vy - ph.velocity.y) * Math.min(1, dt * (onG ? 3 : 1.7));
+    const can = ph.speed > 36, vy = onG ? (can && K.up ? 9 : 0) : ph.speed < 32 ? -14 : K.up ? 17 : K.dn ? -15 : 0; ph.velocity.y += (vy - ph.velocity.y) * Math.min(1, dt * (onG ? 3 : 1.7));
     const f = ph.forward, k = Math.min(1, dt * (onG ? 9 : 2.6)); ph.velocity.x += (f.x * ph.speed - ph.velocity.x) * k; ph.velocity.z += (f.z * ph.speed - ph.velocity.z) * k;
     // Hindernis voraus: hochziehen, notfalls abprallen
-    const ahead = roofAt(C, p.x + f.x * (6 + ph.speed * dt), p.z + f.z * (6 + ph.speed * dt)); if (ahead > p.y + 0.6) { P.game.audio.crash(Math.min(1, Math.abs(ph.speed) / 50)); P.sparks.emit(p, f, 14, 0.6); P.cine.shake = 1; p.x -= f.x * 3; p.z -= f.z * 3; ph.speed *= -0.15; ph.velocity.multiplyScalar(-0.15); if (!onG) ph.velocity.y = 12; } else if (!onG) { const far = roofAt(C, p.x + f.x * 55, p.z + f.z * 55); if (far > p.y - 6 && far > ground + 2) ph.velocity.y = Math.max(ph.velocity.y, 15); }
+    const ahead = roofAt(C, p.x + f.x * (6 + ph.speed * dt), p.z + f.z * (6 + ph.speed * dt)); if (ahead > p.y + 0.6) { P.game.audio.crash(Math.min(1, Math.abs(ph.speed) / 50)); P.sparks.emit(p, f, 14, 0.6); P.cine.shake = 1; p.x -= f.x * 3; p.z -= f.z * 3; ph.speed *= -0.15; ph.velocity.multiplyScalar(-0.15); if (!onG) ph.velocity.y = 12; }
     p.x += ph.velocity.x * dt; p.z += ph.velocity.z * dt; p.y += ph.velocity.y * dt; if (p.y <= ground + 0.02) { if (ph.velocity.y < -6) { P.game.audio.crash(0.3); P.cine.shake = 0.8; } p.y = ground + 0.02; ph.velocity.y = Math.max(0, ph.velocity.y); } p.y = Math.min(p.y, 230);
     const lim = P.H + 700; if (!P.over && (Math.abs(p.x) > lim || Math.abs(p.z) > lim)) ph.yaw += wrap(Math.atan2(-p.x, -p.z) - ph.yaw) * dt;
     this.airT = onG ? 0 : (this.airT || 0) + dt; if (!this.lift && !onG && p.y > ground + 0.6 && P.stars > 0 && !P.over) { this.lift = true; this.#takeoff(h); }
@@ -618,6 +630,7 @@ export class Crew {
   // ------------------------------------------------------------ Anzeige
   get touch() { return this.P.game.settings.touchMode; }
   #ui() {
+    this.help = document.createElement('div'); this.help.className = 'pu-help hidden'; this.P.el.appendChild(this.help);
     const b = document.createElement('button'); b.className = 'pu-use hidden'; b.innerHTML = '<kbd>F</kbd><span></span>'; b.type = 'button';
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); const P = this.P; if (!P.over && !P.game.paused) this.interact(); });
     const T = this.P.game.touch; if (T) { this.hand = T.root.querySelector('.t-hand'); T.onHand = () => { const P = this.P; if (!P.over && !P.game.paused && !this.gone) this.interact(); }; }
@@ -631,11 +644,14 @@ export class Crew {
   // Handy-Knöpfe heißen je nach Fortbewegung anders
   #labels() {
     const T = document.querySelector('#touch'), m = this.mode; if (!T) return;
-    const L = { car: ['Gas', 'Bremse', 'DRS', 'ERS'], foot: ['Vor', 'Zurück', 'Ducken', ''], plane: ['Gas', 'Bremse', 'Runter', 'Hoch'], fly: ['Vor', 'Zurück', 'Runter', 'Hoch'], boat: ['Gas', 'Zurück', '', 'Turbo'] }[m] || ['', '', '', ''];
+    const L = { car: ['Gas', 'Bremse', 'DRS', 'ERS'], foot: ['Vor', 'Zurück', 'Ducken', ''], plane: ['Hoch', 'Runter', '', 'Boost'], fly: ['Hoch', 'Runter', '', 'Boost'], boat: ['Gas', 'Zurück', '', 'Turbo'] }[m] || ['', '', '', ''];
     T.querySelector('.t-gas span').textContent = L[0]; T.querySelector('.t-gasb span').textContent = m === 'boat' ? 'Turbo' : 'Boost'; if (m !== 'foot') this.P.game.touch?.freeStick?.(); else this.P.game.touch?.freePedals?.(); T.querySelector('.t-brake span').textContent = L[1];
     const d = T.querySelector('.t-drs'), e = T.querySelector('.t-ers'); d.textContent = L[2]; e.textContent = L[3]; d.style.visibility = L[2] ? '' : 'hidden';
+    // Tastenhilfe bleibt zu Fuß und in der Luft immer stehen
+    const K = this.P.game.settings?.touchMode ? null : { foot: [['E', 'sprinten'], ['Shift', 'ducken'], ['Leertaste', 'springen']], fly: [['W', 'hoch'], ['S', 'runter'], ['A/D', 'lenken'], ['Shift', 'Boost']], plane: [['W', 'hoch'], ['S', 'runter'], ['A/D', 'lenken'], ['Shift', 'Boost']] }[m];
+    if (this.help) { this.help.innerHTML = (K || []).map(([a, b]) => `<span><kbd>${a}</kbd><em>${b}</em></span>`).join(''); this.help.classList.toggle('hidden', !K); }
     document.body.classList.toggle('pu-foot', m === 'foot'); document.body.classList.toggle('pu-fly', m === 'fly' || m === 'plane');
-    const n = this.P.ui?.nitroBox?.querySelector('span'); if (n) n.textContent = m === 'foot' ? 'AUSDAUER' : m === 'boat' ? 'TURBO' : 'NITRO';
+    const n = this.P.ui?.nitroBox?.querySelector('span'); if (n) n.textContent = m === 'foot' ? 'AUSDAUER' : m === 'boat' ? 'TURBO' : m === 'fly' || m === 'plane' ? 'BOOST' : 'NITRO';
   }
 
   // einmal alles zeigen, damit die Grafikkarte die Programme vorher übersetzt

@@ -87,6 +87,9 @@ export class ChaseCamera {
     const targetPos = ph.position.clone().addScaledVector(dir, -back).setY(ph.position.y + up);
     if (this.tight && !m.rigid) targetPos.addScaledVector(ph.velocity, this.tight / (m.stiff * cs.smooth));
     const targetLook = ph.position.clone().addScaledVector(fwd, m.look).setY(ph.position.y + m.lookUp);
+    // Straßenautos: Augen des Fahrers links im Auto bzw. Kamera auf der Motorhaube
+    const eye = m.rigid && car.eye;
+    if (eye) { const s = m.fpv ? eye[0] : 0; targetPos.copy(ph.position).addScaledVector(fwd, m.fpv ? eye[2] : 1.42); targetPos.x += fwd.z * s; targetPos.z -= fwd.x * s; targetPos.y += m.fpv ? eye[1] : 1.0; targetLook.x += fwd.z * s; targetLook.z -= fwd.x * s; targetLook.y = ph.position.y + (m.fpv ? eye[1] - 1.6 : 0.4); }
     if (m.fpv) {
       // Fahrer-Kopf: wird in Kurven zur Seite und beim Bremsen nach vorne gedrückt (G-Kräfte),
       // und schaut schon in die Kurve hinein – wie bei einer echten Onboard-Kamera.

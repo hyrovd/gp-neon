@@ -1,7 +1,7 @@
-import { enhanceTemplate, addBodyText } from './CarDetails.js?v=20261224102530';
+import { enhanceTemplate, addBodyText } from './CarDetails.js?v=20261224105708';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadModel } from '../utils/models.js?v=20261224102530';
+import { loadModel } from '../utils/models.js?v=20261224105708';
 
 // Lädt das Auto-Modell aus Blender einmal und erzeugt daraus beliebig viele lackierte Kopien.
 // Die Lackier-Slots heißen wie die Materialien in blender/build_car.py.
@@ -74,7 +74,7 @@ export function createCarModel(livery, opts = {}) {
         m = carDetail === 'high' || carDetail === 'ultra'
           ? new THREE.MeshPhysicalMaterial({ color: slots[name], ...fin, clearcoatRoughness: 0.05 })
           : new THREE.MeshStandardMaterial({ color: slots[name], roughness: fin.roughness, metalness: fin.metalness });
-        if (name === 'Livery_Primary' && livery.pattern && livery.pattern !== 'none') applyPattern(m, livery);
+        if (name === 'Livery_Primary' && livery.pattern !== 'none' && (livery.pattern || carDetail !== 'low')) applyPattern(m, livery);   // ohne eigenes Muster: Werkslackierung
       } else if (name === 'Rim' && livery.rim) {
         m = new THREE.MeshStandardMaterial({ color: livery.rim.color, metalness: livery.rim.metal, roughness: livery.rim.metal > 0.9 ? 0.12 : 0.35 });
         if (livery.rim.glow) { m.emissive.set(livery.rim.color); m.emissiveIntensity = 0.8; }
@@ -317,13 +317,14 @@ function applyShape(root, parts, shape, extras, mats) {
 
 // ------------------------------------------------------------ Lack-Muster (Shader)
 
-const PATTERN_IDS = { stripe: 1, twin: 2, split: 3, fade: 4, checker: 5, camo: 6, flames: 7, circuit: 8 };
+const PATTERN_IDS = { stripe: 1, twin: 2, split: 3, fade: 4, checker: 5, camo: 6, flames: 7, circuit: 8, works: 9 };
 
 function applyPattern(mat, livery) {
-  const id = PATTERN_IDS[livery.pattern] || 0;
+  const id = PATTERN_IDS[livery.pattern || 'works'] || 0;
   const uniforms = {
     uSec: { value: new THREE.Color(livery.secondary) },
     uAcc: { value: new THREE.Color(livery.accent) },
+    uVar: { value: new THREE.Color(livery.primary).getHex() % 7 / 6 },   // jedes Team etwas anders
   };
   mat.customProgramCacheKey = () => 'pattern' + id;
   mat.onBeforeCompile = (sh) => {
@@ -333,7 +334,7 @@ function applyPattern(mat, livery) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCarPos = carPos;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform vec3 uSec; uniform vec3 uAcc; varying vec3 vCarPos;
+uniform vec3 uSec; uniform vec3 uAcc; uniform float uVar; varying vec3 vCarPos;
 float h3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float vnoise(vec3 p) {
   vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -368,6 +369,18 @@ vec3 P = vCarPos; vec3 col = diffuseColor.rgb; float glowMask = 0.0;
   col = mix(col, uSec, 0.25);
   glowMask = max(line, dotm * 0.8);
   col = mix(col, uAcc, glowMask);
+#elif ${id} == 9
+  float ax = abs(P.x), aw = fwidth(P.z) + 0.002, ay = fwidth(P.y) + 0.0015;
+  // Zacken: der Lack zerfällt zum Heck hin in Dreiecke aus Zier- und Zweitfarbe
+  float cell = mix(0.16, 0.24, uVar); vec2 g = vec2(P.z + (P.y + ax) * mix(0.2, 0.7, uVar), P.y + ax * 0.9) / cell, gi = floor(g), gf = fract(g);
+  float tri = step(gf.x, mod(gi.x + gi.y, 2.0) < 0.5 ? gf.y : 1.0 - gf.y), hh = h3(vec3(gi, tri + 1.0));
+  float zone = smoothstep(-1.0, -2.2, P.z); if (hh < zone * 1.2) col = h3(vec3(gi, tri + 5.0)) < 0.55 ? uAcc : uSec;
+  // dunkler Unterbau mit Farbkante, steigt nach hinten an
+  float e = P.y - (0.2 + 0.1 * smoothstep(0.3, -1.9, P.z)); col = mix(col, uSec * 0.55, smoothstep(ay, -ay, e)); col = mix(col, uAcc, smoothstep(0.011 + ay, 0.011, abs(e - 0.016)));
+  // Pfeile auf der Nase, zur Spitze hin dichter
+  float q = P.z + ax * mix(1.6, 2.6, uVar) - 1.5; if (q > 0.0 && P.z < 2.3) { float w = fract(q * 3.0), k = 0.03 + 0.16 * clamp(q * 0.9, 0.0, 1.0); col = mix(col, uAcc, smoothstep(aw * 5.0, 0.0, abs(w - 0.5) - k) * smoothstep(0.0, 0.25, q)); }
+  // Metallic-Glitzer, in der Ferne aus
+  float fl = h3(floor(P * 420.0)); col *= 1.0 + (step(0.9, fl) * 0.5 - 0.05) * smoothstep(0.02, 0.003, fwidth(P.z));
 #endif
 diffuseColor.rgb = col;`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uAcc * glowMask * 0.9;');

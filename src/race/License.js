@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { formatTime } from '../utils/format.js?v=20261224102530';
-import { writeSave } from '../utils/storage.js?v=20261224102530';
+import { formatTime } from '../utils/format.js?v=20261224105708';
+import { writeSave } from '../utils/storage.js?v=20261224105708';
 
 // Fahrschule: kurze Lizenz-Prüfungen mit Bronze / Silber / Gold.
 // Jede Prüfung: Strecke, Startpunkt, Ziel, Bewertung. Zielwerte sind aus KI-Fahrten berechnet.
@@ -28,7 +28,7 @@ export const LICENSE_TESTS = [
 ];
 // Zielzeiten (Gold, Silber, Bronze) für die Zeit-Prüfungen, aus Profi-KI-Fahrten (siehe tools)
 export const LICENSE_TIMES = { corners: [18.7, 19.7, 21.3], rain: [57.5, 60.5, 64.5] };
-export const LICENSE_REWARD = [0, 200, 500, 1000];
+export const LICENSE_REWARD = [0, 120, 300, 600];
 
 export function testById(id) {
   return LICENSE_TESTS.find((t) => t.id === id) || null;

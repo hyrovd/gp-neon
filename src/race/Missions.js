@@ -12,12 +12,12 @@ export class Missions {
     const g = this.g, r = g.race, me = g.player, pos = r.positionOf(me), o = [], ahead = r.order[pos - 2], behind = r.order[pos], t = r.tracker(me), left = (r.totalLaps - t.lap) * g.track.length - me.proj.s;
     if (left < 900) return o;
     const ga = ahead && r.gapTo(me, ahead), gb = behind && r.gapTo(behind, me);
-    if (ahead && ga < 4) o.push({ id: 'pass', w: 3, text: `Überhole ${ahead.team.name}`, say: `Auftrag: Hol dir ${ahead.team.name}! Du bist ${ga.toFixed(1)} Sekunden dahinter.`, time: 35, coins: 70, target: ahead, ok: () => r.positionOf(me) < r.positionOf(ahead) });
-    if (ahead && ga < 3) o.push({ id: 'tow', w: 1.5, text: 'Bleib 3 s im Windschatten', say: `Auftrag: Häng dich in den Windschatten von ${ahead.team.name}.`, time: 30, coins: 40, need: 3, add: (dt) => ((me.slipstream || 0) > 0.2 ? dt : 0) });
-    if (behind && gb < 2) o.push({ id: 'hold', w: 2.5, text: `Halte ${behind.team.name} hinter dir`, say: `Auftrag: ${behind.team.name} drückt von hinten. Halt die Position!`, time: 22, coins: 50, hold: true, bad: () => r.positionOf(behind) < r.positionOf(me) });
-    o.push({ id: 'clean', w: 1.6, text: 'Fahr 25 s ohne Fehler', say: 'Auftrag: Saubere Runde jetzt. Kein Crash, nicht neben die Strecke.', time: 25, coins: 45, hold: true, bad: () => me.physics.surface === 'grass' || me.physics.surface === 'gravel' || g.raceCrashes > this.crash0 });
-    if (me.ers > 0.5) o.push({ id: 'ers', w: 1, text: 'Nutze 3 s lang ERS', say: 'Auftrag: Die Batterie ist voll. Setz ERS ein!', time: 25, coins: 35, need: 3, add: (dt) => (me.ersActive ? dt : 0) });
-    if (t.nextSector === 0 || me.proj.s < g.track.length * 0.12) o.push({ id: 'pb', w: 1.4, text: 'Fahr deine schnellste Runde', say: 'Auftrag: Diese Runde zählt. Gib alles, wir wollen eine Bestzeit!', time: 140, coins: 80, lap: t.laps.length, best: t.best, ok: () => t.laps.length > this.cur.lap && t.laps.at(-1) < (this.cur.best || Infinity), fail: () => t.laps.length > this.cur.lap && t.laps.at(-1) >= (this.cur.best || Infinity), only: isFinite(t.best) });
+    if (ahead && ga < 4) o.push({ id: 'pass', w: 3, text: `Überhole ${ahead.team.name}`, say: `Auftrag: Hol dir ${ahead.team.name}! Du bist ${ga.toFixed(1)} Sekunden dahinter.`, time: 35, coins: 40, target: ahead, ok: () => r.positionOf(me) < r.positionOf(ahead) });
+    if (ahead && ga < 3) o.push({ id: 'tow', w: 1.5, text: 'Bleib 3 s im Windschatten', say: `Auftrag: Häng dich in den Windschatten von ${ahead.team.name}.`, time: 30, coins: 25, need: 3, add: (dt) => ((me.slipstream || 0) > 0.2 ? dt : 0) });
+    if (behind && gb < 2) o.push({ id: 'hold', w: 2.5, text: `Halte ${behind.team.name} hinter dir`, say: `Auftrag: ${behind.team.name} drückt von hinten. Halt die Position!`, time: 22, coins: 30, hold: true, bad: () => r.positionOf(behind) < r.positionOf(me) });
+    o.push({ id: 'clean', w: 1.6, text: 'Fahr 25 s ohne Fehler', say: 'Auftrag: Saubere Runde jetzt. Kein Crash, nicht neben die Strecke.', time: 25, coins: 25, hold: true, bad: () => me.physics.surface === 'grass' || me.physics.surface === 'gravel' || g.raceCrashes > this.crash0 });
+    if (me.ers > 0.5) o.push({ id: 'ers', w: 1, text: 'Nutze 3 s lang ERS', say: 'Auftrag: Die Batterie ist voll. Setz ERS ein!', time: 25, coins: 20, need: 3, add: (dt) => (me.ersActive ? dt : 0) });
+    if (t.nextSector === 0 || me.proj.s < g.track.length * 0.12) o.push({ id: 'pb', w: 1.4, text: 'Fahr deine schnellste Runde', say: 'Auftrag: Diese Runde zählt. Gib alles, wir wollen eine Bestzeit!', time: 140, coins: 50, lap: t.laps.length, best: t.best, ok: () => t.laps.length > this.cur.lap && t.laps.at(-1) < (this.cur.best || Infinity), fail: () => t.laps.length > this.cur.lap && t.laps.at(-1) >= (this.cur.best || Infinity), only: isFinite(t.best) });
     return o.filter((q) => q.id !== this.last && q.only !== false);
   }
 
@@ -30,7 +30,7 @@ export class Missions {
   #end(ok) {
     const m = this.cur; this.cur = null; this.wait = 12 + Math.random() * 10; this.el.className = ok ? 'in ok' : 'in bad'; this.el.querySelector('small').textContent = ok ? 'AUFTRAG GESCHAFFT' : 'NICHT GESCHAFFT'; clearTimeout(this.hideT); this.hideT = setTimeout(() => { if (!this.cur) this.el.className = 'hidden'; }, 2200);
     if (!ok) return; this.done++; this.g.wallet.add(m.coins, 'Funk-Auftrag'); this.g.save.stats.missions = (this.g.save.stats.missions || 0) + 1;
-    if (this.done === 3) setTimeout(() => { this.g.wallet.add(100, '3 Aufträge geschafft'); this.g.radio?.say('Drei Aufträge erledigt. Das Team ist begeistert!', { key: 'm3' }); }, 900); else if (Math.random() < 0.5) this.g.radio?.say(pick(['Perfekt gemacht!', 'Genau so. Weiter!', 'Stark, das haben wir gebraucht.']), { key: 'mok', cooldown: 15 });
+    if (this.done === 3) setTimeout(() => { this.g.wallet.add(60, '3 Aufträge geschafft'); this.g.radio?.say('Drei Aufträge erledigt. Das Team ist begeistert!', { key: 'm3' }); }, 900); else if (Math.random() < 0.5) this.g.radio?.say(pick(['Perfekt gemacht!', 'Genau so. Weiter!', 'Stark, das haben wir gebraucht.']), { key: 'mok', cooldown: 15 });
   }
 
   update(dt) {
