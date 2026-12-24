@@ -1428,3 +1428,6 @@ body.touch-mode .party-bar .pb-code { min-height: 40px; }
 .fr-modes button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .ps-diff .ps-boss { grid-column: 1 / -1; border-color: var(--bg); background: linear-gradient(100deg, var(--bc), rgba(10,12,22,.75) 78%); }
 .song-ctl { display: flex; gap: 8px; } .song-ctl label { cursor: pointer; } .song-hint { overflow-wrap: anywhere; }
+/* Handy: "Hinzufügen" und "Scannen" unter das Code-Feld, sonst liegen sie außerhalb des Bildschirms */
+@media (max-height: 520px), (max-width: 1000px) { .fl-me > * { min-width: 0; } .fl-add { flex-wrap: wrap; } .fl-add input { flex: 1 1 100%; } .fl-add .btn { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; min-height: 40px; } }
+@media (max-height: 520px) and (max-width: 900px) { .friends:not(.lobby) .fl-me { grid-template-columns: 1fr; gap: 8px; } }
