@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { buildFigure, buildHelicopter, buildPlane } from './Figure.js?v=20261224132232';
-import { makeStreetCar } from './StreetCar.js?v=20261224132232';
-import { Car } from '../car/Car.js?v=20261224132232';
-import { Boats } from './Boats.js?v=20261224132232';
-import { makeBike } from './Bike.js?v=20261224132232';
-import { Entry, doorOf } from './Entry.js?v=20261224132232';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261224132232';
+import { buildFigure, buildHelicopter, buildPlane } from './Figure.js?v=20261224134317';
+import { makeStreetCar } from './StreetCar.js?v=20261224134317';
+import { Car } from '../car/Car.js?v=20261224134317';
+import { Boats } from './Boats.js?v=20261224134317';
+import { makeBike } from './Bike.js?v=20261224134317';
+import { Entry, doorOf } from './Entry.js?v=20261224134317';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261224134317';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -216,7 +216,7 @@ export class Crew {
     else if (this.mode === 'car') this.P.banner('ZU SCHNELL', 'Erst anhalten, dann aussteigen', 1.2);
     else if (this.mode === 'boat') this.P.banner('ZU WEIT WEG', 'Fahr langsam ans Ufer', 1.4);
     else if (this.mode === 'plane') this.P.banner('ERST LANDEN', 'Runter auf die Landebahn und bremsen', 1.6);
-    else if (this.mode === 'fly') this.P.banner('ERST LANDEN', 'Mit E nach unten – auf dem Boden oder auf einem flachen Dach', 1.6);
+    else if (this.mode === 'fly') this.P.banner('ERST LANDEN', document.body.classList.contains('touch-mode') ? 'Runter halten – auf dem Boden oder auf einem flachen Dach' : 'Mit S nach unten – auf dem Boden oder auf einem flachen Dach', 1.6);
   }
 
   // Einsteigen mit kurzer Bewegung: zur Tür drehen, greifen, hinein
