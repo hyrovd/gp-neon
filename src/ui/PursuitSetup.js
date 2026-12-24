@@ -1,8 +1,8 @@
 // Verfolgungsjagd auswählen: Karte, Modus und Auto nur antippen – los geht es erst mit "Weiter".
-import { icon } from './icons.js?v=20261223225557';
-import { writeSave } from '../utils/storage.js?v=20261223225557';
-import { checkpointsFor, startStarsFor } from '../chase/Mission.js?v=20261223225557';
-import { COUPS } from '../chase/Coup.js?v=20261223225557';
+import { icon } from './icons.js?v=20261224102530';
+import { writeSave } from '../utils/storage.js?v=20261224102530';
+import { checkpointsFor, startStarsFor } from '../chase/Mission.js?v=20261224102530';
+import { COUPS, DIFFS, moneyOf } from '../chase/Coup.js?v=20261224102530';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -24,14 +24,14 @@ export class PursuitSetup {
   get unlocked() { return Math.max(1, this.game.save.pursuit?.level || 1); }
   get state() {
     const s = this.game.save.pursuit || {};
-    return { map: ['follower', 'big'].includes(s.map) ? s.map : 'neon', mode: s.mode === 'coup' && s.map === 'big' ? 'coup' : s.mode === 'mission' ? 'mission' : 'free', car: s.car === 'f1' ? 'f1' : 'gt', lvl: Math.min(this.unlocked, s.playLevel || this.unlocked), coup: Math.min(s.coup || 1, s.playCoup || s.coup || 1) };
+    return { map: ['follower', 'big'].includes(s.map) ? s.map : 'neon', mode: s.mode === 'coup' && s.map === 'big' ? 'coup' : s.mode === 'mission' ? 'mission' : 'free', car: s.car === 'f1' ? 'f1' : 'gt', lvl: Math.min(this.unlocked, s.playLevel || this.unlocked), coup: Math.min(s.coup || 1, s.playCoup || s.coup || 1), diff: Math.max(0, Math.min(3, s.diff ?? 1)) };
   }
 
   set(ch) {
     const s = { ...this.state, ...ch }, g = this.game;
     if (ch.mode === 'coup') s.map = 'big';                                   // den Coup gibt es nur in Apex City
     else if (ch.map && ch.map !== 'big' && s.mode === 'coup') s.mode = 'free';
-    g.save.pursuit = { escapes: 0, best: 0, bestTime: 0, level: 1, ...(g.save.pursuit || {}), map: s.map, mode: s.mode, car: s.car, playLevel: s.lvl, playCoup: s.coup };
+    g.save.pursuit = { escapes: 0, best: 0, bestTime: 0, level: 1, ...(g.save.pursuit || {}), map: s.map, mode: s.mode, car: s.car, playLevel: s.lvl, playCoup: s.coup, diff: +s.diff };
     writeSave(g.save);
     g.menu.render();
   }
@@ -42,6 +42,7 @@ export class PursuitSetup {
   go() { this.set({}); this.game.startPursuit(true); }
 
   render() {
+    this.game.warmPursuit();
     const s = this.state, st = startStarsFor(s.lvl), coup = s.mode === 'coup', n = coup ? s.coup : s.lvl, max = coup ? this.game.save.pursuit?.coup || 1 : this.unlocked;
     const card = (key, val, ic, name, sub, extra = '') => `<button class="ps-card ${s[key] === val ? 'on' : ''}" data-ps="${key}" data-val="${val}"><i>${ic}</i><span><b>${name}</b><small>${sub}</small>${extra}</span><em>✓</em></button>`;
     return `<div class="m-back"><button class="icon-btn" data-go="play" aria-label="Zurück">${BACK}</button><h2>Verfolgungsjagd</h2></div>
@@ -54,11 +55,14 @@ export class PursuitSetup {
           <section><h3>2. Modus</h3>
             ${card('mode', 'free', '🗺️', 'Freie Fahrt', 'Fahr, wohin du willst')}
             ${card('mode', 'mission', '🏁', 'Mission', `${checkpointsFor(s.lvl)} Checkpoints${st ? ` · ${'★'.repeat(st)}` : ''}`)}
-            ${card('mode', 'coup', '💰', 'Der große Coup', `${COUPS[s.coup - 1].name} · nur in Apex City`)}
-            <div class="ps-lvl ${s.mode === 'free' ? 'off' : ''}"><button data-pslvl="-1" aria-label="Level runter" ${n <= 1 ? 'disabled' : ''}>◀</button><b>${coup ? `${COUPS[n - 1].icon} ${COUPS[n - 1].name}` : `Level ${n}`}</b><button data-pslvl="1" aria-label="Level hoch" ${n >= max ? 'disabled' : ''}>▶</button></div></section>
+            ${card('mode', 'coup', '💰', 'Der große Coup', `${COUPS[s.coup - 1].name} · nur in Apex City`)}</section>
           <section><h3>3. Auto</h3>
             ${card('car', 'gt', '🚗', 'Neon GT', 'Tuning-Auto mit Nitro')}
-            ${card('car', 'f1', '🏎️', 'Dein F1-Auto', 'Schneller, aber riskant')}</section>
+            ${card('car', 'f1', '🏎️', 'Dein F1-Auto', 'Schneller, aber riskant')}
+            <h3>4. ${coup ? 'Ziel und Level' : 'Level'}</h3>
+            <div class="ps-lvl ${s.mode === 'free' ? 'off' : ''}"><button data-pslvl="-1" aria-label="Level runter" ${n <= 1 ? 'disabled' : ''}>◀</button><b>${coup ? `${COUPS[n - 1].icon} ${COUPS[n - 1].name}` : `Level ${n}`}</b><button data-pslvl="1" aria-label="Level hoch" ${n >= max ? 'disabled' : ''}>▶</button></div>
+            ${coup ? `<div class="ps-diff">${DIFFS.map((q, i) => `<button class="${s.diff === i ? 'on' : ''}" data-ps="diff" data-val="${i}"><b>${q.icon} ${q.name}</b><small>${moneyOf(n - 1, i)}/Tasche</small></button>`).join('')}</div>
+            <p class="ps-hint">${'★'.repeat(Math.max(2, Math.min(6, COUPS[n - 1].stars + DIFFS[s.diff].stars)))} · Flucht mit dem ${DIFFS[s.diff].plane ? '✈️ Flugzeug' : '🚁 Hubschrauber'}</p>` : ''}</section>
         </div>
         <button class="btn ps-go" data-psgo>Weiter ${icon('play', 'inl')}</button>
       </div>`;

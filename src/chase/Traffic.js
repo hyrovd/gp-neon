@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { N, roadLine, PITCH } from './City.js?v=20261223225557';
-import { SHAPES, buildShell, buildWheel, colored, section, lerpT } from './CarLoft.js?v=20261223225557';
+import { N, roadLine, PITCH } from './City.js?v=20261224102530';
+import { SHAPES, buildShell, buildWheel, colored, section, lerpT } from './CarLoft.js?v=20261224102530';
 
 // Stadtverkehr: einfache Autos (Kleinwagen, Taxis, Lieferwagen) fahren auf der LINKEN Spur (wie in Japan),
 // biegen an Kreuzungen zufällig ab und bremsen vor Hindernissen. Zwei Zeichen-Aufträge für alle
@@ -117,7 +117,13 @@ export class Traffic {
         const dx = x - c.pos.x, dz = z - c.pos.z, a = dx * fx + dz * fz, lat = Math.abs(dx * fz - dz * fx);
         return a > 2 && a < 9 + c.v * 0.6 && lat < 2.4;
       };
-      for (const o of others) if (!o.sleep && !o.curb && check(o.physics.position.x, o.physics.position.z)) { block = true; break; }
+      c.pass = null;
+      for (const o of others) if (!o.sleep && !o.curb && check(o.physics.position.x, o.physics.position.z)) {
+        if (c.e && Math.abs(o.physics.speed) < 1.5 && (o.still = (o.still || 0) + dt) > 0.8) { c.pass = o.physics.position; continue; }   // steht da herum -> daran vorbei
+        if (Math.abs(o.physics.speed) >= 1.5) o.still = 0;
+        block = true; break;
+      }
+      c.passT = c.pass ? 2.2 : Math.max(0, (c.passT || 0) - dt); if (c.pass) c.passAt = c.pass;
       if (!block && walk && check(walk.x, walk.z)) block = true;
       if (!block) for (const o of this.cars) if (o !== c && !o.sleep && check(o.pos.x, o.pos.z)) { block = true; break; }
       if (this.city.net) { this.#netStep(c, dt, block); continue; }
@@ -193,7 +199,11 @@ export class Traffic {
         }
       }
     }
-    // Zeichnen
+    this.draw(dt, pp);
+    return hits;
+  }
+
+  draw(dt, pp) {
     for (const c of this.cars) {
       // weich nachziehen (beim Abbiegen springt die Spur sonst)
       if (!c.rp || c.rp.distanceTo(c.pos) > 12) { c.rp = c.pos.clone(); c.ry = c.yaw; }
@@ -210,9 +220,10 @@ export class Traffic {
     }
     for (const s of this.sets) {
       s.body.count = s.nb; s.low.count = s.nl; s.lights.count = s.nb + s.nl; s.nb = s.nl = 0;
-      s.body.instanceMatrix.needsUpdate = s.low.instanceMatrix.needsUpdate = s.lights.instanceMatrix.needsUpdate = s.body.instanceColor.needsUpdate = s.low.instanceColor.needsUpdate = true;
+      s.body.instanceMatrix.needsUpdate = s.low.instanceMatrix.needsUpdate = s.lights.instanceMatrix.needsUpdate = true;
+      // Autotyp, den der Zufall nie gewählt hat: hat keine Farbliste
+      if (s.body.instanceColor) s.body.instanceColor.needsUpdate = s.low.instanceColor.needsUpdate = true;
     }
-    return hits;
   }
 
   // neues Straßennetz: Spur halten, an Kreuzungen weiterfahren oder abbiegen, vor Kurven langsamer
@@ -225,7 +236,11 @@ export class Traffic {
       if (ahead < -4 || ahead > 26 || ahead >= near) continue;
       near = ahead; tgt = Math.sign(base) === o.side ? -base : base;
     }
-    c.lat += Math.max(-6 * dt, Math.min(6 * dt, tgt - c.lat));
+    if (c.passT > 0 && c.passAt) {   // neben dem stehenden Auto vorbei (auf der Seite mit mehr Platz)
+      const p = n.at(e, c.s), l = (c.passAt.x - p.x) * -p.dz + (c.passAt.z - p.z) * p.dx, lim = e.w / 2 - 1.1;
+      tgt = l > 0 ? Math.max(-lim, l - 3.1) : Math.min(lim, l + 3.1); near = 20;
+    }
+    c.lat += Math.max(-6 * dt, Math.min(6 * dt, tgt - c.lat)) * Math.min(1, 0.25 + c.v / 4);
     const rest = c.dir > 0 ? e.len - c.s : c.s, y2 = n.at(e, c.s + c.dir * Math.min(12, rest)).yaw + (c.dir > 0 ? 0 : Math.PI);
     const bend = Math.abs(Math.atan2(Math.sin(y2 - c.yaw), Math.cos(y2 - c.yaw)));
     let want = block ? 0 : near < 26 ? 7 : c.speed;

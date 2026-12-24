@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { buildFigure, buildHelicopter } from './Figure.js?v=20261223225557';
-import { makeStreetCar } from './StreetCar.js?v=20261223225557';
-import { Car } from '../car/Car.js?v=20261223225557';
-import { Boats } from './Boats.js?v=20261223225557';
-import { makeBike } from './Bike.js?v=20261223225557';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261223225557';
+import { buildFigure, buildHelicopter, buildPlane } from './Figure.js?v=20261224102530';
+import { makeStreetCar } from './StreetCar.js?v=20261224102530';
+import { Car } from '../car/Car.js?v=20261224102530';
+import { Boats } from './Boats.js?v=20261224102530';
+import { makeBike } from './Bike.js?v=20261224102530';
+import { Entry, doorOf } from './Entry.js?v=20261224102530';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261224102530';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -56,6 +57,7 @@ export class Crew {
 
     // Hubschrauber zum Fliegen
     const hm = buildHelicopter({ body: '#e8a512', stripe: '#15171c', text: 'APEX AIR' });
+    this.escape = 'heli';
     this.heli = { isHeli: true, physics: new Body(), object: hm.group, model: hm, controls: { throttle: 0, brake: 0, steer: 0 }, ers: 1, ersActive: false, power: 0, syncVisual() {}, lod() {}, update() {}, isPlayer: true };
     this.group.add(hm.group);
     this.pads = this.#findPads();
@@ -63,13 +65,20 @@ export class Crew {
     const st = this.pads.length ? this.#pickPad(200, 900) : null;
     if (st) this.#parkHeli(st); else hm.group.visible = false;
 
-    this.Body = Body; this.boats = P.city.docks?.length ? new Boats(this) : null;
+    // Flugzeug (nur in Städten mit Flugplatz)
+    if (P.city.runway) {
+      const pm = buildPlane({ stripe: c.accent && c.accent !== '#ffffff' ? c.accent : '#e0243f' }), R = P.city.runway;
+      this.plane = { isPlane: true, physics: new Body(), object: pm.group, model: pm, controls: { throttle: 0, brake: 0, steer: 0 }, ers: 1, ersActive: false, power: 0, syncVisual() {}, lod() {}, update() {}, isPlayer: true };
+      this.group.add(pm.group); this.plane.physics.reset(V.set(R.x, 0.02, R.z + R.l / 2 - 42), Math.PI); this.#syncPlane(0);
+    }
+
+    this.Body = Body; this.boats = P.city.docks?.length && !P.duo ? new Boats(this) : null;
     // geparkte Autos zum Umsteigen
     this.fleet = [];
-    const low = g.settings.data.graphics.quality === 'low';
+    const low = g.settings.data.graphics.quality === 'low' && !P.duo;   // zu zweit: bei beiden gleich viele Autos
     for (let k = 0; k < (low ? 4 : 7); k++) {
       const [kind, name, s, cols] = KINDS[[2, 0, 3, 1, 2, 0, 3][k]];
-      const car = new Car({ teamId: 'police', name, track: g.track, controller: idle, livery: { primary: '#888', secondary: '#444', accent: '#222' }, model: { number: 1, text: '' } });
+      const car = new Car({ bare: true, teamId: 'police', name, track: g.track, controller: idle, livery: { primary: '#888', secondary: '#444', accent: '#222' }, model: { number: 1, text: '' } });
       if (kind === 'bike') makeBike(car, { primary: cols[k % cols.length] }); else makeStreetCar(car, kind, { primary: cols[k % cols.length], glow: '#27e7ff' });
       const q = car.physics.stats; q.maxSpeed *= s.v; q.acceleration *= s.a; q.grip *= s.g;
       Object.assign(car, { frozen: false, sleep: true, curb: true, niceName: name, nitroMode: true, ers: 1 });
@@ -90,8 +99,13 @@ export class Crew {
     if (!g.crewKey) { g.crewKey = true; g.input.onPress('enter', () => { const p = g.pursuit; if (p && !g.paused && !g.inMenu && !p.over && !p.choosing) p.crew?.interact(); }); }
   }
 
-  get flying() { return this.mode === 'fly' && this.air > 2; }
-  get air() { const p = this.heli.physics.position; return p.y - roofAt(this.P.city, p.x, p.z); }
+  // Womit bin ich in der Luft (auch als Mitfahrer)? 'fly' | 'plane' | null
+  get airKind() { const m = this.mode; return m === 'fly' || m === 'plane' ? m : m === 'ride' && this.ride.kind !== 'car' ? (this.ride.kind === 'plane' ? 'plane' : 'fly') : null; }
+  get aloft() { return !!this.airKind; }
+  get flying() { return this.aloft && this.air > 2; }
+  get vehicle() { return this.escape === 'plane' && this.plane ? this.plane : this.heli; }   // womit man flieht
+  get away() { return this.mode === 'plane' && this.airT > 9 && this.plane.physics.position.y > 45; }   // Flugzeug: hoch und weit genug weg
+  get air() { const p = (this.airKind === 'plane' ? this.plane : this.heli).physics.position; return p.y - roofAt(this.P.city, p.x, p.z); }
 
   // ------------------------------------------------------------ Landeplätze
   #findPads() {
@@ -159,10 +173,10 @@ export class Crew {
     if ((this.fleetT = (this.fleetT || 0) - dt) > 0) return;
     this.fleetT = 0.3;
     for (const c of this.fleet) {
-      if (c === this.car && this.mode === 'car') continue;
+      if (c === this.car && this.mode === 'car' || c.remote) continue;
       const d = c.physics.position.distanceTo(pp);
-      if (d > 420 && c !== this.car) { this.#parkCar(c, 130, 330); continue; }
-      const near = d < 75, vis = d < 190;
+      if (d > 420 && c !== this.car && !P.duo) { this.#parkCar(c, 130, 330); continue; }
+      const near = d < 75, vis = d < 190; if (d < 14 && this.mode === 'foot') doorOf(c, 1), doorOf(c, -1);
       if (c.object.visible !== vis) c.object.visible = vis;
       if (near === c.sleep) { c.sleep = !near; g.cars = near ? [...g.cars, c] : g.cars.filter((x) => x !== c); }
     }
@@ -173,25 +187,66 @@ export class Crew {
     const P = this.P;
     if (this.mode === 'car') return Math.abs(this.car.physics.speed) < 5 ? { text: 'Aussteigen', go: () => this.exitCar() } : null;
     if (this.mode === 'fly') return this.air < 0.7 && Math.hypot(this.heli.physics.velocity.x, this.heli.physics.velocity.z) < 4 ? { text: 'Aussteigen', go: () => this.exitHeli() } : null;
+    if (this.mode === 'plane') return this.air < 0.5 && this.plane.physics.speed < 4 ? { text: 'Aussteigen', go: () => this.exitPlane() } : null;
     if (this.mode === 'boat') return Math.abs(this.boats.active.physics.speed) < 4 && this.boats.land(this.boats.active.physics.position) ? { text: 'An Land gehen', go: () => this.exitBoat() } : null;
-    const p = this.walker.physics.position, ex = P.coup?.action?.(p);
+    const duo = this.P.duo;
+    if (this.mode === 'spec' || duo?.cuffed) return null;
+    if (this.mode === 'ride') {
+      const k = this.ride, ph = this.rider.physics; if (k.kind === 'car' && !(duo?.d?.m === 'car' && duo.cars[duo.d.c] === k.car) && Math.abs(ph.speed) < 5) return { text: 'Ans Steuer', go: () => { this.walker.fig.root.scale.setScalar(1); this.enterCar(k.car); } };
+      if (Math.abs(ph.speed) < 4 && (k.kind === 'car' || this.air < 0.7)) return { text: 'Aussteigen', go: () => this.exitRide() };
+      return duo?.jamReady && P.stars > 0 ? { text: 'Polizeifunk stören', go: () => duo.jam() } : null;
+    }
+    if (this.entering || this.busy && !this.P.coup?.safe) return null;
+    const p = this.walker.physics.position, mate = duo?.action(p); if (mate) return mate;
+    const ex = P.coup?.action?.(p);
     if (ex) return ex;
     const hp = this.heli.physics.position;
-    if (this.heli.object.visible && Math.hypot(hp.x - p.x, hp.z - p.z) < 4.2 && Math.abs(hp.y - p.y) < 2) return { text: 'In den Hubschrauber', go: () => this.enterHeli() };
+    if (this.heli.object.visible && Math.hypot(hp.x - p.x, hp.z - p.z) < 4.2 && Math.abs(hp.y - p.y) < 2) return { text: 'In den Hubschrauber', go: () => this.#hop('heli') };
+    const ap = this.plane?.physics.position; if (ap && Math.hypot(ap.x - p.x, ap.z - p.z) < 5 && p.y < 3) return { text: 'Ins Flugzeug', go: () => this.#hop('plane') };
     let best = null, bd = 3.6;
-    for (const c of [this.car, ...this.fleet]) { const q = c.physics.position, d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd && Math.abs(q.y - p.y) < 2) { bd = d; best = c; } }
+    for (const c of new Set([this.car, ...this.fleet])) { if (c.remote) continue; const q = c.physics.position, d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd && Math.abs(q.y - p.y) < 2) { bd = d; best = c; } }
     const bt = !best && this.boats?.nearest(p, 8); if (bt) return { text: 'Ins Boot', go: () => this.enterBoat(bt) };
-    return best ? { text: best === this.car ? 'Einsteigen' : `${best.niceName || 'Auto'} nehmen`, go: () => this.enterCar(best) } : null;
+    return best ? { text: best === this.car ? 'Einsteigen' : `${best.niceName || 'Auto'} nehmen`, go: () => this.#hop('car', best) } : null;
   }
 
   interact() {
     const t = this.target();
     if (t) { this.P.game.audio.click(); t.go(); }
+    else if (this.mode === 'ride' || this.mode === 'spec') return;
     else if (this.mode === 'car') this.P.banner('ZU SCHNELL', 'Erst anhalten, dann aussteigen', 1.2);
     else if (this.mode === 'boat') this.P.banner('ZU WEIT WEG', 'Fahr langsam ans Ufer', 1.4);
+    else if (this.mode === 'plane') this.P.banner('ERST LANDEN', 'Runter auf die Landebahn und bremsen', 1.6);
     else if (this.mode === 'fly') this.P.banner('ERST LANDEN', 'Mit E nach unten – auf dem Boden oder auf einem flachen Dach', 1.6);
   }
 
+  // Einsteigen mit kurzer Bewegung: zur Tür drehen, greifen, hinein
+  #hop(kind, car) {
+    const w = this.walker.physics, t = kind === 'car' ? car : this[kind]; w.velocity.set(0, 0, 0); this.duck = false; this.entering = { kind, car, e: new Entry(kind, t, w.position) };
+  }
+  hopRide(kind, t) { const w = this.walker.physics; w.velocity.set(0, 0, 0); this.duck = false; this.entering = { kind, car: t, ride: true, e: new Entry(kind, t, w.position) }; }
+
+  // ------------------------------------------------------------ zu zweit: mitfahren, Fahrzeuge vom Freund, gefesselt, zuschauen
+  enterRide(kind, obj) {
+    this.rider ||= { isRider: true, physics: new Body(), object: new THREE.Group(), controls: { throttle: 0, brake: 0, steer: 0 }, ers: 1, ersActive: false, syncVisual() {}, lod() {}, update() {}, isPlayer: true };
+    if (this.mode === 'car') { const c = this.car; c.controller = idle; c.isPlayer = false; c.ersActive = false; }
+    this.ride = { kind, car: obj }; this.mode = 'ride'; this.rideTick(0); this.camYaw = this.rider.physics.yaw; this.#become(this.rider);
+    this.P.banner('BEIFAHRER', this.touch ? 'Schau dich um und sag den Weg an' : 'Maus ziehen = umschauen · F = aussteigen', 2.6);
+  }
+  rideTick(dt) { const o = this.ride.car, a = o.physics, b = this.rider.physics; b.position.copy(a.position); b.velocity.copy(a.velocity); b.yaw = a.yaw; b.yawRate = a.yawRate; b.speed = a.speed; this.P.duo?.seat(this.walker.fig, this.ride.kind === 'car' ? this.P.duo.cars.indexOf(o) : this.ride.kind === 'plane' ? 'a' : 'h', dt); }
+  exitRide() { const b = this.rider.physics; this.walker.fig.root.scale.setScalar(1); this.walker.fig.root.rotation.set(0, b.yaw, 0); this.#placeWalker(b.position, b.yaw, this.ride.kind === 'car' ? -1.75 : -2.5); this.mode = 'foot'; this.#become(this.walker); this.outT = 0.3; }
+  #join(c) { const g = this.P.game; c.sleep = false; c.object.visible = true; c.curb = false; if (!g.cars.includes(c)) g.cars = [...g.cars, c]; }
+  // Auto wird vom Freund gefahren
+  netCar(c, b, d, dt) {
+    if (!c.remote) { c.remote = true; c.controller = idle; c.isPlayer = false; this.#join(c); } const q = c.physics; q.position.x = b.position.x; q.position.z = b.position.z; q.position.y = b.position.y; q.yaw = b.yaw; q.yawRate = b.yawRate; q.velocity.copy(b.velocity); q.speed = d.s; q.steer = d.st; c.controls = { throttle: d.s > 1 ? 1 : 0, brake: 0, steer: d.st }; c.ersActive = d.nit; if (c.flames) c.flames.visible = d.nit; void dt;
+  }
+  netPark(c, x, z, yaw) { c.remote = false; c.controller = idle; c.ersActive = false; if (c.flames) c.flames.visible = false; c.physics.reset(V.set(x, groundAt(this.P.city, x, z), z), yaw); c.syncVisual(0); }
+  netHeli(x, y, z, yaw) { const h = this.heli; h.object.visible = true; h.physics.reset(V.set(x, y, z), yaw); this.#syncHeli(0); if (this.point) this.point = h.physics.position; }
+  netAir(m, b, dt) { const h = m === 'plane' ? this.plane : this.heli; if (!h || this.mode === m) return; const q = h.physics; q.position.copy(b.position); q.velocity.copy(b.velocity); q.yaw = b.yaw; q.yawRate = b.yawRate; q.speed = b.speed; h.power = Math.min(1, h.power + dt); h.object.visible = true; if (m === 'plane') this.#syncPlane(dt); else this.#syncHeli(dt); }
+  cuff() { if (this.mode === 'car') this.exitCar(); else if (this.mode === 'ride') this.exitRide(); if (this.entering) { this.entering.e.cancel(); this.entering = null; } this.busy = false; this.P.coup?.cancelSafe(); this.walker.physics.velocity.set(0, 0, 0); }
+  uncuff() { this.down = 0; this.tripT = 0; }
+  spectate(actor) { this.walker.fig.root.visible = false; this.mode = 'spec'; this.camYaw = actor.physics.yaw; this.#become(actor); }
+  scareOfficers(p) { if (!this.P.duo?.host) return; for (const o of this.officers) if (o.state !== 'off' && o.pos.distanceTo(p) < 9) { o.state = 'down'; o.t = 0; o.vel.set(0, 0, 0); } }
+  stumble(t) { this.tripT = t; }
   #become(actor) { const P = this.P; P.player = P.game.player = actor; P.game.chase.first = true; this.camFirst = true; this.#labels(); }
 
   #placeWalker(from, yaw, side) {
@@ -200,22 +255,23 @@ export class Crew {
     for (const [a, b] of [[-side, 0.3], [side, 0.3], [0, -3.4], [0, 3.6], [-side, -2.5], [side, -2.5]]) { const x = from.x + r.x * a + f.x * b, z = from.z + r.z * a + f.z * b; if (C.isFree(x, z, 0.5)) { q = [x, z]; break; } }
     q ||= [from.x, from.z];
     const y = Math.max(groundAt(C, q[0], q[1]), from.y > 2 ? roofAt(C, q[0], q[1]) : 0);
-    this.walker.physics.reset(V.set(q[0], y, q[1]), yaw); this.walker.fig.root.visible = true; this.camYaw = yaw; this.down = 0;
+    this.walker.physics.reset(V.set(q[0], y, q[1]), yaw); this.walker.fig.root.visible = true; this.camYaw = yaw; this.down = 0; this.jy = 0; this.vy = 0; this.duck = false; this.landT = 0;
   }
 
   exitCar() {
-    const c = this.car, ph = c.physics;
+    const c = this.car, ph = c.physics; this.P.duo?.send('park', this.P.duo.cars.indexOf(c), +ph.position.x.toFixed(1), +ph.position.z.toFixed(1), +wrap(ph.yaw).toFixed(2));
     c.controller = idle; c.isPlayer = false; c.ersActive = false; if (c.flames) c.flames.visible = false;
     ph.boostFactor = ph.accelBoost = 1;
     this.#placeWalker(ph.position, ph.yaw, 1.75);
     this.mode = 'foot'; this.#become(this.walker);
-    if (!this.told) { this.told = true; this.P.banner('ZU FUSS', this.touch ? 'Lauf zu einem Auto oder zum Hubschrauber (H auf der Karte)' : 'WASD laufen · Shift rennen · Maus ziehen = umschauen · F einsteigen', 3.4); }
+    { const p = this.walker.physics.position, s = Math.sin(ph.yaw), k = Math.cos(ph.yaw), side = (p.x - ph.position.x) * k - (p.z - ph.position.z) * s < 0 ? -1 : 1, d = doorOf(c, side); if (d) { this.shut?.d.set(0); this.shut = { d, t: 0.75 }; d.set(1.1); } this.outT = 0.4; }
+    if (!this.told) { this.told = true; this.P.banner('ZU FUSS', this.touch ? 'Joystick ganz nach außen = rennen · Hand = einsteigen' : 'WASD laufen · Shift rennen · Leertaste springen · E ducken · F einsteigen', 3.4); }
   }
 
   enterCar(c) {
     const P = this.P, g = P.game, swap = c !== this.car, old = this.car;
     if (swap && !this.fleet.includes(old)) { old.curb = false; old.niceName ||= 'Dein Auto'; }
-    this.car = c; c.controller = this.driver; c.isPlayer = true; c.sleep = false; c.object.visible = true; c.curb = false;
+    c.remote = false; c.frozen = false; this.car = c; c.controller = this.driver; c.isPlayer = true; c.sleep = false; c.object.visible = true; c.curb = false;
     if (!g.cars.includes(c)) g.cars = [...g.cars, c];
     if (swap && !this.fleet.includes(old)) this.fleet.push(old);
     this.walker.fig.root.visible = false; this.mode = 'car'; this.#become(c);
@@ -232,9 +288,14 @@ export class Crew {
 
   enterHeli() {
     this.walker.fig.root.visible = false; this.mode = 'fly'; this.camYaw = this.heli.physics.yaw; this.#become(this.heli);
-    this.#recall();
+    this.#recall(); this.lift = false;
     this.P.banner('ABHEBEN!', this.touch ? 'Hoch halten zum Steigen' : 'Leertaste/Shift hoch · E runter · W/S vor und zurück · A/D drehen', 3.6);
   }
+  enterPlane() {
+    this.walker.fig.root.visible = false; this.mode = 'plane'; this.camYaw = this.plane.physics.yaw; this.airT = 0; this.#become(this.plane); this.#recall(); this.lift = false;
+    this.P.banner('VOLLGAS!', this.touch ? 'Vor halten, dann Hoch halten zum Abheben' : 'W Gas geben · ab 130 km/h Leertaste zum Abheben · A/D lenken · E runter', 4.2);
+  }
+  exitPlane() { const h = this.plane.physics; this.lift = false; h.velocity.set(0, 0, 0); h.speed = 0; this.#placeWalker(h.position, h.yaw, 2.6); this.mode = 'foot'; this.#become(this.walker); }
   enterBoat(b) {
     this.walker.fig.root.visible = false; this.boats.active = b; this.mode = 'boat'; this.camYaw = b.physics.yaw; this.#become(b); this.#recall();
     this.P.banner('LEINEN LOS!', this.touch ? 'Ab 2 Sternen kommen Polizeiboote' : 'WASD fahren · Shift Turbo · ab 2 Sternen kommen Polizeiboote', 3);
@@ -247,7 +308,7 @@ export class Crew {
   exitHeli() {
     const h = this.heli.physics; h.velocity.set(0, 0, 0);
     this.#placeWalker(h.position, h.yaw, 2.3);
-    this.mode = 'foot'; this.#become(this.walker);
+    this.mode = 'foot'; this.#become(this.walker); const d = this.P.duo; d?.send('heli', [+h.position.x.toFixed(1), +h.position.y.toFixed(1), +h.position.z.toFixed(1), +wrap(h.yaw).toFixed(2)]);
   }
 
   // ------------------------------------------------------------ Laufen
@@ -258,14 +319,16 @@ export class Crew {
       if (y < p.y - 1) { p.x = this.lastX; p.z = this.lastZ; } else p.y = y;
     } else {
       for (let k = 0; k < iters; k++) { const h = this.P.coup?.inside ? null : C.push(p.x, p.z, r); if (h) { p.x += h.nx * h.depth; p.z += h.nz * h.depth; } }
+      let top = 0; const y0 = this.jy || 0, me = ph === this.walker.physics;
       for (const b of this.solids) {
+        if (me && b.low && !b.off && b.h && y0 > b.h - 0.32) { if (p.x > b.x0 - 0.12 && p.x < b.x1 + 0.12 && p.z > b.z0 - 0.12 && p.z < b.z1 + 0.12) top = Math.max(top, b.h); continue; }   // darüber springen / darauf stehen
         if (b.off || p.x < b.x0 - r || p.x > b.x1 + r || p.z < b.z0 - r || p.z > b.z1 + r) continue;
         const qx = Math.max(b.x0, Math.min(p.x, b.x1)), qz = Math.max(b.z0, Math.min(p.z, b.z1)), dx = p.x - qx, dz = p.z - qz, d = Math.hypot(dx, dz);
         if (d > r) continue;
         if (d > 1e-4) { p.x += dx / d * (r - d); p.z += dz / d * (r - d); }
         else { const o = [p.x - b.x0, b.x1 - p.x, p.z - b.z0, b.z1 - p.z], m = Math.min(...o), i = o.indexOf(m); if (i < 2) p.x += (i ? 1 : -1) * (m + r); else p.z += (i === 3 ? 1 : -1) * (m + r); }
       }
-      p.y = groundAt(C, p.x, p.z) + (this.P.coup?.inside ? 0.12 : 0);
+      p.y = groundAt(C, p.x, p.z) + (this.P.coup?.inside ? 0.12 : 0); if (me) this.standOn = top;
     }
     this.lastX = p.x; this.lastZ = p.z;
   }
@@ -286,21 +349,27 @@ export class Crew {
 
   keys() {
     const i = this.P.game.input, k = (c) => i.keys.has(c), v = (a) => i.virtual.has(a), an = i.analogSteer || 0, b = i.bindings;
+    if (i.stick && this.mode === 'foot') return { fwd: i.stick.y, side: i.stick.x, boost: i.stick.run, up: false, dn: false };
     const back = (b.brake || []).some((c) => c !== 'Space' && k(c)) || v('brake');
     return { fwd: (i.isDown('throttle') ? 1 : 0) - (back ? 1 : 0), side: Math.max(-1, Math.min(1, (i.isDown('right') ? 1 : 0) - (i.isDown('left') ? 1 : 0) + an)), boost: i.isDown('boost'), up: k('Space') || i.isDown('boost'), dn: i.isDown('drs') };
   }
 
   #walk(dt) {
-    const w = this.walker, ph = w.physics, frozen = this.P.over || this.busy, K = frozen ? { fwd: 0, side: 0 } : this.keys();
+    const w = this.walker, ph = w.physics, frozen = this.P.over || this.busy || this.entering || this.P.cine.locked || this.P.duo?.cuffed || this.P.game.paused, K = frozen ? { fwd: 0, side: 0 } : this.keys(), inp = this.P.game.input;
+    // Ducken (E antippen oder halten), Springen (Leertaste)
+    const dk = !frozen && inp.isDown('drs'); if (dk && !this.dkWas) { this.duck = !this.duck; this.dkAt = w.t0; } if (!dk && this.dkWas && w.t0 - this.dkAt > 0.35) this.duck = false; this.dkWas = dk; w.t0 = (w.t0 || 0) + dt;
+    const jp = !frozen && (inp.keys.has('Space') || inp.virtual.has('jump')), low0 = this.standOn || 0; if (jp && !this.jpWas && this.jy <= low0 + 0.02 && !(this.down > 0) && !this.tired) { this.vy = 5.5 - this.load * 0.12; this.jy = low0 + 0.03; this.duck = false; this.stamina = Math.max(0, this.stamina - 0.07); } this.jpWas = jp;
+    if (this.jy > low0 + 0.02 || this.vy > 0) { this.vy -= 13 * dt; this.jy += this.vy * dt; if (this.jy <= low0) { if (this.vy < -4.6) this.landT = 0.2; this.jy = low0; this.vy = 0; } } else { this.jy = low0; this.vy = 0; }
+    this.outT = Math.max(0, (this.outT || 0) - dt); this.landT = Math.max(0, (this.landT || 0) - dt); this.tripT = Math.max(0, (this.tripT || 0) - dt); const inAir = this.jy > low0 + 0.06;
     let mx = Math.sin(this.camYaw) * K.fwd - Math.cos(this.camYaw) * K.side, mz = Math.cos(this.camYaw) * K.fwd + Math.sin(this.camYaw) * K.side;
     const l = Math.hypot(mx, mz);
     if (l > 1) { mx /= l; mz /= l; }
-    const go = l > 0.1 && !(this.down > 0), sprint = go && K.boost && this.stamina > 0.02 && !this.tired;
+    const go = l > 0.1 && !(this.down > 0), sprint = go && K.boost && !this.duck && this.stamina > 0.02 && !this.tired;
     this.stamina = Math.max(0, Math.min(1, this.stamina + dt * (sprint ? -0.13 : go ? 0.1 : 0.22)));
     if (this.stamina < 0.03) this.tired = true; else if (this.stamina > 0.3) this.tired = false;
-    const top = (sprint ? 7.8 : 4.6) * (1 - this.load * 0.075);
+    const top = (sprint ? 7.8 : this.duck ? 2.5 : 4.6) * (1 - this.load * 0.075);
     this.down = Math.max(0, (this.down || 0) - dt);
-    const k = 1 - Math.exp(-dt * (this.down > 0 ? 2.5 : 11));
+    const k = 1 - Math.exp(-dt * (this.down > 0 ? 2.5 : inAir ? 2.2 : 11));
     ph.velocity.x += ((go ? mx * top : 0) - ph.velocity.x) * k; ph.velocity.z += ((go ? mz * top : 0) - ph.velocity.z) * k;
     ph.position.x += ph.velocity.x * dt; ph.position.z += ph.velocity.z * dt;
     if (go) ph.yaw += wrap(Math.atan2(mx, mz) - ph.yaw) * (1 - Math.exp(-dt * 12));
@@ -309,17 +378,24 @@ export class Crew {
       const h = this.heli.physics, f = h.forward;
       if (Math.abs(h.position.y - ph.position.y) < 2.5) for (const [o, r] of [[1.1, 1.6], [-0.7, 1.5], [-3, 0.8]]) { const dx = ph.position.x - h.position.x - f.x * o, dz = ph.position.z - h.position.z - f.z * o, d = Math.hypot(dx, dz) || 1e-3; if (d < r) { ph.position.x += dx / d * (r - d); ph.position.z += dz / d * (r - d); } }
     }
-    this.#cars(ph, 0.34, (into, vx, vz) => { if (into > 5 && !(this.down > 0)) { this.down = 1.3; ph.velocity.set(vx * 0.55, 0, vz * 0.55); this.P.game.audio.crash(0.35); this.P.banner('UMGERANNT!', 'Steh auf und weiter!', 1.1); } });
+    if (this.jy < 0.85) this.#cars(ph, 0.34, (into, vx, vz) => { if (into > 5 && !(this.down > 0)) { this.down = 1.3; ph.velocity.set(vx * 0.55, 0, vz * 0.55); this.P.game.audio.crash(0.35); this.P.banner('UMGERANNT!', 'Steh auf und weiter!', 1.1); } });
     ph.speed = Math.hypot(ph.velocity.x, ph.velocity.z);
+    if (this.entering && this.P.over) { this.entering.e.cancel(); this.entering = null; }
+    if (this.entering) { this.entering.done = this.entering.e.step(dt, ph); this.lastX = ph.position.x; this.lastZ = ph.position.z; }
     w.ers = this.stamina; w.ersActive = sprint;
-    w.object.position.copy(ph.position); w.object.rotation.y = ph.yaw;
-    w.fig.animate(dt, this.down > 0 ? 0 : ph.speed, this.down > 0.35 ? 'down' : this.P.caught ? 'cuff' : this.busy ? 'work' : null);
+    ph.position.y += this.jy; w.object.position.copy(ph.position); w.object.rotation.y = ph.yaw;
+    const film = this.P.cine.locked;
+    this.pose = this.down > 0.35 ? 'prone' : this.down > 0 ? 'land' : this.tripT > 0 ? 'land' : inAir ? (low0 > 0.3 || this.standOn > 0.3 ? 'vault' : 'jump') : this.landT > 0 ? 'land' : this.entering ? this.entering.e.pose : this.outT > 0 ? 'carIn' : this.busy ? this.busyPose || 'work' : this.duck ? 'crouch' : this.P.duo?.talk >= 0 && ph.speed < 0.6 ? 'talk' : null; if (this.P.duo?.cuffed) this.pose = 'kneelCuffed';
+    w.fig.animate(dt, this.down > 0 || film && !this.P.over && ph.speed < 0.3 ? 0 : ph.speed, this.pose);
+    if (this.entering?.done) { const e = this.entering; this.entering = null; if (!this.P.over) { if (e.ride) { const d = this.P.duo?.d, free = !d || d.m === 'foot'; if (free) { if (e.kind === 'heli') this.enterHeli(); else if (e.kind === 'plane') this.enterPlane(); else this.enterCar(e.car); } else this.enterRide(e.kind, e.car); } else if (e.kind === 'heli') this.enterHeli(); else if (e.kind === 'plane') this.enterPlane(); else this.enterCar(e.car); } }
   }
 
   // ------------------------------------------------------------ Fliegen
   #fly(dt) {
-    const h = this.heli, ph = h.physics, p = ph.position, C = this.P.city, K = this.P.over ? { fwd: 0, side: 0 } : this.keys();
-    h.power = Math.min(1, h.power + dt * 0.55);
+    const h = this.heli, ph = h.physics, p = ph.position, C = this.P.city, K = this.P.over ? { fwd: 0, side: 0 } : this.P.cine.locked ? { fwd: 0, side: 0, up: true } : this.keys();
+    if (this.air < 0.4 && this.P.duo?.waiting) { if (K.up) this.#waitMsg(); K.up = false; K.fwd = 0; }
+    h.power = Math.min(1, h.power + dt * (this.P.stars > 0 ? 0.75 : 0.55)); if (!this.lift && h.power > 0.72 && this.air > 0.25 && this.P.stars > 0 && !this.P.over) { this.lift = true; this.#takeoff(h); }
+    this.#closeCall(dt, ph);
     const lift = Math.max(0, (h.power - 0.45) / 0.55), air = this.air > 0.35;
     ph.yawRate += ((air ? -K.side * 1.35 : 0) - ph.yawRate) * Math.min(1, dt * 4); ph.yaw += ph.yawRate * dt;
     const want = air ? K.fwd * (K.fwd > 0 ? 58 : 20) : 0, f = ph.forward, acc = 1 - Math.exp(-dt * (K.fwd ? 0.75 : 0.9));
@@ -340,6 +416,74 @@ export class Crew {
     ph.speed = Math.hypot(ph.velocity.x, ph.velocity.z);
     this.#syncHeli(dt);
   }
+  #waitMsg() { const P = this.P; if (P.time - (this.waitAt || -9) < 3) return; this.waitAt = P.time; P.banner(`WARTE AUF ${P.duo.name.toUpperCase()}`, 'Ihr fliegt nur zusammen los!', 2); }
+  // zu nah an einer Hauswand: Rütteln + Warnton
+  #closeCall(dt, ph) {
+    const p = ph.position, P = this.P, C = P.city; let near = 0; if (this.air > 4 && ph.speed > 8) for (let k = 0; k < 8; k++) for (const r of [7, 12]) { const a = k * 0.785; if (roofAt(C, p.x + Math.sin(a) * r, p.z + Math.cos(a) * r) > p.y - 0.5) near = Math.max(near, r < 10 ? 1 : 0.5); }
+    this.warn = near; if (near) { P.cine.shake = Math.max(P.cine.shake, near * 0.55); this.warnT = (this.warnT || 0) - dt; if (this.warnT <= 0) { this.warnT = near > 0.8 ? 0.16 : 0.34; P.game.audio.click?.(); } }
+    // knapp zwischen Häusern hindurch, während die Polizei jagt -> Bonus
+    if (near > 0.8 && P.stars > 0 && ph.speed > 30) { this.skim = (this.skim || 0) + dt; if (this.skim > 0.9 && P.time - (this.skimAt || -9) > 5) { this.skimAt = P.time; this.skim = 0; P.earn(30, 'Haarscharf am Haus vorbei'); P.replay.mark(45, 'Haarscharf vorbei'); } } else this.skim = 0;
+  }
+  // Start in letzter Sekunde: Staub, Polizisten rennen herbei, Zeitlupe
+  #takeoff(h) {
+    const P = this.P, C = P.city, p = h.physics.position, plane = h.isPlane, y0 = p.y; P.replay.mark(plane ? 75 : 70, plane ? 'Abheben mit dem Flugzeug' : 'Abheben in letzter Sekunde', 1.2);
+    let n = 0; if (!plane) for (const o of this.officers) { if (n > 2) break; if (o.state !== 'off' && o.pos.distanceTo(p) < 40) { n++; continue; } if (o.state !== 'off') continue; for (let t = 0; t < 12; t++) { const a = Math.random() * 6.28, r = 13 + Math.random() * 7, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (!C.isFree(x, z, 0.5) || Math.abs(groundAt(C, x, z) - (p.y > 4 ? 99 : groundAt(C, p.x, p.z))) > 1.2) continue; const car = P.cops.find((c) => !c.sleep && !c.out) || P.cops[0]; o.pos.set(x, groundAt(C, x, z), z); o.vel.set(0, 0, 0); o.state = 'late'; o.car = car; o.t = 0; o.pace = 6.4; o.yaw = Math.atan2(p.x - x, p.z - z); o.fig.root.visible = true; n++; break; } }
+    const a0 = h.physics.yaw + 2.2;
+    P.cine.play({ lock: true, end: () => {}, shots: [{ t: plane ? 2.6 : 2.9, k: plane ? 0.45 : 0.4, tick: () => { if (!plane && p.y - y0 < 9) for (let k = 0; k < 2; k++) { const a = Math.random() * 6.28; P.sparks?.emit(V.set(p.x + Math.sin(a) * 4, y0 + 0.2, p.z + Math.cos(a) * 4), W.set(-Math.sin(a), 0, -Math.cos(a)), 1, 0.35, '#cdbb98'); } },
+      cam: (u, o) => { const a = a0 + u * 0.7, r = plane ? 19 : 12.5; o.pos.set(p.x + Math.sin(a) * r, y0 + 1.1 + u * 1.4, p.z + Math.cos(a) * r); P.cine.clear(o.pos, p); o.look.set(p.x, p.y + 1.6 + u, p.z); o.fov = 52; o.roll = 0.04; } }] });
+  }
+
+  // Flugzeug: rollen, beschleunigen, abheben. In der Luft zieht es immer vorwärts.
+  #flyPlane(dt) {
+    const h = this.plane, ph = h.physics, p = ph.position, P = this.P, C = P.city, film = P.cine.locked, K = P.over ? { fwd: 1, side: 0, up: true } : film ? { fwd: 1, side: 0, up: true } : this.keys(), strip = C.strip && Math.abs(p.x - C.strip.x) < C.strip.l / 2 + 22 && Math.abs(p.z - C.strip.z) < 40, ground = strip ? 0.3 : Math.max(roofAt(C, p.x, p.z), C.waterAt?.(p.x, p.z) ? 1 : 0), onG = p.y < ground + 0.12;
+    if (onG && P.duo?.waiting && !P.over) { if (K.fwd > 0) this.#waitMsg(); K.fwd = 0; K.up = false; }
+    h.power = Math.min(1, h.power + dt * 0.8);
+    const want = onG ? (K.fwd > 0 ? 82 : K.fwd < 0 ? -4 : ph.speed * 0.985) : K.fwd > 0 ? 82 : K.fwd < 0 ? 44 : 62; ph.speed += Math.max(-(onG ? 15 : 9) * dt, Math.min((onG ? 9.5 : 8) * h.power * dt, want - ph.speed));
+    const steer = -K.side * (onG ? Math.min(1, Math.abs(ph.speed) / 5) * (1.15 - Math.min(0.85, ph.speed / 70)) : 0.62); ph.yawRate += (steer - ph.yawRate) * Math.min(1, dt * (onG ? 6 : 2.2)); ph.yaw += ph.yawRate * dt;
+    const can = ph.speed > 36, vy = onG ? (can && K.up ? 9 : 0) : ph.speed < 32 ? -14 : K.up ? 17 : K.dn ? -15 : Math.max(-1, Math.min(4, (35 - p.y + ground) * 0.15)); ph.velocity.y += (vy - ph.velocity.y) * Math.min(1, dt * (onG ? 3 : 1.7));
+    const f = ph.forward, k = Math.min(1, dt * (onG ? 9 : 2.6)); ph.velocity.x += (f.x * ph.speed - ph.velocity.x) * k; ph.velocity.z += (f.z * ph.speed - ph.velocity.z) * k;
+    // Hindernis voraus: hochziehen, notfalls abprallen
+    const ahead = roofAt(C, p.x + f.x * (6 + ph.speed * dt), p.z + f.z * (6 + ph.speed * dt)); if (ahead > p.y + 0.6) { P.game.audio.crash(Math.min(1, Math.abs(ph.speed) / 50)); P.sparks.emit(p, f, 14, 0.6); P.cine.shake = 1; p.x -= f.x * 3; p.z -= f.z * 3; ph.speed *= -0.15; ph.velocity.multiplyScalar(-0.15); if (!onG) ph.velocity.y = 12; } else if (!onG) { const far = roofAt(C, p.x + f.x * 55, p.z + f.z * 55); if (far > p.y - 6 && far > ground + 2) ph.velocity.y = Math.max(ph.velocity.y, 15); }
+    p.x += ph.velocity.x * dt; p.z += ph.velocity.z * dt; p.y += ph.velocity.y * dt; if (p.y <= ground + 0.02) { if (ph.velocity.y < -6) { P.game.audio.crash(0.3); P.cine.shake = 0.8; } p.y = ground + 0.02; ph.velocity.y = Math.max(0, ph.velocity.y); } p.y = Math.min(p.y, 230);
+    const lim = P.H + 700; if (!P.over && (Math.abs(p.x) > lim || Math.abs(p.z) > lim)) ph.yaw += wrap(Math.atan2(-p.x, -p.z) - ph.yaw) * dt;
+    this.airT = onG ? 0 : (this.airT || 0) + dt; if (!this.lift && !onG && p.y > ground + 0.6 && P.stars > 0 && !P.over) { this.lift = true; this.#takeoff(h); }
+    if (!onG) this.#closeCall(dt, ph);
+    this.#syncPlane(dt);
+  }
+  #syncPlane(dt) {
+    const h = this.plane, ph = h.physics, o = h.object, k = Math.min(1, dt * 3), up = ph.position.y > 0.3; o.position.copy(ph.position); o.rotation.order = 'YXZ'; o.rotation.y = ph.yaw;
+    o.rotation.x += ((up ? -Math.atan2(ph.velocity.y, Math.max(30, ph.speed)) * 0.8 : ph.speed > 34 && ph.velocity.y > 0.5 ? -0.12 : 0) - o.rotation.x) * k; o.rotation.z += ((up ? -ph.yawRate * 0.95 : 0) - o.rotation.z) * k;
+    h.model.turn(dt, h.power); h.model.blink.visible = ((this.P.time || 0) % 1.1) < 0.12;
+  }
+
+  // ------------------------------------------------------------ Schlussszene: Landung am Versteck / Flug in den Himmel
+  ending(done, coins) {
+    const P = this.P, C = P.city, w = this.walker, f = w.fig, h = this.heli;
+    if (this.mode === 'spec') return done(); if (this.mode === 'ride') { w.fig.root.scale.setScalar(1); w.fig.root.rotation.set(0, 0, 0); this.mode = this.airKind || 'ride'; }
+    if (this.mode === 'plane') { const p = this.plane.physics.position; if (P.coup?.flight) return this.#endPlane(done, coins); return P.cine.play({ lock: true, end: done, shots: [
+      { t: 2.6, k: 0.8, start: () => P.banner('ENTKOMMEN!', `Mit ${coins} Coins über alle Berge`, 3), cam: (u, o) => { const g = this.plane.physics.forward; o.pos.set(p.x + g.x * (16 - u * 5) + g.z * 11, p.y + 1.5 + u * 2, p.z + g.z * (16 - u * 5) - g.x * 11); o.look.copy(p).y += 1.5; o.fov = 48; } },
+      { t: 2.6, k: 1, start: () => { const g = this.plane.physics.forward; this.endAt = new THREE.Vector3(p.x + g.x * 40 + g.z * 14, p.y + 4, p.z + g.z * 40 - g.x * 14); }, cam: (u, o) => { o.pos.copy(this.endAt); o.look.copy(p).y += 1; o.fov = 40; } }] }); }
+    if (this.mode !== 'fly') return done();
+    // Versteck: abgelegener Landeplatz (am liebsten bei den Villen)
+    const pp = h.physics.position, base = [...this.pads].sort((a, b) => b.length() - a.length())[0] || pp.clone(), far = this.pads.find((q) => Math.abs(q.x + 390) < 3 && Math.abs(q.z + 250) < 3) || base, ph = h.physics; let y = 26, stage = 0; const side = 1;
+    this.mode = 'foot'; w.object.visible = false; const bag = this.coupBag; ph.velocity.set(0, 0, 0); ph.yawRate = 0;
+    const sync = (dt) => { ph.position.set(far.x, far.y + 0.18 + y, far.z); this.#syncHeli(dt); };
+    const self = !!P.coup?.flight;   // selbst gelandet -> nur noch aussteigen und jubeln
+    if (self) P.banner('DAS VERSTECK', `Geschafft! ${coins} Coins Beute`, 3);
+    P.cine.play({ lock: true, puppet: true, end: () => { h.power = 0; done(); }, shots: [
+      ...(self ? [] : [{ t: 3.0, k: 1, start: () => { ph.yaw = 0.6; P.banner('DAS VERSTECK', 'Keiner ist dir gefolgt', 2.6); }, tick: (dt, u) => { h.power = 1; y = 26 * (1 - u) * (1 - u); sync(dt); if (y < 6) { const a = Math.random() * 6.28; P.sparks?.emit(V.set(far.x + Math.sin(a) * 4, far.y + 0.2, far.z + Math.cos(a) * 4), W.set(Math.sin(a), 0, Math.cos(a)), 1, 0.3, '#cdbb98'); } }, cam: (u, o) => { o.pos.set(far.x + 15 - u * 3, far.y + 2.2, far.z + 13); P.cine.clear(o.pos, far); o.look.set(far.x, far.y + 1.6 + y * 0.85, far.z); o.fov = 50; } }]),
+      { t: 3.4, k: 1, start: () => { y = 0; f.root.visible = true; stage = 1; }, tick: (dt, u) => { h.power = Math.max(0, 1 - u * 1.1); sync(dt); const g = ph.forward, r = ph.right, q = Math.min(1, u * 2.2), b = 0.9 + q * 0.6, s = (1.7 + q * 2.9) * side; f.root.position.set(far.x + g.x * b + r.x * s, far.y + 0.16, far.z + g.z * b + r.z * s); f.root.rotation.y = q < 1 ? Math.atan2(r.x, r.z) : ph.yaw + 0.5; f.animate(dt, q < 1 ? 2.2 : 0, q < 1 ? null : 'cheer'); if (q >= 1) P.duo?.celebrate(f.root, dt); }, cam: (u, o) => { const q = f.root.position, g = ph.forward, r = ph.right; o.pos.set(q.x + g.x * (4.2 - u) + r.x * 1.2, q.y + 1.5, q.z + g.z * (4.2 - u) + r.z * 1.2); P.cine.clear(o.pos, q); o.look.set(q.x, q.y + 1.15, q.z); o.fov = 46; } },
+    ] }); void bag; void stage; void C;
+  }
+  // Insel: Flugzeug steht, Figur steigt aus und jubelt
+  #endPlane(done, coins) {
+    const P = this.P, h = this.plane.physics, w = this.walker, f = w.fig, p = h.position, g = h.forward.clone(), r = h.right.clone(), s = p.z > P.city.strip.z ? 1 : -1, side = Math.sign(r.z) === s ? -1 : 1; h.velocity.set(0, 0, 0); h.speed = 0; this.mode = 'foot'; w.object.visible = false;
+    P.banner('AUF DER INSEL!', `${coins} Coins und keine Polizei weit und breit`, 3.2);
+    P.cine.play({ lock: true, puppet: true, end: done, shots: [
+      { t: 2.6, k: 1, tick: (dt) => { this.plane.power = Math.max(0, this.plane.power - dt * 0.5); this.#syncPlane(dt); }, cam: (u, o) => { o.pos.set(p.x + g.x * (15 - u * 4) + r.x * side * 9, p.y + 2 + u, p.z + g.z * (15 - u * 4) + r.z * side * 9); o.look.set(p.x, p.y + 1.7, p.z); o.fov = 48; } },
+      { t: 3.6, k: 1, start: () => { f.root.visible = true; }, tick: (dt, u) => { this.plane.power = Math.max(0, this.plane.power - dt * 0.5); this.#syncPlane(dt); const q = Math.min(1, u * 2), a = 1.7 + q * 2.9; f.root.position.set(p.x + g.x * 0.9 + r.x * side * a, p.y, p.z + g.z * 0.9 + r.z * side * a); f.root.rotation.y = q < 1 ? Math.atan2(r.x * side, r.z * side) : h.yaw + side * -0.4; f.animate(dt, q < 1 ? 2.1 : 0, q < 1 ? null : 'cheer'); if (q >= 1) P.duo?.celebrate(f.root, dt); }, cam: (u, o) => { const q = f.root.position; o.pos.set(q.x + g.x * (4.4 - u) + r.x * side * 1.3, q.y + 1.5, q.z + g.z * (4.4 - u) + r.z * side * 1.3); o.look.set(q.x, q.y + 1.2, q.z); o.fov = 46; } },
+    ] });
+  }
   #syncHeli(dt) {
     const h = this.heli, ph = h.physics, o = h.object, f = ph.forward, fw = ph.velocity.x * f.x + ph.velocity.z * f.z;
     o.position.copy(ph.position); o.rotation.order = 'YXZ'; o.rotation.y = ph.yaw;
@@ -353,10 +497,12 @@ export class Crew {
   officersNear(r) { const p = this.P.player.physics.position; let n = 0; for (const o of this.officers) if (o.state === 'run' && o.pos.distanceTo(p) < r) n++; return n; }
 
   #officerTick(dt) {
-    const P = this.P, C = P.city, pp = P.player.physics.position, foot = this.mode === 'foot', low = pp.y < groundAt(C, pp.x, pp.z) + 1.5;
+    const P = this.P, C = P.city; if (P.duo && !P.duo.host) return;   // der Host rechnet die Polizei
+    const L = P.duo ? P.duo.targets().filter((t) => t.foot) : null, pick = (q) => (L ? P.duo.near(q, L)?.ph.position : null) || P.player.physics.position;
+    let pp = P.player.physics.position; const foot = L ? L.length > 0 : this.mode === 'foot', isLow = () => pp.y < groundAt(C, pp.x, pp.z) + 1.5; let low = isLow();
     // Streife hält in der Nähe -> Polizist steigt aus
-    if (foot && P.stars > 0 && !P.over && low) for (const c of P.cops) {
-      if (c.sleep || c.out || Math.abs(c.physics.speed) > 3) continue;
+    if (foot && P.stars > 0 && !P.over && (L || low && !P.coup?.inside)) for (const c of P.cops) {
+      if (c.sleep || c.out || Math.abs(c.physics.speed) > 3) continue; if (L) { pp = pick(c.physics.position); if (!isLow()) continue; }
       const d = c.physics.position.distanceTo(pp);
       if (d > 26 || !(c.sees || d < 12)) continue;
       const o = this.officers.find((x) => x.state === 'off'); if (!o) break;
@@ -367,12 +513,15 @@ export class Crew {
     }
     for (const o of this.officers) {
       if (o.state === 'off') continue;
-      o.t += dt;
+      o.t += dt; if (L) { pp = pick(o.pos); low = isLow(); }
+      if (o.state === 'down') { o.fig.animate(dt, 0, 'down'); if (o.t > 4.5) o.state = 'back'; continue; }
+      if (o.state === 'late' && o.t > 4) o.state = 'back';
       const cp = o.car.physics.position, dp = o.pos.distanceTo(pp);
       if (o.state === 'run' && (!foot || P.stars === 0 || o.car.sleep)) o.state = 'back';
       if (o.state === 'back' && foot && P.stars > 0 && !o.car.sleep && low && dp < 30) o.state = 'run';
       let tx, tz, v = o.pace;
-      if (o.state === 'run') { const s = P.anySees || dp < 25 ? pp : P.lastSeen; tx = s.x; tz = s.z; if (dp < 1.0) v = 0; }
+      if (o.state === 'late') { const q = this.vehicle.physics.position; tx = q.x; tz = q.z; if (Math.hypot(tx - o.pos.x, tz - o.pos.z) < 4.5) v = 0; }
+      else if (o.state === 'run') { const s = P.anySees || dp < 25 ? pp : P.lastSeen; tx = s.x; tz = s.z; if (dp < 1.0) v = 0; }
       else { tx = cp.x; tz = cp.z; }
       const dx = tx - o.pos.x, dz = tz - o.pos.z, d = Math.hypot(dx, dz) || 1;
       if (o.state === 'back' && (d < 2.4 || o.car.sleep || (dp > 90 && o.t > 4))) { o.state = 'off'; o.fig.root.visible = false; o.car.out = null; continue; }
@@ -385,19 +534,20 @@ export class Crew {
       for (const q of this.officers) if (q !== o && q.state !== 'off') { const ex = o.pos.x - q.pos.x, ez = o.pos.z - q.pos.z, e = Math.hypot(ex, ez); if (e < 0.8 && e > 0.01) { o.pos.x += ex / e * (0.8 - e) * 0.5; o.pos.z += ez / e * (0.8 - e) * 0.5; } }
       o.pos.y = groundAt(C, o.pos.x, o.pos.z);
       o.yaw += wrap(a - o.yaw) * k;
-      o.fig.root.position.copy(o.pos); o.fig.root.rotation.y = o.yaw; o.fig.animate(dt, Math.hypot(o.vel.x, o.vel.z));
+      o.fig.root.position.copy(o.pos); o.fig.root.rotation.y = o.yaw; { const q = Math.hypot(o.vel.x, o.vel.z); o.fig.animate(dt, q, o.state === 'late' && q < 1 ? 'lookup' : o.state === 'run' && dp < 1.7 && q < 3 ? 'grab' : null); }
     }
   }
 
   // ------------------------------------------------------------ Fluchtpunkt (ab 3 Sternen)
   #escapeTick() {
-    const P = this.P, h = this.heli, on = (P.stars >= 3 || P.coup?.phase === 'flucht') && this.mode !== 'fly' && h.object.visible;
+    const P = this.P, plane = this.vehicle.isPlane, h = this.vehicle, on = !P.over && (P.stars >= 3 || P.coup?.phase === 'flucht') && !P.coup?.inside && !this.aloft && h.object.visible && !P.cine.locked;
+    if (on && !this.point && P.duo && !P.duo.host) this.point = h.physics.position;
     if (on && !this.point) {
       const pp = P.player.physics.position;
-      if (h.physics.position.distanceTo(pp) > 260 && this.pads.length) this.#parkHeli(this.#pickPad(180, 650));
+      if (!plane && h.physics.position.distanceTo(pp) > 260 && this.pads.length) { this.#parkHeli(this.#pickPad(180, 650)); P.duo?.helidrop(); }
       this.point = h.physics.position;
-      P.banner('FLUCHTPUNKT!', 'Ein Hubschrauber wartet – folge dem gelben Pfeil und flieg weg!', 3);
-      P.game.radio?.say('Hier ist dein Pilot: Der Hubschrauber steht bereit. Beeil dich!', { key: 'puheli', cooldown: 30 });
+      P.banner('FLUCHTPUNKT!', plane ? 'Am Flugplatz wartet ein Flugzeug. Folge dem gelben Pfeil!' : 'Ein Hubschrauber wartet – folge dem gelben Pfeil und flieg weg!', 3);
+      P.game.radio?.say('Hier ist dein Pilot: ' + (plane ? 'Das Flugzeug läuft schon warm' : 'Der Hubschrauber steht bereit') + '. Beeil dich!', { key: 'puheli', cooldown: 30 });
     }
     if (!on) this.point = null;
     this.beam.visible = !!this.point;
@@ -406,11 +556,16 @@ export class Crew {
 
   // ------------------------------------------------------------ jedes Bild
   update(dt) {
-    if (this.mode === 'foot') this.#walk(dt);
+    const puppet = this.P.cine.puppet;
+    if (this.mode === 'foot' && !puppet) this.#walk(dt);
+    if (this.mode === 'plane') this.#flyPlane(dt);
+    if (this.mode === 'ride' && !puppet) this.rideTick(dt);
     if (this.mode === 'fly') this.#fly(dt);
+    else if (puppet) { /* Filmszene bewegt alles */ }
     else if (this.heli.object.visible && this.heli.power > 0) { this.heli.power = Math.max(0, this.heli.power - dt * 0.3); this.#syncHeli(dt); }
+    if (this.shut) { this.shut.t -= dt; this.shut.d.set(1.1 * Math.max(0, Math.min(1, this.shut.t / 0.45))); if (this.shut.t <= 0) this.shut = null; }
     this.boats?.update(dt);
-    this.#officerTick(dt);
+    if (!puppet) this.#officerTick(dt);
     this.#fleetTick(dt);
     this.#escapeTick();
     this.#sound();
@@ -419,10 +574,10 @@ export class Crew {
 
   // ------------------------------------------------------------ Kamera (zu Fuß und in der Luft)
   camera(dt) {
-    const g = this.P.game, cam = g.camera, boat = this.mode === 'boat', fly = this.mode !== 'foot', ph = this.P.player.physics, C = this.P.city, first = this.camFirst;
+    const g = this.P.game, cam = g.camera, low = this.mode === 'ride' && this.ride.kind === 'car' || this.mode === 'spec' && !this.P.duo.air, boat = this.mode === 'boat' || low, fly = this.mode !== 'foot', ph = this.P.player.physics, C = this.P.city, first = this.camFirst;
     this.dragT += dt;
     if (this.dragT > 1.3 && (fly || ph.speed > 0.6)) { const k = 1 - Math.exp(-dt * (fly ? 2.6 : 1.7)); this.camYaw += wrap(ph.yaw - this.camYaw) * (fly || Math.abs(wrap(ph.yaw - this.camYaw)) < 2.6 ? k : 0); this.camPitch += ((fly ? 0.2 : 0.16) - this.camPitch) * k; }
-    const inside = this.P.coup?.inside, dist = boat ? 11 : fly ? 17 : inside ? 3.6 : 4.4, hy = fly ? 2.6 : 1.55, cp = Math.cos(this.camPitch), sp = Math.sin(this.camPitch);
+    const inside = this.P.coup?.inside, plane = this.airKind === 'plane', dist = low ? 6.8 : boat ? 11 : plane ? 20 : fly ? 17 : inside ? 3.6 : 4.4, hy = low ? 1.4 : fly ? 2.6 : 1.55, cp = Math.cos(this.camPitch), sp = Math.sin(this.camPitch);
     const look = W.copy(ph.position); look.y += hy;
     this.camLook.lerp(look, first ? 1 : 1 - Math.exp(-dt * (fly ? 9 : 14)));
     const dx = -Math.sin(this.camYaw) * cp, dz = -Math.cos(this.camYaw) * cp;
@@ -457,7 +612,7 @@ export class Crew {
     }
     const pp = this.P.player.physics.position, own = this.heli.power * (this.mode === 'fly' ? 1 : Math.max(0, 1 - this.heli.physics.position.distanceTo(pp) / 120));
     let pol = 0; for (const h of this.P.helis) if (h.group.visible) pol = Math.max(pol, 0.55 * Math.max(0, 1 - h.pos.distanceTo(pp) / 220));
-    const t = c.currentTime; this.snd.out.gain.setTargetAtTime(this.P.over ? 0 : Math.max(own * 0.5, pol * 0.5), t, 0.12); this.snd.lfo.frequency.setTargetAtTime(4 + (own > pol ? this.heli.power : 1) * 9, t, 0.2);
+    const t = c.currentTime; this.snd.out.gain.setTargetAtTime(this.P.over ? 0 : Math.max(own * 0.5, pol * 0.5, this.mode === 'plane' ? 0.4 : 0), t, 0.12); this.snd.lfo.frequency.setTargetAtTime(4 + (this.mode === 'plane' ? 5 : own > pol ? this.heli.power : 1) * 9, t, 0.2);
   }
 
   // ------------------------------------------------------------ Anzeige
@@ -465,20 +620,21 @@ export class Crew {
   #ui() {
     const b = document.createElement('button'); b.className = 'pu-use hidden'; b.innerHTML = '<kbd>F</kbd><span></span>'; b.type = 'button';
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); const P = this.P; if (!P.over && !P.game.paused) this.interact(); });
+    const T = this.P.game.touch; if (T) { this.hand = T.root.querySelector('.t-hand'); T.onHand = () => { const P = this.P; if (!P.over && !P.game.paused && !this.gone) this.interact(); }; }
     this.P.el.appendChild(b); this.use = b; this.useT = b.querySelector('span');
   }
   #hud() {
     const t = this.P.over ? null : this.target(), txt = t?.text || '';
-    if (txt !== this.useTxt) { this.useTxt = txt; this.useT.textContent = txt; this.use.classList.toggle('hidden', !txt); }
+    if (txt !== this.useTxt) { this.useTxt = txt; this.useT.textContent = txt; this.use.classList.toggle('hidden', !txt); if (this.hand) { this.hand.querySelector('em').textContent = txt; this.hand.classList.toggle('ready', !!txt); } }
     this.use.classList.toggle('dim', this.mode === 'car');
   }
   // Handy-Knöpfe heißen je nach Fortbewegung anders
   #labels() {
     const T = document.querySelector('#touch'), m = this.mode; if (!T) return;
-    const L = { car: ['Gas', 'Bremse', 'DRS', 'ERS'], foot: ['Vor', 'Zurück', '', 'Rennen'], fly: ['Vor', 'Zurück', 'Runter', 'Hoch'], boat: ['Gas', 'Zurück', '', 'Turbo'] }[m];
-    T.querySelector('.t-gas span').textContent = L[0]; T.querySelector('.t-brake span').textContent = L[1];
+    const L = { car: ['Gas', 'Bremse', 'DRS', 'ERS'], foot: ['Vor', 'Zurück', 'Ducken', ''], plane: ['Gas', 'Bremse', 'Runter', 'Hoch'], fly: ['Vor', 'Zurück', 'Runter', 'Hoch'], boat: ['Gas', 'Zurück', '', 'Turbo'] }[m] || ['', '', '', ''];
+    T.querySelector('.t-gas span').textContent = L[0]; T.querySelector('.t-gasb span').textContent = m === 'boat' ? 'Turbo' : 'Boost'; if (m !== 'foot') this.P.game.touch?.freeStick?.(); else this.P.game.touch?.freePedals?.(); T.querySelector('.t-brake span').textContent = L[1];
     const d = T.querySelector('.t-drs'), e = T.querySelector('.t-ers'); d.textContent = L[2]; e.textContent = L[3]; d.style.visibility = L[2] ? '' : 'hidden';
-    document.body.classList.toggle('pu-foot', m === 'foot'); document.body.classList.toggle('pu-fly', m === 'fly');
+    document.body.classList.toggle('pu-foot', m === 'foot'); document.body.classList.toggle('pu-fly', m === 'fly' || m === 'plane');
     const n = this.P.ui?.nitroBox?.querySelector('span'); if (n) n.textContent = m === 'foot' ? 'AUSDAUER' : m === 'boat' ? 'TURBO' : 'NITRO';
   }
 
@@ -494,13 +650,14 @@ export class Crew {
     const mark = (p, col, txt) => { const px = (p.x + H) * k, pz = (p.z + H) * k; x.save(); x.translate(px, pz); x.rotate(-(Math.PI + this.P.mapYaw)); x.fillStyle = '#10131c'; x.beginPath(); x.arc(0, 0, 5.4, 0, 7); x.fill(); x.fillStyle = col; x.beginPath(); x.arc(0, 0, 4.6, 0, 7); x.fill(); x.fillStyle = '#10131c'; x.font = '900 7px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 0, 0.4); x.restore(); };
     x.fillStyle = '#9fe870'; for (const c of this.fleet) if (c !== this.car || this.mode !== 'car') { const p = c.physics.position; x.beginPath(); x.arc((p.x + H) * k, (p.z + H) * k, 2, 0, 7); x.fill(); }
     if (this.mode !== 'car') { const p = this.car.physics.position; x.fillStyle = '#fff'; x.beginPath(); x.arc((p.x + H) * k, (p.z + H) * k, 3, 0, 7); x.fill(); }
+    if (this.plane && this.mode !== 'plane') mark(this.plane.physics.position, '#7fd8ff', 'F');
     if (this.mode !== 'fly' && this.heli.object.visible) mark(this.heli.physics.position, '#ffd23a', 'H');
     this.boats?.draw(x, H, k);
     x.fillStyle = '#ff5b7a'; for (const o of this.officers) if (o.state === 'run') { x.beginPath(); x.arc((o.pos.x + H) * k, (o.pos.z + H) * k, 1.8, 0, 7); x.fill(); }
   }
 
   dispose() {
-    this.mode = 'car'; this.#labels(); document.body.classList.remove('pu-foot', 'pu-fly');
+    this.gone = true; if (this.P.game.touch) this.P.game.touch.onHand = null; this.mode = 'car'; this.#labels(); document.body.classList.remove('pu-foot', 'pu-fly');
     this.dragOff.abort();
     if (this.snd) { try { this.snd.n.stop(); this.snd.lfo.stop(); this.snd.out.disconnect(); } catch {} }
   }

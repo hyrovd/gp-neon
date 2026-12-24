@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SHAPES, buildShell, buildWheel, caliper, seam, path, section, lerpT, clean } from './CarLoft.js?v=20261223225557';
+import { SHAPES, buildShell, buildWheel, caliper, seam, path, section, lerpT, clean } from './CarLoft.js?v=20261224102530';
 
 // Straßenautos für die Verfolgungsjagd (eigene Formen, gewölbte Karosserie aus CarLoft.js):
 //  'gt' – "Neon GT" (Breitbau, Flügel, Neon, Nitro) · 'police' – Streifenwagen · 'interceptor' – Sport-Streifenwagen · 'swat' – Geländewagen
@@ -75,7 +75,25 @@ const rbox = (w, h, l, r = 0.03) => {   // Kasten mit runden Kanten
   return new THREE.ExtrudeGeometry(sh, { depth: l - r * 2, bevelEnabled: true, bevelThickness: r, bevelSize: r * 0.6, bevelSegments: 2, curveSegments: 4 }).translate(0, 0, -(l - r * 2) / 2);
 };
 
+// Jede Sorte + Farbe wird nur einmal gebaut, danach kopiert (gleiche Formen, eigene Räder) -> viel schnelleres Laden
+const built = new Map();
 export function buildStreetCar(kind = 'gt', colors = {}) {
+  const key = `${kind}|${colors.primary}|${colors.glow}|${colors.rim}`;
+  let t = built.get(key);
+  if (!t) {
+    t = makeModel(kind, colors); t.root.traverse((o) => { if (o.isMesh && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); });
+    if (built.size > 24) built.delete(built.keys().next().value);
+    built.set(key, t);
+  }
+  const root = t.root.clone(true), parts = {}, mats = new Map();
+  const names = Object.keys(t.parts), at = names.map((n) => t.root.children.indexOf(t.parts[n]));
+  names.forEach((n, i) => { parts[n] = root.children[at[i]]; });
+  // eigener Lack usw. pro Auto beim Spieler-Auto (Ultra verändert ihn); Polizei und Verkehr teilen sich alles
+  if (kind === 'gt') root.traverse((o) => { if (!o.isMesh) return; let m = mats.get(o.material); if (!m) { m = o.material.clone(); m.onBeforeCompile = o.material.onBeforeCompile; m.customProgramCacheKey = o.material.customProgramCacheKey; mats.set(o.material, m); } o.material = m; });
+  return { root, parts, roofY: t.roofY, flames: root.children[t.root.children.indexOf(t.flames)] };
+}
+
+function makeModel(kind = 'gt', colors = {}) {
   const P = SHAPES[kind] || SHAPES.gt, gt = kind === 'gt', civil = kind === 'sedan' || kind === 'suv', cop = !gt && !civil, sport = P === SHAPES.gt, swat = kind === 'swat';
   const root = new THREE.Group(); root.name = 'StreetCar';
   const primary = colors.primary || (gt ? '#ff2e88' : swat ? '#15171c' : '#f4f6fa'), accent = colors.glow || (gt ? '#27e7ff' : '#ff2a2a');

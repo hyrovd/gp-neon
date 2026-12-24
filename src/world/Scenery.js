@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261223225557';
+import { ultraTreeParts } from './UltraTrees.js?v=20261224102530';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFollowerCity } from './FollowerCity.js?v=20261223225557';
-import { sandTexture } from '../utils/textures.js?v=20261223225557';
+import { buildFollowerCity } from './FollowerCity.js?v=20261224102530';
+import { sandTexture } from '../utils/textures.js?v=20261224102530';
 
 // Eigene Landschaft je Strecke: Stadt, Küste, Wüste, Berge, Park.
 // Alles aus einfachen Formen gebaut und pro Typ als InstancedMesh gezeichnet (schnell).

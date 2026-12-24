@@ -51,7 +51,7 @@ export class NetCity {
     const r = rng(777);
     this.marks = [];
     this.#roadworks(r);
-    this.#lamps();
+    this.banners = !!arguments[1]?.banners; this.#lamps();
     this.#solid();
     this.#sea();
     this.#road();
@@ -311,6 +311,11 @@ export class NetCity {
     pole.castShadow = true;
     for (const m of [pole, arm, head]) m.frustumCulled = false;
     this.group.add(pole, arm, head);
+    if (this.banners && L.length) {   // bunte Stadtfahnen an den Laternen
+      const c = document.createElement('canvas'); c.width = 64; c.height = 192; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 192); x.fillStyle = 'rgba(0,0,0,.28)'; for (let k = 0; k < 4; k++) { x.beginPath(); x.moveTo(0, 112 + k * 24); x.lineTo(64, 88 + k * 24); x.lineTo(64, 98 + k * 24); x.lineTo(0, 122 + k * 24); x.fill(); } x.fillStyle = '#10131c'; x.font = 'italic 900 58px system-ui'; x.textAlign = 'center'; x.fillText('A', 30, 66);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const f = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.62, 1.86).translate(0.42, 4.7, 0), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, side: THREE.DoubleSide }), L.length), C = new THREE.Color(), pal = ['#ff4d6d', '#ffb703', '#19c2b0', '#3a86ff', '#9b5de5', '#ff7a2f'];
+      L.forEach((o, i) => { M.makeRotationY(o.yaw).setPosition(o.x, 0, o.z); f.setMatrixAt(i, M); f.setColorAt(i, C.set(pal[(Math.floor(Math.abs(o.x) / 90) + Math.floor(Math.abs(o.z) / 90) + (o.x > 0 ? 2 : 0)) % pal.length])); }); f.frustumCulled = false; this.group.add(f);
+    }
   }
 
   #idx(x, z) { return Math.max(0, Math.min(this.h - 1, Math.floor((z - this.oz) / this.cell))) * this.w + Math.max(0, Math.min(this.w - 1, Math.floor((x - this.ox) / this.cell))); }

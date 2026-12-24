@@ -1,12 +1,12 @@
-import { validAvatar } from '../utils/avatar.js?v=20261223225557';
+import { validAvatar } from '../utils/avatar.js?v=20261224102530';
 import * as THREE from 'three';
-import { createCarModel, bakeStatic } from '../car/CarModel.js?v=20261223225557';
-import { lanRoomService } from './LanRoom.js?v=20261223225557';
-import { p2pRoomService } from './P2PRoom.js?v=20261223225557';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261223225557';
-import { registerSharedTrack } from '../track/CustomTracks.js?v=20261223225557';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261223225557';
-import { resolveCollisions } from '../race/Collisions.js?v=20261223225557';
+import { createCarModel, bakeStatic } from '../car/CarModel.js?v=20261224102530';
+import { lanRoomService } from './LanRoom.js?v=20261224102530';
+import { p2pRoomService } from './P2PRoom.js?v=20261224102530';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261224102530';
+import { registerSharedTrack } from '../track/CustomTracks.js?v=20261224102530';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261224102530';
+import { resolveCollisions } from '../race/Collisions.js?v=20261224102530';
 
 // Zeit vom Startsignal bis "Ampel aus": Kameraflug (~4 s) + Startampel (5,6 s)
 export const LIGHTS_SEQ = 5.6;
@@ -26,7 +26,8 @@ function cleanLobby(l) {
     track: shared ? shared.id : builtIn ? o.track : 'neonRing',
     ...(shared ? { custom: shared.custom } : {}),
     laps: Math.max(1, Math.min(10, Math.round(Number(o.laps) || 3))),
-    fmode: ['race', 'hotlap', 'knockout'].includes(o.fmode) ? o.fmode : 'race',
+    fmode: ['race', 'hotlap', 'knockout', 'coup'].includes(o.fmode) ? o.fmode : 'race',
+    coup: Math.max(1, Math.min(3, Math.round(Number(o.coup) || 1))), diff: Math.max(0, Math.min(3, Math.round(Number(o.diff ?? 1) || 0))),   // Coup zu zweit
     dur: [2, 3, 5].includes(Number(o.dur)) ? Number(o.dur) : 3,
     time: own(TIMES, o.time) ? o.time : 'day',
     weather: own(WEATHER, o.weather) ? o.weather : 'clear',
@@ -144,7 +145,7 @@ export class Friends {
     this.code = code;
     this.endMsg = '';
     // Öffentliche Version: verlässt der Host (= Server), ist der Raum zu Ende
-    if ('onEnd' in this.r) this.r.onEnd = () => { this.endMsg = 'Der Host hat den Raum verlassen.'; this.leave(); if (this.game.mode === 'friends' && !this.game.inMenu) this.game.openMenu('friends'); };
+    if ('onEnd' in this.r) this.r.onEnd = () => { this.endMsg = 'Der Host hat den Raum verlassen.'; this.leave(); if (this.game.mode === 'friends' && !this.game.inMenu && !this.game.pursuit) this.game.openMenu('friends'); };
     this.lastGo = 0;
     this.lobby = { track: 'neonRing', laps: 3, time: 'day', weather: 'clear', fmode: 'race', dur: 3 };
     this.unsub = this.r.onPeers((ch) => this.#onPeers(ch));
@@ -208,8 +209,9 @@ export class Friends {
   // Host: Rennen für alle starten. lo = Uhrzeit "Ampel aus" -> alle starten auf die Zehntel gleichzeitig.
   start() {
     if (!this.isHost || !this.r || !this.allReady()) return;
+    const duo = this.lobby.fmode === 'coup', ps = this.players(); if (duo && ps.length !== 2) return;
     const go = Date.now(), lo = go + START_DELAY;
-    this.r.presence({ host: true, lobby: this.lobby, go, lo, clk: Date.now(), state: 'race', ready: true }).catch(() => {});
+    this.r.presence({ host: true, lobby: this.lobby, go, lo, clk: Date.now(), state: 'race', ready: true, mate: duo ? ps.find((p) => !p.sameTab).peer : null }).catch(() => {});
     this.#begin(go, this.lobby, lo);
   }
 
@@ -259,6 +261,11 @@ export class Friends {
   #begin(go, lobby, lightsOut) {
     this.lastGo = go;
     const ps = this.players();
+    if (lobby.fmode === 'coup') {   // Der große Coup zu zweit: nur Host und sein Partner (wer später dazukommt, bleibt in der Lobby)
+      const h = this.host(); if (!this.isHost && h?.presence.mate !== this.me?.peer) return;
+      this.#clearRemote(); if (!this.isHost) this.r.presence({ state: 'race', ready: false }).catch(() => {});
+      return this.game.startCoupDuo({ go, host: this.isHost, level: lobby.coup || 1, diff: lobby.diff ?? 1 });
+    }
     const slot = Math.max(0, ps.findIndex((p) => p.sameTab));
     this.racing = true;
     this.fmode = lobby.fmode || 'race';
@@ -423,7 +430,7 @@ export class Friends {
 }
 
 // Schild über dem Auto eines Freundes: Profilbild (oder Farbkreis) + Name, immer zur Kamera gedreht
-function nameTag(name, av, color) {
+export function nameTag(name, av, color) {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 96;
   const ctx = c.getContext('2d');

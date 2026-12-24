@@ -2,6 +2,7 @@
 // Lenken wahlweise mit Tasten, Lenk-Slider oder durch Kippen des Geräts.
 const SVG = {
   left: '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  hand: '<svg viewBox="0 0 24 24"><path d="M7 12V5.6a1.4 1.4 0 0 1 2.8 0V11m0-1V4.2a1.4 1.4 0 0 1 2.8 0V11m0-5.6a1.4 1.4 0 0 1 2.8 0V12m0-3.6a1.4 1.4 0 0 1 2.8 0V15c0 4-2.6 6.4-6 6.4-2.9 0-4.5-1.2-5.8-3.6L4 13.9a1.4 1.4 0 0 1 2.3-1.6L8 14.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   right: '<svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 
@@ -17,15 +18,21 @@ export class TouchControls {
         <div class="t-slider hidden"><div class="t-knob"></div></div>
         <div class="t-tilt hidden"><span class="label">Kippen zum Lenken</span><div class="t-tilt-bar"><i></i></div></div>
       </div>
+      <div class="t-stick" aria-label="Laufen"><i></i><b></b></div>
       <div class="t-right">
         <div class="t-extra">
           <button class="t-btn t-small t-drs" data-act="drs">DRS</button>
+          <button class="t-btn t-small t-jump" data-act="jump">Sprung</button>
           <button class="t-btn t-small t-ers" data-act="boost">ERS</button>
         </div>
         <button class="t-btn t-pedal t-brake" data-act="brake" aria-label="Bremse"><span>Bremse</span></button>
-        <button class="t-btn t-pedal t-gas" data-act="throttle" aria-label="Gas"><span>Gas</span></button>
+        <button class="t-btn t-pedal t-gas" data-pedal="gas" aria-label="Gas"><span>Gas</span></button>
+        <button class="t-btn t-pedal t-gas t-gasb" data-pedal="boost" aria-label="Gas mit Boost"><span>Boost</span></button>
+        <button class="t-btn t-hand" aria-label="Benutzen">${SVG.hand}<em></em></button>
       </div>`;
     this.#bindButtons();
+    this.#bindPedals();
+    this.#bindStick();
     this.#bindSlider();
     this.tiltHandler = (e) => this.#onTilt(e);
     this.apply();
@@ -56,6 +63,54 @@ export class TouchControls {
       b.addEventListener('lostpointercapture', up);
       b.addEventListener('contextmenu', (e) => e.preventDefault());
     });
+  }
+
+  // Zwei Gaspedale: links normal, rechts mit Boost. Der Finger darf zwischen beiden hin- und herrutschen.
+  #bindPedals() {
+    const P = [...this.root.querySelectorAll('[data-pedal]')], F = new Map();
+    const set = () => {
+      const on = new Set(F.values());
+      for (const b of P) b.classList.toggle('on', on.has(b.dataset.pedal));
+      this.input.press('throttle', on.size > 0);
+      if (on.has('boost') !== !!this.pedalBoost) { this.pedalBoost = on.has('boost'); this.input.press('boost', this.pedalBoost); }
+    };
+    const which = (e, now) => {
+      const [g, b] = P.map((q) => q.getBoundingClientRect());
+      if (!b.width) return 'gas';
+      const mid = (g.right + b.left) / 2;
+      return e.clientX > mid + (now === 'gas' ? 6 : -6) ? 'boost' : 'gas';
+    };
+    for (const b of P) {
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); F.set(e.pointerId, b.dataset.pedal); set(); navigator.vibrate?.(8); });
+      b.addEventListener('pointermove', (e) => { const n = F.get(e.pointerId); if (!n) return; const w = which(e, n); if (w !== n) { F.set(e.pointerId, w); set(); navigator.vibrate?.(8); } });
+      const up = (e) => { e.preventDefault(); if (F.delete(e.pointerId)) set(); };
+      for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, up);
+      b.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+    this.freePedals = () => { if (F.size) { F.clear(); set(); } };
+  }
+
+  // Joystick zum Laufen: Richtung und Tempo stufenlos, ganz außen = rennen
+  #bindStick() {
+    const s = this.root.querySelector('.t-stick'), k = s.querySelector('b'); let id = null;
+    const move = (e) => {
+      const r = s.getBoundingClientRect(), R = r.width / 2 - 8; let x = (e.clientX - r.left - r.width / 2) / R, y = (e.clientY - r.top - r.height / 2) / R;
+      const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+      const run = l > (this.input.stick?.run ? 0.82 : 0.92), m = Math.min(1, l);
+      if (run && !this.input.stick?.run) navigator.vibrate?.(12);
+      this.input.stick = m < 0.14 ? { x: 0, y: 0, run: false } : { x, y: -y, run };
+      k.style.transform = `translate(${x * R * 0.72}px, ${y * R * 0.72}px)`; s.classList.toggle('run', run); s.classList.add('on');
+    };
+    const end = () => { id = null; this.input.stick = null; k.style.transform = ''; s.classList.remove('run', 'on'); };
+    s.addEventListener('pointerdown', (e) => { if (id != null) return; e.preventDefault(); id = e.pointerId; s.setPointerCapture?.(id); move(e); });
+    s.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) s.addEventListener(t, (e) => { if (e.pointerId === id) end(); });
+    s.addEventListener('contextmenu', (e) => e.preventDefault());
+    addEventListener('blur', () => { end(); this.freePedals?.(); }); this.freeStick = end;
+    const h = this.root.querySelector('.t-hand');
+    h.addEventListener('pointerdown', (e) => { e.preventDefault(); h.classList.add('on'); navigator.vibrate?.(10); this.onHand?.(); });
+    for (const t of ['pointerup', 'pointercancel', 'pointerleave']) h.addEventListener(t, () => h.classList.remove('on'));
+    h.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
   // Lenk-Slider: Finger links/rechts ziehen = stufenlos lenken
@@ -136,6 +191,7 @@ export class TouchControls {
     if (mode !== 'tilt') removeEventListener('deviceorientation', this.tiltHandler);
     this.input.analogSteer = mode === 'slider' ? 0 : null;
     if (!on) {
+      this.freeStick?.(); this.freePedals?.();
       this.input.virtual.clear();
       this.input.analogSteer = null;
     }

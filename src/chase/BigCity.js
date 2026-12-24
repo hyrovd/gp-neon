@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261223225557';
-import { buildingMaterial } from './City.js?v=20261223225557';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261224102530';
+import { buildingMaterial } from './City.js?v=20261224102530';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -11,7 +11,9 @@ export const BIG_SIZE = 2000;
 const H = BIG_SIZE / 2, CELL = 2, NC = BIG_SIZE / CELL, C4 = 4, N4 = BIG_SIZE / C4;
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
-const noise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = sm(0, 1, x - i), v = sm(0, 1, z - j); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; };
+const HT = new Float64Array(512 * 512).fill(-1);   // schon berechnete Zufallswerte (ganze Zahlen -256 … 255)
+const hashI = (i, j) => { if (i < -256 || j < -256 || i > 255 || j > 255) return hash(i, j); const o = (j + 256) * 512 + i + 256; return HT[o] >= 0 ? HT[o] : (HT[o] = hash(i, j)); };
+const noise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = sm(0, 1, x - i), v = sm(0, 1, z - j); return (hashI(i, j) * (1 - u) + hashI(i + 1, j) * u) * (1 - v) + (hashI(i, j + 1) * (1 - u) + hashI(i + 1, j + 1) * u) * v; };
 const fbm = (x, z) => noise(x, z) * 0.55 + noise(x * 2.1, z * 2.1) * 0.28 + noise(x * 4.3, z * 4.3) * 0.17;
 
 const RUNWAY = { x: -790, z: -20, w: 38, l: 640 };
@@ -73,7 +75,9 @@ function layout() {
     return h < 0.35 ? 0 : h;
   };
   const grid = new Uint8Array(NC * NC), roof = new Float32Array(NC * NC);
-  for (let j = 0; j < NC; j++) for (let i = 0; i < NC; i++) { const x = (i + 0.5) * CELL - H, z = (j + 0.5) * CELL - H, o = j * NC + i; if (shore(x, z) < 0) { grid[o] = 3; continue; } if (z < -330) { const h = height(x, z); roof[o] = h; if (h > 0.9) grid[o] = 2; } }
+  const sx = new Float64Array(NC), sz = new Float64Array(NC), sn = new Float64Array(NC);   // Uferlinien nur einmal pro Spalte/Zeile
+  for (let i = 0; i < NC; i++) { const x = (i + 0.5) * CELL - H; sx[i] = 565 + 14 * Math.sin(x * 0.011) + 8 * Math.sin(x * 0.027 + 2); sn[i] = 945 + 10 * Math.sin(x * 0.013); sz[i] = 935 + 9 * Math.sin(x * 0.017); }
+  for (let j = 0; j < NC; j++) for (let i = 0; i < NC; i++) { const x = (i + 0.5) * CELL - H, z = (j + 0.5) * CELL - H, o = j * NC + i; if (z > sx[i] || x + sz[j] < 0 || x > 885 || z + sn[i] < 0) { grid[o] = 3; continue; } if (z < -330) { const h = height(x, z); roof[o] = h; if (h > 0.9) grid[o] = 2; } }
   // gedrehtes Rechteck: prüfen / eintragen
   const cells = (x, z, w, d, yaw, fn) => { const c = Math.cos(yaw), s = Math.sin(yaw), q = Math.hypot(w, d) / 2 + 1; for (let j = Math.floor((z - q + H) / CELL); j <= (z + q + H) / CELL; j++) for (let i = Math.floor((x - q + H) / CELL); i <= (x + q + H) / CELL; i++) { const dx = (i + 0.5) * CELL - H - x, dz = (j + 0.5) * CELL - H - z; if (Math.abs(dx * c - dz * s) <= w / 2 && Math.abs(dx * s + dz * c) <= d / 2) { if (i < 0 || j < 0 || i >= NC || j >= NC || fn(j * NC + i, (i + 0.5) * CELL - H, (j + 0.5) * CELL - H) === false) return false; } } return true; };
   const free = (x, z, w, d, yaw = 0, gap = 2, rd = 2.5) => cells(x, z, w + gap * 2, d + gap * 2, yaw, (o, px, pz) => grid[o] === 0 && roadD(px, pz) > rd);
@@ -85,12 +89,17 @@ function layout() {
   for (const [x, z] of [[50, -50], [-690, -120], [-690, 130], [790, 120], [150, 528], [-420, 528], [350, 270], [-390, -250]]) pad(x, z);
   const tower = (x, z, w, d, h, tag) => { solid(x, z, w, d, 0, h); L.towers.push([x, z, w, d, h, tag]); if (h > 55 && !tag) { const h2 = h + 6 + r() * 26; L.tops.push([x, z, w * 0.62, d * 0.62, h2, h]); cells(x, z, w * 0.62, d * 0.62, 0, (o) => { roof[o] = h2; }); } };
   // Innenstadt: 6 x 4 Blöcke
-  const special = { 21: 'bank', 42: 'casino', 11: 'juwelier', 31: 'park' };   // Spalte*10 + Zeile
+  const special = { 21: 'bank', 42: 'casino', 11: 'juwelier', 31: 'park', 22: 'station' };   // Spalte*10 + Zeile
   for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) {
     const cx = -250 + i * 100, cz = -150 + j * 100, sp = special[i * 10 + j], mid = 1 - Math.hypot(cx, cz * 1.3) / 330;
     if (sp === 'park') { L.parks.push([cx, cz, 78, 78]); for (let k = 0; k < 26; k++) { const x = cx + (r() - 0.5) * 70, z = cz + (r() - 0.5) * 70; if (!kept(x, z, 3)) L.trees.push([x, z, 0.8 + r() * 0.5]); } continue; }
     if (sp) {   // Eingang zeigt nach Süden (+z), davor ein Vorplatz
-      const [w, d, h] = { bank: [44, 36, 17], casino: [60, 40, 24], juwelier: [26, 22, 11] }[sp];
+      const [w, d, h] = { bank: [44, 36, 17], casino: [60, 40, 24], juwelier: [34, 24, 11], station: [42, 26, 12] }[sp];
+      if (sp === 'station') {   // Polizeistation: links das Haus, rechts die offene Garage mit 3 Toren, Ausfahrt nach Süden
+        const fz = cz + 7; tower(cx - 15, cz - 6, 42, 26, 12, sp); solid(cx + 22, cz - 18, 28, 2, 0, 6.6); solid(cx + 7, cz - 6, 2, 26, 0, 6.6); solid(cx + 37, cz - 6, 2, 26, 0, 6.6);
+        cells(cx + 22, cz - 6, 28, 26, 0, (o) => { roof[o] = Math.max(roof[o], 6.6); }); keep.push([cx + 10, cz + 24, 30]);
+        L.station = { x: cx - 15, z: fz, w: 42, d: 26, h: 12, bays: [cx + 12.8, cx + 22, cx + 31.2], bz: cz - 5, out: cz + 31, gx: cx + 22 }; tower(cx - 26, cz - 34, 30, 16, 40); continue;
+      }
       tower(cx, cz - 8, w, d, h, sp); L.places[sp] = { x: cx, z: cz - 8 + d / 2, w, d, h, cx, cz: cz - 8 };
       if (sp !== 'juwelier') continue;
       tower(cx - 28, cz - 26, 20, 22, 38); tower(cx + 28, cz - 26, 20, 22, 52); continue;
@@ -131,12 +140,40 @@ function layout() {
   return { map: { w: NC, h: NC, cell: CELL, ox: -H, oz: -H, grid, nodes: R.nodes, edges, roads: edges.map((e) => [e[2], 0, e[5]]) }, L, roof, height, roadD, inTunnel, tunnel };
 }
 
+// Stadtplan nur einmal pro Sitzung berechnen (im Menü schon vorbereitet)
+let PLAN = null;
+export const plan = () => (PLAN ||= layout());
+
+// Oberfläche mit Muster aus der Weltposition: 'putz' (Wand), 'ziegel' (Dach), 'stein' (Quader), 'laub' (Blätter)
+const PATTERN = {
+  putz: 'c *= 0.84 + 0.2 * iN(q * 0.7) + 0.14 * mix(iN(q * 14.0), 0.5, f); c *= 1.0 - 0.22 * smoothstep(0.9, 0.0, vWp.y);',
+  ziegel: 'float r0 = floor(vWp.y / 0.2); c *= 0.72 + 0.3 * mix(smoothstep(0.0, 0.35, fract(vWp.y / 0.2)), 0.6, f) + 0.24 * mix(iN(vec2(floor(q.x / 0.32 + 0.5 * mod(r0, 2.0)) * 3.7, r0 * 5.1)), 0.5, f);',
+  stein: 'float r0 = floor(vWp.y / 0.8); vec2 b = vec2(fract(q.x / 1.6 + 0.5 * mod(r0, 2.0)), fract(vWp.y / 0.8)); c *= 1.0 - 0.3 * (1.0 - step(0.02, b.x) * step(0.035, b.y)) * (1.0 - f); c *= 0.84 + 0.2 * iN(q * 0.9) + 0.12 * iN(vec2(floor(q.x / 1.6 + 0.5 * mod(r0, 2.0)) * 2.3, r0 * 4.7));',
+  laub: 'c *= 0.62 + 0.4 * iN(q * 2.2) + 0.45 * mix(iN(q * 9.0), 0.5, f);',
+};
+function patterned(mat, kind) {
+  mat.onBeforeCompile = (sh) => {
+    worldPos(sh);
+    sh.vertexShader = sh.vertexShader.replace('vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;', `
+      #ifdef USE_INSTANCING
+        vWp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+      #else
+        vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;
+      #endif`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; ${NOISE}`).replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 N = abs(cross(dFdx(vWp), dFdy(vWp))); vec2 q = vec2(N.x > N.z ? vWp.z : vWp.x, vWp.y); if (N.y > max(N.x, N.z)) q = vWp.xz;
+        float f = clamp(length(vViewPosition) / 90.0, 0.0, 1.0); vec3 c = diffuseColor.rgb; ${PATTERN[kind]} diffuseColor.rgb = c; }`);
+  };
+  mat.customProgramCacheKey = () => 'muster-' + kind;
+  return mat;
+}
+
 export class BigCity extends NetCity {
   constructor({ quality = 'high' } = {}) {
-    const D = layout();
-    super(D.map, { quality, size: BIG_SIZE });
+    const D = plan();
+    super(D.map, { quality, size: BIG_SIZE, banners: true });
     this.kind = 'big'; this.big = true;
-    this.roofF = D.roof; this.pads = D.L.pads; this.places = D.L.places; this.tunnel = D.tunnel; this.inTunnel = D.inTunnel;
+    this.roofF = D.roof; this.pads = D.L.pads; this.places = D.L.places; this.station = D.L.station; this.runway = RUNWAY; this.tunnel = D.tunnel; this.inTunnel = D.inTunnel;
     this.#ground(D); this.#towers(D.L); this.#villas(D.L); this.#harbour(D.L); this.#airfield(D.L); this.#plants(D.L); this.#tunnel(D.tunnel); this.#ramps();
     // Reihenfolge: erst Häuser, dann Straße, Boden, Meer – Verdecktes wird so gar nicht erst berechnet
     this.group.traverse((o) => { if (o.isMesh) o.renderOrder = o.name === 'Sea' ? 3 : o.name === 'CityGround' ? (o.material.vertexColors ? 2 : 1) : 0; });
@@ -183,7 +220,7 @@ export class BigCity extends NetCity {
     const st = 8, n = BIG_SIZE / st, T = 5, q = n / T, hs = new Float32Array((n + 1) * (n + 1));
     const X = (i) => i * st - H;
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) hs[j * (n + 1) + i] = X(j) < -320 ? D.height(X(i), X(j)) : 0;
-    const col = new THREE.Color(), put = { city: '#8b8a86', mitte: '#7d8f5c', strand: '#e2cc98', hafen: '#85857f', flug: '#86a05a', villa: '#6f9a48', berg: '#7a8a4e' };
+    const col = new THREE.Color(), put = { city: '#8b8a86', mitte: '#78a04a', strand: '#e2cc98', hafen: '#85857f', flug: '#84a84e', villa: '#66a03c', berg: '#7a8a4e' };
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 6 });
     mat.onBeforeCompile = (sh) => {
       worldPos(sh); sh.uniforms.uMap = { value: this.mapTex };
@@ -194,7 +231,15 @@ export class BigCity extends NetCity {
           vec3 rock = mix(vec3(0.2, 0.17, 0.14), vec3(0.36, 0.32, 0.27), iN(vec2(p.x * 0.11 + p.y * 0.05, vWp.y * 0.35)));
           bool grey = abs(diffuseColor.r - diffuseColor.b) < 0.05;
           diffuseColor.rgb = mix(diffuseColor.rgb, rock, steep) * (0.62 + 0.3 * a + 0.2 * b + 0.2 * c + 0.2 * d);
-          if (grey) { vec2 g = abs(fract(p / 2.0) - 0.5); diffuseColor.rgb *= 1.0 - 0.22 * smoothstep(0.47, 0.49, max(g.x, g.y)) * (1.0 - f); } }`);
+          if (!grey && steep < 0.4 && diffuseColor.g > diffuseColor.r) {   // Wiese: helle Bahnen und Blumen
+            diffuseColor.rgb *= 0.92 + 0.16 * step(0.5, fract((p.x + p.y) / 9.0)) * (1.0 - f * 0.5);
+            vec2 fc = floor(p / 0.34), fp = fract(p / 0.34) - 0.5; float h1 = iN(fc * 5.37 + 3.1), h2 = iN(fc * 7.91 + 11.7);
+            diffuseColor.rgb = mix(diffuseColor.rgb, h2 < 0.35 ? vec3(0.85, 0.2, 0.25) : h2 < 0.5 ? vec3(0.95, 0.75, 0.12) : h2 < 0.65 ? vec3(0.9) : vec3(0.55, 0.28, 0.8), smoothstep(0.3, 0.2, length(fp)) * step(0.6, h1) * smoothstep(0.5, 0.62, iN(p * 0.07 + 40.0)) * (1.0 - f));
+          }
+          if (grey) {   // Gehweg: je Viertel andere Pflastersteine
+            float zq = iN(floor(p / 64.0) * 3.3 + 7.0); vec2 pc = floor(p); float ck = mod(pc.x + pc.y, 2.0), bd = step(0.86, fract((p.x + 2.0) / 8.0)) + step(0.86, fract((p.y + 2.0) / 8.0));
+            vec3 t1 = zq < 0.38 ? vec3(1.28, 0.98, 0.78) : zq < 0.5 ? vec3(1.2, 1.1, 0.86) : zq < 0.62 ? vec3(0.86, 1.03, 1.16) : vec3(1.22, 0.9, 0.84);
+            diffuseColor.rgb *= t1 * (0.93 + 0.14 * ck * (1.0 - f)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (zq < 0.5 ? vec3(0.82, 0.5, 0.4) : vec3(0.5, 0.68, 0.82)), min(bd, 1.0) * 0.75); vec2 g = abs(fract(p / 2.0) - 0.5); diffuseColor.rgb *= 1.0 - 0.22 * smoothstep(0.47, 0.49, max(g.x, g.y)) * (1.0 - f); } }`);
     };
     for (let tj = 0; tj < T; tj++) for (let ti = 0; ti < T; ti++) {
       const pos = [], c = [], idx = [], id = new Map();
@@ -211,7 +256,7 @@ export class BigCity extends NetCity {
 
   // ------------------------------------------------------------ Häuser
   #towers(L) {
-    const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), mat = buildingMaterial(false), pal = ['#d9d2c4', '#b9c0c8', '#e6e0d2', '#c7a98c', '#9fb0bd', '#d8c3a5', '#f0ece2'];
+    const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), mat = buildingMaterial(false), pal = ['#e8dcc4', '#e9a07c', '#f0c669', '#8fc4bd', '#9cc0de', '#e58f8a', '#f3efe4', '#b7cf9a', '#c9a6cf', '#d98a55', '#6fa7b8', '#efd9b0'];
     const all = [...L.towers.map((t) => [t[0], t[1], t[2], t[3], t[4], 0, t[5]]), ...L.tops.map((t) => [t[0], t[1], t[2], t[3], t[4] - t[5], t[5], null])];
     this.#inst(box, mat, all.filter((t) => !t[6]), (o, P, E, Z) => { P.set(o[0], o[5] || -0.2, o[1]); Z.set(o[2], o[4], o[3]); }, { color: (o, C) => C.set(pal[Math.floor(hash(o[0], o[1]) * pal.length)]) });
     // Dachaufbauten + Brüstung
@@ -220,12 +265,13 @@ export class BigCity extends NetCity {
     this.#inst(box, grey, kit, (o, P, E, Z) => { P.set(o[0], o[1], o[2]); Z.set(o[3], 1.6, o[3] * 0.8); }, { shadow: false });
     this.#inst(new THREE.CylinderGeometry(0.12, 0.3, 1, 6).translate(0, 0.5, 0), grey, L.tops, (o, P, E, Z) => { P.set(o[0], o[4], o[1]); Z.set(1, 14, 1); }, { shadow: false });
     for (const [k, p] of Object.entries(L.places)) this.#landmark(k, p);
+    this.#police(L.station);
   }
 
   // Bank, Juwelier, Casino: Säulen, Vordach, Treppe, großes Schild
   #landmark(k, p) {
     const G = new THREE.Group(), look = { bank: ['#e9e2d0', '#cbb98f', 'APEX BANK', '#ffd77a', '#23324a'], juwelier: ['#23262f', '#c9a24a', 'JUWELIER', '#fff1c4', '#101218'], casino: ['#7a1430', '#e8b84a', 'CASINO ROYAL APEX', '#ffe27a', '#4a0a1c'] }[k];
-    const mk = (geo, c, o = {}) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, ...o })); m.castShadow = m.receiveShadow = true; G.add(m); return m; };
+    const mk = (geo, c, o = {}) => { const m = new THREE.Mesh(geo, patterned(new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, ...o }), 'stein')); m.castShadow = m.receiveShadow = true; G.add(m); return m; };
     mk(new THREE.BoxGeometry(p.w, p.h, p.d), look[0]).position.set(0, p.h / 2, -p.d / 2);
     mk(new THREE.BoxGeometry(p.w + 1.6, 1.2, p.d + 1.6), look[1], { metalness: k === 'bank' ? 0 : 0.6, roughness: 0.35 }).position.set(0, p.h, -p.d / 2);
     const glass = { roughness: 0.05, metalness: 0.7, envMapIntensity: 1.3 }, fl = Math.floor((p.h - 6) / 4);
@@ -242,13 +288,37 @@ export class BigCity extends NetCity {
     G.position.set(p.x, 0, p.z); this.group.add(G); p.group = G;
   }
 
+  // Polizeistation mit drei Rolltoren (s.open(0…1)) und Blaulicht am Eingang
+  #police(s) {
+    const G = new THREE.Group(), mk = (w, h, d, x, y, z, c, o = {}) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, ...o })); m.position.set(x, y + h / 2, z); m.castShadow = m.receiveShadow = true; G.add(m); return m; };
+    const wall = '#e9edf2', blue = '#17356f', glass = { roughness: 0.05, metalness: 0.7, envMapIntensity: 1.3 }, X = s.x, F = s.z, gx = s.gx - 0;
+    mk(s.w, s.h, s.d, X, 0, F - s.d / 2, wall); mk(s.w + 0.6, 0.9, s.d + 0.6, X, s.h, F - s.d / 2, blue); mk(s.w + 0.1, 1.1, 0.3, X, 4.1, F + 0.05, blue);
+    for (const y of [1.3, 5.6, 8.9]) for (let k = 0; k < 9; k++) { const x = X - s.w / 2 + 2.9 + k * 4.55; if (y < 2 && k === 4) continue; mk(3.3, 2, 0.16, x, y, F + 0.02, '#17324a', glass); }
+    mk(4.2, 3.6, 0.2, X, 0, F + 0.06, '#132637', glass); mk(7, 0.35, 3.4, X, 3.85, F + 1.7, blue); for (const k of [-3, 3]) mk(0.25, 3.85, 0.25, X + k, 0, F + 3.1, '#c8ced6', { metalness: 0.7, roughness: 0.3 });
+    const lampM = this.stationLamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 1.0, 3.6), toneMapped: false }); for (const k of [-3, 3]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 12), lampM); b.position.set(X + k, 4.65, F + 3.1); G.add(b); }
+    // Schrift
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 150; const x = c.getContext('2d'); x.fillStyle = blue; x.fillRect(0, 0, 1024, 150); x.fillStyle = '#fff'; x.font = '900 118px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('POLIZEI · WACHE 1', 512, 82, 980);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const q = new THREE.Mesh(new THREE.PlaneGeometry(17, 2.5), new THREE.MeshBasicMaterial({ map: t })); q.position.set(X, s.h - 0.75, F + 0.36); G.add(q);
+    // Garage: Wände, Dach, Pfeiler, Licht, Tore
+    mk(28, 6, 2, gx, 0, F - 24.9, wall); for (const k of [-15, 15]) mk(2, 6, 26, gx + k, 0, F - 13, wall); mk(32, 0.7, 26.4, gx, 6, F - 13, blue); for (const k of [-4.6, 4.6]) mk(0.7, 6, 0.7, gx + k, 0, F - 0.5, wall); mk(28, 1.2, 0.6, gx, 4.8, F - 0.4, wall);
+    const lm = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.9, 2.1), toneMapped: false }); for (const b of s.bays) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.08, 12), lm); l.position.set(b, 5.8, F - 12); G.add(l); }
+    const dc = document.createElement('canvas'); dc.width = 8; dc.height = 128; const dx = dc.getContext('2d'); for (let y = 0; y < 128; y += 12) { dx.fillStyle = '#c5ccd5'; dx.fillRect(0, y, 8, 12); dx.fillStyle = '#8d96a2'; dx.fillRect(0, y, 8, 2); } const dt = new THREE.CanvasTexture(dc); dt.colorSpace = THREE.SRGBColorSpace;
+    const doors = s.bays.map((b) => { const d = new THREE.Mesh(new THREE.BoxGeometry(8.4, 4.8, 0.14).translate(0, -2.4, 0), new THREE.MeshStandardMaterial({ map: dt, roughness: 0.5, metalness: 0.35 })); d.position.set(b, 4.8, F - 0.6); d.castShadow = true; G.add(d); return d; });
+    s.open = (k) => { for (const d of doors) d.scale.y = Math.max(0.03, 1 - k); }; s.open(0);
+    // Vorplatz mit Markierungen + Fahne
+    const pc = document.createElement('canvas'); pc.width = 256; pc.height = 256; const p = pc.getContext('2d'); p.fillStyle = '#6d7077'; p.fillRect(0, 0, 256, 256); for (let k = 0; k < 2500; k++) { p.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '255,255,255'},.06)`; p.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); } p.strokeStyle = '#ffd23a'; p.lineWidth = 3; for (const k of [0, 85, 170, 255]) { p.beginPath(); p.moveTo(k, 0); p.lineTo(k, 150); p.stroke(); } p.fillStyle = '#fff'; p.font = '900 26px Arial'; p.textAlign = 'center'; for (const k of [42, 128, 212]) p.fillText('POLIZEI', k, 215, 78);
+    const pt = new THREE.CanvasTexture(pc); pt.colorSpace = THREE.SRGBColorSpace; pt.anisotropy = 8; const fl = new THREE.Mesh(new THREE.PlaneGeometry(28, 62).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: pt, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 })); fl.position.set(gx, 0.02, F + 5); fl.receiveShadow = true; G.add(fl);
+    mk(0.16, 13, 0.16, X - s.w / 2 + 3, 0, F + 7, '#d8dde3', { metalness: 0.7, roughness: 0.3 }); mk(3, 1.8, 0.05, X - s.w / 2 + 4.6, 11, F + 7, blue);
+    this.group.add(G); s.group = G;
+  }
+
   #villas(L) {
     const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), M = (c, o) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, ...o }), put = (dx, dz, y, w, h, d) => (o, P, E, Z) => { const c = Math.cos(o[4]), s = Math.sin(o[4]), a = dx * o[2], b = dz * o[3]; P.set(o[0] + a * c + b * s, y, o[1] - a * s + b * c); E.y = o[4]; Z.set(w * o[2], h, d * o[3]); };
-    const wall = ['#f7f3ea', '#efe0c6', '#e9d3c2', '#dfe6e8'], roofC = ['#a5482f', '#8d3e2c', '#53585f'];
+    const wall = ['#fbf4e4', '#f3cf8e', '#f0b7a0', '#bfe0e2', '#f6e3a6', '#d5e6bd', '#f2c6d0', '#cfd8f0'], roofC = ['#b84e31', '#9a4029', '#4b5a68', '#c9713f', '#3f6f77'];
     const hip = new THREE.CylinderGeometry(0.35, 0.74, 1, 4, 1).rotateY(Math.PI / 4).translate(0, 0.5, 0);
-    this.#inst(box, M('#ffffff'), L.villas, put(0, 0, -0.2, 1, 3.6, 1), { color: (o, C) => C.set(wall[Math.floor(o[5] * 4)]) });
-    this.#inst(box, M('#ffffff'), L.villas, put(-0.14, 0.05, 3.4, 0.7, 2.9, 0.8), { color: (o, C) => C.set(wall[Math.floor(o[5] * 4)]) });
-    this.#inst(hip, M('#ffffff'), L.villas, put(-0.14, 0.05, 6.2, 0.82, 2.1, 0.95), { color: (o, C) => C.set(roofC[Math.floor(o[5] * 3)]) });
+    this.#inst(box, patterned(M('#ffffff'), 'putz'), L.villas, put(0, 0, -0.2, 1, 3.6, 1), { color: (o, C) => C.set(wall[Math.floor(o[5] * wall.length) % wall.length]) });
+    this.#inst(box, patterned(M('#ffffff'), 'putz'), L.villas, put(-0.14, 0.05, 3.4, 0.7, 2.9, 0.8), { color: (o, C) => C.set(wall[Math.floor(o[5] * wall.length) % wall.length]) });
+    this.#inst(hip, patterned(M('#ffffff'), 'ziegel'), L.villas, put(-0.14, 0.05, 6.2, 0.82, 2.1, 0.95), { color: (o, C) => C.set(roofC[Math.floor(o[5] * 37) % roofC.length]) });
     this.#inst(box, M('#1c2f3f', { roughness: 0.06, metalness: 0.6 }), L.villas, put(0, -0.0, 0.5, 0.8, 2.2, 1.01), { shadow: false });
     this.#inst(box, M('#1c2f3f', { roughness: 0.06, metalness: 0.6 }), L.villas, put(-0.14, 0.05, 4.1, 0.55, 1.5, 0.815), { shadow: false });
     this.#inst(box, M('#29b6d8', { roughness: 0.05, metalness: 0.1 }), L.villas, put(0.1, 0.78, -0.09, 0.5, 0.12, 0.3), { shadow: false });
@@ -293,7 +363,7 @@ export class BigCity extends NetCity {
   // ------------------------------------------------------------ Pflanzen + Strand
   #plants(L) {
     const col = (g, c) => { g = g.index ? g.toNonIndexed() : g; const k = new THREE.Color(c), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = k.r; a[i + 1] = k.g; a[i + 2] = k.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), low = this.quality === 'low';
+    const mat = patterned(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), 'laub'), low = this.quality === 'low';
     const fr = []; for (let k = 0; k < 9; k++) { const g = new THREE.PlaneGeometry(0.95, 4.2, 1, 4).rotateX(-Math.PI / 2).translate(0, 0, 2.1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i); p.setY(i, 0.55 * z - 0.2 * z * z - Math.abs(p.getX(i)) * 0.5); p.setX(i, p.getX(i) * (1 - z / 5)); } g.computeVertexNormals(); fr.push(col(g.rotateY(k / 9 * Math.PI * 2 + (k % 2) * 0.2).translate(0.5, 8, 0), k % 2 ? '#4f8a35' : '#3f7a2e')); }
     const palm = mergeGeometries([col(new THREE.CylinderGeometry(0.16, 0.3, 8.2, 7, 3).translate(0, 4.1, 0).applyMatrix4(new THREE.Matrix4().makeShear(0.06, 0, 0, 0, 0, 0)), '#8a6f4e'), ...fr]);
     const blob = (x, y, z, s, c) => { const g = new THREE.IcosahedronGeometry(s, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 0.85 + 0.3 * hash(Math.round(p.getX(i) * 9), Math.round(p.getY(i) * 9 + p.getZ(i) * 5)); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.85, p.getZ(i) * k); } g.computeVertexNormals(); return col(g.translate(x, y, z), c); };

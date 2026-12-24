@@ -49,7 +49,7 @@ export class CoinDisplay {
     cancelAnimationFrame(this.raf);
     const from = this.shown, start = performance.now(), dur = 700;
     const step = (now) => {
-      const t = Math.min(1, (now - start) / dur);
+      const t = Math.max(0, Math.min(1, (now - start) / dur));
       const e = 1 - (1 - t) ** 3;
       this.shown = Math.round(from + (total - from) * e);
       this.valueEl.textContent = this.shown.toLocaleString('de-DE');

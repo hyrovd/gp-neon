@@ -5,6 +5,7 @@ export class Input {
     this.bindings = bindings;      // { aktion: [KeyboardEvent.code, ...] } – aus den Einstellungen
     this.keys = new Set();
     this.virtual = new Set();      // gedrückte Touch-Knöpfe
+    this.stick = null;             // Joystick zum Laufen: { x, y, run }
     this.analogSteer = null;       // -1..1 beim Kippen, sonst null
     this.listeners = {};
     this.enabled = true;

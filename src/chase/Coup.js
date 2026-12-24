@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { buildBag } from './Figure.js?v=20261223225557';
-import { writeSave } from '../utils/storage.js?v=20261223225557';
+import { buildBag, buildFigure } from './Figure.js?v=20261224102530';
+import { Flight } from './Flight.js?v=20261224102530';
+import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261224102530';
+import { writeSave } from '../utils/storage.js?v=20261224102530';
 
 // "Der große Coup": hinfahren, hineinlaufen, Kameras + Laser ausweichen, Tresor knacken, Taschen holen, mit dem Hubschrauber fliehen.
 // Die Räume liegen direkt im Gebäude (Außenhülle wird ausgeblendet, solange man drin ist). Keine Waffen, keine Verletzten.
@@ -11,15 +13,61 @@ export const COUPS = [
   { id: 'bank', name: 'Bank', icon: '🏦', cams: 3, lasers: 3, stops: 4, bags: 5, value: 260, stars: 3, floor: '#b9ad98', wall: '#e9e2d0' },
   { id: 'casino', name: 'Casino', icon: '🎰', cams: 5, lasers: 4, stops: 5, bags: 7, value: 420, stars: 4, floor: '#7a1830', wall: '#caa15a' },
 ];
+// Schwierigkeit: frei wählbar. Leicht = wenig Polizei und wenig Geld, Extrem = sehr viel von beidem.
+// money = Geld-Faktor, stars = Sterne dazu, delay = Sekunden, bis die Wache ausrückt, lock = Sekunden, bis der offene Tresor Alarm meldet
+export const DIFFS = [
+  { id: 'leicht', name: 'Leicht', icon: '🟢', money: 0.5, stars: -1, cams: -1, lasers: -1, on: 0.45, see: 0.55, guard: 1.25, stops: -1, zone: 1.3, delay: 12, lock: 30, plane: false },
+  { id: 'mittel', name: 'Mittel', icon: '🟡', money: 1, stars: 0, cams: 0, lasers: 0, on: 0.55, see: 0.75, guard: 1.5, stops: 0, zone: 1, delay: 8, lock: 22, plane: false },
+  { id: 'schwer', name: 'Schwer', icon: '🟠', money: 2.2, stars: 1, cams: 1, lasers: 1, on: 0.58, see: 0.8, guard: 1.6, stops: 0, zone: 0.88, delay: 5.5, lock: 16, plane: true },
+  { id: 'extrem', name: 'Extrem', icon: '🔴', money: 4, stars: 2, cams: 2, lasers: 1, on: 0.62, see: 0.92, guard: 1.8, stops: 1, zone: 0.76, delay: 5, lock: 11, plane: true },
+];
+export const moneyOf = (lvl, diff) => Math.round(COUPS[lvl].value * DIFFS[diff].money / 5) * 5;
 const HI = 5.2;   // Raumhöhe
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Coup {
-  constructor(p, level) {
-    this.p = p; this.level = level; this.c = COUPS[level - 1]; this.place = p.city.places[this.c.id];
-    this.phase = 'fahren'; this.inside = false; this.sus = 0; this.taken = 0; this.alarm = false; this.time = 0; this.hold = 0;
+  constructor(p, level, diff = 1) {
+    this.p = p; this.level = level; this.diff = diff; const c0 = COUPS[level - 1], d = this.d = DIFFS[diff];
+    this.c = { ...c0, cams: Math.max(1, Math.min(5, c0.cams + d.cams - (c0.id === 'juwelier' && d.cams > 0 ? 1 : 0))), lasers: Math.max(1, Math.min(5, c0.lasers + d.lasers)), stops: Math.max(2, c0.stops + d.stops), value: moneyOf(level - 1, diff), stars: Math.max(2, Math.min(6, c0.stars + d.stars)) };
+    this.card = false; this.open = this.c.id !== 'juwelier'; this.vaultN = this.c.id === 'casino' ? 'Lagerraum' : 'Tresor'; this.staff = () => true; this.diamond = 0; this.lockT = null; this.noise = 0; this.launched = 0; this.station = p.city.station; this.station?.open(0); this.place = p.city.places[this.c.id];
+    this.lockS = this.d.lock + [0, 8, 16][level - 1]; this.delayS = this.d.delay + [0, 4, 13][level - 1]; this.phase = 'fahren'; this.inside = false; this.sus = 0; this.taken = 0; this.alarm = false; this.time = 0; this.hold = 0;
     this.group = new THREE.Group(); this.group.name = 'Coup'; p.game.scene.add(this.group);
     this.#room(); this.#marker(); this.#ui();
-    p.banner(`${this.c.icon} ${this.c.name.toUpperCase()}`, 'Fahr hin und parke dein Fluchtauto nah am Eingang', 4);
+    // Auto steht so, dass die Fahrt zum Ziel nach vorn losgeht (auf der richtigen Spur)
+    { const n = p.city.net, ph = p.player.physics, a = n.nearest(ph.position.x, ph.position.z), q = n.at(a.e, a.s), s = (this.place.x - q.x) * q.dx + (this.place.z - q.z) * q.dz > 0 ? 1 : -1, o = n.at(a.e, a.s, -2.6 * s); ph.reset(new THREE.Vector3(o.x, 0, o.z), q.yaw + (s > 0 ? 0 : Math.PI)); p.player.syncVisual(0); }
+    p.crew.escape = d.plane ? 'plane' : 'heli';
+    this.#intro();
+  }
+  // Beute in Coins
+  get loot() { return this.taken * this.c.value + (this.diamond ? this.c.value * 2 : 0); }
+  get carries() { return this.taken + (this.diamond ? 1 : 0); }
+
+  // ------------------------------------------------------------ Filmszenen
+  #intro() {
+    const duo = this.p.duo; this.mine = 0; this.talkCd = 0;
+    const P = this.p, K = P.cine, pl = this.place, st = this.station, c = new THREE.Vector3(pl.x, 5, pl.z), say = (a, b) => () => P.banner(a, b, 2.7);
+    const car0 = P.player; car0.frozen = true;
+    K.play({ lock: true, duo: true, end: () => { car0.frozen = false; P.banner(`${this.c.icon} ${this.c.name.toUpperCase()}`, duo && !duo.host ? `${duo.name} fährt. Zusammen holt ihr mehr!` : 'Fahr hin und parke dein Fluchtauto nah am Eingang', 4); }, shots: [
+      { t: 3.1, start: say(`DER GROSSE COUP`, `${this.c.icon} ${this.c.name} · ${this.d.name} · bis zu ${this.c.bags * this.c.value + (this.c.id === 'juwelier' ? this.c.value * 2 : 0)} Coins`), cam: (u, o) => { o.pos.set(c.x - 20 + u * 15, 3 + u * 5, c.z + 37 - u * 7); o.look.set(c.x, 5.5, c.z); o.fov = 46; } },
+      { t: 2.6, start: say('DIE WACHE', 'Sie schläft noch. Beim Alarm rücken sie von hier aus!'), cam: (u, o) => { o.pos.set(st.gx - 34 + u * 7, 10 - u * 3, st.z + 38 - u * 5); o.look.set(st.gx - 12, 4, st.z); o.fov = 44; } },
+      ...(this.d.plane && P.crew.plane ? [{ t: 2.6, start: say('DEIN FLUCHTWEG', 'Ein Flugzeug wartet draußen am Flugplatz'), cam: (u, o) => { const q = P.crew.plane.physics.position; o.pos.set(q.x + 13 - u * 3, 2.2 + u * 1.5, q.z - 15 + u * 5); o.look.set(q.x, 1.6, q.z); o.fov = 44; } }] : []),
+    ] });
+  }
+  #alarmFilm(why) {
+    const P = this.p, st = this.station, X = st.gx, Z = st.z;
+    P.cine.play({ lock: true, end: () => { P.banner('ALARM!', this.inside ? `${why} Nimm die Beute und raus!` : 'Die Polizei rückt aus. Weg hier!', 2.8); }, shots: [
+      ...(this.inside ? [{ t: 1.5, k: 0.5, start: () => P.banner('ALARM!', why, 2.4), cam: (u, o) => { const w = P.crew.walker.physics, q = w.position, f = w.forward; o.pos.set(q.x + f.x * (1.9 - u * 0.5) + f.z * 0.5, q.y + 1.45, q.z + f.z * (1.9 - u * 0.5) - f.x * 0.5); o.look.set(q.x, q.y + 1.55, q.z); o.fov = 48 - u * 8; o.roll = 0.06; } }] : []),
+      ...(this.inside && this.open ? [{ t: 1.7, k: 0.45, cam: (u, o) => { const a = this.world(this.place.w * 0.28 - u * 2, this.zA + 2.2), b = this.world(-this.place.w * 0.08, -2.5), y = this.room.position.y; o.pos.set(a.x, y + 2.5 - u * 0.5, a.z); o.look.set(b.x, y + 0.9, b.z); o.fov = 58; o.roll = -0.04; } }] : []),
+      { t: 1.2, k: 0.8, out: true, cam: (u, o) => { o.pos.set(X - 24 + u * 2, 2, Z + 14); o.look.set(X - 34, 5 + u, Z); o.fov = 50 - u * 8; } },
+      { t: 1.7, k: 1, out: true, cam: (u, o) => { o.pos.set(X + 3, 0.9, Z + 19 - u * 6); o.look.set(X - 1, 2.1, Z - 6); o.fov = 48; } },
+    ] });
+  }
+  #safeFilm() {
+    const P = this.p, a = this.world(this.vx, this.zB), y = this.room.position.y;
+    P.cine.play({ lock: true, end: () => { P.crew.walker.object.visible = true; P.banner(`${this.vaultN.toUpperCase()} OFFEN!`, this.alarm ? 'Der Alarm läuft schon. Schnapp dir was und raus!' : `Noch ist es still. In ${Math.round(this.lockT ?? 0)} s meldet das Zeitschloss Alarm!`, 3.2); }, shots: [
+      { t: 1.4, k: 1, tick: (dt) => { this.wheel.rotation.z -= dt * 5; }, cam: (u, o) => { o.pos.set(a.x - 1.3 + u * 0.4, y + 1.9, a.z + 1.9); o.look.set(a.x, y + 1.75, a.z); o.fov = 42; } },
+      { t: 2.2, k: 0.8, start: () => { P.crew.walker.object.visible = false; }, skip: () => { P.crew.walker.object.visible = true; }, cam: (u, o) => { o.pos.set(a.x + 1.0 - u * 1.2, y + 0.7 + u * 0.8, a.z + 4.0 - u * 2.2); o.look.set(a.x + u * 0.8, y + 1.5, a.z - 2); o.fov = 52; } },
+    ] });
   }
 
   get door() { return this.doorV ||= new THREE.Vector3(this.place.x, 0, this.place.z + 1.4); }
@@ -35,8 +83,8 @@ export class Coup {
     // Boden mit Fliesen, Decke mit Lichtern
     const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d'); x.fillStyle = c.floor; x.fillRect(0, 0, 128, 128); x.fillStyle = 'rgba(255,255,255,.1)'; x.fillRect(0, 0, 64, 64); x.fillRect(64, 64, 64, 64);
     const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / 4, d / 4); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-    const fl = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.25, metalness: 0.1 })); fl.position.set(0, 0.02, -d / 2); G.add(fl);
-    const ce = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(Math.PI / 2), mat('#d8d4cc', { emissive: '#8d8a84', emissiveIntensity: 0.12 })); ce.position.set(0, HI, -d / 2); G.add(ce);
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.25, metalness: 0.1 })); fl.position.set(0, 0.02, -d / 2); G.add(fl); this.floor = fl;
+    const ce = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(Math.PI / 2), mat('#d8d4cc', { emissive: '#8d8a84', emissiveIntensity: 0.12 })); ce.position.set(0, HI, -d / 2); ce.material.shadowSide = THREE.DoubleSide; G.add(ce);
     const lampM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2, 1.7), toneMapped: false }); for (let a = -W + 4; a < W - 2; a += 7) for (const b of [-D * 0.12, -D * 0.33, -D * 0.58, -D * 0.86]) box(a - 1, a + 1, b - 0.25, b + 0.25, 0.06, lampM, { y: HI - 0.08, deco: true });
     const L = this.lights = [new THREE.PointLight('#ffe9c8', 90, 34, 1.6), new THREE.PointLight('#ffe9c8', 60, 26, 1.6)]; L[0].position.set(this.place.x, 4.4, this.place.z - D * 0.23); L[1].position.set(this.place.x + vx * 0.4, 4.4, this.place.z - D * 0.72);
     this.hemi = new THREE.HemisphereLight('#fff4e4', '#6a5c50', 0); this.group.add(...L, this.hemi); this.#lamps(false);   // Lampen bleiben in der Szene (nur dunkel), sonst ruckelt es beim Betreten
@@ -48,14 +96,15 @@ export class Coup {
     const dr = box(-1.9, 1.9, -0.36, -0.3, 3.6, mat('#9fc4dc', { roughness: 0.05, metalness: 0.6 }), { deco: true }); dr.name = 'Ausgang';
     // Einrichtung im Saal
     const mid = zA / 2;
-    if (c.id === 'casino') { const felt = mat('#17633c', { roughness: 0.95 }); for (const [a, b] of [[-W * 0.1, mid - 2.5], [W * 0.38, mid + 2], [W * 0.72, mid - 3]]) { box(a - 2, a + 2, b - 1.1, b + 1.1, 0.9, gold); box(a - 1.9, a + 1.9, b - 1, b + 1, 0.06, felt, { y: 0.9, deco: true }); } for (let k = 0; k < 7; k++) { const a = -W + 6 + k * 2.2; box(a - 0.6, a + 0.6, zA + 0.4, zA + 1.3, 2, mat(['#b3262e', '#2a4fb8', '#b88a1c'][k % 3], { roughness: 0.3, metalness: 0.4 })); if (Math.abs(a - gx) < 2.4) { const s = S.pop(); G.children[G.children.length - 1].visible = false; void s; } else box(a - 0.42, a + 0.42, zA + 1.3, zA + 1.34, 0.6, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.3, 0.5), toneMapped: false }), { y: 1.1, deco: true }); } }
-    else if (c.id === 'bank') { box(0, W * 0.75, mid - 1.6, mid - 0.8, 1.2, mat('#5b3b24', { roughness: 0.4 })); box(-0.1, W * 0.75 + 0.1, mid - 1.7, mid - 0.7, 0.08, gold, { y: 1.2, deco: true }); for (const a of [-W * 0.35, W * 0.2, W * 0.75]) { const q = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, HI, 20), mat('#e9e4da')); q.position.set(a, HI / 2, mid + 3); G.add(q); S.push({ x0: a - 0.5 + this.place.x, x1: a + 0.5 + this.place.x, z0: mid + 2.5 + this.place.z, z1: mid + 3.5 + this.place.z }); } }
-    else for (const [a, b] of [[-W * 0.15, mid], [W * 0.45, mid + 1.6]]) { box(a - 1.5, a + 1.5, b - 0.5, b + 0.5, 0.9, dark); box(a - 1.45, a + 1.45, b - 0.45, b + 0.45, 0.4, new THREE.MeshPhysicalMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.35, roughness: 0.02 }), { y: 0.9, deco: true }); for (let k = -2; k < 3; k++) { const g = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 1.8, 2.4), toneMapped: false })); g.position.set(a + k * 0.5, 1.05, b); G.add(g); } }
+    this.HI = HI; const kit = { box, mat, gold, dark, W, D, zA, zB };
+    if (c.id === 'casino') buildCasino(this, kit); else if (c.id === 'bank') buildBank(this, kit);
+    else this.#jeweller(box, mat, gold, dark, W, zA);
+    buildStore(this, kit); this.#cardDoor(box, mat, dark, zA); this.#makeGuards(dark);
     // Überwachungskameras mit Sichtkegel auf dem Boden
     const coneM = () => new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-    const spots = [[W - 0.3, zA + 0.8, -2.1], [-W + 0.3, -1, 0.9], [W * 0.1, zA + 0.5, Math.PI], [W - 0.3, -1, -0.9 - Math.PI / 2], [W * 0.5, zA + 0.5, Math.PI]];
+    const spots = this.spots || [[W - 0.3, zA + 0.8], [-W + 0.3, -1], [W * 0.1, zA + 0.5], [W - 0.3, -1], [W * 0.5, zA + 0.5]];
     this.cams = Array.from({ length: c.cams }, (_, k) => {
-      const [a, b] = spots[k], yaw = Math.atan2(W * (k % 2 ? 0.1 : -0.1) - a, zA * 0.5 - b), R = Math.min(11, w * 0.3), g = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 0.55), dark), led = new THREE.Mesh(new THREE.SphereGeometry(0.05), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.2, 0.2), toneMapped: false })), cone = new THREE.Mesh(new THREE.CircleGeometry(R, 20, Math.PI / 2 - 0.36, 0.72).rotateX(Math.PI / 2), coneM());
+      const [a, b, tx = W * (k % 2 ? 0.1 : -0.1), tz = zA * 0.5] = spots[k], yaw = Math.atan2(tx - a, tz - b), R = c.id === 'juwelier' ? 7.5 : Math.min(11, w * 0.3), g = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 0.55), dark), led = new THREE.Mesh(new THREE.SphereGeometry(0.05), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.2, 0.2), toneMapped: false })), cone = new THREE.Mesh(new THREE.CircleGeometry(R, 20, Math.PI / 2 - 0.36, 0.72).rotateX(Math.PI / 2), coneM());
       body.position.y = 3.6; led.position.set(0, 3.68, 0.3); cone.position.y = 0.06; g.add(body, led, cone); g.position.set(a, 0, b); G.add(g); return { g, cone, x: a, z: b, yaw, R, sp: 0.55 + k * 0.13, ph: k * 1.9 };
     });
     // Laserstrahlen quer durch den Gang (gehen im Takt an und aus)
@@ -69,10 +118,75 @@ export class Coup {
     disc.position.set(1.6, 1.75, 0); rim.position.copy(disc.position); rim.position.z = 0.2; wheel.position.x = 1.6; wheel.position.y = 1.75; vd.add(disc, rim, wheel); vd.position.set(vx - 1.6, 0, zB); G.add(vd); box(vx - 1.5, vx + 1.5, zB - 0.2, zB + 0.2, 1.5, dark, { y: 3.5, deco: true });
     this.vsolid = { x0: vx - 1.6 + this.place.x, x1: vx + 1.6 + this.place.x, z0: zB - 0.35 + this.place.z, z1: zB + 0.35 + this.place.z }; S.push(this.vsolid);
     this.bags = Array.from({ length: c.bags }, (_, k) => { const g = new THREE.Group(), bx = W - 1.5 - k * Math.min(3.2, (W * 1.6) / c.bags), bz = -D + 1.3; box(bx - 0.6, bx + 0.6, bz - 0.4, bz + 0.4, 0.75, dark); const b = buildBag(); b.scale.setScalar(1.5); b.position.y = 1; g.add(b); for (let q = 0; q < 6; q++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.09, 0.15), q % 2 ? gold : mat('#4d9a5a')); m.position.set(-0.35 + (q % 3) * 0.32, 0.8 + Math.floor(q / 3) * 0.09, 0.24); g.add(m); } g.position.set(bx, 0, bz); G.add(g); return { g, x: bx, z: bz, taken: false }; });
-    G.traverse((o) => { if (o.isMesh) { o.castShadow = false; if (o.material.isMeshStandardMaterial && !(o.material.metalness > 0.4)) o.material.envMapIntensity = 0.22; } });
+    G.traverse((o) => { if (o.isMesh) { o.castShadow = o === ce; if (o.material.isMeshStandardMaterial && !(o.material.metalness > 0.4)) o.material.envMapIntensity = 0.22; } });
   }
 
-  #lamps(on) { this.lights[0].intensity = on ? 34 : 0; this.lights[1].intensity = on ? 26 : 0; this.hemi.intensity = on ? 0.12 : 0; }
+  // Juwelier: Marmorsaal mit Kronleuchter, Vitrinen, Diamant in der Mitte, Tresen mit Schlüsselkarte, Wachmann
+  #jeweller(box, mat, gold, dark, W, zA) {
+    const G = this.room, X0 = this.place.x, Z0 = this.place.z, T = THREE;
+    // Marmorboden
+    const cv = document.createElement('canvas'); cv.width = cv.height = 512; const x = cv.getContext('2d'), tile = (i, j, dark) => { x.save(); x.beginPath(); x.rect(i * 256, j * 256, 256, 256); x.clip(); x.fillStyle = dark ? '#1d2027' : '#ece7dd'; x.fillRect(0, 0, 512, 512); for (let k = 0; k < 15; k++) { x.strokeStyle = dark ? `rgba(206,178,116,${0.08 + Math.random() * 0.25})` : `rgba(120,112,104,${0.06 + Math.random() * 0.2})`; x.lineWidth = 0.6 + Math.random() * 2.6; let a = i * 256 + Math.random() * 256, b = j * 256 - 10; x.beginPath(); x.moveTo(a, b); while (b < j * 256 + 266) { a += (Math.random() - 0.42) * 46; b += 14 + Math.random() * 26; x.lineTo(a, b); } x.stroke(); } x.restore(); };
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) tile(i, j, (i + j) % 2); x.strokeStyle = 'rgba(200,170,100,.55)'; x.lineWidth = 3; x.strokeRect(0, 0, 256, 256); x.strokeRect(256, 256, 256, 256);
+    const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(this.place.w / 4.4, this.place.d / 4.4); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; this.floor.material.map.dispose(); this.floor.material.map = t; this.floor.material.roughness = 0.12; this.floor.material.metalness = 0.25;
+    // Wandverkleidung mit Goldleisten, roter Teppich
+    const panel = mat('#3c1220', { roughness: 0.85 }), red = mat('#7a1026', { roughness: 0.98 });
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const z = -2 - k * 3.6, X = s * (W - 0.05); box(X - 0.04, X + 0.04, z - 1.5, z + 1.5, 3.2, panel, { y: 0.7, deco: true }); for (const q of [-1.5, 1.5]) box(X - 0.07, X + 0.07, z + q - 0.04, z + q + 0.04, 3.2, gold, { y: 0.7, deco: true }); for (const y of [0.66, 3.9]) box(X - 0.07, X + 0.07, z - 1.54, z + 1.54, 0.08, gold, { y, deco: true }); }
+    box(-1.3, 1.3, -4.9, -0.4, 0.035, red, { deco: true }); for (const s of [-1.3, 1.3]) box(s - 0.05, s + 0.05, -4.9, -0.4, 0.045, gold, { deco: true });
+    // Vitrinen (niedrig: geduckt kann man sich dahinter verstecken)
+    const glass = new T.MeshPhysicalMaterial({ color: '#cfeaff', transparent: true, opacity: 0.2, roughness: 0.02, metalness: 0.1, depthWrite: false }), velvet = mat('#15203f', { roughness: 0.95 }), glow = new T.MeshBasicMaterial({ color: new T.Color(1.9, 1.75, 1.4), toneMapped: false }), gems = [], cols = ['#9fe0ff', '#ff4f7a', '#58ff9a', '#ffe08a', '#c89bff'];
+    for (const [a, b] of [[-6.4, -3.9], [6.4, -3.9], [-6.4, -7.9], [6.4, -7.9]]) {
+      box(a - 1.9, a + 1.9, b - 0.55, b + 0.55, 0.92, dark); this.solids[this.solids.length - 1].h = 1.3; for (const y of [0.02, 0.86]) box(a - 1.95, a + 1.95, b - 0.6, b + 0.6, 0.07, gold, { y, deco: true });
+      box(a - 1.8, a + 1.8, b - 0.46, b + 0.46, 0.05, velvet, { y: 0.93, deco: true }); const g = box(a - 1.88, a + 1.88, b - 0.53, b + 0.53, 0.38, glass, { y: 0.94, deco: true }); g.renderOrder = 5; box(a - 1.8, a + 1.8, b - 0.5, b - 0.45, 0.03, glow, { y: 1.26, deco: true });
+      for (let k = 0; k < 6; k++) { gems.push([a - 1.5 + k * 0.6, 1.07, b + 0.12, 0.05 + (k % 3) * 0.02, cols[(k + (a > 0 ? 2 : 0)) % 5]]); const r = new T.Mesh(new T.TorusGeometry(0.07, 0.012, 6, 18), gold); r.position.set(a - 1.5 + k * 0.6, 1.02, b - 0.2); r.rotation.x = 0.5; G.add(r); }
+    }
+    // Säulen
+    for (const [a, b] of [[-11.6, -5.9], [11.6, -5.9]]) { const c = new T.Mesh(new T.CylinderGeometry(0.42, 0.48, HI, 24), mat('#efe9df', { roughness: 0.25 })); c.position.set(a, HI / 2, b); G.add(c); for (const y of [0.15, HI - 0.2]) { const r = new T.Mesh(new T.CylinderGeometry(0.6, 0.6, 0.3, 24), gold); r.position.set(a, y, b); G.add(r); } this.solids.push({ x0: a - 0.42 + X0, x1: a + 0.42 + X0, z0: b - 0.42 + Z0, z1: b + 0.42 + Z0 }); }
+    // Tresen mit Schlüsselkarte und Bildschirm
+    box(8.6, 14, -10.5, -9.8, 1.05, mat('#3a2415', { roughness: 0.35 })); this.solids[this.solids.length - 1].h = 1.05; box(8.5, 14.1, -10.6, -9.7, 0.07, mat('#efe9df', { roughness: 0.15 }), { y: 1.05, deco: true }); box(8.6, 14, -9.79, -9.74, 0.08, gold, { y: 0.5, deco: true });
+    box(12.4, 13.2, -10.3, -10.25, 0.5, new T.MeshBasicMaterial({ color: new T.Color(0.3, 0.9, 1.3) }), { y: 1.16, deco: true }); this.cardAt = [10.4, -10.15]; this.cardY = 1.42;
+    // Großer Diamant unter der Glasglocke
+    box(-0.75, 0.75, -6.65, -5.15, 0.9, mat('#efe9df', { roughness: 0.18 })); this.solids[this.solids.length - 1].h = 1.7; box(-0.82, 0.82, -6.72, -5.08, 0.08, gold, { y: 0.88, deco: true });
+    const geo = new T.CylinderGeometry(0.2, 0.34, 0.13, 8, 1).translate(0, 0.17, 0), low = new T.ConeGeometry(0.34, 0.36, 8).rotateX(Math.PI).translate(0, -0.075, 0), dm = new T.MeshPhysicalMaterial({ color: '#e8f8ff', roughness: 0, metalness: 0.15, flatShading: true, emissive: '#6fc8ff', emissiveIntensity: 0.45, envMapIntensity: 2.4 }), D = this.dia = new T.Group(); D.add(new T.Mesh(geo, dm), new T.Mesh(low, dm)); D.position.set(0, 1.42, -5.9); G.add(D);
+    const dome = this.dome = new T.Mesh(new T.CylinderGeometry(0.55, 0.55, 0.95, 28, 1, true).translate(0, 1.42, -5.9), glass); dome.renderOrder = 6; G.add(dome);
+    // Kronleuchter
+    const ch = this.chand = new T.Group(), arm = new T.Mesh(new T.TorusGeometry(1.25, 0.045, 8, 40).rotateX(Math.PI / 2), gold), arm2 = new T.Mesh(new T.TorusGeometry(0.7, 0.04, 8, 32).rotateX(Math.PI / 2), gold), rod = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 1.2, 8), gold); arm2.position.y = 0.42; rod.position.y = 0.7; ch.add(arm, arm2, rod);
+    const cr = new T.InstancedMesh(new T.OctahedronGeometry(0.055).scale(0.7, 1.5, 0.7), new T.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.02, emissive: '#ffe3b0', emissiveIntensity: 0.55, flatShading: true }), 120), M = new T.Matrix4(); for (let k = 0; k < 120; k++) { const ring = k < 60 ? 1.25 : k < 95 ? 0.7 : 0.35, a = k * 2.399, y = (k < 60 ? -0.12 : k < 95 ? 0.28 : -0.35) - (k % 4) * 0.13; cr.setMatrixAt(k, M.makeTranslation(Math.cos(a) * ring, y, Math.sin(a) * ring)); } cr.computeBoundingSphere(); ch.add(cr);
+    const bulb = new T.InstancedMesh(new T.SphereGeometry(0.06, 10, 8), new T.MeshBasicMaterial({ color: new T.Color(4, 3.2, 2), toneMapped: false }), 14); for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283; bulb.setMatrixAt(k, M.makeTranslation(Math.cos(a) * 1.25, 0.12, Math.sin(a) * 1.25)); } bulb.computeBoundingSphere(); ch.add(bulb); ch.position.set(0, HI - 1.35, -5.9); G.add(ch);
+    // Glitzersteine + Funkeln
+    const gm = new T.InstancedMesh(new T.OctahedronGeometry(1), new T.MeshPhysicalMaterial({ color: '#fff', roughness: 0.02, metalness: 0.1, flatShading: true, envMapIntensity: 2 }), gems.length), C = new T.Color(); gems.forEach((g, i) => { gm.setMatrixAt(i, new T.Matrix4().compose(new T.Vector3(g[0], g[1], g[2]), new T.Quaternion(), new T.Vector3(g[3], g[3] * 1.2, g[3]))); gm.setColorAt(i, C.set(g[4])); }); gm.computeBoundingSphere(); G.add(gm);
+    const sc = document.createElement('canvas'); sc.width = sc.height = 64; const y = sc.getContext('2d'), gr = y.createRadialGradient(32, 32, 0, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.15, 'rgba(255,255,255,.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); y.fillStyle = gr; y.fillRect(26, 0, 12, 64); y.fillRect(0, 26, 64, 12); const st = new T.CanvasTexture(sc);
+    this.spark = Array.from({ length: 9 }, (_, i) => { const q = new T.Sprite(new T.SpriteMaterial({ map: st, blending: T.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })); G.add(q); return { q, t: i * 0.3, at: i < 3 ? [0, 1.5, -5.9] : gems[(i * 5) % gems.length] }; });
+    this.paths = [[[13.6, -2.3], [13.6, -8.6], [3.2, -9.9], [-13.4, -9.9], [-13.4, -2.3], [0, -2.3]]];
+  }
+
+  // Schlüsselkarte und Sicherheitstür zum Laserflur (geht mit der Karte auf)
+  #cardDoor(box, mat, dark, zA) {
+    const T = THREE, G = this.room, card = this.cardM = new T.Group(), cm = new T.Mesh(new T.BoxGeometry(0.34, 0.02, 0.22), new T.MeshStandardMaterial({ color: '#27e7ff', emissive: '#27e7ff', emissiveIntensity: 1.2, roughness: 0.3 })), cs = new T.Mesh(new T.BoxGeometry(0.34, 0.022, 0.05), dark); cs.position.z = 0.05; card.add(cm, cs); card.position.set(this.cardAt[0], this.cardY, this.cardAt[1]); card.rotation.x = 0.5; G.add(card);
+    const gx = this.gx; this.kdoor = box(gx - 1.5, gx + 1.5, zA - 0.12, zA + 0.12, 3.6, mat('#59626e', { metalness: 0.85, roughness: 0.3 })); this.ksolid = this.solids[this.solids.length - 1]; box(gx - 1.5, gx + 1.5, zA - 0.2, zA + 0.2, HI - 3.6, mat(this.c.wall), { y: 3.6, deco: true });
+    this.kled = new T.Mesh(new T.BoxGeometry(0.16, 0.26, 0.06), new T.MeshBasicMaterial({ color: new T.Color(3, 0.2, 0.2), toneMapped: false })); this.kled.position.set(gx + 1.85, 1.35, zA + 0.24); G.add(this.kled);
+  }
+  // Wachleute: laufen ihre Runde. Über dem Kopf erscheint "?" (hat etwas gehört) oder "!" (sieht dich)
+  #makeGuards(dark) {
+    const T = THREE, G = this.room, sign = (t, col) => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.font = '900 54px system-ui'; x.textAlign = 'center'; x.lineWidth = 9; x.strokeStyle = '#10131c'; x.strokeText(t, 32, 51); x.fillStyle = col; x.fillText(t, 32, 51); return new T.CanvasTexture(c); }, q1 = sign('?', '#ffd23a'), q2 = sign('!', '#ff4a4a');
+    const n = this.open && this.diff >= 2 ? 2 : 1;
+    this.guards = this.paths.slice(0, n).map((path, k) => {
+      const f = buildFigure({ kind: 'guard', shirt: '#8fa0b8', pants: '#1a1d24', hair: ['#5a4632', '#1c1512'][k], skin: ['#d9a27c', '#8d5a3b'][k] }); G.add(f.root); const lamp = new T.Mesh(new T.CylinderGeometry(0.02, 0.028, 0.17, 12).rotateX(Math.PI / 2), dark); lamp.position.set(0, -0.09, 0.06); lamp.rotation.x = Math.PI / 2 - 0.2; if (!this.open) f.joints.armR.hand.add(lamp);
+      const R = 8, fan = new T.Mesh(new T.CircleGeometry(R, 24, Math.PI / 2 - 0.42, 0.84).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffd77a', transparent: true, opacity: 0.2, depthWrite: false, side: T.DoubleSide, toneMapped: false, blending: T.AdditiveBlending })); fan.position.y = 0.07; G.add(fan);
+      const mark = new T.Sprite(new T.SpriteMaterial({ map: q1, transparent: true, depthTest: false, toneMapped: false })); mark.scale.setScalar(0.5); mark.position.y = 2.25; mark.visible = false; f.root.add(mark);
+      return { f, fan, R, path, mark, q1, q2, i: 1, x: path[0][0], z: path[0][1], yaw: Math.PI, v: 0, wait: 0, see: 0, down: 0, hear: 0, state: 'runde' };
+    });
+    this.guard = this.guards[0];
+  }
+
+  #lamps(on) { this.lights[0].intensity = on ? (this.open ? 60 : 46) : 0; this.lights[1].intensity = on ? 26 : 0; this.hemi.intensity = on ? (this.open ? 0.42 : 0.14) : 0; }
+  // drinnen sieht man die Stadt nicht -> gar nicht erst zeichnen (außer in Filmszenen draußen)
+  // Alarm: alle Lampen im Haus pulsieren rot (läuft auch während der Filmszenen)
+  #redLight() {
+    if (!this.inside || !(this.alarm || this.redOn)) return;
+    const on = this.alarm, k = on ? 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(this.redT = (this.redT || 0) + (this.p.cine.real || 0.016) * 6.5)) : 0; this.redOn = on; this.redC ||= new THREE.Color('#ff1408');
+    this.#lamps(true); for (const [l, c, m, b] of [[this.lights[0], '#ffe9c8', 0.8, 1.6], [this.lights[1], '#ffe9c8', 1, 2.6], [this.hemi, '#fff4e4', 0.9, 1.5]]) { l.color.set(c).lerp(this.redC, k * m); l.intensity *= 1 + k * b; }
+  }
+  view(shot) { this.#redLight(); const v = !this.inside || !!shot?.out; if (this.p.city.group.visible !== v) { this.p.city.group.visible = v; this.p.traffic.group.visible = v; } }
   showAll(on) { this.room.visible = on || this.inside; }
 
   #marker() {
@@ -85,50 +199,97 @@ export class Coup {
     const near = (x, z, r) => Math.hypot(p.x - this.place.x - x, p.z - this.place.z - z) < r, L = this.phase;
     if (this.safe) return { text: 'Stopp!', go: () => this.#stop() };
     if (this.p.crew.busy) return null;
-    if (!this.inside) return p.distanceTo(this.door) < 3 && this.p.stars === 0 && L === 'fahren' ? { text: `${this.c.name} betreten`, go: () => this.#enter() } : null;
-    if (L === 'schleichen' && near(this.vx, this.zB + 1, 2)) return { text: 'Tresor knacken', go: () => this.#openSafe() };
+    if (!this.inside) return p.distanceTo(this.door) < 3 && (this.p.stars === 0 || this.p.duo?.mateInside) && (L === 'fahren' || this.p.duo?.mateInside) ? { text: `${this.c.name} betreten`, go: () => this.#enter() } : null;
+    if (!this.card && near(this.cardAt[0], this.cardAt[1], 1.9)) return { text: 'Schlüsselkarte nehmen', go: () => this.#getCard() };
+    if (this.dia && !this.diamond && near(0, -5.9, 2)) return { text: `Diamant stehlen (+${this.c.value * 2}, löst Alarm aus)`, go: () => this.#getDiamond() };
+    if (L === 'schleichen' && this.card && near(this.vx, this.zB + 1, 2)) return { text: `${this.vaultN} knacken`, go: () => this.#openSafe() };
     const b = L === 'beute' && this.bags.find((q) => !q.taken && near(q.x, q.z, 2.1));
     if (b) return { text: `Tasche nehmen (+${this.c.value})`, go: () => this.#take(b) };
-    if (near(0, -0.4, 2.4)) return { text: this.taken ? `Raus hier! (${this.taken} ${this.taken > 1 ? 'Taschen' : 'Tasche'})` : 'Rausgehen', go: () => this.#leave() };
+    const D = this.p.duo; if (D && D.talk >= 0) return { text: 'Gespräch beenden', go: () => D.endTalk() };
+    if (D && !D.gone && !this.alarm && this.talkCd <= 0 && !(D.d?.tk >= 0)) { const k = this.guards.findIndex((g) => near(g.x, g.z, 2.6) && !(g.down > 0)); if (k >= 0) return { text: 'Mit dem Wachmann reden', go: () => D.startTalk(k) }; }
+    if (near(0, -0.4, 2.4)) return { text: this.carries ? `Raus hier! (${this.loot} Coins)` : 'Rausgehen', go: () => this.#leave() };
     return { text: '', go() {} };
   }
 
   #enter() {
-    const P = this.p, w = P.crew.walker.physics; this.inside = true; this.phase = 'schleichen'; this.place.group.visible = false; this.room.visible = true; this.mark.visible = false; this.#lamps(true);
+    const P = this.p, w = P.crew.walker.physics; this.inside = true; this.phase = this.opened ? 'beute' : 'schleichen'; this.place.group.visible = false; this.room.visible = true; this.mark.visible = false; this.#lamps(true);
     P.crew.solids = this.solids; w.reset(this.world(0, -1.6), Math.PI); P.crew.camYaw = Math.PI; P.crew.camFirst = true;
-    P.banner('LEISE!', 'Bleib aus den roten Kegeln und geh durch die Laser, wenn sie aus sind', 3.6);
+    P.banner(this.open ? 'UNAUFFÄLLIG!' : 'LEISE!', this.open ? this.hint : `Schleich am Wachmann vorbei und hol die Schlüsselkarte. ${P.crew.touch ? 'Der Knopf „Ducken“ macht dich leiser' : 'E = ducken'}.`, 5);
+    P.crew.camFirst = true; const q = this.world(0, -1.6);
+    P.cine.play({ lock: true, shots: [{ t: 1.9, k: 1, cam: (u, o) => { const y = this.room.position.y; o.pos.set(q.x + 3.4 - u * 2.2, y + 3.9 - u * 1.4, q.z - 9 + u * 1.5); o.look.set(q.x, y + 1.3, q.z); o.fov = 54; } }] });
   }
+  #getCard() { const P = this.p; P.crew.busy = true; this.busyT = 0.5; this.onBusy = () => { P.duo?.send('card'); this.card = true; this.cardM.visible = false; P.game.audio.coin?.(); P.banner('SCHLÜSSELKARTE!', 'Damit geht die Tür zum Laserflur auf', 2.4); }; }
+  #getDiamond() { const P = this.p; P.crew.busy = true; this.busyT = 1.3; this.onBusy = () => { if (this.diamond) return; P.duo?.send('dia'); this.mine++; this.diamond = 1; this.dia.visible = this.dome.visible = false; P.crew.load = this.load; this.#carry(); P.game.audio.fanfare?.(); this.#alarm('Der Diamant war gesichert!'); }; }
   #leave() {
     const P = this.p; this.inside = false; this.#lamps(false); this.room.visible = false; this.place.group.visible = true; P.crew.solids = [];
     P.crew.walker.physics.reset(this.world(0, 1.8), 0); P.crew.camYaw = 0; P.crew.camFirst = true;
-    if (!this.taken) { this.phase = this.alarm ? 'leer' : 'fahren'; this.mark.visible = !this.alarm; if (this.alarm) { this.#heat(); P.banner('OHNE BEUTE', 'Häng die Polizei ab und versuch es nochmal', 3); } return; }
-    this.phase = 'flucht'; this.#heat();
-    P.banner('FLUCHT!', `${this.taken * this.c.value} Coins dabei – ab zum Hubschrauber!`, 3.4);
+    P.duo?.endTalk(); if (P.duo?.mateInside) { this.phase = 'fahren'; P.banner('DRAUSSEN', `${P.duo.name} ist noch drin. Halt das Auto bereit!`, 3); return; }
+    if (!this.carries) { this.phase = this.alarm ? 'leer' : 'fahren'; this.mark.visible = !this.alarm; if (this.alarm) P.banner('OHNE BEUTE', 'Häng die Polizei ab und versuch es nochmal', 3); return; }
+    this.phase = 'flucht'; if (this.alarm) P.replay.mark(25, 'Flucht aus dem Gebäude', 3);
+    const to = this.d.plane ? 'Flugzeug am Flugplatz' : 'Hubschrauber';
+    P.banner(this.alarm ? 'FLUCHT!' : 'KEINER HAT WAS GEMERKT!', this.alarm ? `${this.loot} Coins dabei. Ab zum ${to}!` : `Ganz ruhig zum Auto und dann zum ${to}`, 3.4);
   }
-  // je mehr Beute und je länger drin, desto mehr Sterne
-  #heat() { const P = this.p; P.setStars(Math.min(6, this.c.stars + (this.taken > this.c.bags / 2 ? 1 : 0) + Math.floor((this.alarmT || 0) / 30)), 'Einbruch gemeldet!'); P.lastSeen.copy(this.door); P.hiddenT = 0; }
+  get heat() { return Math.min(6, this.c.stars + (this.taken > this.c.bags / 2 ? 1 : 0)); }
 
-  #alarm(why) {
-    if (this.alarm) return; this.alarm = true; this.alarmT = 0; const P = this.p;
-    P.banner('ALARM!', why, 2.6); P.game.audio.crash?.(0.25); P.game.radio?.say('Zentrale: Alarm in der Innenstadt! Alle Einheiten sofort dorthin!', { key: 'coupal', cooldown: 10 });
+  // zu zweit: Ereignis vom Freund
+  net(t, a) {
+    const P = this.p, D = P.duo, n = D.name;
+    if (t === 'card' && !this.card) { this.card = true; this.cardM.visible = false; P.game.audio.coin?.(); P.banner('KARTE!', `${n} hat die Schlüsselkarte`, 2); }
+    else if (t === 'safe' && !this.opened) { this.opened = true; this.vsolid.off = true; this.cancelSafe(); if (this.inside) this.phase = 'beute'; if (D.host && !this.alarm) this.lockT = this.lockS; P.game.audio.fanfare?.(); P.banner(`${this.vaultN.toUpperCase()} OFFEN!`, `${n} hat das Schloss geknackt`, 2.4); }
+    else if (t === 'bag') { const b = this.bags[Math.round(+a[0])]; if (!b) return; if (!b.taken) { b.taken = true; b.g.children.forEach((o) => { o.visible = false; }); } this.taken = Math.min(this.c.bags, this.taken + 1); }
+    else if (t === 'lose') this.taken = Math.max(0, this.taken - 1);
+    else if (t === 'dia' && !this.diamond && this.dia) { this.diamond = 1; this.dia.visible = this.dome.visible = false; P.banner('DIAMANT!', `${n} hat ihn!`, 2); }
+    else if (t === 'alarm') this.#alarm(String(a[0] || 'Alarm!').slice(0, 80), true);
+    else if (t === 'grab') { const g = this.guards[a[0] ? 1 : 0]; if (g && D.host) { g.down = (g.grabs = (g.grabs || 0) + 1) > 1 ? 1e9 : 5; } }
+    else if (t === 'reset') this.#reset();
+    else if (t === 'course' && Array.isArray(a[1]) && !this.flight) { const L = a[1].slice(0, 14).filter((q) => Array.isArray(q) && q.length === 3 && q.every((v) => Number.isFinite(v) && Math.abs(v) < 2000)); if (L.length > 1) this.flight = new Flight(this, a[0] === 'plane' ? 'plane' : 'heli', L); }
+    else if (t === 'win' && this.phase !== 'fertig' && !P.over) this.#win(true);
   }
+  netDoor(k) { if (this.station && Math.abs((this.doorK || 0) - k) > 0.004) this.station.open(this.doorK = k); }
+  get load() { return this.p.duo ? this.mine : this.carries; }
+  #reset() { this.phase = this.inside ? this.phase : 'fahren'; this.alarm = false; this.sus = 0; this.launched = 0; this.wait = null; this.freeT = 0; this.nextT = 0; this.mark.visible = !this.inside; }
+
+  #alarm(why, net = false) {
+    if (this.alarm) return; this.alarm = true; const duo = this.p.duo; if (duo) { if (!net) duo.send('alarm', why); duo.endTalk(); } this.alarmT = 0; this.lockT = null; this.dispT = this.delayS; const P = this.p; this.cancelSafe();
+    if (!duo || duo.host) P.setStars(this.heat, why); P.lastSeen.copy(this.door); P.hiddenT = 0;
+    this.people?.alarm(); P.game.audio.crash?.(0.25); P.game.radio?.say(`Zentrale: Alarm im ${this.c.name}! Wache 1 sofort ausrücken!`, { key: 'coupal', cooldown: 10 });
+    this.#alarmFilm(why);
+  }
+  // Wache: Tore gehen auf, dann fährt ein Auto nach dem anderen heraus
+  get copMax() { return this.level === 3 && this.diff > 1 ? this.diff + 6 : 99; }   // Casino: weiter Weg zum Flugzeug, darum höchstens 8 bzw. 9 Autos gleichzeitig
+  get copLimit() { if (!this.alarm) return 0; return this.freeT > 14 ? null : this.launched; }
+  #dispatch(dt) {
+    const P = this.p, st = this.station; if (!this.alarm || !st || P.duo && !P.duo.host) return;
+    if (P.stars === 0) { st.open(this.doorK = Math.max(0, (this.doorK || 0) - dt * 0.4)); return; }
+    this.dispT -= dt; this.doorK = Math.max(0, Math.min(1, 1 - (this.dispT + 0.6) / Math.min(3.5, this.delayS))); st.open(this.doorK);
+    const n = Math.min(this.copMax, P.copsFor(P.stars));
+    if (!this.wait) { this.wait = st.bays.map((x) => P.stationCop(x, st.bz)).filter(Boolean); }   // stehen schon mit Blaulicht im Tor
+    if (this.dispT > 0) return;
+    this.nextT = (this.nextT || 0) - dt;
+    if (this.launched < n && this.nextT <= 0) {
+      this.nextT = [2.6, 1.9, 1.4, 1.1][this.diff]; let c = this.wait.shift(); if (!c) { const x = st.bays[this.launched % 3]; if (P.game.cars.every((o) => Math.hypot(o.physics.position.x - x, o.physics.position.z - st.bz) > 7)) c = P.stationCop(x, st.bz); }
+      if (c) { if (!this.launched && !P.cine.scene) P.banner('DIE POLIZEI KOMMT!', 'Sie fahren gerade von der Wache los', 2.2); this.launched++; c.waiting = false; c.launch = { x: c.physics.position.x, z: st.out }; }
+    } else if (this.launched >= n) this.freeT = (this.freeT || 0) + dt;
+    if (P.time > 0 && this.launched >= 3) this.freeT = (this.freeT || 0) + dt * 0.5;
+  }
+  // geschätzte Sekunden, bis die Polizei hier ist
+  get eta() { const P = this.p, pp = P.player.physics.position; let d = 1e9; for (const c of P.cops) if (!c.sleep) d = Math.min(d, c.physics.position.distanceTo(this.inside ? this.door : pp)); if (d > 1e8) d = 140; return Math.max(0, this.dispT) + Math.max(0, d - 12) * 1.35 / 17; }
 
   // ------------------------------------------------------------ Tresor: Zeiger im grünen Feld stoppen
   #openSafe() {
     const P = this.p; P.crew.busy = true; P.crew.walker.physics.yaw = Math.PI; this.safe = { i: 0, a: 0, v: 2.2, z: 1.2, w: 0.62, flash: 0 }; this.#zone(); this.el.classList.remove('hidden');
   }
-  #zone() { const s = this.safe; s.z = Math.random() * Math.PI * 2; s.w = Math.max(0.3, 0.66 - s.i * 0.07 - this.level * 0.03); s.v = (1.9 + s.i * 0.35 + this.level * 0.2) * (s.i % 2 ? -1 : 1); }
+  #zone() { const s = this.safe; s.z = Math.random() * Math.PI * 2; s.w = Math.max(0.3, 0.66 - s.i * 0.07 - this.level * 0.03) * this.d.zone; s.v = (1.9 + s.i * 0.35 + this.level * 0.2) * (s.i % 2 ? -1 : 1); }
   #stop() {
     const s = this.safe; if (!s || s.flash > 0) return; const d = Math.abs(Math.atan2(Math.sin(s.a - s.z), Math.cos(s.a - s.z)));
-    if (d < s.w / 2 + 0.03) { s.ok = true; s.i++; this.p.game.audio.click(); if (s.i >= this.c.stops) return this.#opened(); } else { s.ok = false; this.sus = Math.min(1, this.sus + 0.3); this.p.game.audio.coinLoss?.(); if (this.sus >= 1) this.#alarm('Zu oft falsch gedreht!'); }
+    if (d < s.w / 2 + 0.03) { s.ok = true; s.i++; this.p.game.audio.click(); if (s.i >= this.c.stops) return this.#opened(); } else { s.ok = false; this.sus = Math.min(1, this.sus + 0.3); this.p.game.audio.coinLoss?.(); this.noise = 1; if (this.sus >= 1) this.#alarm('Zu oft falsch gedreht!'); }
     s.flash = 0.35;
   }
-  #opened() { const P = this.p; this.safe = null; P.crew.busy = false; this.el.classList.add('hidden'); this.phase = 'beute'; this.vsolid.off = true; P.game.audio.fanfare?.(); P.banner('TRESOR OFFEN!', 'Mehr Taschen = mehr Coins, aber du wirst langsamer', 3.2); }
+  #opened() { const P = this.p; this.safe = null; this.opened = true; P.duo?.send('safe'); P.crew.busy = false; this.el.classList.add('hidden'); this.phase = 'beute'; this.vsolid.off = true; P.game.audio.fanfare?.(); this.lockT = this.alarm ? null : this.lockS; this.#safeFilm(); }
   cancelSafe() { if (!this.safe) return; this.safe = null; this.p.crew.busy = false; this.el.classList.add('hidden'); }
 
   #take(b) {
-    const P = this.p; b.taken = true; P.crew.busy = true; this.busyT = 0.7; this.taking = b;
-    if (!this.alarm) this.#alarm('Stiller Alarm – nimm, was du tragen kannst, und raus!');
+    const P = this.p; b.taken = true; P.crew.busy = true; P.crew.busyPose = 'pickup'; this.busyT = 0.7; this.onBusy = () => { P.crew.busyPose = null; this.taken++; this.mine++; P.duo?.send('bag', this.bags.indexOf(b)); P.crew.load = this.load; b.g.children.forEach((o) => { o.visible = false; }); P.game.audio.click(); this.#carry(); };
   }
 
   #ui() {
@@ -136,7 +297,7 @@ export class Coup {
     e.innerHTML = '<canvas width="300" height="300"></canvas><b></b><small>Drück F oder tippe, wenn der Zeiger im grünen Feld ist</small><button type="button">Abbrechen</button>';
     e.addEventListener('pointerdown', (v) => { v.preventDefault(); v.stopPropagation(); if (v.target.tagName === 'BUTTON') this.cancelSafe(); else this.#stop(); });
     this.p.el.appendChild(e); this.cx = e.querySelector('canvas').getContext('2d'); this.lbl = e.querySelector('b');
-    const s = this.susEl = document.createElement('div'); s.className = 'coup-sus hidden'; s.innerHTML = '<span>Verdacht</span><i><b></b></i>'; this.p.el.appendChild(s); this.susB = s.querySelector('b');
+    const s = this.susEl = document.createElement('div'); s.className = 'coup-sus hidden'; s.innerHTML = '<span></span><i><b></b></i>'; this.p.el.appendChild(s); this.susB = s.querySelector('b'); this.susT = s.querySelector('span');
   }
   #dial() {
     const s = this.safe, x = this.cx; x.clearRect(0, 0, 300, 300); x.save(); x.translate(150, 150);
@@ -150,47 +311,128 @@ export class Coup {
   // ------------------------------------------------------------ Ziel-Anzeige
   get target() {
     if (this.phase === 'fahren') return this.door;
-    if (this.phase === 'schleichen') return this.world(this.vx, this.zB + 1);
-    if (this.phase === 'beute') return this.taken >= this.c.bags || this.taken && this.alarmT > 12 ? this.world(0, -1) : this.bags.filter((b) => !b.taken).map((b) => this.world(b.x, b.z))[0];
-    if (this.phase === 'flucht' && !this.p.crew.flying) return this.p.crew.heli.physics.position;
+    if (this.phase === 'schleichen') return this.card ? this.world(this.vx, this.zB + 1) : this.world(...this.cardAt);
+    if (this.phase === 'beute') return this.taken >= this.c.bags || this.taken && this.alarm && this.eta < 7 ? this.world(0, -1) : this.bags.filter((b) => !b.taken).map((b) => this.world(b.x, b.z))[0];
+    if (this.phase === 'flucht') return this.flight && this.p.crew.aloft ? this.flight.target : this.p.crew.vehicle.physics.position;
     return null;
   }
-  get title() { return { fahren: this.c.name, schleichen: 'Tresor', beute: this.taken ? `Beute: ${this.taken * this.c.value}` : 'Beute holen', flucht: `Fluchtpunkt · ${this.taken * this.c.value} Coins` }[this.phase] || ''; }
+  get sub() { if (this.phase === 'fahren' && this.p.duo?.mateInside) return 'Warte auf deinen Freund'; return this.flight && this.p.crew.aloft ? this.flight.sub : null; }
+  get title() { if (this.flight && this.p.crew.aloft) return this.flight.title; return { fahren: this.c.name, schleichen: this.card ? this.vaultN : 'Schlüsselkarte', beute: this.taken ? `Beute: ${this.loot}` : 'Beute holen', flucht: `${this.d.plane ? 'Flugzeug' : 'Hubschrauber'} · ${this.loot} Coins` }[this.phase] || ''; }
 
   update(dt) {
-    const P = this.p, W = P.crew.walker.physics.position; this.time += dt; if (this.alarm) this.alarmT += dt;
-    if (this.phase === 'leer' && P.stars === 0) { this.phase = 'fahren'; this.alarm = false; this.sus = 0; this.mark.visible = true; }
-    if (this.phase === 'flucht' && P.crew.flying && P.stars === 0) return this.#win();
-    this.susEl.classList.toggle('hidden', !this.inside || this.alarm);
-    if (!this.inside) return;
-    const [x, z] = this.local(W);
-    let seen = false;
+    const P = this.p, W = P.crew.walker.physics.position, film = P.cine.locked && !P.duo, D = P.duo; this.talkCd = Math.max(0, this.talkCd - dt); this.time += film ? 0 : dt; if (this.alarm && !film) this.alarmT += dt;
+    this.#dispatch(film ? dt * 0.5 : dt);
+    if (D) this.#duoTick(dt);
+    if (this.lockT != null && !film && (!D || D.host) && (this.lockT -= dt) <= 0) this.#alarm('Das Zeitschloss hat den Einbruch gemeldet!');
+    if (!D && this.phase === 'leer' && P.stars === 0) this.#reset();
+    if (this.phase === 'flucht' && (P.crew.mode === 'fly' || P.crew.mode === 'plane') && !this.flight) { this.flight = new Flight(this, P.crew.mode === 'plane' ? 'plane' : 'heli'); D?.send('course', this.flight.kind, this.flight.rings.map((r) => [Math.round(r.y0 ? r.pos.x : r.pos.x), Math.round(r.y0), Math.round(r.pos.z)])); }
+    if (this.flight) { this.flight.update(film ? 0 : dt); if (this.flight.done && !film) return this.#win(); }
+    // Balken: Verdacht / Zeitschloss / Ankunft der Polizei
+    const eta = this.alarm && !P.over && P.stars > 0 && !P.anySees && this.alarmT < 60 ? this.eta : null, txt = this.lockT != null ? `Zeitschloss: ${Math.ceil(this.lockT)} s` : eta != null ? (eta > 1 ? `🚨 Polizei da in ${Math.ceil(eta)} s` : '🚨 Polizei ist da!') : this.inside && !this.alarm ? { seen: '👁 Du wirst gesehen!', cam: '📹 Kamera sieht dich!', heard: '👂 Das hat jemand gehört', quiet: '🤫 Leise unterwegs', blend: '🙂 Unauffällig', ok: 'Verdacht' }[this.sight || 'ok'] : '';
+    this.susEl.classList.toggle('hidden', !txt); if (txt !== this.susTxt) this.susT.textContent = this.susTxt = txt;
+    this.susB.style.width = `${(this.lockT != null ? this.lockT / this.lockS : eta != null ? Math.max(0, 1 - eta / 25) : Math.max(this.sus, this.mateSus || 0)) * 100}%`;
+    if (!this.inside) { if (D?.mateInside) for (const g of this.guards) this.#guardTick(g, dt, 0, 99, false, false, false); return; }
+    const [x, z] = this.local(W), duck = P.crew.duck, run = P.crew.walker.physics.speed > 5.4;
+    let seen = 0, camSeen = false; const sp = P.crew.walker.physics.speed, zone = z < this.zA + 0.2 || this.staff(x, z), hall = z > this.zA + 0.2;   // zone = hier darf man nicht sein
+    this.noise = Math.max(0, (this.noise || 0) - dt * 0.45);
+    if (this.people?.tick(dt, x, z, duck, sp, zone && hall)) seen = Math.max(seen, 0.8);
+    if (this.wheelR) { this.wheelR.rotation.y += dt * 1.6; const a = this.time * -3.1; this.ballR.position.set(Math.cos(a) * 0.55, 1.0, Math.sin(a) * 0.55); this.slotM.forEach((m, k) => m.color.setScalar(1.25 + Math.sin(this.time * 5 + k * 2) * 0.25)); }
     for (const c of this.cams) {
       const y = c.yaw + Math.sin(this.time * c.sp + c.ph) * 0.95, dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), a = Math.atan2(dx, dz) - y; c.g.rotation.y = y;
-      const hit = z > this.zA && d < c.R && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.38; if (hit) seen = true; c.cone.material.opacity = hit ? 0.55 : 0.24;
+      const hit = zone && z > this.zA && z < -2.8 && d < c.R && Math.abs(wrap(a)) < 0.38; if (hit) camSeen = true; c.cone.material.opacity = hit ? 0.55 : this.open && !zone ? 0.12 : 0.24;   // direkt an der Tür sieht dich keine Kamera
     }
-    for (const l of this.lasers) { const f = ((this.time + l.ph) % l.per) / l.per; l.on = f < 0.55; l.g.visible = l.on || (f > 0.93 && Math.floor(this.time * 30) % 2 === 0); if (l.on && Math.abs(x - l.x) < 0.38 && z < this.zA && z > this.zB) this.#alarm('Du hast einen Laser berührt!'); }
-    this.sus = Math.max(0, Math.min(1, this.sus + (seen ? dt * 0.75 : this.safe ? 0 : -dt * 0.12))); if (this.sus >= 1) this.#alarm('Eine Kamera hat dich gesehen!');
-    this.susB.style.width = `${this.sus * 100}%`;
+    if (D && D.d?.sus > this.sus + 0.05 && D.mateInside) this.mateSus = D.d.sus; else this.mateSus = 0;
+    for (const g of this.guards) seen = Math.max(seen, this.#guardTick(g, film ? 0 : dt, x, z, duck, run, zone));
+    this.sight = seen ? 'seen' : camSeen ? 'cam' : this.noise > 0.05 || this.guards.some((g) => g.hear > 0.3) ? 'heard' : duck ? 'quiet' : this.open && !zone ? 'blend' : 'ok';
+    for (const l of this.lasers) { const f = ((this.time + l.ph) % l.per) / l.per; l.on = f < this.d.on; l.g.visible = l.on || (f > 0.93 && Math.floor(this.time * 30) % 2 === 0); if (l.on && !film && Math.abs(x - l.x) < 0.38 && z < this.zA && z > this.zB) this.#alarm('Du hast einen Laser berührt!'); }
+    if (!film) this.sus = Math.max(0, Math.min(1, this.sus + (seen || camSeen ? dt * this.d.see * (duck ? 0.7 : 1) * (seen || 0.65) : this.safe ? 0 : -dt * 0.12))); if (this.sus >= 1 && !this.alarm) this.#alarm(this.guards.some((g) => g.see > 0.3) ? 'Der Wachmann hat dich entdeckt!' : camSeen ? 'Eine Kamera hat dich gesehen!' : 'Jemand hat Verdacht geschöpft!');
     const red = this.alarm && Math.sin(this.time * 9) > 0; for (const l of this.lights) l.color.set(red ? '#ff3a2a' : '#ffe9c8');
-    if (this.phase === 'beute') this.vdoor.rotation.y += (1.9 - this.vdoor.rotation.y) * Math.min(1, dt * 2.2);
+    if (this.phase === 'beute' && this.swing !== false) this.vdoor.rotation.y += (1.9 - this.vdoor.rotation.y) * Math.min(1, dt * 2.2);
+    { const k = this.kopen = Math.min(1, (this.kopen || 0) + (this.card ? dt * 0.9 : 0)); this.kdoor.position.x = this.gx - k * 3.1; this.kled.material.color.setRGB(...(this.card ? [0.3, 3, 0.6] : [3, 0.2, 0.2])); if (k > 0.75) this.ksolid.off = true;
+      this.cardM.rotation.y += dt * 1.6; this.cardM.position.y = this.cardY + Math.sin(this.time * 2.4) * 0.05; }
+    if (this.dia) { this.dia.rotation.y += dt * 0.7; this.chand.rotation.y = Math.sin(this.time * 0.3) * 0.05;
+      for (const p of this.spark) { p.t += dt; const u = (p.t % 1.7) / 1.7, v = Math.max(0, Math.sin(u * Math.PI * 3) * (u < 0.34 ? 1 : 0)); if (p.t > 1.7) { p.t = 0; if (this.diamond && p.at[2] === -5.9) p.at = [0, -9, 0]; } p.q.position.set(p.at[0] + Math.sin(p.at[0] * 7) * 0.1, p.at[1] + 0.08, p.at[2]); p.q.scale.setScalar(0.001 + v * 0.5); } }
     if (this.safe) { const s = this.safe; if (s.flash > 0) { s.flash -= dt; if (s.flash <= 0) this.#zone(); } else s.a += s.v * dt; this.#dial(); }
-    if (this.busyT > 0 && (this.busyT -= dt) <= 0) { this.taken++; P.crew.busy = false; P.crew.load = this.taken; this.taking.g.children.forEach((o) => { o.visible = false; }); P.game.audio.click(); this.#carry(); }
+    if (this.busyT > 0 && (this.busyT -= dt) <= 0) { P.crew.busy = false; const f = this.onBusy; this.onBusy = null; f?.(); }
   }
-  #carry() { if (this.back) return; const b = this.back = buildBag(); b.scale.setScalar(1.25); b.position.set(0, 1.25, -0.3); this.p.crew.walker.object.add(b); }
 
-  #win() {
-    this.phase = 'fertig'; const P = this.p, g = P.game, n = this.taken * this.c.value, full = this.taken >= this.c.bags, sv = g.save.pursuit; P.earn(n, `${this.c.name}: ${this.taken} Taschen`);
-    const next = this.level < COUPS.length && (sv.coup || 1) <= this.level; sv.coup = Math.max(sv.coup || 1, Math.min(COUPS.length, this.level + 1)); writeSave(g.save); P.over = true; g.audio.fanfare();
-    const el = document.querySelector('#pursuit .pu-result');
-    el.innerHTML = `<h2 class="win">COUP GESCHAFFT!</h2><p class="pu-res-sub">${this.c.icon} ${this.c.name}${full ? ' · Alles mitgenommen!' : ''}${next ? ` · Neu frei: ${COUPS[this.level].name}` : ''}</p>
-      <div class="pu-res-grid"><div><b>${this.taken}/${this.c.bags}</b><small>Taschen</small></div><div><b>${Math.round(this.time)} s</b><small>Zeit</small></div><div><b>+${P.coins}</b><small>Coins verdient</small></div></div>
+  // Sicht frei? Geduckt verdecken auch die niedrigen Vitrinen
+  #blocked(x0, z0, x1, z1, duck) {
+    const ax = x0 + this.place.x, az = z0 + this.place.z, dx = x1 - x0, dz = z1 - z0;
+    return this.solids.some((b) => { if (b.off || (b.low && !duck)) return false; let a = 0, e = 1; for (const [o, d, lo, hi] of [[ax, dx, b.x0, b.x1], [az, dz, b.z0, b.z1]]) { if (Math.abs(d) < 1e-6) { if (o < lo || o > hi) return false; continue; } let p = (lo - o) / d, q = (hi - o) / d; if (p > q) [p, q] = [q, p]; a = Math.max(a, p); e = Math.min(e, q); if (a > e) return false; } return true; });
+  }
+  // liefert, wie deutlich er dich sieht (0 … 1). In offenen Räumen fällt man nur auf, wenn man rennt, schleicht oder im Personalbereich ist
+  #guardTick(g, dt, x, z, duck, run, zone) {
+    const P = this.p, dx = x - g.x, dz = z - g.z, d = Math.hypot(dx, dz), hall = z > this.zA + 0.2 && z < 1, D = P.duo, tk = D ? this.#talker(g) : null, clear = hall && !this.#blocked(g.x, g.z, x, z, duck), ang = Math.abs(wrap(Math.atan2(dx, dz) - g.yaw)), R = duck ? g.R * 0.75 : g.R;
+    const hit = !tk && g.down <= 0 && clear && ((d < R && ang < 0.44) || (d < 1.5 && !duck)), near = Math.max(0.35, 1.5 - d / R), odd = !this.open || zone ? 1 : run ? 0.55 : duck ? 0.3 : 0;
+    g.see = Math.max(0, Math.min(1, g.see + (hit && odd ? dt * near * 1.6 * odd : -dt * 0.5)));
+    const sp = P.crew.walker.physics.speed, loud = tk ? 0 : hall && !duck && (!this.open || zone) && !this.alarm ? (run ? 7.5 : sp > 3 ? 3.4 : 0) : hall && run && !this.alarm ? 5 : 0; g.hear = Math.max(0, Math.min(1, g.hear + (d < loud ? dt * 2.4 : -dt * 0.5)));
+    if (D) { const m = this.#mateSense(g, dt, tk); if (!D.host) return this.#guardNet(g, dt, hit, odd, zone); if (m) { g.see = Math.max(g.see, m.see); g.hear = Math.max(g.hear, m.hear); if (m.first) { x = m.x; z = m.z; } } }
+    const mx = x - g.x, mz = z - g.z, md = Math.hypot(mx, mz), mh = z > this.zA + 0.2 && z < 1;
+    let tx, tz, v = this.d.guard, pose = this.open ? null : 'torch';
+    if (g.down > 0) { g.down -= dt; v = 0; pose = g.down > 0.5 ? 'down' : null; tx = g.x; tz = g.z; }
+    else if (tk && !this.alarm) { v = 0; tx = tk[0]; tz = tk[1]; pose = Math.floor(this.time / 3) % 2 ? 'talk' : null; g.wait = 0.8; g.look = 0; g.hm = true; }
+    else if (this.alarm) {   // Alarm: läuft hinter dir her (nur im Saal)
+      if (mh) { tx = x; tz = z; v = 4.0 + this.diff * 0.25; if (d < 0.95 && hall && !P.cine.locked) this.#grabbed(g); } else { tx = this.gx + 3; tz = this.zA + 1.4; v = 3; }
+      pose = null;
+    } else if (g.see > 0.25 || g.hear > 0.5 || this.noise > 0.05) {   // hat etwas gemerkt: bleibt stehen und dreht sich zu dir
+      v = 0; tx = x; tz = z; if (!g.hm) { g.hm = true; P.banner('?', 'Wachmann: „Ist da jemand?“', 1.4); }
+    } else { g.hm = false; if (g.wait > 0) { g.wait -= dt; v = 0; tx = g.x + Math.sin(g.yaw + Math.cos(g.wait * 2) * 0.05); tz = g.z + Math.cos(g.yaw + Math.cos(g.wait * 2) * 0.05); g.look = Math.sin(g.wait * 2.6) * 0.7; } else [tx, tz] = g.path[g.i]; }
+    const ex = tx - g.x, ez = tz - g.z, e = Math.hypot(ex, ez);
+    if (v && e < 0.25 && !this.alarm) { g.i = (g.i + 1) % g.path.length; g.wait = 1.2 + (g.i % 2) * 1.2; }
+    let a = Math.atan2(ex, ez); if (this.alarm && v && e > 1) for (const w of [0, 0.6, -0.6, 1.2, -1.2, 1.7, -1.7]) { const q = [g.x + Math.sin(a + w) * 0.9 + this.place.x, g.z + Math.cos(a + w) * 0.9 + this.place.z]; if (!this.solids.some((b) => !b.off && q[0] > b.x0 - 0.35 && q[0] < b.x1 + 0.35 && q[1] > b.z0 - 0.35 && q[1] < b.z1 + 0.35)) { a += w; break; } }
+    g.v += (v - g.v) * Math.min(1, dt * 6); if (e > 0.05) g.yaw += wrap(a - g.yaw) * Math.min(1, dt * (this.alarm ? 7 : 3.2)); g.x += Math.sin(a) * g.v * dt * (v ? 1 : 0); g.z += Math.cos(a) * g.v * dt * (v ? 1 : 0);
+    void md; g.tkNow = !!tk; const y = g.yaw + (g.wait > 0 ? g.look || 0 : 0); g.f.root.position.set(g.x, 0.02, g.z); g.f.root.rotation.y = y; g.f.animate(dt || 0.016, v ? g.v : 0, pose);
+    g.fan.position.x = g.x; g.fan.position.z = g.z; g.fan.rotation.y = y; g.fan.visible = g.down <= 0 && !this.alarm; g.fan.material.opacity = hit && odd ? 0.5 : this.open && !zone ? 0.09 : 0.22; g.fan.material.color.set(hit && odd ? '#ff6a3a' : '#ffd77a');
+    g.mark.visible = !this.alarm && (g.see > 0.12 || g.hear > 0.3); g.mark.material.map = g.see > 0.12 ? g.q2 : g.q1;
+    const now = g.wait > 0 ? clear && d < R && Math.abs(wrap(Math.atan2(dx, dz) - y)) < 0.44 : hit; return now ? odd : 0;
+  }
+  // ---- zu zweit
+  #duoTick(dt) {
+    const P = this.p, D = P.duo, out = !this.inside && !D.mateInside;
+    if (out && this.carries && this.phase === 'fahren') { this.phase = 'flucht'; this.mark.visible = false; P.banner(this.alarm ? 'ALLE DRAUSSEN!' : 'KEINER HAT WAS GEMERKT!', `${this.loot} Coins dabei. Zusammen zum ${this.d.plane ? 'Flugzeug am Flugplatz' : 'Hubschrauber'}!`, 3.2); }
+    if (this.phase === 'leer') this.phase = 'fahren';
+    if (D.host && this.alarm && out && !this.carries && P.stars === 0 && this.alarmT > 5) { this.#reset(); D.send('reset'); }
+    // Gespräch mit dem Wachmann: ab 15 s Warnung, ab 20 s misstrauisch, weggehen beendet es
+    if (D.talk >= 0) {
+      const g = this.guards[D.talk], [x, z] = this.local(P.crew.walker.physics.position); D.talkT += dt; if (!g || !this.inside || Math.hypot(g.x - x, g.z - z) > 3.4) D.endTalk(); else { const w = P.crew.walker.physics; if (w.speed < 0.4) w.yaw += wrap(Math.atan2(g.x - x, g.z - z) - w.yaw) * Math.min(1, dt * 6); if (D.talkT > 15 && !D.warned) { D.warned = true; P.banner('ER SCHAUT AUF DIE UHR …', 'Gleich wird er misstrauisch. Mach Schluss!', 2.4); } if (D.talkT > 20) { this.talkCd = 25; D.endTalk(true); } }
+    } else D.warned = false;
+    D.speech(P.crew.walker.fig.root, D.talk >= 0); const k = D.talk >= 0 ? D.talk : D.d?.tk ?? -1; if (this.guards[k]) D.speech(this.guards[k].f.root, true, true); else D.speech(this.guards[0].f.root, false, true);
+  }
+  // Wer redet gerade mit diesem Wachmann? -> [x, z]
+  #talker(g) { const D = this.p.duo, k = this.guards.indexOf(g); if (D.talk === k) return this.local(this.p.crew.walker.physics.position); if (D.mateInside && D.d.tk === k) return this.local(D.body.position); return null; }
+  // Host: Sieht oder hört er auch den Freund?
+  #mateSense(g, dt, tk) {
+    const D = this.p.duo; if (!D.host || !D.mateInside) { g.see2 = g.hear2 = 0; return null; } const [x, z] = this.local(D.body.position), d = Math.hypot(x - g.x, z - g.z), duck = D.d.pose === 'crouch', sp = Math.abs(D.d.s), hall = z > this.zA + 0.2, zone = !hall || this.staff(x, z), R = duck ? g.R * 0.75 : g.R, odd = !this.open || zone ? 1 : sp > 5.4 ? 0.55 : duck ? 0.3 : 0;
+    const hit = !tk && !(g.down > 0) && hall && odd && !this.#blocked(g.x, g.z, x, z, duck) && ((d < R && Math.abs(wrap(Math.atan2(x - g.x, z - g.z) - g.yaw)) < 0.44) || (d < 1.5 && !duck)), loud = tk || !hall || duck || this.alarm ? 0 : sp > 5.4 ? 7.5 : sp > 3 && (!this.open || zone) ? 3.4 : 0;
+    g.see2 = Math.max(0, Math.min(1, (g.see2 || 0) + (hit ? dt * 1.6 * odd * Math.max(0.35, 1.5 - d / R) : -dt * 0.5))); g.hear2 = Math.max(0, Math.min(1, (g.hear2 || 0) + (d < loud ? dt * 2.4 : -dt * 0.5)));
+    const [mx, mz] = this.local(this.p.crew.walker.physics.position), me = this.inside && mz > this.zA + 0.2 ? Math.hypot(mx - g.x, mz - g.z) : 1e9; return { see: g.see2, hear: g.hear2, x, z, first: this.alarm ? hall && d < me : me > 1e8 || g.see2 + g.hear2 > g.see + g.hear };
+  }
+  // Nicht Host: Wachmann bewegt sich so, wie es der Host sagt
+  #guardNet(g, dt, hit, odd, zone) {
+    const n = g.net; if (n) { const k = 1 - Math.exp(-dt * 10); if (Math.hypot(n.x - g.x, n.z - g.z) > 4) { g.x = n.x; g.z = n.z; } g.x += (n.x - g.x) * k; g.z += (n.z - g.z) * k; g.yaw += wrap(n.yaw - g.yaw) * k; g.v = n.v; g.down = n.down ? 1 : 0; g.wait = 0; }
+    const [x, z] = this.local(this.p.crew.walker.physics.position); if (this.alarm && this.inside && !g.down && Math.hypot(x - g.x, z - g.z) < 0.95 && !(this.grabT > this.time)) { this.grabT = this.time + 5; this.p.duo.send('grab', this.guards.indexOf(g)); this.#grabbed(g, true); }
+    g.f.root.position.set(g.x, 0.02, g.z); g.f.root.rotation.y = g.yaw; g.f.animate(dt || 0.016, g.v > 0.3 ? g.v : 0, g.down ? 'down' : n?.tk ? (Math.floor(this.time / 3) % 2 ? 'talk' : null) : this.open || this.alarm ? null : 'torch');
+    g.fan.position.x = g.x; g.fan.position.z = g.z; g.fan.rotation.y = g.yaw; g.fan.visible = !g.down && !this.alarm; g.fan.material.opacity = hit && odd ? 0.5 : this.open && !zone ? 0.09 : 0.22; g.fan.material.color.set(hit && odd ? '#ff6a3a' : '#ffd77a');
+    const s = Math.max(g.see, n?.see || 0), h = Math.max(g.hear, n?.hear || 0); g.mark.visible = !this.alarm && (s > 0.12 || h > 0.3); g.mark.material.map = s > 0.12 ? g.q2 : g.q1; return hit ? odd : 0;
+  }
+  // Wachmann erwischt dich: eine Tasche ist weg, er stolpert, du kannst weiter
+  #grabbed(g, net = false) {   // beim zweiten Mal ist er außer Puste
+    const P = this.p, w = P.crew.walker.physics; if (!net) g.down = (g.grabs = (g.grabs || 0) + 1) > 1 ? 1e9 : 5; P.cine.slow(0.3, 0.7); P.cine.shake = 0.8; P.game.audio.crash?.(0.2); P.crew.stumble(0.5); w.velocity.set(Math.sin(g.yaw) * 5, 0, Math.cos(g.yaw) * 5);
+    if (P.duo ? this.mine > (this.diamond ? 1 : 0) && this.taken : this.taken) { this.taken--; this.mine--; P.duo?.send('lose'); P.crew.load = this.load; P.banner('GERADE NOCH WEG!', `Eine Tasche verloren (-${this.c.value}). Lauf!`, 2); } else P.banner('GERADE NOCH WEG!', g.grabs > 1 ? 'Der Wachmann ist außer Puste. Lauf!' : 'Lauf!', 1.6);
+  }
+  #carry() { if (this.back) return; const b = this.back = this.p.crew.coupBag = buildBag(); b.scale.setScalar(1.15); b.position.set(0, 0.2, -0.24); this.p.crew.walker.fig.chest.add(b); }
+
+  #win(net = false) {
+    this.phase = 'fertig'; const P = this.p, g = P.game, D = P.duo; if (D && !net) D.send('win'); const half = D && P.crew.mode === 'spec', n = Math.round(this.loot / (half ? 2 : 1)), full = this.taken >= this.c.bags, sv = g.save.pursuit ||= { escapes: 0, best: 0, bestTime: 0, level: 1 }; P.earn(n, `${this.c.name}: ${n} Coins Beute`);
+    const mayUp = !D || (sv.coup || 1) >= this.level, next = mayUp && this.level < COUPS.length && (sv.coup || 1) <= this.level; if (mayUp) sv.coup = Math.max(sv.coup || 1, Math.min(COUPS.length, this.level + 1)); sv.done = { ...(sv.done || {}), [this.c.id]: Math.max(sv.done?.[this.c.id] ?? -1, this.diff) }; writeSave(g.save); P.over = true; P.setStars(0); g.audio.fanfare();
+    const html = `<h2 class="win">COUP GESCHAFFT!</h2><p class="pu-res-sub">${this.c.icon} ${this.c.name} · ${this.d.icon} ${this.d.name}${full ? ' · Alles mitgenommen!' : ''}${D ? ` · Zu zweit mit ${D.name.replace(/[<>&"]/g, '')}${half ? ' (halbe Beute)' : ''}` : ''}${next ? ` · Neu frei: ${COUPS[this.level].name}` : ''}</p>
+      <div class="pu-res-grid"><div><b>${this.taken}/${this.c.bags}${this.diamond ? ' 💎' : ''}</b><small>Taschen</small></div>${this.flight ? `<div><b>${this.flight.hit}/${this.flight.rings.length}</b><small>Ringe</small></div>` : ''}<div><b>${Math.round(this.time)} s</b><small>Zeit</small></div><div><b>+${P.coins}</b><small>Coins verdient</small></div></div>
       <div class="pu-res-btns">${this.level < COUPS.length ? '<button class="btn cyan" data-pu="next">Nächster Coup</button>' : ''}<button class="btn ${this.level < COUPS.length ? 'ghost' : 'cyan'}" data-pu="again">Nochmal</button><button class="btn ghost" data-pu="menu">Menü</button></div>`;
-    el.classList.remove('hidden');
-    const on = (k, f) => { const b = el.querySelector(`[data-pu=${k}]`); if (b) b.onclick = () => { g.audio.click(); f(); }; };
-    on('next', () => { sv.playCoup = this.level + 1; writeSave(g.save); g.startPursuit(true); }); on('again', () => g.startPursuit(true)); on('menu', () => g.openMenu('main'));
+    const show = () => P.result(html, { next: () => { sv.playCoup = this.level + 1; writeSave(g.save); g.startPursuit(true); } });
+    P.crew.ending(() => (D ? show() : P.replay.play(show)), n);
   }
 
-  draw(x, H, k, time) { const t = this.target; if (!t || this.inside) return; x.strokeStyle = x.fillStyle = '#ffd23a'; x.lineWidth = 3; x.beginPath(); x.arc((t.x + H) * k, (t.z + H) * k, 5 + (time * 6) % 6, 0, 7); x.stroke(); x.beginPath(); x.arc((t.x + H) * k, (t.z + H) * k, 4, 0, 7); x.fill(); }
-  dispose() { this.group.removeFromParent(); this.el.remove(); this.susEl.remove(); this.group.traverse((o) => { o.geometry?.dispose?.(); }); }
+  draw(x, H, k, time) { if (this.flight && this.p.crew.aloft) return this.flight.draw(x, H, k); const t = this.target; if (!t || this.inside) return; x.strokeStyle = x.fillStyle = '#ffd23a'; x.lineWidth = 3; x.beginPath(); x.arc((t.x + H) * k, (t.z + H) * k, 5 + (time * 6) % 6, 0, 7); x.stroke(); x.beginPath(); x.arc((t.x + H) * k, (t.z + H) * k, 4, 0, 7); x.fill(); }
+  dispose() { this.flight?.dispose(); this.station?.open(0); this.p.city.group.visible = true; this.place.group.visible = true; this.group.removeFromParent(); this.el.remove(); this.susEl.remove(); this.group.traverse((o) => { o.geometry?.dispose?.(); }); }
 }

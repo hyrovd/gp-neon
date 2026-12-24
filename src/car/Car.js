@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261223225557';
-import { CarPhysics } from './CarPhysics.js?v=20261223225557';
-import { createCarModel, bakeStatic } from './CarModel.js?v=20261223225557';
+import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261224102530';
+import { CarPhysics } from './CarPhysics.js?v=20261224102530';
+import { createCarModel, bakeStatic } from './CarModel.js?v=20261224102530';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Werte eines Autos aus Team-Multiplikatoren und Tuning/Bau-Boni zusammenrechnen.
@@ -27,7 +27,7 @@ const ERS_HARVEST = 0.11;    // pro Sekunde Vollbremsung
 // Ein Auto im Spiel: 3D-Modell + Physik + Fahrer (Spieler oder KI).
 // Der `controller` muss nur update(car, dt) -> { throttle, brake, steer, drs, boost } anbieten.
 export class Car {
-  constructor({ teamId, livery, controller, track, stats, name, model: modelOpts }) {
+  constructor({ teamId, livery, controller, track, stats, name, model: modelOpts, bare = false }) {
     this.id = (Car.nextId = (Car.nextId || 0) + 1);
     this.teamId = teamId;
     this.team = TEAMS[teamId] || { name: name || 'Team', short: 'YOU', colors: livery, number: 7 };
@@ -35,7 +35,8 @@ export class Car {
     this.track = track;
     this.controller = controller;
     this.physics = new CarPhysics(stats || computeStats(teamId));
-    const model = bakeStatic(createCarModel(livery || this.team.colors, modelOpts || { number: this.team.number, text: this.team.name }));
+    // bare: ohne F1-Karosserie (Polizei, Straßenautos bekommen gleich ihre eigene)
+    const model = bare ? { root: new THREE.Group(), parts: {}, materials: {} } : bakeStatic(createCarModel(livery || this.team.colors, modelOpts || { number: this.team.number, text: this.team.name }));
     this.livery = livery || this.team.colors;
     this.object = new THREE.Group();
     this.body = model.root;

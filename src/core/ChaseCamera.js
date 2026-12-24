@@ -85,6 +85,7 @@ export class ChaseCamera {
     const back = m.rigid ? m.back : m.back * cs.distance * (1 + speedFrac * 0.12);
     const up = m.rigid ? m.up : m.up * cs.height;
     const targetPos = ph.position.clone().addScaledVector(dir, -back).setY(ph.position.y + up);
+    if (this.tight && !m.rigid) targetPos.addScaledVector(ph.velocity, this.tight / (m.stiff * cs.smooth));
     const targetLook = ph.position.clone().addScaledVector(fwd, m.look).setY(ph.position.y + m.lookUp);
     if (m.fpv) {
       // Fahrer-Kopf: wird in Kurven zur Seite und beim Bremsen nach vorne gedrückt (G-Kräfte),

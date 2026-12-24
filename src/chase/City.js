@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FC_SCALE, FC_OFFSET, FC_BOUNDS, G_MAX, fcSampler, groundTexture } from './FollowerChase.js?v=20261223225557';
+import { FC_SCALE, FC_OFFSET, FC_BOUNDS, G_MAX, fcSampler, groundTexture } from './FollowerChase.js?v=20261224102530';
 
 // Neon-Viertel: eine erfundene Großstadt bei Nacht (Tokio-Stimmung) für die Verfolgungsjagd.
 // Alles wird beim Start aus Zufallszahlen (fester Startwert) gebaut – wenige Zeichen-Aufträge:
@@ -106,6 +106,7 @@ export function buildingMaterial(night) {
       .replace('#include <common>', `#include <common>
 varying vec3 vWp; varying vec3 vWn; varying vec3 vOrg; uniform float uNight; ${FACADE}
 vec3 winLight; float winGlass;
+vec3 hueC(float t) { return 0.5 + 0.5 * cos(6.2832 * (t + vec3(0.0, 0.33, 0.67))); }
 float bN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(bH(vec3(i, 1.0)), bH(vec3(i + vec2(1, 0), 1.0)), f.x), mix(bH(vec3(i + vec2(0, 1), 1.0)), bH(vec3(i + vec2(1, 1), 1.0)), f.x), f.y); }
 float bandAA(float x, float a, float b, float w) { return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
 // Blick in ein Zimmer: Sichtstrahl trifft Seitenwand, Decke/Boden oder Rückwand (kein echtes Modell nötig)
@@ -129,10 +130,13 @@ vec3 room(vec2 p, vec2 size, float depth, vec3 v, float seed, float shop) {
     float st = bH(vec3(vOrg.xz * 0.37, 4.0)), pa = fwidth(a), py = fwidth(y), far = smoothstep(0.12, 0.5, max(pa, py)), key = ${FKEY('(fx ? vWp.x : vWp.z)')};
     // Wand: Ziegel, Betonplatten oder Glasfassade (je Haus)
     float n = bN(vec2(a, y) * 0.35), n2 = bN(vec2(a, y) * 3.0); vec3 wall = diffuseColor.rgb;
-    if (st < 0.38) { float r0 = floor(y / 0.16); vec2 b = vec2(fract(a / 0.46 + 0.5 * mod(r0, 2.0)), fract(y / 0.16)); float mo = 1.0 - bandAA(b.x, 0.04, 0.97, 0.03) * bandAA(b.y, 0.1, 0.95, 0.06); wall = mix(vec3(0.2, 0.085, 0.06), vec3(0.24, 0.15, 0.1), fract(st * 31.0)) * (0.75 + 0.5 * mix(bH(vec3(floor(a / 0.46 + 0.5 * mod(r0, 2.0)), r0, 1.0)), 0.5, far)); wall = mix(wall, vec3(0.17, 0.16, 0.15), mix(mo, 0.15, far)); }
+    if (st < 0.38) { float r0 = floor(y / 0.16); vec2 b = vec2(fract(a / 0.46 + 0.5 * mod(r0, 2.0)), fract(y / 0.16)); float mo = 1.0 - bandAA(b.x, 0.04, 0.97, 0.03) * bandAA(b.y, 0.1, 0.95, 0.06); float bk = fract(st * 31.0); vec3 bd = bk < 0.3 ? vec3(0.36, 0.1, 0.065) : bk < 0.55 ? vec3(0.5, 0.29, 0.13) : bk < 0.75 ? vec3(0.58, 0.45, 0.3) : vec3(0.27, 0.14, 0.11); wall = mix(bd, mix(vec3(0.2, 0.085, 0.06), vec3(0.24, 0.15, 0.1), bk), uNight) * (0.75 + 0.5 * mix(bH(vec3(floor(a / 0.46 + 0.5 * mod(r0, 2.0)), r0, 1.0)), 0.5, far)); wall = mix(wall, vec3(0.17, 0.16, 0.15), mix(mo, 0.15, far)); }
     else { wall *= 1.3; wall *= 1.0 - 0.45 * (1.0 - bandAA(fract(a / 3.4), 0.008, 0.992, pa / 3.4)) * (1.0 - far); }
     wall *= 0.72 + 0.4 * n + 0.18 * n2; wall *= 1.0 - 0.35 * smoothstep(0.55, 0.8, bN(vec2(a * 1.6, y * 0.12))) ;       // Regenschlieren
     float ledge = bandAA(fract(y / 3.2), 0.0, 0.07, py / 3.2 + 0.004); wall *= 1.0 + 0.55 * ledge - 0.4 * bandAA(fract(y / 3.2), 0.93, 1.0, py / 3.2 + 0.004);
+    float day = 1.0 - uNight, fy = fract(y / 3.2); vec3 acc = mix(vec3(0.75, 0.72, 0.66), hueC(fract(st * 17.0)), 0.62) * 0.62;     // Zierfarbe je Haus
+    wall = mix(wall, acc, day * ledge * 0.85);
+    if (day > 0.5 && fract(st * 53.0) > 0.45) wall = mix(wall, acc * (0.85 + 0.25 * n), bandAA(fy, 0.07, 0.27, py / 3.2 + 0.004) * bandAA(fract(a / 3.4), 0.06, 0.94, pa / 3.4 + 0.004) * step(4.2, y) * 0.8);
     if (y < 4.2) {
       float cell = floor(a / 7.0), sx = fract(a / 7.0) * 7.0, aw = pa + 0.01;
       float shop = bandAA(sx, 0.7, 6.3, aw) * bandAA(y, 0.5, 2.9, py + 0.01), fr = shop * (1.0 - bandAA(fract((sx - 0.7) / 1.4), 0.03, 0.97, aw)) ;
@@ -141,7 +145,13 @@ vec3 room(vec2 p, vec2 size, float depth, vec3 v, float seed, float shop) {
       winLight = sc * rm * shop * (1.0 - fr) * on * (0.18 + 0.85 * uNight); winGlass = shop;
       float sign = bandAA(sx, 0.9, 6.1, aw) * bandAA(y, 3.15, 3.75, py + 0.01);                                      // Leuchtschild über dem Laden
       winLight += mix(sc, sc.zxy, 0.6) * sign * (0.25 + 0.9 * uNight) * on * (0.55 + 0.45 * mix(step(0.4, bH(vec3(floor(a / 0.3), key, 6.0))) * bandAA(y, 3.27, 3.63, 0.02), 0.6, far));
-      wall = mix(wall, vec3(0.03), sign); wall *= mix(1.0, 0.45, bandAA(y, -1.0, 0.35, 0.03));
+      wall = mix(wall, vec3(0.03), sign);
+      if (day > 0.5) {   // gestreifte Markise mit Wellenrand, darunter Schatten
+        float hc = bH(vec3(cell, key, 3.0)), lowE = 2.48 - 0.07 * abs(sin(a * 8.976)), awn = bandAA(sx, 0.45, 6.55, aw) * bandAA(y, lowE, 3.1, py + 0.01) * step(0.22, hc), str = mix(smoothstep(-0.12, 0.12, sin(a * 8.976)), 0.5, far);
+        wall *= 1.0 - 0.45 * bandAA(y, 1.9, lowE, 0.12) * step(0.22, hc); wall = mix(wall, mix(hueC(hc * 3.7) * 0.72 + 0.04, vec3(0.86, 0.84, 0.8), str) * (0.72 + 0.5 * (y - 2.48)), awn); winGlass *= 1.0 - awn; winLight *= 1.0 - awn;
+        wall = mix(wall, hueC(hc * 3.7) * 0.4, sign * 0.85);
+      }
+      wall *= mix(1.0, 0.45, bandAA(y, -1.0, 0.35, 0.03));
     } else {
       float glassy = step(0.74, st), cl = floor(a / 1.7), fl = floor(y / 3.2); vec2 f = vec2(fract(a / 1.7), fract(y / 3.2)), e = vec2(pa / 1.7, py / 3.2) + 0.006;
       float lo = mix(0.2, 0.03, glassy), win = bandAA(f.x, lo, 1.0 - lo, e.x) * bandAA(f.y, mix(0.3, 0.1, glassy), mix(0.84, 0.97, glassy), e.y);
@@ -153,18 +163,30 @@ vec3 room(vec2 p, vec2 size, float depth, vec3 v, float seed, float shop) {
       winLight = wc * rm * step(0.62, h) * win * (1.0 - clamp(frame, 0.0, 1.0)) * (0.1 + 0.75 * uNight) * (0.45 + 0.75 * fract(h * 13.7));
       winGlass = win * (1.0 - clamp(frame, 0.0, 1.0));
       winLight += winGlass * step(h, 0.62) * uNight * mix(vec3(0.02, 0.028, 0.055), vec3(0.09, 0.05, 0.1), smoothstep(-0.1, 0.5, v.y) * bN(vec2(a, y) * 0.22));   // dunkle Scheiben spiegeln die Stadt
+      // großes Wandbild an manchen Häusern
+      float ms = bH(vec3(vOrg.xz * 0.21, 9.0));
+      if (day > 0.5 && ms > 0.7 && (fx ? vWn.x : vWn.z) > 0.0 && y < 20.5) {
+        vec2 q = vec2(a - (fx ? vOrg.z : vOrg.x), y - 11.0) / 5.0; float sd = ms * 41.0, rg = bandAA(y, 4.7, 20.2, py + 0.02), w = pa * 0.3 + 0.01;
+        float dl = length(q - vec2(0.3, 0.25)), wv = q.y + 0.55 * sin(q.x * 1.7 + sd) + 0.25 * sin(q.x * 3.1);
+        vec3 mc = mix(hueC(sd), vec3(0.95, 0.75, 0.35), 0.35); mc = mix(mc, mix(hueC(sd + 0.2 + 0.13 * floor(dl * 3.0)), vec3(0.95), 0.12), smoothstep(1.35 + w, 1.35 - w, dl));
+        for (int k = 0; k < 3; k++) mc = mix(mc, hueC(sd + 0.45 + float(k) * 0.16) * (0.95 - float(k) * 0.2), smoothstep(w, -w, wv + 0.35 + float(k) * 0.5));
+        wall = mix(wall, mc * 0.7 * (0.82 + 0.25 * n2), rg); winGlass *= 1.0 - rg; winLight *= 1.0 - rg;
+      }
     }
-    diffuseColor.rgb = mix(wall, vec3(0.018, 0.024, 0.035), winGlass * 0.92);
+    vec3 gt = mix(vec3(0.018, 0.024, 0.035), mix(vec3(0.02, 0.09, 0.14), hueC(fract(st * 91.0)) * 0.16, 0.6), day * step(0.74, st) * step(4.2, y));   // getöntes Glas
+    diffuseColor.rgb = mix(wall, gt, winGlass * 0.92);
     // buntes Straßenlicht, das unten an die Wände fällt
     winLight += wall * (1.0 - winGlass) * uNight * mix(vec3(1.0, 0.7, 0.5), shopCol(floor(a / 7.0), key), 0.4) * (0.42 * exp(-y / 4.5) + 0.035);
   } else {
-    diffuseColor.rgb *= 0.35 * (0.7 + 0.6 * bN(vWp.xz * 0.6));   // Dach
+    float rk = bH(vec3(vOrg.xz * 0.53, 2.0)); vec2 rg2 = abs(fract(vWp.xz / 1.2) - 0.5); vec3 rf = diffuseColor.rgb * 0.35;
+    if (uNight < 0.5) rf = rk < 0.3 ? mix(vec3(0.1, 0.24, 0.05), vec3(0.24, 0.36, 0.09), bN(vWp.xz * 1.7)) : rk < 0.5 ? vec3(0.46, 0.19, 0.11) * (0.8 + 0.3 * step(0.25, fract(vWp.x * 1.6))) : rk < 0.7 ? vec3(0.62, 0.6, 0.55) * (1.0 - 0.3 * smoothstep(0.46, 0.49, max(rg2.x, rg2.y))) : rk < 0.8 ? vec3(0.1, 0.36, 0.5) : rf;
+    diffuseColor.rgb = rf * (0.7 + 0.6 * bN(vWp.xz * 0.6));   // Dach: Garten, Ziegel, Platten, blau oder Kies
   }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.06, winGlass);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = mix(metalnessFactor, 0.5, winGlass);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += winLight;');
   };
-  m.customProgramCacheKey = () => 'cityBuilding2' + (night ? 'N' : 'D');
+  m.customProgramCacheKey = () => 'cityBuilding3' + (night ? 'N' : 'D');
   return m;
 }
 
