@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { SHAPES, cabin, clean, lerpT } from './CarLoft.js?v=20261224141021';
+import { SHAPES, cabin, clean, lerpT } from './CarLoft.js?v=20261224141318';
 
 // Fahrer-Sicht im Straßenauto: Armaturenbrett, Lenkrad mit Händen, Digital-Tacho, Dachsäulen und ein Rückspiegel,
 // in dem man die Polizei hinter sich sieht. Nur sichtbar, wenn die Cockpit-Kamera an ist.

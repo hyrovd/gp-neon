@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildFigure } from './Figure.js?v=20261224141021';
-import { nameTag } from '../online/Friends.js?v=20261224141021';
-import { validAvatar } from '../utils/avatar.js?v=20261224141021';
+import { buildFigure } from './Figure.js?v=20261224141318';
+import { nameTag } from '../online/Friends.js?v=20261224141318';
+import { validAvatar } from '../utils/avatar.js?v=20261224141318';
 
 // Der große Coup ZU ZWEIT. Läuft über denselben Raum wie die Freunde-Rennen:
 //  d  = mein Zustand (Position, Auto, Haltung …), ev = wichtige Ereignisse (werden wiederholt, bis sie angekommen sind),
@@ -104,9 +104,10 @@ export class Duo {
     // Figur: zu Fuß, gefesselt oder als Mitfahrer im selben Fahrzeug sichtbar
     const f = this.fig, foot = d.m === 'foot' || d.m === 'cuffed', mine = !!P.coup?.inside, vis = !this.left && !P.cine.puppet && (foot ? !!P.lifeMap || d.in === mine : d.m === 'ride'); if (this.party) return;
     f.root.visible = vis; if (!vis) return;
-    if (foot) { this.#skiGear(f, !!d.k?.[3]); f.root.rotation.order = 'YXZ'; f.root.position.copy(b.position); f.root.rotation.set(0, b.yaw, 0);
+    if (foot) { this.#skiGear(f, !!d.k?.[3]); f.root.rotation.order = 'YXZ'; f.animate(dt, d.m === 'cuffed' ? 0 : d.s, d.m === 'cuffed' ? 'kneelCuffed' : d.tk >= 0 ? 'talk' : d.pose); f.root.position.copy(b.position);   // erst animieren: das setzt die Drehung der Figur zurück
+      f.root.rotation.set(0, b.yaw, 0);
       if (d.k?.[3]) { const q = this.kk ||= [0, 0, 0]; for (let i = 0; i < 3; i++) q[i] += (d.k[i] - q[i]) * (Math.abs(d.k[i] - q[i]) > 4 ? 1 : k); const v = this.fv ||= new THREE.Vector3(); f.root.rotation.set(q[0], b.yaw + q[1], q[2]); if (Math.abs(d.k[1]) > 0.02 || Math.abs(q[0]) > 1) { v.set(0, 0.85, 0).applyEuler(f.root.rotation); f.root.position.x -= v.x; f.root.position.y += 0.85 - v.y; f.root.position.z -= v.z; } }
-      f.root.scale.setScalar(1); f.animate(dt, d.m === 'cuffed' ? 0 : d.s, d.m === 'cuffed' ? 'kneelCuffed' : d.tk >= 0 ? 'talk' : d.pose); } else this.seat(f, d.c, dt); this.tag.visible = foot;
+      f.root.scale.setScalar(1); } else this.seat(f, d.c, dt); this.tag.visible = foot;
     this.bubble.visible = foot && d.tk >= 0; if (this.bubble.visible) this.#say(this.bubble, Math.floor(this.time / 3));
   }
   // Ski an- und ausziehen, wenn der Freund auf der Piste ist
