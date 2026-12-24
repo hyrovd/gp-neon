@@ -1,0 +1,191 @@
+import * as THREE from 'three';
+import { buildFigure, person } from './Figure.js?v=20261224112347';
+import { People } from './Venue.js?v=20261224112347';
+import { rng } from './NetCity.js?v=20261224112347';
+import { Ski } from './Ski.js?v=20261224112347';
+import { writeSave } from '../utils/storage.js?v=20261224112347';
+
+// Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
+const T = THREE, HI = 3.4;
+const KINDS = {
+  home: { name: 'Mein Zuhause', icon: '🏠', col: '#ffb347', wall: '#d9c9b2', floor: ['#8a5a34', '#7a4d2b'], w: 13, d: 11 },
+  cafe: { name: 'Café', icon: '☕', col: '#c98f4a', wall: '#7c4f36', floor: ['#d8cbb8', '#bfae97'], w: 14, d: 11 },
+  disco: { name: 'Disco', icon: '🪩', col: '#ff2e88', wall: '#1b1630', floor: ['#241c3c', '#19132b'], w: 16, d: 14 },
+  shop: { name: 'Kleiderladen', icon: '👕', col: '#27c7ff', wall: '#e9edf2', floor: ['#cfd4da', '#e3e7eb'], w: 13, d: 10 },
+  flat: { name: 'Wohnung', icon: '🚪', col: '#7be08a', wall: '#a9bfae', floor: ['#6b4a30', '#5d3f28'], w: 12, d: 10 },
+};
+export const OUTFITS = [
+  { name: 'Rennanzug' }, { name: 'Schwarz-Gold', shirt: '#15161b', trim: '#e8c34a', pants: '#15161b' }, { name: 'Sommer', shirt: '#ffd23a', trim: '#ff5b7a', pants: '#3d6fb0' },
+  { name: 'Winter', shirt: '#d8dfe8', trim: '#c22a4a', pants: '#2b3a55' }, { name: 'Neon', shirt: '#27e7a0', trim: '#ff2e88', pants: '#1a1330' }, { name: 'Weihnachten', shirt: '#b3162d', trim: '#ffffff', pants: '#1d4a34' },
+];
+const TALK = ['Schön, dass du vorbeikommst!', 'Bist du nicht der Star aus der Formel 1?', 'Heute ist ein guter Tag zum Skifahren.', 'Im Café gibt es den besten Kakao.', 'Hast du schon in der Disco getanzt?', 'Dein Auto ist ja richtig cool!', 'Frohe Weihnachten!'];
+
+export class Life {
+  constructor(P) {
+    this.P = P; this.p = P; this.inside = false; this.level = 2; this.time = 0; this.room = null; this.seat = null; this.fading = false; this.talkI = Math.floor(Math.random() * 7);
+    this.group = new T.Group(); this.group.name = 'Leben'; P.game.scene.add(this.group); const sv = P.game.save; this.look = Math.min(OUTFITS.length - 1, Math.max(0, sv.life?.outfit | 0));
+    this.black = document.createElement('div'); this.black.className = 'life-fade'; P.el.appendChild(this.black);
+    this.lamps = [new T.PointLight('#ffe2b8', 0, 26, 1.5), new T.PointLight('#ffe2b8', 0, 26, 1.5)]; this.hemi = new T.HemisphereLight('#fff4e4', '#6a5c50', 0); this.group.add(...this.lamps, this.hemi);
+    this.rooms = {}; Object.keys(KINDS).forEach((k, i) => { this.rooms[k] = this.#build(k, 6000 + i * 60); });
+    this.doors = this.#findDoors(); this.#doorMesh(); if (P.fc?.island) this.ski = new Ski(this); if (this.ski) this.group.add(this.ski.group);
+    if (this.look) this.#dress();
+    // Fußgänger auf den Gehwegen
+    const low = P.game.settings.data.graphics.quality === 'low'; this.folk = Array.from({ length: low ? 4 : 10 }, (_, k) => { const f = buildFigure(person(k * 3 + 2, 'guest', k % 3 === 0)); this.group.add(f.root); return { f, k, v: 1.1 + (k % 4) * 0.13, t: 0, off: 0 }; }); for (const q of this.folk) this.#place(q, 12, 90);
+  }
+  #place(q, a, b) {
+    const n = this.P.city.net, C = this.P.city, pp = this.P.player.physics.position; q.f.root.visible = false; q.e = null;
+    for (let t = 0; t < 24; t++) { const s = n.randomSpot(6), side = Math.random() < 0.5 ? -1 : 1, p = n.at(s.e, s.s, side * (s.e.w / 2 + 1.7)), d = Math.hypot(p.x - pp.x, p.z - pp.z); if (d < a || d > b || !C.isFree(p.x, p.z, 0.5) || C.waterAt(p.x, p.z)) continue; Object.assign(q, { e: s.e, s: s.s, side, dir: Math.random() < 0.5 ? -1 : 1, x: p.x, z: p.z, off: 0, stop: 0 }); q.yaw = p.yaw; q.f.root.visible = true; return; }
+  }
+  #folk(dt) {
+    const P = this.P, n = P.city.net, C = P.city, pp = P.player.physics.position, sp = Math.abs(P.player.physics.speed), driving = P.driving; this.near = null; let nd = 2.1;
+    for (const q of this.folk) {
+      if (this.away) { q.f.root.visible = false; continue; } q.wait = (q.wait || 0) - dt; const d = q.e ? Math.hypot(q.x - pp.x, q.z - pp.z) : 999; if (d > 130) { if (q.wait <= 0) { q.wait = 0.5 + Math.random(); this.#place(q, 45, 110); } continue; } q.f.root.visible = true;
+      let v = q.v, pose = null; q.stop = Math.max(0, (q.stop || 0) - dt); if (q.stop > 0) { v = 0; pose = 'talk'; }
+      if (driving && d < 13 && sp > 5) q.flee = 0.9; q.flee = Math.max(0, (q.flee || 0) - dt); q.off += ((q.flee > 0 ? 2.6 : 0) - q.off) * Math.min(1, dt * (q.flee > 0 ? 4.5 : 1.2)); if (q.flee > 0) { v = 3.4; pose = 'panic'; }   // springt zur Seite, wenn ein Auto kommt
+      q.s += q.dir * v * dt; if (q.s < 3 || q.s > q.e.len - 3) { q.dir *= -1; q.s = Math.max(3, Math.min(q.e.len - 3, q.s)); }
+      const a = n.at(q.e, q.s, q.side * (q.e.w / 2 + 1.7 + q.off)); let x = a.x, z = a.z; if (!C.isFree(x, z, 0.4)) { const b = n.at(q.e, q.s, q.side * (q.e.w / 2 + 0.5)); x = b.x; z = b.z; if (!C.isFree(x, z, 0.3)) { q.dir *= -1; q.s += q.dir * 1.2; } }
+      const k = Math.min(1, dt * 6); q.x += (x - q.x) * k; q.z += (z - q.z) * k; const ty = q.stop > 0 ? Math.atan2(pp.x - q.x, pp.z - q.z) : a.yaw + (q.dir < 0 ? Math.PI : 0); q.yaw += Math.atan2(Math.sin(ty - q.yaw), Math.cos(ty - q.yaw)) * Math.min(1, dt * 7);
+      q.f.root.position.set(q.x, 0, q.z); q.f.root.rotation.y = q.yaw; q.acc = (q.acc || 0) + dt; q.n = (q.n || 0) + 1; if (d < 30 || (q.n + q.k) % 3 === 0) { q.f.animate(q.acc, v, pose); q.acc = 0; }
+      if (!driving && d < 0.7 && d > 0.01) { const w = P.crew.walker.physics.position, m = (0.7 - d) / d; w.x += (w.x - q.x) * m; w.z += (w.z - q.z) * m; } if (!driving && d < nd && !q.flee) { nd = d; this.near = q; }
+    }
+  }
+  get solids() { return this.room?.solids || []; }
+  get place() { return this.room?.place; }
+  get away() { return this.inside || !!this.ski?.on; }
+
+  // ------------------------------------------------------------ Haustüren: an echten Hauswänden neben der Straße
+  #findDoors() {
+    const C = this.P.city, n = C.net, r = rng(4242), out = [], pp = this.P.player.physics.position, avoid = [...Object.values(C.places || {}).map((q) => [q.x, q.z]), ...(C.pads || []).map((q) => [q.x ?? q[0], q.z ?? q[1]])], hoch = (x, z) => C.roofAt(x, z);
+    for (let t = 0; t < 2600 && out.length < 15; t++) {
+      const q = n.randomSpot(8, r), side = r() < 0.5 ? -1 : 1; let hit = null; for (let l = q.e.w / 2 + 1; l < q.e.w / 2 + 26; l += 0.4) { const a = n.at(q.e, q.s, side * l); if (C.waterAt(a.x, a.z)) break; if (!C.isFree(a.x, a.z, 0.06)) { hit = a; break; } } if (!hit) continue;
+      const h = C.push(hit.x, hit.z, 1.2); if (!h) continue; const x = hit.x + h.nx * 0.05, z = hit.z + h.nz * 0.05, tx = -h.nz, tz = h.nx, y = hoch(x - h.nx * 2, z - h.nz * 2);
+      if (y < 6.5 || y > 90 || hoch(x - h.nx * 2 + tx, z - h.nz * 2 + tz) < 3.6 || hoch(x - h.nx * 2 - tx, z - h.nz * 2 - tz) < 3.6) continue;
+      if (C.isFree(x - h.nx * 0.9 + tx, z - h.nz * 0.9 + tz, 0) || C.isFree(x - h.nx * 0.9 - tx, z - h.nz * 0.9 - tz, 0) || [-1.7, 1.7].some((s) => C.isFree(x - h.nx * 1.1 + tx * s, z - h.nz * 1.1 + tz * s, 0) || hoch(x - h.nx * 2 + tx * s, z - h.nz * 2 + tz * s) < 5) || ![1.2, 2.2, 3.2].every((d) => C.isFree(x + h.nx * d, z + h.nz * d, 0.5))) continue;
+      if (out.some((o) => Math.hypot(o.x - x, o.z - z) < 48) || avoid.some((o) => Math.hypot(o[0] - x, o[1] - z) < 26)) continue;
+      out.push({ x, z, nx: h.nx, nz: h.nz, yaw: Math.atan2(h.nx, h.nz) });
+    }
+    out.sort((a, b) => Math.hypot(a.x - pp.x, a.z - pp.z) - Math.hypot(b.x - pp.x, b.z - pp.z)); const seq = ['home', 'cafe', 'shop', 'flat', 'disco', 'flat', 'cafe', 'flat', 'flat', 'disco', 'shop', 'flat', 'cafe', 'flat', 'flat'];
+    out.forEach((d, i) => { d.kind = seq[i]; });
+    // Skilift: freie Stelle direkt neben der Straße
+    if (this.P.fc?.island) { let b = null; for (let t = 0; t < 900; t++) { const q = n.randomSpot(10, r), a = n.at(q.e, q.s, (r() < 0.5 ? -1 : 1) * (q.e.w / 2 + 4.6)), d = Math.hypot(a.x - pp.x, a.z - pp.z); if (d < 35 || !C.isFree(a.x, a.z, 3.1) || out.some((o) => Math.hypot(o.x - a.x, o.z - a.z) < 14)) continue; if (!b || d < b.d) b = { x: a.x, z: a.z, d, yaw: a.yaw }; } if (b) { this.lift = b; out.push({ ...b, nx: 0, nz: 0, kind: 'ski' }); } }
+    return out;
+  }
+  #sign(text, col) {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 112; const c = cv.getContext('2d'); c.fillStyle = '#10131c'; c.fillRect(0, 0, 512, 112); c.strokeStyle = col; c.lineWidth = 9; c.strokeRect(8, 8, 496, 96); c.fillStyle = '#fff'; c.font = '800 54px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 256, 60);
+    const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return new T.MeshBasicMaterial({ map: t, side: T.DoubleSide });
+  }
+  #doorMesh() {
+    const frame = new T.MeshStandardMaterial({ color: '#2a2f3a', roughness: 0.45, metalness: 0.3 }), wood = new T.MeshStandardMaterial({ color: '#6b3f22', roughness: 0.55 }), glass = new T.MeshStandardMaterial({ color: '#ffd9a0', emissive: '#ffb45a', emissiveIntensity: 0.9, roughness: 0.2 }), step = new T.MeshStandardMaterial({ color: '#8f949c', roughness: 0.9 }), signs = {}, rings = {};
+    for (const d of this.doors) {
+      const g = new T.Group(), K = KINDS[d.kind], col = K?.col || '#ffffff', add = (w, h, dp, x, y, z, m) => { const q = new T.Mesh(new T.BoxGeometry(w, h, dp), m); q.position.set(x, y, z); q.castShadow = true; g.add(q); return q; };
+      if (d.kind === 'ski') {
+        for (const s of [-1, 1]) add(0.25, 3.4, 0.25, s * 1.9, 1.7, 0, frame); add(4.6, 0.25, 2.6, 0, 3.5, 0, new T.MeshStandardMaterial({ color: '#eef4ff', roughness: 0.6 })); add(1.9, 2, 1.7, 0, 1.3, 0, new T.MeshStandardMaterial({ color: '#e0243f', roughness: 0.3, metalness: 0.3 })); add(1.94, 0.75, 1.5, 0, 1.75, 0, glass);
+        const s = new T.Mesh(new T.PlaneGeometry(4.4, 0.95), this.#sign('🎿 SKILIFT', '#7fd8ff')); s.position.set(0, 4.15, 0); g.add(s);
+      } else {
+        for (const s of [-1, 1]) add(0.16, 2.7, 0.34, s * 0.86, 1.35, 0.1, frame); add(1.9, 0.18, 0.4, 0, 2.72, 0.12, frame); add(1.56, 2.6, 0.14, 0, 1.32, 0.04, wood); for (const s of [-1, 1]) add(0.5, 0.95, 0.04, s * 0.36, 1.75, 0.13, glass); add(0.05, 0.3, 0.09, 0.62, 1.15, 0.14, new T.MeshStandardMaterial({ color: '#e8c34a', metalness: 0.9, roughness: 0.25 }));
+        add(2.3, 0.14, 1.1, 0, 0.07, 0.55, step); const aw = add(2.5, 0.09, 1.15, 0, 3.02, 0.6, new T.MeshStandardMaterial({ color: col, roughness: 0.7 })); aw.rotation.x = 0.22; const s = new T.Mesh(new T.PlaneGeometry(2.7, 0.6), signs[d.kind] ||= this.#sign(`${K.icon} ${K.name}`, col)); s.position.set(0, 3.55, 0.2); g.add(s);
+      }
+      const ring = new T.Mesh(new T.RingGeometry(0.75, 0.95, 32).rotateX(-Math.PI / 2), rings[d.kind] ||= new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false, side: T.DoubleSide })); ring.position.set(0, 0.17, 1.5); if (d.kind === 'ski') ring.position.z = 2.2; g.add(ring);
+      g.position.set(d.x, 0, d.z); g.rotation.y = d.yaw; this.group.add(g); d.g = g; d.sx = d.x + Math.sin(d.yaw) * (d.kind === 'ski' ? 2.2 : 1.5); d.sz = d.z + Math.cos(d.yaw) * (d.kind === 'ski' ? 2.2 : 1.5);
+    }
+  }
+
+  // ------------------------------------------------------------ Zimmer
+  #build(kind, px) {
+    const K = KINDS[kind], W = K.w / 2, D = K.d, G = new T.Group(), R = { p: this.P, kind, room: G, solids: [], acts: [], place: { x: px, z: 0 }, level: Object.keys(KINDS).indexOf(kind), time: 0, D, W, spin: [] }; G.position.set(px, 0.1, 0); G.visible = false; this.group.add(G);
+    const mats = {}, mat = (c, o = {}) => (mats[c + JSON.stringify(o)] ||= new T.MeshStandardMaterial({ color: c, roughness: 0.75, envMapIntensity: 0.25, ...o })), glow = (c, k = 2) => new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), toneMapped: false });
+    const box = (x0, x1, z0, z1, h, m, o = {}) => { const q = new T.Mesh(new T.BoxGeometry(x1 - x0, h, z1 - z0), m); q.position.set((x0 + x1) / 2, (o.y || 0) + h / 2, (z0 + z1) / 2); q.receiveShadow = true; G.add(q); if (!o.deco) { const s = { x0: x0 + px, x1: x1 + px, z0, z1, low: h < 2, h: h < 1.3 ? h : undefined }; R.solids.push(s); q.userData.s = s; } return q; };
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); if (['home', 'flat'].includes(kind)) for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { c.fillStyle = K.floor[(i + j) % 2]; c.fillRect(j * 64 + (i % 2) * 20 - 20, i * 32, 84, 31); } else { c.fillStyle = K.floor[0]; c.fillRect(0, 0, 128, 128); c.fillStyle = K.floor[1]; c.fillRect(0, 0, 64, 64); c.fillRect(64, 64, 64, 64); }
+    const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(K.w / 2, D / 2); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
+    const fl = new T.Mesh(new T.PlaneGeometry(K.w, D).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: t, roughness: 0.4, envMapIntensity: 0.3 })); fl.position.set(0, 0.02, -D / 2); fl.receiveShadow = true; G.add(fl); const ce = box(-W, W, -D, 0, 0.2, mat(kind === 'disco' ? '#0d0a18' : '#ece7de'), { y: HI, deco: true }); ce.castShadow = true;
+    const wall = mat(K.wall); box(-W, W, -0.1, 0.2, HI, wall).castShadow = true; box(-W, W, -D - 0.2, -D, HI, wall).castShadow = true; box(-W - 0.2, -W, -D, 0, HI, wall).castShadow = true; box(W, W + 0.2, -D, 0, HI, wall).castShadow = true;
+    for (const s of [-1, 1]) box(s * (W - 0.03) - 0.03, s * (W - 0.03) + 0.03, -D, 0, 0.14, mat('#f4efe6'), { deco: true }); box(-0.75, 0.75, -0.17, -0.1, 2.4, mat('#6b3f22', { roughness: 0.5 }), { deco: true }); box(0.5, 0.58, -0.24, -0.17, 0.06, mat('#e8c34a', { metalness: 0.9, roughness: 0.3 }), { y: 1.05, deco: true });
+    const lamp = (x, z, col = '#ffe9c8') => { const q = new T.Mesh(new T.SphereGeometry(0.2, 16, 12), glow(col, 1.8)); q.position.set(x, HI - 0.45, z); G.add(q); box(x - 0.01, x + 0.01, z - 0.01, z + 0.01, 0.3, mat('#222'), { y: HI - 0.3, deco: true }); };
+    const win = (z, side) => { box(side * (W - 0.02) - 0.03, side * (W - 0.02) + 0.03, z - 0.8, z + 0.8, 1.3, glow('#ffc98a', 1.05), { y: 1.1, deco: true }); for (const q of [-0.8, 0, 0.8]) box(side * (W - 0.05) - 0.04, side * (W - 0.05) + 0.04, z + q - 0.04, z + q + 0.04, 1.4, mat('#f7f4ee'), { y: 1.05, deco: true }); };
+    const act = (x, z, r, text, go) => R.acts.push({ x, z, r, text, go });
+    const sofa = (x, z, yaw, col, text = 'Hinsetzen') => { const v = Math.abs(Math.sin(yaw)) > 0.5, a = v ? 0.45 : 1.1, b = v ? 1.1 : 0.45, m = mat(col, { roughness: 0.95 }), q = box(x - a, x + a, z - b, z + b, 0.44, m), bx = x - Math.sin(yaw) * 0.42, bz = z - Math.cos(yaw) * 0.42; box(bx - (v ? 0.13 : 1.1), bx + (v ? 0.13 : 1.1), bz - (v ? 1.1 : 0.13), bz + (v ? 1.1 : 0.13), 0.92, m, { deco: true }); for (const s of [-1, 1]) box(x + (v ? 0 : s * 1.18) - (v ? 0.45 : 0.1), x + (v ? 0 : s * 1.18) + (v ? 0.45 : 0.1), z + (v ? s * 1.18 : 0) - (v ? 0.1 : 0.45), z + (v ? s * 1.18 : 0) + (v ? 0.1 : 0.45), 0.62, m, { deco: true }); act(x + Math.sin(yaw) * 0.9, z + Math.cos(yaw) * 0.9, 1.25, text, () => this.sit(x + Math.sin(yaw) * 0.08, z + Math.cos(yaw) * 0.08, yaw, q.userData.s)); };
+    const chair = (x, z, yaw, col, seat = true) => { const q = box(x - 0.22, x + 0.22, z - 0.22, z + 0.22, 0.46, mat(col)), bx = x - Math.sin(yaw) * 0.2, bz = z - Math.cos(yaw) * 0.2, v = Math.abs(Math.sin(yaw)) > 0.5; box(bx - (v ? 0.03 : 0.22), bx + (v ? 0.03 : 0.22), bz - (v ? 0.22 : 0.03), bz + (v ? 0.22 : 0.03), 0.95, mat(col), { deco: true }); if (seat) act(x, z, 1, 'Hinsetzen', () => this.sit(x, z, yaw, q.userData.s)); };
+    const table = (x, z, r, col) => { const q = new T.Mesh(new T.CylinderGeometry(r, r, 0.06, 26), mat(col, { roughness: 0.35 })); q.position.set(x, 0.74, z); G.add(q); box(x - 0.06, x + 0.06, z - 0.06, z + 0.06, 0.72, mat('#22252c'), { deco: true }); R.solids.push({ x0: x - r * 0.8 + px, x1: x + r * 0.8 + px, z0: z - r * 0.8, z1: z + r * 0.8, low: true, h: 0.78 }); };
+    const plant = (x, z) => { box(x - 0.2, x + 0.2, z - 0.2, z + 0.2, 0.4, mat('#c9603a')); for (let k = 0; k < 7; k++) { const q = new T.Mesh(new T.SphereGeometry(0.26, 8, 6).scale(0.5, 1.5, 0.22), mat('#2f8a4a')); q.position.set(x + Math.sin(k * 0.9) * 0.2, 0.75 + (k % 3) * 0.14, z + Math.cos(k * 0.9) * 0.2); q.rotation.set(Math.cos(k * 0.9) * 0.5, 0, -Math.sin(k * 0.9) * 0.5); G.add(q); } };
+    const people = R.people = new People(R); act(0, -0.5, 1.15, 'Rausgehen', () => this.leave());
+    if (kind === 'home' || kind === 'flat') {
+      const me = kind === 'home', cl = me ? '#2f5f8a' : '#8a3f4a'; win(-D * 0.35, -1); win(-D * 0.7, -1); lamp(-W * 0.4, -D * 0.4); lamp(W * 0.5, -D * 0.65);
+      box(-W + 1.2, -W + 4.6, -D * 0.5 - 1.3, -D * 0.5 + 1.3, 0.025, mat(me ? '#c9b38a' : '#5a6f9a', { roughness: 1 }), { deco: true });
+      sofa(-W + 0.75, -D * 0.5, Math.PI / 2, cl, 'Fernsehen'); const tx = -W + 5.2; box(tx - 0.25, tx + 0.25, -D * 0.5 - 1, -D * 0.5 + 1, 0.45, mat('#3a2a1e')); const cvT = document.createElement('canvas'); cvT.width = 160; cvT.height = 90; R.tv = { c: cvT.getContext('2d'), t: new T.CanvasTexture(cvT), on: true }; R.tv.t.colorSpace = T.SRGBColorSpace;
+      const tv = new T.Mesh(new T.PlaneGeometry(1.7, 0.96), new T.MeshBasicMaterial({ map: R.tv.t })); tv.rotation.y = -Math.PI / 2; tv.position.set(tx - 0.05, 1.05, -D * 0.5); G.add(tv); box(tx - 0.04, tx + 0.02, -D * 0.5 - 0.9, -D * 0.5 + 0.9, 1.06, mat('#0c0d10'), { y: 0.52, deco: true });
+      box(W - 0.7, W, -D + 0.1, -D + 3.6, 0.92, mat('#e9e4da')); box(W - 0.74, W, -D + 0.1, -D + 3.6, 0.05, mat('#3b3f47', { roughness: 0.25 }), { y: 0.92, deco: true }); for (const z of [-D + 0.8, -D + 1.6, -D + 2.4]) box(W - 0.45, W, z - 0.36, z + 0.36, 0.7, mat('#e9e4da'), { y: 1.7, deco: true });
+      box(W - 0.75, W, -D + 3.7, -D + 4.5, 1.95, mat('#c9ced6', { metalness: 0.7, roughness: 0.3 })); act(W - 1.2, -D + 4.1, 1.1, 'Kühlschrank: etwas essen', () => this.#eat('LECKER!', 'Satt und fit'));
+      if (me) { box(-W + 0.2, -W + 2.3, -D + 0.1, -D + 1.8, 0.5, mat('#3a5f9a', { roughness: 1 })); box(-W + 0.2, -W + 0.8, -D + 0.25, -D + 1.65, 0.14, mat('#f6f4ef'), { y: 0.5, deco: true }); box(-W + 0.1, -W + 0.2, -D + 0.05, -D + 1.85, 1.1, mat('#5a3a22'), { deco: true }); act(-W + 2.7, -D + 1, 1.2, 'Schlafen', () => this.sleep()); box(0.2, 2, -D + 0.02, -D + 0.6, 2.1, mat('#6b4a30')); act(1.1, -D + 1.1, 1.1, 'Kleiderschrank: umziehen', () => this.outfit()); this.#tree(G, W - 1.3, -1.6, mat, glow); } else { people.add(1.2, -D * 0.5, -1.2, 'talk', 'guest'); people.add(0.3, -D * 0.5 - 0.5, 1.2, 'drink', 'guest'); }
+      table(W * 0.45, -D * 0.4, 0.7, '#8a5a34'); chair(W * 0.45 - 1, -D * 0.4, Math.PI / 2, '#5a3a22'); chair(W * 0.45 + 1, -D * 0.4, -Math.PI / 2, '#5a3a22'); plant(-W + 0.6, -0.8);
+    } else if (kind === 'cafe') {
+      for (const x of [-W * 0.55, 0, W * 0.55]) lamp(x, -D * 0.45); win(-D * 0.35, -1); win(-D * 0.7, 1); box(-W + 0.6, W - 2, -D + 2, -D + 2.7, 1.05, mat('#4a2c1c')); box(-W + 0.55, W - 1.95, -D + 1.95, -D + 2.75, 0.06, mat('#d9c7ab', { roughness: 0.25 }), { y: 1.05, deco: true });
+      for (let k = 0; k < 3; k++) box(-W + 0.6, W - 2, -D + 0.02, -D + 0.3, 0.05, mat('#4a2c1c'), { y: 1.2 + k * 0.55, deco: true }); const cup = [mat('#f6f4ef'), mat('#c22a4a'), mat('#2f6db0')]; for (let k = 0; k < 26; k++) { const q = new T.Mesh(new T.CylinderGeometry(0.06, 0.045, 0.13, 10), cup[k % 3]); q.position.set(-W + 1 + (k % 13) * 0.75, 1.32 + Math.floor(k / 13) * 0.55, -D + 0.17); G.add(q); }
+      box(-0.6, 0.3, -D + 2.05, -D + 2.6, 0.5, mat('#b9bfca', { metalness: 0.85, roughness: 0.25 }), { y: 1.1, deco: true }); people.add(-1.2, -D + 1.3, 0, 'type', 'clerk'); act(-1, -D + 3.3, 1.5, 'Kakao bestellen', () => this.#eat('MMH, KAKAO!', 'Der wärmt richtig auf'));
+      [[-W * 0.55, -3], [0.6, -4.2], [W * 0.62, -2.8]].forEach(([x, z], k) => { table(x, z, 0.55, '#8a5a34'); chair(x - 0.95, z, Math.PI / 2, '#3a2a1e', k !== 1); chair(x + 0.95, z, -Math.PI / 2, '#3a2a1e', k === 1); if (k === 1) people.add(x - 0.95, z, Math.PI / 2, 'play', 'guest'); else people.add(x + 0.95, z, -Math.PI / 2, 'play', 'guest'); }); plant(W - 0.6, -0.8); act(0.6, -3, 1.1, 'Reden', () => this.talk());
+    } else if (kind === 'disco') {
+      R.tiles = []; for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) { const m = new T.MeshBasicMaterial({ toneMapped: false }); box(-4.2 + i * 1.4, -2.86 + i * 1.4, -D * 0.5 - 3.5 + j * 1.4, -D * 0.5 - 2.16 + j * 1.4, 0.04, m, { deco: true }); R.tiles.push(m); }
+      const ball = new T.Mesh(new T.IcosahedronGeometry(0.5, 2), new T.MeshStandardMaterial({ color: '#dfe6f5', metalness: 1, roughness: 0.12, flatShading: true, envMapIntensity: 2 })); ball.position.set(0, HI - 0.7, -D * 0.5); G.add(ball); R.spin.push(ball);
+      box(-1.6, 1.6, -D + 0.7, -D + 1.5, 1.1, mat('#0f0c1c')); box(-1.6, 1.6, -D + 1.5, -D + 1.53, 0.12, glow('#ff2e88'), { y: 0.5, deco: true }); for (const s of [-1, 1]) { box(s * 3 - 0.55, s * 3 + 0.55, -D + 0.1, -D + 1, 2.2, mat('#0c0b12')); for (const y of [0.55, 1.4]) { const q = new T.Mesh(new T.CylinderGeometry(0.36, 0.36, 0.05, 24).rotateX(Math.PI / 2), mat('#2a2a33', { metalness: 0.5 })); q.position.set(s * 3, y, -D + 1.03); G.add(q); } }
+      people.add(0, -D + 0.4, 0, 'dance', 'clerk'); [[-3, -5], [2.6, -4.6], [-1.6, -8.4], [3.2, -8.2], [1, -6.2]].forEach(([x, z], k) => people.add(x, z, k * 1.4, 'dance', 'guest')); act(0, -D * 0.5 + 1.2, 3.4, 'Tanzen', () => this.dance()); sofa(-W + 0.75, -2.6, Math.PI / 2, '#5b2a78'); sofa(W - 0.75, -2.6, -Math.PI / 2, '#5b2a78');
+    } else {
+      for (const x of [-W * 0.5, W * 0.5]) lamp(x, -D * 0.5, '#f4f8ff'); const cols = ['#c22a4a', '#2f6db0', '#ffd23a', '#2f8a4a', '#7a3cff', '#ff7a1a', '#f6f4ef', '#22252c']; for (const [x, z] of [[-W + 0.5, -3], [-W + 0.5, -6.2], [W - 0.5, -3], [W - 0.5, -6.2]]) { box(x - 0.3, x + 0.3, z - 1.1, z + 1.1, 0.12, mat('#3b3f47')); box(x - 0.02, x + 0.02, z - 1.1, z + 1.1, 0.04, mat('#c9ced6', { metalness: 0.8, roughness: 0.3 }), { y: 1.7, deco: true }); for (let k = 0; k < 9; k++) box(x - 0.24, x + 0.24, z - 1 + k * 0.24, z - 0.9 + k * 0.24, 0.85, mat(cols[(k * 3 + Math.round(x + z)) & 7], { roughness: 1 }), { y: 0.82, deco: true }); }
+      box(-1.5, 1.5, -4.6, -3.6, 0.8, mat('#e3d9c8')); for (let k = 0; k < 8; k++) box(-1.35 + (k % 4) * 0.7, -0.8 + (k % 4) * 0.7, -4.5 + Math.floor(k / 4) * 0.48, -4.12 + Math.floor(k / 4) * 0.48, 0.12, mat(cols[k]), { y: 0.8, deco: true }); box(1.6, 4, -D + 1.3, -D + 1.9, 1.05, mat('#3b3f47')); people.add(2.8, -D + 0.8, 0, 'type', 'clerk'); people.add(-2.6, -5, 1.5, null, 'guest', { walk: [[-2.6, -5.4], [-2.4, -2.2], [2.6, -2.2]] });
+      box(-W + 0.6, -W + 2.6, -D + 0.02, -D + 0.12, 2.3, mat('#a3142f', { roughness: 1 }), { deco: true }); const mir = new T.Mesh(new T.PlaneGeometry(1, 2), new T.MeshStandardMaterial({ color: '#dfe9f5', metalness: 1, roughness: 0.05, envMapIntensity: 1.4 })); mir.position.set(-W + 3.4, 1.2, -D + 0.02); G.add(mir); act(-W + 2.2, -D + 1.1, 1.5, 'Neues Outfit anprobieren', () => this.outfit());
+    }
+    if (kind === 'cafe' || kind === 'shop') this.#tree(G, -W + 1.1, -1.4, mat, glow);
+    if (kind !== 'disco' && kind !== 'shop') [[-W * 0.55, '#c9603a', '#f1c27b'], [-W * 0.1, '#2f6db0', '#bfe4ff'], [W * 0.25, '#2f8a4a', '#ffe08a']].forEach(([x, a, b], k) => { const z = -0.12, y = 1.45; box(x - 0.55 + (k > 1 ? 0.9 : 0), x + 0.55 + (k > 1 ? 0.9 : 0), z - 0.03, z, 0.8, mat('#2a1e16'), { y, deco: true }); box(x - 0.49 + (k > 1 ? 0.9 : 0), x + 0.49 + (k > 1 ? 0.9 : 0), z - 0.05, z - 0.02, 0.68, mat(b), { y: y + 0.06, deco: true }); box(x - 0.49 + (k > 1 ? 0.9 : 0), x + 0.49 + (k > 1 ? 0.9 : 0), z - 0.06, z - 0.04, 0.26, mat(a), { y: y + 0.06, deco: true }); });
+    if (kind === 'flat') act(0.8, -D * 0.5, 1.5, 'Reden', () => this.talk());
+    G.traverse((o) => { if (o.isMesh && !o.castShadow) o.castShadow = false; }); return R;
+  }
+  #tree(G, x, z, mat, glow) {   // kleiner Christbaum (nur in der Weihnachtszeit)
+    const d = new Date(), m = d.getMonth(); if (!(m === 11 || (m === 0 && d.getDate() < 7))) return; for (let k = 0; k < 4; k++) { const q = new T.Mesh(new T.ConeGeometry(0.72 - k * 0.15, 0.75, 14), mat('#1d5a38', { roughness: 1 })); q.position.set(x, 0.55 + k * 0.42, z); G.add(q); }
+    const cs = ['#ff3b5c', '#ffd23a', '#3b8bff', '#ff8a3a'].map((c) => glow(c, 1.6)); for (let k = 0; k < 22; k++) { const u = k / 22, a = k * 2.4, r = 0.7 * (1 - u) + 0.06, q = new T.Mesh(new T.SphereGeometry(0.045, 8, 6), cs[k % 4]); q.position.set(x + Math.sin(a) * r, 0.35 + u * 1.75, z + Math.cos(a) * r); G.add(q); } const s = new T.Mesh(new T.OctahedronGeometry(0.13), cs[1]); s.position.set(x, 2.25, z); G.add(s);
+  }
+
+  // ------------------------------------------------------------ was kann ich hier tun? (F)
+  action(p) {
+    if (this.fading) return { text: '', go() {} }; if (this.seat) return { text: 'Aufstehen', go: () => this.stand() };
+    if (this.ski?.on) return !this.ski.done && this.P.crew.walker.physics.speed < 3 && this.ski.t > 1 ? { text: 'Zurück in die Stadt', go: () => this.fade(() => this.backFromSki()) } : { text: '', go() {} };
+    if (this.inside) { let b = null, bd = 1e9; for (const a of this.room.acts) { const d = Math.hypot(p.x - this.room.place.x - a.x, p.z - a.z); if (d < a.r && d / a.r < bd) { bd = d / a.r; b = a; } } return b || { text: '', go() {} }; }
+    for (const d of this.doors) if (Math.hypot(p.x - d.sx, p.z - d.sz) < 1.7) return d.kind === 'ski' ? { text: 'Mit der Gondel auf den Skiberg', go: () => this.fade(() => { this.back = d; this.ski.start(); }) } : { text: `${KINDS[d.kind].name} betreten`, go: () => this.fade(() => this.enter(d)) };
+    if (this.near && !(this.near.stop > 0)) { const q = this.near; return { text: 'Reden', go: () => { q.stop = 4; this.talk(); } }; }
+    return null;
+  }
+  fade(fn) { if (this.fading) return; this.fading = true; this.black.classList.add('on'); this.P.game.audio.click(); setTimeout(() => { if (this.gone) return; fn(); this.P.crew.camYaw = this.P.crew.walker.physics.yaw; this.P.crew.camFirst = true; setTimeout(() => { this.black.classList.remove('on'); this.fading = false; }, 160); }, 330); }
+  enter(d) {
+    const R = this.room = this.rooms[d.kind], C = this.P.crew; this.back = d; this.inside = true; R.room.visible = true; C.solids = R.solids; C.walker.physics.reset(new T.Vector3(R.place.x, 0.12, -1.5), Math.PI); C.duck = false;
+    const disco = d.kind === 'disco'; this.lamps[0].position.set(R.place.x - R.W * 0.4, 2.7, -R.D * 0.4); this.lamps[1].position.set(R.place.x + R.W * 0.4, 2.7, -R.D * 0.65); for (const l of this.lamps) { l.intensity = disco ? 26 : 17; l.color.set(d.kind === 'shop' ? '#f2f6ff' : '#ffe2b8'); } this.hemi.intensity = disco ? 0.25 : 0.95;
+    this.P.banner(KINDS[d.kind].name.toUpperCase(), d.kind === 'home' ? 'Fernsehen, essen, schlafen oder umziehen' : 'Schau dich um', 2.2); if (disco) this.beat = 0;
+  }
+  leave() { this.fade(() => { const d = this.back, C = this.P.crew; this.room.room.visible = false; this.inside = false; this.room = null; C.solids = []; for (const l of [...this.lamps, this.hemi]) l.intensity = 0; this.#out(d); }); }
+  #out(d) { const w = this.P.crew.walker.physics; w.reset(new T.Vector3(d.sx + Math.sin(d.yaw) * 0.6, 0, d.sz + Math.cos(d.yaw) * 0.6), d.yaw); this.P.crew.lastX = w.position.x; this.P.crew.lastZ = w.position.z; }
+  backFromSki() { this.ski.stop(); this.#out(this.back); }
+  sit(x, z, yaw, s) { const C = this.P.crew, w = C.walker.physics; this.seat = { s, x: w.position.x, z: w.position.z }; if (s) s.off = true; C.busy = true; C.busyPose = 'sit'; w.velocity.set(0, 0, 0); w.position.x = this.room.place.x + x; w.position.z = z; w.yaw = yaw; C.duck = false; }
+  stand() { const C = this.P.crew, w = C.walker.physics, t = this.seat; this.seat = null; if (t.s) t.s.off = false; C.busy = false; C.busyPose = null; w.position.x = t.x; w.position.z = t.z; }
+  #hold(pose, sec, fn) { const C = this.P.crew; C.busy = true; C.busyPose = pose; this.holdT = sec; this.holdFn = fn; }
+  dance() { this.#hold('dance', 6, () => this.P.banner('SUPER GETANZT!', '', 1.4)); }
+  talk() { const t = TALK[this.talkI++ % TALK.length]; this.#hold('talk', 1.8); this.P.banner('„' + t + '“', '', 3); }
+  #eat(a, b) { this.#hold('drink', 1.8, () => { this.P.crew.stamina = 1; this.P.game.audio.coin?.(); this.P.banner(a, b, 1.8); }); }
+  sleep() { if (this.fading) return; this.fading = true; this.black.classList.add('on', 'lang'); setTimeout(() => { if (this.gone) return; this.black.classList.remove('on', 'lang'); this.fading = false; this.P.crew.stamina = 1; this.P.banner('GUTEN MORGEN!', 'Ausgeschlafen', 2.4); }, 2200); }
+  outfit() { this.look = (this.look + 1) % OUTFITS.length; this.#dress(); const g = this.P.game; g.save.life = { ...(g.save.life || {}), outfit: this.look }; writeSave(g.save); this.P.banner(OUTFITS[this.look].name.toUpperCase(), 'Nochmal drücken für das nächste Outfit', 1.8); }
+  #dress() {
+    const C = this.P.crew, w = C.walker, c = this.P.game.playerCarInfo().colors || {}, o = OUTFITS[this.look], f = buildFigure({ shirt: c.primary || '#c22a4a', trim: c.accent || '#ffffff', kind: 'driver', ...(this.look ? { shirt: o.shirt, trim: o.trim, pants: o.pants } : {}) });
+    f.root.position.copy(w.fig.root.position); f.root.rotation.copy(w.fig.root.rotation); f.root.visible = w.fig.root.visible; w.fig.root.removeFromParent(); C.group.add(f.root); w.fig = f; w.object = f.root;
+  }
+
+  update(dt) {
+    this.time += dt; const c = this.P.game.camera.position, pulse = 1 + Math.sin(this.time * 3) * 0.08; for (const d of this.doors) { d.g.visible = !this.away && Math.hypot(d.x - c.x, d.z - c.z) < 260; d.g.children[d.g.children.length - 1].scale.set(pulse, 1, pulse); }
+    const w = this.away; if (w !== this.awayWas) { this.awayWas = w; this.P.el.classList.toggle('away', w); }
+    if (this.holdT > 0 && !this.P.game.paused && (this.holdT -= dt) <= 0) { const C = this.P.crew; C.busy = false; C.busyPose = null; const f = this.holdFn; this.holdFn = null; f?.(); }
+    if (!this.P.game.paused) this.#folk(dt);
+    if (!this.inside) return; const R = this.room, ph = this.P.crew.walker.physics; R.time += dt; R.people.tick(dt, ph.position.x - R.place.x, ph.position.z, true, ph.speed, false); for (const s of R.spin) s.rotation.y += dt * 0.8;
+    if (R.tiles) { const b = Math.floor(R.time * 2.1), q = 1 - (R.time * 2.1) % 1; R.tiles.forEach((m, i) => m.color.setHSL(((i * 7 + b * 5) % 12) / 12, 0.9, 0.12 + 0.42 * q * ((i * 5 + b * 3) % 4 === 0 ? 1 : 0.35))); this.lamps[0].color.setHSL((b % 6) / 6, 0.9, 0.6); this.lamps[1].color.setHSL(((b + 3) % 6) / 6, 0.9, 0.6); if (b !== this.beat) { this.beat = b; this.P.game.audio.discoBeat?.(b); } }
+    if (R.tv && (this.tvT = (this.tvT || 0) - dt) <= 0) {   // im Fernsehen läuft ein Rennen
+      this.tvT = 0.08; const x = R.tv.c, t = R.time; x.fillStyle = '#7fc4ff'; x.fillRect(0, 0, 160, 40); x.fillStyle = '#4b8f4a'; x.fillRect(0, 40, 160, 50); const s = Math.sin(t * 0.7) * 26; for (let y = 40; y < 90; y += 2) { const k = (y - 40) / 50, m = 80 + s * (1 - k) ** 2, h = 4 + k * 62; x.fillStyle = Math.sin(18 / (k + 0.08) + t * 14) > 0 ? '#e8e8ea' : '#d32a3f'; x.fillRect(m - h * 1.12, y, h * 2.24, 2); x.fillStyle = '#4a4d55'; x.fillRect(m - h, y, h * 2, 2); }
+      const cars = ['#e0243f', '#27c7ff', '#ffb01f']; cars.forEach((c2, i) => { const k = 0.25 + i * 0.24 + Math.sin(t * 0.9 + i * 2) * 0.05, y = 40 + k * 50, m = 80 + s * (1 - k) ** 2 + Math.sin(t + i * 2) * 14 * k, z = 4 + k * 15; x.fillStyle = '#111'; x.fillRect(m - z, y - z * 0.35, z * 2, z * 0.4); x.fillStyle = c2; x.fillRect(m - z * 0.55, y - z * 0.7, z * 1.1, z * 0.6); x.fillRect(m - z, y - z * 0.95, z * 2, z * 0.18); }); x.fillStyle = '#ff2e88'; x.fillRect(4, 4, 30, 11); x.fillStyle = '#fff'; x.font = '900 9px system-ui'; x.fillText('LIVE', 8, 13); R.tv.t.needsUpdate = true;
+    }
+  }
+  draw(x, H, k) { for (const d of this.doors) { x.save(); x.translate((d.x + H) * k, (d.z + H) * k); x.rotate(-(Math.PI + this.P.mapYaw)); x.font = `${d.kind === 'home' || d.kind === 'ski' ? 10 : 7}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(d.kind === 'ski' ? '🎿' : KINDS[d.kind].icon, 0, 0); x.restore(); } }
+  showAll(on) { for (const R of Object.values(this.rooms)) R.room.visible = on; if (this.ski) this.ski.group.visible = on || this.ski.on; }
+  dispose() { this.gone = true; this.ski?.dispose(); this.group.removeFromParent(); }
+}

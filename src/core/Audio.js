@@ -315,6 +315,7 @@ export class Audio {
     n.stop(t + dur);
   }
 
+  discoBeat(b) { this.#burst(0.16, 130, 0.42); if (b % 2) this.#burst(0.05, 5200, 0.07, 'highpass'); this.#tone([110, 110, 131, 98][(b >> 2) % 4] * (b % 2 ? 2 : 1), 0.2, { type: 'sawtooth', vol: 0.035 }); }
   airBoost() { this.#burst(0.9, 700, 0.3, 'bandpass'); this.#burst(0.25, 160, 0.35); this.#tone(120, 0.8, { type: 'sawtooth', vol: 0.05, slide: 420 }); }
   startLight() { this.#tone(660, 0.25, { vol: 0.18 }); }
   go() { this.#tone(1320, 0.6, { vol: 0.2, type: 'triangle' }); }

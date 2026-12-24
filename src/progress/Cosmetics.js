@@ -1,6 +1,6 @@
 // Item-Shop (wie in Fortnite): Reifenrauch, Lichtspur, Unterbodenlicht und Hupen.
 // Jeden Tag andere Angebote, eins davon im Angebot. Dazu ein Glücksrad (1x am Tag gratis).
-import { writeSave } from '../utils/storage.js?v=20261224111122';
+import { writeSave } from '../utils/storage.js?v=20261224112347';
 
 export const COS_TYPES = {
   smoke: { name: 'Reifenrauch', icon: 'fire' },

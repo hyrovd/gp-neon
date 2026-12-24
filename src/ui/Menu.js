@@ -1,18 +1,18 @@
-import { rankOf, rankedState } from '../race/Ranked.js?v=20261224111122';
-import { getCounts } from '../online/Counter.js?v=20261224111122';
-import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261224111122';
-import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261224111122';
-import { icon } from './icons.js?v=20261224111122';
-import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261224111122';
-import { PUBLIC } from '../brand.js?v=20261224111122';
-import { levelInfo, writeSave } from '../utils/storage.js?v=20261224111122';
-import { formatTime } from '../utils/format.js?v=20261224111122';
-import { CALENDAR } from '../progress/Championship.js?v=20261224111122';
-import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261224111122';
-import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261224111122';
-import { COUPS } from '../chase/Coup.js?v=20261224111122';
-import { gtLook } from '../progress/ChaseTuning.js?v=20261224111122';
-import { findTrack } from '../audio/MusicTracks.js?v=20261224111122';
+import { rankOf, rankedState } from '../race/Ranked.js?v=20261224112347';
+import { getCounts } from '../online/Counter.js?v=20261224112347';
+import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261224112347';
+import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261224112347';
+import { icon } from './icons.js?v=20261224112347';
+import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261224112347';
+import { PUBLIC } from '../brand.js?v=20261224112347';
+import { levelInfo, writeSave } from '../utils/storage.js?v=20261224112347';
+import { formatTime } from '../utils/format.js?v=20261224112347';
+import { CALENDAR } from '../progress/Championship.js?v=20261224112347';
+import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261224112347';
+import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261224112347';
+import { COUPS } from '../chase/Coup.js?v=20261224112347';
+import { gtLook } from '../progress/ChaseTuning.js?v=20261224112347';
+import { findTrack } from '../audio/MusicTracks.js?v=20261224112347';
 
 // Menüs: Hauptmenü, Autohaus (Autos kaufen/wählen), Profil, Online.
 // Weitere Bildschirme (Garage, Baukasten, Meisterschaft) melden sich über `registerView` an.
@@ -97,7 +97,7 @@ export class Menu {
     if (this.view === 'race' && !portrait && innerWidth >= 700) { g.showroom.offsetX = -0.08; g.showroom.offsetY = -0.24; }
     // Freunde-Lobby: alle Autos nebeneinander (wie in Fortnite)
     const lu = this.view === 'friends' ? this.views.friends?.lineup?.() : this.view === 'main' && this.#party ? this.views.friends?.lineup?.(true) : null;
-    const st = this.view === 'main' && !this.#party ? 'home' : this.view === 'play' ? 'f1' : this.view === 'pursuit' || this.view === 'gtshop' ? 'police' : null, col = gtLook(this.save, g.playerCarInfo().colors);
+    const st = this.view === 'main' && !this.#party ? 'home' : this.view === 'play' ? 'f1' : this.view === 'pursuit' || this.view === 'gtshop' || this.view === 'life' ? 'police' : null, col = gtLook(this.save, g.playerCarInfo().colors);
     g.showroom.onHover ||= (h) => { if (Date.now() - (this.hoverAt || 0) < 1500 || !this.isOpen) return; this.hoverAt = Date.now(); h === 'f1' ? g.audio.hoverF1() : g.audio.hoverPolice(); };
     g.showroom.setStage(st, col);
     this.root.classList.toggle('home', st === 'home'); document.body.classList.toggle('on-home', st === 'home');
@@ -169,6 +169,7 @@ export class Menu {
           <span class="hm-txt"><small>${sv.escapes ? `${sv.escapes}x entkommen · Rekord ${'★'.repeat(sv.best || 0)}` : 'Häng die Polizei ab'}</small><b>Police<br>Chase</b><i>Nächster Coup: ${coup.icon} ${coup.name}</i><em>Fliehen ${icon('play')}</em></span>
         </button>
         <i class="hm-seam"></i>
+        <button class="hm-life" data-go="life"><i>🏡</i><span><b>Freies Leben</b><small>Ohne Polizei · Häuser · Skifahren</small></span></button>
         <div class="hm-top">
           <h1 class="hm-logo">Apex <span>Rush</span></h1>
           <button class="hm-me" data-go="profile"><span class="helmet tiny" style="--h:${safeColor(save.profile.helmet)};--h2:${safeColor(save.profile.helmet2, '#0A0E1A')}"></span><b>${esc(save.profile.name)}</b><small>Level ${lv.level}</small><i class="xp"><i style="width:${Math.round(lv.progress * 100)}%"></i></i></button>
@@ -455,7 +456,7 @@ export class Menu {
     if ('daily' in d) return g.daily.show();
     if ('drivercard' in d) {
       b.disabled = true;
-      import('./DriverCard.js?v=20261224111122').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
+      import('./DriverCard.js?v=20261224112347').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
       return;
     }
     if (d.helmet || d.helmet2) {

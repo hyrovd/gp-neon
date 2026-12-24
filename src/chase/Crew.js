@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { buildFigure, buildHelicopter, buildPlane } from './Figure.js?v=20261224111122';
-import { makeStreetCar } from './StreetCar.js?v=20261224111122';
-import { Car } from '../car/Car.js?v=20261224111122';
-import { Boats } from './Boats.js?v=20261224111122';
-import { makeBike } from './Bike.js?v=20261224111122';
-import { Entry, doorOf } from './Entry.js?v=20261224111122';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261224111122';
+import { buildFigure, buildHelicopter, buildPlane } from './Figure.js?v=20261224112347';
+import { makeStreetCar } from './StreetCar.js?v=20261224112347';
+import { Car } from '../car/Car.js?v=20261224112347';
+import { Boats } from './Boats.js?v=20261224112347';
+import { makeBike } from './Bike.js?v=20261224112347';
+import { Entry, doorOf } from './Entry.js?v=20261224112347';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261224112347';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -196,9 +196,9 @@ export class Crew {
       if (Math.abs(ph.speed) < 4 && (k.kind === 'car' || this.air < 0.7)) return { text: 'Aussteigen', go: () => this.exitRide() };
       return duo?.jamReady && P.stars > 0 ? { text: 'Polizeifunk stören', go: () => duo.jam() } : null;
     }
-    if (this.entering || this.busy && !this.P.coup?.safe) return null;
+    if (this.entering || this.busy && !this.P.coup?.safe && !this.P.life?.seat) return null;
     const p = this.walker.physics.position, mate = duo?.action(p); if (mate) return mate;
-    const ex = P.coup?.action?.(p);
+    const ex = P.coup?.action?.(p) || P.life?.action(p);
     if (ex) return ex;
     const hp = this.heli.physics.position;
     if (this.heli.object.visible && Math.hypot(hp.x - p.x, hp.z - p.z) < 4.2 && Math.abs(hp.y - p.y) < 2) return { text: 'In den Hubschrauber', go: () => this.#hop('heli') };
@@ -318,7 +318,7 @@ export class Crew {
       const y = roofAt(C, p.x, p.z);
       if (y < p.y - 1) { p.x = this.lastX; p.z = this.lastZ; } else p.y = y;
     } else {
-      for (let k = 0; k < iters; k++) { const h = this.P.coup?.inside ? null : C.push(p.x, p.z, r); if (h) { p.x += h.nx * h.depth; p.z += h.nz * h.depth; } }
+      for (let k = 0; k < iters; k++) { const h = this.P.indoor ? null : C.push(p.x, p.z, r); if (h) { p.x += h.nx * h.depth; p.z += h.nz * h.depth; } }
       let top = 0; const y0 = this.jy || 0, me = ph === this.walker.physics;
       for (const b of this.solids) {
         if (me && b.low && !b.off && b.h && y0 > b.h - 0.32) { if (p.x > b.x0 - 0.12 && p.x < b.x1 + 0.12 && p.z > b.z0 - 0.12 && p.z < b.z1 + 0.12) top = Math.max(top, b.h); continue; }   // darüber springen / darauf stehen
@@ -328,7 +328,7 @@ export class Crew {
         if (d > 1e-4) { p.x += dx / d * (r - d); p.z += dz / d * (r - d); }
         else { const o = [p.x - b.x0, b.x1 - p.x, p.z - b.z0, b.z1 - p.z], m = Math.min(...o), i = o.indexOf(m); if (i < 2) p.x += (i ? 1 : -1) * (m + r); else p.z += (i === 3 ? 1 : -1) * (m + r); }
       }
-      p.y = groundAt(C, p.x, p.z) + (this.P.coup?.inside ? 0.12 : 0); if (me) this.standOn = top;
+      p.y = groundAt(C, p.x, p.z) + (this.P.indoor ? 0.12 : 0); if (me) this.standOn = top;
     }
     this.lastX = p.x; this.lastZ = p.z;
   }
@@ -578,7 +578,7 @@ export class Crew {
   // ------------------------------------------------------------ jedes Bild
   update(dt) {
     const puppet = this.P.cine.puppet;
-    if (this.mode === 'foot' && !puppet) this.#walk(dt);
+    if (this.mode === 'foot' && !puppet) { if (this.P.life?.ski?.on) this.P.life.ski.tick(dt); else this.#walk(dt); }
     if (this.mode === 'plane') this.#flyPlane(dt);
     if (this.mode === 'ride' && !puppet) this.rideTick(dt);
     if (this.mode === 'fly') this.#fly(dt);
@@ -598,18 +598,18 @@ export class Crew {
     const g = this.P.game, cam = g.camera, low = this.mode === 'ride' && this.ride.kind === 'car' || this.mode === 'spec' && !this.P.duo.air, boat = this.mode === 'boat' || low, fly = this.mode !== 'foot', ph = this.P.player.physics, C = this.P.city, first = this.camFirst;
     this.dragT += dt;
     if (this.dragT > 1.3 && (fly || ph.speed > 0.6)) { const k = 1 - Math.exp(-dt * (fly ? 2.6 : 1.7)); this.camYaw += wrap(ph.yaw - this.camYaw) * (fly || Math.abs(wrap(ph.yaw - this.camYaw)) < 2.6 ? k : 0); this.camPitch += ((fly ? 0.2 : 0.16) - this.camPitch) * k; }
-    const inside = this.P.coup?.inside, plane = this.airKind === 'plane', dist = low ? 6.8 : boat ? 11 : plane ? 20 : fly ? 17 : inside ? 3.6 : 4.4, hy = low ? 1.4 : fly ? 2.6 : 1.55, cp = Math.cos(this.camPitch), sp = Math.sin(this.camPitch);
+    const ski = this.P.life?.ski?.on, inside = this.P.indoor, plane = this.airKind === 'plane', dist = low ? 6.8 : boat ? 11 : plane ? 20 : fly ? 17 : inside ? 3.6 : ski ? 5.4 : 4.4, hy = low ? 1.4 : fly ? 2.6 : 1.55, cp = Math.cos(this.camPitch), sp = Math.sin(this.camPitch);
     const look = W.copy(ph.position); look.y += hy;
     this.camLook.lerp(look, first ? 1 : 1 - Math.exp(-dt * (fly ? 9 : 14)));
     const dx = -Math.sin(this.camYaw) * cp, dz = -Math.cos(this.camYaw) * cp;
     // nicht durch Wände schauen: Abstand verkürzen
-    let r = dist; const hp = this.heli.physics.position, hf = this.heli.physics.forward, blocked = (x, y, z) => (!fly && this.heli.object.visible && y < hp.y + 3.4 && y > hp.y - 1 && Math.min(Math.hypot(x - hp.x - hf.x, z - hp.z - hf.z), Math.hypot(x - hp.x + hf.x * 2, z - hp.z + hf.z * 2)) < 1.6) || (inside ? this.solids.some((b) => !b.low && x > b.x0 - 0.15 && x < b.x1 + 0.15 && z > b.z0 - 0.15 && z < b.z1 + 0.15) : roofAt(C, x, z) > y - 0.3 && !(y < 5 && C.isFree(x, z, 0.2)));
+    let r = dist; const hp = this.heli.physics.position, hf = this.heli.physics.forward, blocked = (x, y, z) => ski ? false : (!fly && this.heli.object.visible && y < hp.y + 3.4 && y > hp.y - 1 && Math.min(Math.hypot(x - hp.x - hf.x, z - hp.z - hf.z), Math.hypot(x - hp.x + hf.x * 2, z - hp.z + hf.z * 2)) < 1.6) || (inside ? this.solids.some((b) => !b.low && x > b.x0 - 0.15 && x < b.x1 + 0.15 && z > b.z0 - 0.15 && z < b.z1 + 0.15) : roofAt(C, x, z) > y - 0.3 && !(y < 5 && C.isFree(x, z, 0.2)));
     for (let q = 0.6; q <= dist; q += fly ? 1.5 : 0.35) if (blocked(this.camLook.x + dx * q, this.camLook.y + sp * q, this.camLook.z + dz * q)) { r = Math.max(fly ? 5 : 0.9, q - (fly ? 1.5 : 0.4)); break; }
     this.camR = first ? r : this.camR + (r - this.camR) * (r < this.camR ? 1 : 1 - Math.exp(-dt * 4));
     this.camPos.set(this.camLook.x + dx * this.camR, this.camLook.y + sp * this.camR + (fly ? 0 : 0.25), this.camLook.z + dz * this.camR);
     this.camFirst = false;
     cam.position.copy(this.camPos); cam.lookAt(this.camLook.x, this.camLook.y + (fly ? 0 : 0.2), this.camLook.z);
-    const fov = fly ? 62 + Math.min(14, ph.speed * 0.24) + (this.P.player.ersActive ? 11 : 0) : this.walker.ersActive ? 68 : 62;
+    const fov = ski ? 62 + Math.min(22, ph.speed * 0.75) : fly ? 62 + Math.min(14, ph.speed * 0.24) + (this.P.player.ersActive ? 11 : 0) : this.walker.ersActive ? 68 : 62;
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix(); }
   }
 
