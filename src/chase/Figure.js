@@ -215,6 +215,12 @@ export function buildFigure(look = {}) {
 
 // Verschiedene Leute: gleiche Nummer = gleicher Mensch
 const pick = (a, n) => a[((n % a.length) + a.length) % a.length];
+// Ganze Figur in ihrer jetzigen Haltung als ein einziges Teil (für die Ferne: 1 statt 15 Zeichen-Aufrufe)
+export function stillFigure(fig) {
+  const r = fig.root, inv = new THREE.Matrix4(), L = []; r.updateMatrixWorld(true); inv.copy(r.matrixWorld).invert();
+  r.traverse((o) => { if (!o.isMesh || !o.visible) return; const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); L.push(g.index ? g.toNonIndexed() : g); });
+  const m = new THREE.Mesh(mergeGeometries(L), mat()); m.scale.copy(r.scale); L.forEach((g) => g.dispose()); return m;
+}
 export function person(n, kind = 'guest', seated = false) {
   const skin = pick(['#e3b18e', '#c98f68', '#8d5a3b', '#f0c6a6', '#6b4029', '#d9a27c', '#b87a50'], n * 5 + 1), hair = pick(['#2b1c14', '#0f0c0b', '#8a5a2c', '#c9a062', '#5a2a18', '#9a9a9c'], n * 7 + 2), style = pick(['short', 'long', 'bun', 'slick', 'beard', 'long', 'short'], n * 3 + 1), tall = 0.94 + ((n * 37) % 13) / 100;
   const L = { kind, skin, hair, style, tall, glasses: n % 4 === 1, shoes: '#15120f' };

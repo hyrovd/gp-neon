@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { buildFigure, person } from './Figure.js?v=20261224131619';
-import { People } from './Venue.js?v=20261224131619';
-import { rng } from './NetCity.js?v=20261224131619';
-import { Ski } from './Ski.js?v=20261224131619';
-import { writeSave } from '../utils/storage.js?v=20261224131619';
+import { buildFigure, person, stillFigure } from './Figure.js?v=20261224132232';
+import { People } from './Venue.js?v=20261224132232';
+import { rng } from './NetCity.js?v=20261224132232';
+import { Ski } from './Ski.js?v=20261224132232';
+import { writeSave } from '../utils/storage.js?v=20261224132232';
 
 // Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
 const T = THREE, HI = 3.4;
@@ -25,7 +25,7 @@ export class Life {
     this.P = P; this.p = P; this.inside = false; this.level = 2; this.time = 0; this.room = null; this.seat = null; this.fading = false; this.talkI = Math.floor(Math.random() * 7);
     this.group = new T.Group(); this.group.name = 'Leben'; P.game.scene.add(this.group); const sv = P.game.save; this.look = Math.min(OUTFITS.length - 1, Math.max(0, sv.life?.outfit | 0));
     this.black = document.createElement('div'); this.black.className = 'life-fade'; P.el.appendChild(this.black);
-    this.lamps = [new T.PointLight('#ffe2b8', 0, 26, 1.5), new T.PointLight('#ffe2b8', 0, 26, 1.5)]; this.hemi = new T.HemisphereLight('#fff4e4', '#6a5c50', 0); this.group.add(...this.lamps, this.hemi);
+    this.lamps = [new T.PointLight('#ffe2b8', 0, 26, 1.5), new T.PointLight('#ffe2b8', 0, 26, 1.5)]; this.hemi = new T.HemisphereLight('#fff4e4', '#6a5c50', 0); for (const l of [...this.lamps, this.hemi]) l.visible = false; this.group.add(...this.lamps, this.hemi);   // nur im Zimmer an, sonst rechnen sie in der ganzen Stadt mit
     this.rooms = {}; Object.keys(KINDS).forEach((k, i) => { this.rooms[k] = this.#build(k, 6000 + i * 60); });
     this.doors = this.#findDoors(); this.#doorMesh(); if (P.fc?.island) this.ski = new Ski(this); if (this.ski) this.group.add(this.ski.group);
     if (this.look) this.#dress();
@@ -76,6 +76,7 @@ export class Life {
       const a = n.at(q.e, q.s, q.side * (q.e.w / 2 + 1.7 + q.off)); let x = a.x, z = a.z; if (!C.isFree(x, z, 0.4)) { const b = n.at(q.e, q.s, q.side * (q.e.w / 2 + 0.5)); x = b.x; z = b.z; if (!C.isFree(x, z, 0.3)) { q.dir *= -1; q.s += q.dir * 1.2; } }
       if (q.home > 0) { q.home -= dt; const ax = x - q.x, az = z - q.z, L = Math.hypot(ax, az); if (L < 0.4) q.home = 0; else { q.s -= q.dir * v * dt; v = 1.5; const m = Math.min(1, v * dt / L); x = q.x + ax * m; z = q.z + az * m; q.x = x; q.z = z; a.yaw = Math.atan2(ax, az) + (q.dir < 0 ? Math.PI : 0); } }   // nach dem Aufstehen zurück auf den Gehweg gehen
       const k = Math.min(1, dt * 6); q.x += (x - q.x) * k; q.z += (z - q.z) * k; const ty = q.stop > 0 ? Math.atan2(pp.x - q.x, pp.z - q.z) : a.yaw + (q.dir < 0 ? Math.PI : 0); q.yaw += Math.atan2(Math.sin(ty - q.yaw), Math.cos(ty - q.yaw)) * Math.min(1, dt * 7);
+      const sh = d < 32; if (sh !== q.sh) { q.sh = sh; q.f.root.traverse((o) => { if (o.isMesh) o.castShadow = sh; }); }
       q.f.root.position.set(q.x, 0, q.z); q.f.root.rotation.y = q.yaw; q.acc = (q.acc || 0) + dt; q.n = (q.n || 0) + 1; if (d < 30 || (q.n + q.k) % 3 === 0) { q.f.animate(q.acc, v, pose); q.acc = 0; }
       if (!driving && d < 0.7 && d > 0.01) { const w = P.crew.walker.physics.position, m = (0.7 - d) / d; w.x += (w.x - q.x) * m; w.z += (w.z - q.z) * m; } if (!driving && d < nd && !q.flee) { nd = d; this.near = q; }
     }
@@ -102,9 +103,12 @@ export class Life {
       for (const s of want) if (!s.q) { const q = this.crowd.find((c) => !c.spot); if (!q) break; q.spot = s; s.q = q; q.x = s.x; q.z = s.z; q.yaw = s.yaw; q.stop = 0; }
     }
     for (const q of this.crowd) {
-      const s = q.spot, on = !!s && !this.away; q.f.root.visible = on; if (!on) continue; if (q.h) { this.#fly(q, dt); continue; } const d = Math.hypot(q.x - pp.x, q.z - pp.z);
+      const s = q.spot, on = !!s && !this.away; q.f.root.visible = on; if (q.far) q.far.visible = false; if (!on) continue; if (q.h) { this.#fly(q, dt); continue; } const d = Math.hypot(q.x - pp.x, q.z - pp.z);
       if (driving && !s.stall && d < 9 + sp * dt) { this.#carHits(q, dt); if (q.h) continue; }
       q.stop = Math.max(0, (q.stop || 0) - dt); const ax = s.x - q.x, az = s.z - q.z, L = Math.hypot(ax, az), go = L > 0.25; let ty = q.stop > 0 ? Math.atan2(pp.x - q.x, pp.z - q.z) : go ? Math.atan2(ax, az) : s.yaw; if (go) { const m = Math.min(1, 1.4 * dt / L); q.x += ax * m; q.z += az * m; }
+      if (!go && d > (q.isFar ? 24 : 27) && q.f.root.scale.x) {   // weit weg: stehendes Bild aus einem Teil
+        if (!q.far) { q.f.animate(0.5, 0, 'talk'); q.far = stillFigure(q.f); this.group.add(q.far); } q.isFar = true; q.f.root.visible = false; q.far.visible = true; q.far.position.set(q.x, 0, q.z); q.far.rotation.y = q.yaw = s.yaw; continue;
+      } q.isFar = false;
       q.yaw += Math.atan2(Math.sin(ty - q.yaw), Math.cos(ty - q.yaw)) * Math.min(1, dt * 6); q.f.root.position.set(q.x, 0, q.z); q.f.root.rotation.set(0, q.yaw, 0); q.acc = (q.acc || 0) + dt; q.n = (q.n || 0) + 1;
       if (d < 25 || (q.n + q.k) % 4 === 0) { const t = Math.floor(this.time / 3.5 + q.k * 0.5) % 3; q.f.animate(q.acc, go ? 1.4 : 0, go ? null : q.stop > 0 || (s.pose && t < 2 && (q.k + t) % 2) ? 'talk' : null); q.acc = 0; }
       if (!driving && !s.stall && d < 0.7 && d > 0.01) { const w = P.crew.walker.physics.position, m = (0.7 - d) / d; w.x += (w.x - q.x) * m; w.z += (w.z - q.z) * m; } if (!driving && d < (s.stall ? 3.2 : nd)) { nd = Math.min(nd, d); this.near = q; }
@@ -220,10 +224,10 @@ export class Life {
   fade(fn) { if (this.fading) return; this.fading = true; this.black.classList.add('on'); this.P.game.audio.click(); setTimeout(() => { if (this.gone) return; fn(); this.P.crew.camYaw = this.P.crew.walker.physics.yaw; this.P.crew.camFirst = true; setTimeout(() => { this.black.classList.remove('on'); this.fading = false; }, 160); }, 330); }
   enter(d) {
     const R = this.room = this.rooms[d.kind], C = this.P.crew; this.back = d; this.inside = true; R.room.visible = true; C.solids = R.solids; C.walker.physics.reset(new T.Vector3(R.place.x, 0.12, -1.5), Math.PI); C.duck = false;
-    const disco = d.kind === 'disco'; this.lamps[0].position.set(R.place.x - R.W * 0.4, 2.7, -R.D * 0.4); this.lamps[1].position.set(R.place.x + R.W * 0.4, 2.7, -R.D * 0.65); for (const l of this.lamps) { l.intensity = disco ? 26 : 17; l.color.set(d.kind === 'shop' ? '#f2f6ff' : '#ffe2b8'); } this.hemi.intensity = disco ? 0.25 : 0.95;
+    const disco = d.kind === 'disco'; this.lamps[0].position.set(R.place.x - R.W * 0.4, 2.7, -R.D * 0.4); this.lamps[1].position.set(R.place.x + R.W * 0.4, 2.7, -R.D * 0.65); this.hemi.visible = true; for (const l of this.lamps) { l.visible = true; l.intensity = disco ? 26 : 17; l.color.set(d.kind === 'shop' ? '#f2f6ff' : '#ffe2b8'); } this.hemi.intensity = disco ? 0.25 : 0.95;
     this.P.banner(KINDS[d.kind].name.toUpperCase(), d.kind === 'home' ? 'Fernsehen, essen, schlafen oder umziehen' : 'Schau dich um', 2.2); if (disco) this.beat = 0;
   }
-  leave() { this.fade(() => { const d = this.back, C = this.P.crew; this.room.room.visible = false; this.inside = false; this.room = null; C.solids = []; for (const l of [...this.lamps, this.hemi]) l.intensity = 0; this.#out(d); }); }
+  leave() { this.fade(() => { const d = this.back, C = this.P.crew; this.room.room.visible = false; this.inside = false; this.room = null; C.solids = []; for (const l of [...this.lamps, this.hemi]) { l.intensity = 0; l.visible = false; } this.#out(d); }); }
   #out(d) { const w = this.P.crew.walker.physics; w.reset(new T.Vector3(d.sx + Math.sin(d.yaw) * 0.6, 0, d.sz + Math.cos(d.yaw) * 0.6), d.yaw); this.P.crew.lastX = w.position.x; this.P.crew.lastZ = w.position.z; }
   backFromSki() { this.ski.stop(); this.#out(this.back); }
   sit(x, z, yaw, s) { const C = this.P.crew, w = C.walker.physics; this.seat = { s, x: w.position.x, z: w.position.z }; if (s) s.off = true; C.busy = true; C.busyPose = 'sit'; w.velocity.set(0, 0, 0); w.position.x = this.room.place.x + x; w.position.z = z; w.yaw = yaw; C.duck = false; }
