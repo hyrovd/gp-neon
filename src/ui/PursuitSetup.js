@@ -1,14 +1,15 @@
 // Verfolgungsjagd auswählen: Karte, Modus und Auto nur antippen – los geht es erst mit "Weiter".
-import { icon } from './icons.js?v=20261224155121';
-import { writeSave } from '../utils/storage.js?v=20261224155121';
-import { checkpointsFor, startStarsFor } from '../chase/Mission.js?v=20261224155121';
-import { canUpgradeGt } from './GtShop.js?v=20261224155121';
-import { gtTotal } from '../progress/ChaseTuning.js?v=20261224155121';
-import { COUPS, DIFFS, moneyOf } from '../chase/Coup.js?v=20261224155121';
-import { RIVALS } from '../chase/StreetRace.js?v=20261224155121';
+import { icon } from './icons.js?v=20261224155852';
+import { writeSave } from '../utils/storage.js?v=20261224155852';
+import { checkpointsFor, startStarsFor } from '../chase/Mission.js?v=20261224155852';
+import { canUpgradeGt } from './GtShop.js?v=20261224155852';
+import { gtTotal } from '../progress/ChaseTuning.js?v=20261224155852';
+import { COUPS, DIFFS, moneyOf } from '../chase/Coup.js?v=20261224155852';
+import { RIVALS, BOSSES } from '../chase/StreetRace.js?v=20261224155852';
+import { ownSong } from '../audio/OwnSong.js?v=20261224155852';
 
 // Was fürs Straßenrennen gewählt ist (Gegner, Art) + neue Zufalls-Strecke
-export const streetOptions = (save) => { const s = save.pursuit?.street || {}; return { type: s.type === 'drift' ? 'drift' : 'race', diff: Math.max(0, Math.min(3, s.diff ?? 0)), seed: 1 + Math.floor(Math.random() * 1e9) }; };
+export const streetOptions = (save) => { const s = save.pursuit?.street || {}; return { type: s.type === 'drift' ? 'drift' : 'race', diff: Math.max(0, Math.min(3, s.diff ?? 0)), boss: s.diff === 4 ? Math.min(BOSSES.length - 1, s.boss || 0) : null, seed: 1 + Math.floor(Math.random() * 1e9) }; };
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -30,7 +31,7 @@ export class PursuitSetup {
   get unlocked() { return Math.max(1, this.game.save.pursuit?.level || 1); }
   get state() {
     const s = this.game.save.pursuit || {};
-    return { map: ['follower', 'big'].includes(s.map) ? s.map : 'neon', type: s.street?.type === 'drift' ? 'drift' : 'race', rival: Math.max(0, Math.min(3, s.street?.diff ?? 0)), mode: s.mode === 'street' ? 'street' : s.mode === 'coup' && s.map === 'big' ? 'coup' : s.mode === 'mission' ? 'mission' : 'free', car: s.car === 'f1' ? 'f1' : 'gt', lvl: Math.min(this.unlocked, s.playLevel || this.unlocked), coup: Math.min(s.coup || 1, s.playCoup || s.coup || 1), diff: Math.max(0, Math.min(3, s.diff ?? 1)) };
+    return { map: ['follower', 'big'].includes(s.map) ? s.map : 'neon', type: s.street?.type === 'drift' ? 'drift' : 'race', rival: Math.max(0, Math.min(4, s.street?.diff ?? 0)), mode: s.mode === 'street' ? 'street' : s.mode === 'coup' && s.map === 'big' ? 'coup' : s.mode === 'mission' ? 'mission' : 'free', car: s.car === 'f1' ? 'f1' : 'gt', lvl: Math.min(this.unlocked, s.playLevel || this.unlocked), coup: Math.min(s.coup || 1, s.playCoup || s.coup || 1), diff: Math.max(0, Math.min(3, s.diff ?? 1)) };
   }
 
   set(ch) {
@@ -68,7 +69,7 @@ export class PursuitSetup {
             ${card('car', 'gt', '🚗', 'Neon GT', 'Tuning-Auto mit Nitro')}
             <button class="btn small ghost ps-shop" data-go="gtshop">${icon('wrench')} Neon GT upgraden · Stufe ${gtTotal(this.game.save)}${canUpgradeGt(this.game.save) ? ' <i>!</i>' : ''}</button>
             ${street ? `<h3>4. Rennen</h3><div class="ps-diff">${[['race', '🏁 Rennen', 'Erster im Ziel'], ['drift', '💨 Drift-Duell', 'Mehr Punkte']].map(([v, a, b]) => `<button class="${s.type === v ? 'on' : ''}" data-ps="type" data-val="${v}"><b>${a}</b><small>${b}</small></button>`).join('')}</div>
-            <h3>5. Gegner</h3><div class="ps-diff">${RIVALS.map((q, i) => `<button class="${s.rival === i ? 'on' : ''}" data-ps="rival" data-val="${i}"><b>${q.icon} ${q.name}</b><small>${q.lvl} · ${q.coins}</small></button>`).join('')}</div></section>` : `${card('car', 'f1', '🏎️', 'Dein F1-Auto', 'Schneller, aber riskant')}
+            <h3>5. Gegner</h3><div class="ps-diff">${RIVALS.map((q, i) => `<button class="${s.rival === i ? 'on' : ''}" data-ps="rival" data-val="${i}"><b>${q.icon} ${q.name}</b><small>${q.lvl} · ${q.coins}</small></button>`).join('')}${((n) => { const b = BOSSES[Math.min(4, n)]; return `<button class="ps-boss ${s.rival === 4 ? 'on' : ''}" data-ps="rival" data-val="4" style="--bc:${b.col};--bg:${b.glow}"><b>👑 Boss ${Math.min(5, n + 1)}/5: ${b.name}</b><small>${n > 4 ? 'Alle geschlagen! Nochmal' : `${b.title} · ${b.coins} + Lack`}</small></button>`; })(g.save.pursuit?.street?.boss || 0)}</div></section>` : `${card('car', 'f1', '🏎️', 'Dein F1-Auto', 'Schneller, aber riskant')}
             <h3>4. ${coup ? 'Ziel und Level' : 'Level'}</h3>
             <div class="ps-lvl ${s.mode === 'free' ? 'off' : ''}"><button data-pslvl="-1" aria-label="Level runter" ${n <= 1 ? 'disabled' : ''}>◀</button><b>${coup ? `${COUPS[n - 1].icon} ${COUPS[n - 1].name}` : `Level ${n}`}</b><button data-pslvl="1" aria-label="Level hoch" ${n >= max ? 'disabled' : ''}>▶</button></div>
             ${coup ? `<div class="ps-diff">${DIFFS.map((q, i) => `<button class="${s.diff === i ? 'on' : ''}" data-ps="diff" data-val="${i}"><b>${q.icon} ${q.name}</b><small>${moneyOf(n - 1, i)}/Tasche</small></button>`).join('')}</div>

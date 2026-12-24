@@ -1424,3 +1424,7 @@ body.touch-mode .party-bar .pb-code { min-height: 40px; }
 .m-top { z-index: 3; }   /* Profil-Feld bleibt antippbar, auch wenn eine Seite bis unten reicht */
 /* Handy: Reiter bei "Eigenes Auto" groß genug zum Antippen */
 @media (max-height: 520px) { .b-step { min-height: 36px; } .b-tab { min-height: 36px; padding-left: 12px; padding-right: 12px; } }
+
+.fr-modes button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.ps-diff .ps-boss { grid-column: 1 / -1; border-color: var(--bg); background: linear-gradient(100deg, var(--bc), rgba(10,12,22,.75) 78%); }
+.song-ctl { display: flex; gap: 8px; } .song-ctl label { cursor: pointer; } .song-hint { overflow-wrap: anywhere; }

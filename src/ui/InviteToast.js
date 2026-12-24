@@ -1,6 +1,6 @@
 // Einladung von einem Freund: kleine Meldung oben (auch mitten im Rennen) mit "Beitreten" / "Später"
-import { esc } from './Menu.js?v=20261224155121';
-import { fmtFriendCode } from '../online/FriendList.js?v=20261224155121';
+import { esc } from './Menu.js?v=20261224155852';
+import { fmtFriendCode } from '../online/FriendList.js?v=20261224155852';
 
 export class InviteToast {
   constructor(game) {
@@ -49,7 +49,7 @@ export class InviteToast {
     }
     if (show && this.shownAt !== inv.at) {
       this.shownAt = inv.at;
-      this.el.innerHTML = `<span class="it-ic">🏁</span><div><b>${esc(inv.name)}</b> lädt dich ein!<small>${{ race: 'Rennen', hotlap: 'Schnellste Runde', knockout: 'Knockout', coup: '💰 Coup zu zweit', life: '🏙️ Freies Leben zu zweit' }[inv.mode] || 'Rennen'} · Code ${esc(inv.room)}</small></div>
+      this.el.innerHTML = `<span class="it-ic">🏁</span><div><b>${esc(inv.name)}</b> lädt dich ein!<small>${{ race: 'Rennen', hotlap: 'Schnellste Runde', knockout: 'Knockout', coup: '💰 Coup zu zweit', life: '🏙️ Freies Leben zu zweit', street: '🌙 Midnight Drift' }[inv.mode] || 'Rennen'} · Code ${esc(inv.room)}</small></div>
         <button class="btn small cyan" data-inv="join">Beitreten</button><button class="btn small ghost" data-inv="later">Später</button>`;
       this.game.audio?.invite?.();
       clearTimeout(this.hideT);

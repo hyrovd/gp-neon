@@ -1,4 +1,5 @@
-import { ACTION_NAMES, keyName, DEFAULT_SETTINGS } from '../core/Settings.js?v=20261224155121';
+import { ownSong } from '../audio/OwnSong.js?v=20261224155852';
+import { ACTION_NAMES, keyName, DEFAULT_SETTINGS } from '../core/Settings.js?v=20261224155852';
 
 // Einstellungs-Menü mit Reitern. Jede Zeile ist in TABS beschrieben – neue Einstellungen einfach dort ergänzen.
 const TABS = [
@@ -26,6 +27,7 @@ const TABS = [
     { type: 'range', path: 'audio.engine', label: 'Motor', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
     { type: 'range', path: 'audio.effects', label: 'Effekte & Coins', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
     { type: 'range', path: 'audio.music', label: 'Musik', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+    { type: 'song', label: 'Eigenes Lied', hint: 'Läuft im Straßenrennen. Bleibt nur auf deinem Gerät.' },
     { type: 'range', path: 'audio.ambience', label: 'Publikum & Wind', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
     { type: 'test-sound', label: 'Ton testen' },
   ] },
@@ -65,6 +67,8 @@ export class SettingsMenu {
     this.root = document.querySelector('#settings');
     this.tab = 'controls';
     this.capture = null;
+    ownSong.load();
+    this.root.addEventListener('change', async (e) => { if (!('song' in e.target.dataset)) return; this.songMsg = 'Wird geladen …'; const f = e.target.files[0]; this.render(); this.songMsg = await ownSong.set(f); this.render(); this.songMsg = null; });
     this.root.addEventListener('click', (e) => this.#click(e));
     this.root.addEventListener('input', (e) => this.#input(e));
     // Tastenbelegung: nächste Taste abfangen (vor allen anderen Listenern)
@@ -146,6 +150,10 @@ export class SettingsMenu {
       const opt = [['auto', 'Automatisch'], ['pc', 'PC'], ['touch', 'Handy / Tablet']];
       return `<div class="row"><span class="row-label">${r.label}<small>${r.hint}</small></span><span class="row-ctl seg">${opt.map(([k, n]) => `<button class="${v === k ? 'on' : ''}" data-set="device" data-val="${k}">${n}</button>`).join('')}</span></div>`;
     }
+    if (r.type === 'song') {
+      const n = document.createElement('i'); n.textContent = ownSong.name || '';
+      return `<div class="row"><span class="row-label">${r.label}<small class="song-hint">${this.songMsg || (ownSong.name ? `🎵 ${n.innerHTML}` : r.hint)}</small></span><span class="row-ctl song-ctl"><label class="btn cyan small">${ownSong.name ? 'Ändern' : 'Datei wählen'}<input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" data-song hidden></label>${ownSong.name ? '<button class="btn ghost small" data-songdel>Löschen</button>' : ''}</span></div>`;
+    }
     if (r.type === 'test-sound') {
       return `<div class="row"><span class="row-label">${r.label}</span><span class="row-ctl"><button class="btn cyan small" data-test-sound>Abspielen</button></span></div>`;
     }
@@ -171,6 +179,7 @@ export class SettingsMenu {
     }
     const d = t.dataset;
     if ('close' in d) return this.close();
+    if ('songdel' in d) { ownSong.remove(); return this.render(); }
     if (d.tab) { this.tab = d.tab; this.capture = null; return this.render(); }
     if (d.bind) { this.capture = { action: d.bind, slot: +d.slot }; return this.render(); }
     if (d.toggle) { this.settings.set(d.toggle, !this.settings.get(d.toggle)); return this.render(); }

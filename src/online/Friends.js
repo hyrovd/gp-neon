@@ -1,12 +1,13 @@
-import { validAvatar } from '../utils/avatar.js?v=20261224155121';
+import { validAvatar } from '../utils/avatar.js?v=20261224155852';
 import * as THREE from 'three';
-import { createCarModel, bakeStatic } from '../car/CarModel.js?v=20261224155121';
-import { lanRoomService } from './LanRoom.js?v=20261224155121';
-import { p2pRoomService } from './P2PRoom.js?v=20261224155121';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261224155121';
-import { registerSharedTrack } from '../track/CustomTracks.js?v=20261224155121';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261224155121';
-import { resolveCollisions } from '../race/Collisions.js?v=20261224155121';
+import { createCarModel, bakeStatic } from '../car/CarModel.js?v=20261224155852';
+import { lanRoomService } from './LanRoom.js?v=20261224155852';
+import { p2pRoomService } from './P2PRoom.js?v=20261224155852';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261224155852';
+import { registerSharedTrack } from '../track/CustomTracks.js?v=20261224155852';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261224155852';
+import { gtLook } from '../progress/ChaseTuning.js?v=20261224155852';
+import { resolveCollisions } from '../race/Collisions.js?v=20261224155852';
 
 // Zeit vom Startsignal bis "Ampel aus": Kameraflug (~4 s) + Startampel (5,6 s)
 export const LIGHTS_SEQ = 5.6;
@@ -26,7 +27,7 @@ function cleanLobby(l) {
     track: shared ? shared.id : builtIn ? o.track : 'neonRing',
     ...(shared ? { custom: shared.custom } : {}),
     laps: Math.max(1, Math.min(10, Math.round(Number(o.laps) || 3))),
-    fmode: ['race', 'hotlap', 'knockout', 'coup', 'life'].includes(o.fmode) ? o.fmode : 'race', city: o.city === 'follower' ? 'follower' : 'big',   // Freies Leben zu zweit: welche Stadt
+    fmode: ['race', 'hotlap', 'knockout', 'coup', 'life', 'street'].includes(o.fmode) ? o.fmode : 'race', stype: o.stype === 'drift' ? 'drift' : 'race', city: o.city === 'follower' ? 'follower' : 'big',   // Freies Leben zu zweit: welche Stadt
    
     coup: Math.max(1, Math.min(3, Math.round(Number(o.coup) || 1))), diff: Math.max(0, Math.min(3, Math.round(Number(o.diff ?? 1) || 0))),   // Coup zu zweit
     dur: [2, 3, 5].includes(Number(o.dur)) ? Number(o.dur) : 3,
@@ -115,6 +116,7 @@ export class Friends {
       num: g.save.profile.number,
       colors: { primary: c.primary, secondary: c.secondary, accent: c.accent },
       av: validAvatar(g.save.profile.avatar) || null,
+      gt: Object.values(gtLook(g.save, c)).slice(0, 3),   // Farben vom Neon GT (Midnight Drift)
       fc: g.save.friendCode || null,   // Freundes-Code, damit man sich in der Lobby per Knopf als Freund anfragen kann
     };
   }
@@ -211,7 +213,7 @@ export class Friends {
   // Host: Rennen für alle starten. lo = Uhrzeit "Ampel aus" -> alle starten auf die Zehntel gleichzeitig.
   start() {
     if (!this.isHost || !this.r || !this.allReady()) return;
-    const duo = ['coup', 'life'].includes(this.lobby.fmode), ps = this.players(); if (duo && ps.length !== 2) return;
+    const duo = ['coup', 'life', 'street'].includes(this.lobby.fmode), ps = this.players(); if (duo && ps.length !== 2) return;
     const go = Date.now(), lo = go + START_DELAY;
     this.r.presence({ host: true, lobby: this.lobby, go, lo, clk: Date.now(), state: 'race', ready: true, mate: duo ? ps.find((p) => !p.sameTab).peer : null }).catch(() => {});
     this.#begin(go, this.lobby, lo);
@@ -263,9 +265,10 @@ export class Friends {
   #begin(go, lobby, lightsOut) {
     this.lastGo = go;
     const ps = this.players();
-    if (lobby.fmode === 'coup' || lobby.fmode === 'life') {   // Freies Leben oder Der große Coup zu zweit: nur Host und sein Partner (wer später dazukommt, bleibt in der Lobby)
+    if (['coup', 'life', 'street'].includes(lobby.fmode)) {   // Freies Leben oder Der große Coup zu zweit: nur Host und sein Partner (wer später dazukommt, bleibt in der Lobby)
       const h = this.host(); if (!this.isHost && h?.presence.mate !== this.me?.peer) return;
       this.#clearRemote(); if (!this.isHost) this.r.presence({ state: 'race', ready: false }).catch(() => {});
+      if (lobby.fmode === 'street') return this.game.startStreetDuo({ go, host: this.isHost, type: lobby.stype });
       return this.game.startCoupDuo({ go, host: this.isHost, level: lobby.coup || 1, diff: lobby.diff ?? 1, life: lobby.fmode === 'life' ? lobby.city || 'big' : null });
     }
     const slot = Math.max(0, ps.findIndex((p) => p.sameTab));

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildFigure, person } from './Figure.js?v=20261224155121';
+import { buildFigure, person } from './Figure.js?v=20261224155852';
 
 // Der Anfang von "Midnight Drift" (etwa 12 Sekunden): Parkhaus, Gegner, Startlinie, Fahne.
 const V = (x, y, z) => new THREE.Vector3(x, y, z), GX = 2600, HEX = (c, k) => new THREE.Color(c).multiplyScalar(k);
@@ -47,6 +47,7 @@ export class DriftFilm {
   play(done) {
     const R = this.R, P = this.P, me = R.me, rv = R.rival, q = R.way.pts[R.way.start], a = P.game.audio, set = (c, x, z, y, sp = 0) => { const ph = c.physics; ph.position.set(x, 0, z); ph.yaw = y; ph.speed = sp; ph.velocity.set(Math.sin(y) * sp, 0, Math.cos(y) * sp); c.object.position.copy(ph.position); c.object.rotation.y = y; };
     P.game.music.level = 0; const hemi = P.game.env.hemi, h0 = hemi.intensity, c0 = hemi.color.clone(), g0 = hemi.groundColor.clone(), light = (v) => { hemi.intensity = v; if (v === h0) { hemi.color.copy(c0); hemi.groundColor.copy(g0); } else { hemi.color.set('#cdd3ff'); hemi.groundColor.set('#8a5a8c'); } }, bx = GX - 1.4, bz = 21; let rev = 0; const gas = (k) => { if (rev < k) { rev = k; a.rev?.(); a.whoosh?.(); } };
+    if (R.o.boss != null) setTimeout(() => P.banner(R.rv.name.toUpperCase(), R.rv.title, 2), 5600);
     const line = () => { light(h0); R.line(); this.startLine(); };
     P.cine.play({ lock: true, end: () => { line(); done(); }, shots: [
       { t: 3.8, k: 1, start: () => { light(2.6); set(me, GX, -26, 0, 5); set(rv, bx, bz, Math.PI); this.boss.root.visible = true; this.boss.root.position.set(bx + 1.7, 0, bz - 0.8); this.boss.root.rotation.y = Math.PI; }, tick: (dt, u) => { set(me, GX, -26 + u * 21, 0, 5.5); this.bp = 'talk'; }, cam: (u, o) => { const z = -26 + u * 21; o.pos.set(GX - 2.6 + u * 1.1, 0.75 + u * 0.5, z + 7.5 - u * 1.5); o.look.set(GX + 0.4, 0.85, z); o.fov = 52; o.roll = 0.03; } },

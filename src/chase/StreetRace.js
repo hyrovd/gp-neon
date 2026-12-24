@@ -1,9 +1,11 @@
 import * as THREE from 'three';
-import { Car } from '../car/Car.js?v=20261224155121';
-import { makeStreetCar } from './StreetCar.js?v=20261224155121';
-import { buildRoute } from './StreetRoute.js?v=20261224155121';
-import { DriftFilm } from './DriftFilm.js?v=20261224155121';
-import { writeSave } from '../utils/storage.js?v=20261224155121';
+import { Car } from '../car/Car.js?v=20261224155852';
+import { makeStreetCar } from './StreetCar.js?v=20261224155852';
+import { buildRoute } from './StreetRoute.js?v=20261224155852';
+import { DriftFilm } from './DriftFilm.js?v=20261224155852';
+import { ownSong } from '../audio/OwnSong.js?v=20261224155852';
+import { nameTag } from '../online/Friends.js?v=20261224155852';
+import { writeSave } from '../utils/storage.js?v=20261224155852';
 
 // 🏁 Midnight Drift: Straßenrennen 1 gegen 1, nachts kreuz und quer durch die Stadt.
 //  type 'race' = wer zuerst im Ziel ist, 'drift' = wer mehr Drift-Punkte hat.
@@ -14,11 +16,19 @@ export const RIVALS = [
   { name: 'Daizo', look: 11, icon: '🟠', lvl: 'Schwer', skill: 0.95, band: 0.1, coins: 140, col: '#1f6bff', glow: '#27e7ff', drift: 1.2 },
   { name: 'Kage', look: 16, icon: '🔴', lvl: 'Extrem', skill: 1.08, band: 0.06, coins: 220, col: '#14161c', glow: '#ff2a2a', drift: 1.6 },
 ];
+// Fünf Bosse der Reihe nach. Wer einen schlägt, bekommt seinen Lack und sein Neon für die Garage.
+export const BOSSES = [
+  { name: 'Neko', look: 3, title: 'Die Katze', skill: 0.76, band: 0.12, coins: 120, col: '#ff8fc8', glow: '#ffe14a', drift: 0.9 },
+  { name: 'Tetsu', look: 14, title: 'Der Eiserne', skill: 0.88, band: 0.1, coins: 160, col: '#8c98a8', glow: '#ff5a1a', drift: 1.1 },
+  { name: 'Hana', look: 8, title: 'Die Blüte', skill: 0.98, band: 0.08, coins: 200, col: '#6a1fb8', glow: '#ff9ad5', drift: 1.35 },
+  { name: 'Ryu', look: 17, title: 'Der Drache', skill: 1.07, band: 0.06, coins: 260, col: '#0c6b4a', glow: '#ffd23a', drift: 1.6 },
+  { name: 'Yoru', look: 11, title: 'König der Nacht', skill: 1.15, band: 0.05, coins: 350, col: '#0a1a4a', glow: '#5af0ff', drift: 1.85 },
+];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fmt = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
 
 // Gegner: folgt der Strecke, bremst vor Kurven, weicht Autos aus
-class StreetBot {
+export class StreetBot {
   constructor(R) { this.R = R; this.lat = 0; this.stuck = 0; this.rev = 0; }
   update(car, dt) {
     const R = this.R, ph = car.physics, W = R.way, st = R.rs, p = ph.position, v = Math.max(0, ph.speed);
@@ -42,8 +52,8 @@ class StreetBot {
 
 export class StreetRace {
   constructor(P, o) {
-    this.P = P; this.o = o; this.type = o.type === 'drift' ? 'drift' : 'race'; this.net = o.net || null; const g = P.game;
-    this.rv = this.net ? { name: this.net.name, col: this.net.col.primary, glow: this.net.col.accent, coins: 60, skill: 1, band: 0, drift: 0 } : o.boss || RIVALS[clamp(o.diff ?? 0, 0, 3)];
+    this.P = P; this.o = o; this.type = o.type === 'drift' ? 'drift' : 'race'; this.net = o.net || null; const g = P.game; if (this.net) this.net.R = this;
+    this.rv = this.net ? { name: this.net.name, col: this.net.col.primary, glow: this.net.col.accent, rim: this.net.col.rim, coins: 60, skill: 1, band: 0, drift: 0 } : o.boss != null ? BOSSES[o.boss] : RIVALS[clamp(o.diff ?? 0, 0, 3)];
     this.way = buildRoute(P.city, o.seed); this.me = P.player; this.state = 'wait'; this.t = 0; this.time = 0; this.pace = this.rv.skill;
     this.ms = { i: this.way.start, gate: 0, fin: null, pts: 0 }; this.rs = { i: this.way.start, gate: 0, fin: null, pts: 0 }; this.chain = 0; this.mult = 1; this.chainT = 0; this.offT = 0;
     this.group = new THREE.Group(); this.group.name = 'StreetRace'; g.scene.add(this.group);
@@ -52,6 +62,7 @@ export class StreetRace {
     makeStreetCar(c, 'gt', { primary: this.rv.col, glow: this.rv.glow, rim: this.rv.rim }); c.controller = this.net ? { update: () => ({ throttle: 0, brake: 0, steer: 0 }) } : new StreetBot(this);
     const s = c.physics.stats, m = this.me.physics.stats; Object.assign(c, { nitroMode: true, ers: 1, frozen: true, remote: !!this.net, isRival: true }); c.proj = g.track.project();
     if (!this.net) { s.maxSpeed = m.maxSpeed * (0.93 + this.rv.skill * 0.07); s.acceleration = m.acceleration * (0.78 + this.rv.skill * 0.22); s.grip = m.grip * 1.12; s.brakeDecel = m.brakeDecel; }
+    if (this.net) { const t = nameTag(this.net.name, this.net.av, this.rv.col); t.scale.multiplyScalar(0.55); t.position.y = 2.5; c.object.add(t); }
     g.scene.add(c.object); g.cars = [this.me, c];
     this.me.physics.driftMin = 9; this.me.frozen = true;
     this.#gates(); this.#smoke(); this.#hud(); P.crew.labels(); this.line(); this.film = new DriftFilm(this);
@@ -112,10 +123,12 @@ export class StreetRace {
   get target() { return this.state === 'go' && this.ms.fin == null ? this.way.pts[this.way.gates[this.ms.gate]] : null; }
 
   // ------------------------------------------------------------ Ablauf
-  begin() { this.state = 'film'; this.film.play(() => this.#count()); }
-  #count() { this.line(); this.P.game.chase.first = true; this.state = 'count'; this.t = 0; this.gasAt = null; this.film.startLine(); this.P.banner('', 'Gib genau Gas, wenn die Fahne fällt!', 2.2); }
+  begin() { this.state = 'film'; this.film.play(() => this.net ? this.atLine() : this.count()); }
+  atLine() { this.line(); this.P.game.chase.first = true; this.state = 'line'; }
+  friendGone() { if (this.state === 'wait' || this.state === 'film' || this.state === 'line') { this.P.cine.stop?.(); this.ended = true; this.P.over = true; this.P.game.openMenu('friends'); } else if (!this.ended) this.#end(); }
+  count() { this.line(); this.P.game.chase.first = true; this.state = 'count'; this.t = 0; this.gasAt = null; this.film.startLine(); this.P.banner('', 'Gib genau Gas, wenn die Fahne fällt!', 2.2); }
   #go() {
-    this.state = 'go'; this.t = 0; this.time = 0; const g = this.P.game; this.me.frozen = this.rival.frozen = false; this.film.drop(); g.music.level = 1; g.music.drop?.(); g.audio.horn?.('air');
+    this.state = 'go'; this.t = 0; this.time = 0; const g = this.P.game; this.me.frozen = this.rival.frozen = false; this.film.drop(); if (ownSong.play(g.audio)) g.music.stop(); else g.music.drop?.(); g.audio.horn?.('air');
     const early = this.gasAt != null ? this.gasAt : null; this.gasWait = early == null ? 0 : -1;
     if (early != null && early < 0.45) this.#perfect(); else if (early != null) { this.P.banner('ZU FRÜH!', 'Die Reifen drehen durch', 1.2); this.spin = 0.7; } else this.P.banner('LOS!', '', 0.9);
   }
@@ -140,11 +153,11 @@ export class StreetRace {
     this.time += dt; this.t += dt;
     if (this.gasWait >= 0) { this.gasWait += dt; if (this.gas) { if (this.gasWait < 0.4) this.#perfect(); this.gasWait = -1; } }
     if (this.spin > 0) { this.spin -= dt; me.velocity.multiplyScalar(1 - dt * 3); me.speed = me.velocity.dot(me.forward); this.puff(this.me); }
-    if (this.ms.fin == null && this.#track(this.me, this.ms)) { g.audio.coin?.(); this.#showGate(); if (this.ms.gate === this.way.gates.length - 1) { P.banner('LETZTES STÜCK!', '', 1.3); g.music.rate = 1.07; } }
+    if (this.ms.fin == null && this.#track(this.me, this.ms)) { g.audio.coin?.(); this.#showGate(); if (this.ms.gate === this.way.gates.length - 1) { P.banner('LETZTES STÜCK!', '', 1.3); g.music.rate = 1.07; ownSong.rate(1.04); } }
     if (!this.net) { if (this.rs.fin == null) { this.#track(this.rival, this.rs); this.#botPoints(dt); } const gap = (this.ms.i - this.rs.i) * this.way.step; this.pace = this.rv.skill * (1 + clamp(gap / 250, -1, 1) * this.rv.band); }
     if (this.ms.fin == null) this.#drift(dt); this.#lean(dt);
-    if (this.ms.fin != null && !this.ended) { this.endT = (this.endT || 0) + dt; if (this.endT < dt * 1.5) this.#cross(); if (this.endT > 1.5 && (!this.net || this.type === 'race' && this.rs.fin != null || this.net.done || this.endT > 45)) this.#end(); }
-    if (this.type === 'race' && !this.net && this.rs.fin != null && this.ms.fin == null && this.time - this.rs.fin > 25 && !this.ended) this.#end();
+    if (this.ms.fin != null && !this.ended) { this.endT = (this.endT || 0) + dt; if (this.endT < dt * 1.5) this.#cross(); if (this.net && this.type === 'drift' && this.rs.fin == null && this.endT > 3 && this.endT > (this.hintT || 0)) { this.hintT = this.endT + 4; P.banner('', `Warte auf ${this.rv.name} …`, 4); } if (this.endT > 1.5 && (!this.net || this.type === 'race' || this.rs.fin != null || this.endT > 60)) this.#end(); }
+    if (this.type === 'race' && this.rs.fin != null && this.ms.fin == null && this.time - this.rs.fin > (this.net ? 45 : 25) && !this.ended) this.#end();
     this.#draw();
   }
   // Drift-Punkte: je schneller und querer, desto mehr; lange Ketten zählen mehrfach, Wandberührung löscht die Kette
@@ -161,14 +174,15 @@ export class StreetRace {
   // Gegner-Auto stellt sich in Kurven sichtbar quer
   #lean(dt) { const s = this.rs, q = this.way.pts[Math.min(this.way.n - 1, s.i + 2)], c = this.rival, want = this.net ? this.net.slip || 0 : c.physics.kmh > 28 ? clamp(q.k * 9, -0.6, 0.6) : 0; this.slip = (this.slip || 0) + (want - (this.slip || 0)) * Math.min(1, dt * 5); if (Math.abs(this.slip) > 0.16 && (this.sr = (this.sr || 0) + dt) > 0.06) { this.sr = 0; this.puff(c); } }
   late() { if (this.state === 'go') this.rival.object.rotation.y += this.slip || 0; }   // nach syncVisual
-  #cross() { if (this.chain) this.#bank(); this.me.frozen = true; const P = this.P, first = this.type === 'drift' || this.rs.fin == null || this.ms.fin < this.rs.fin; P.game.audio.fanfare?.(); P.game.music.rate = 0.82; this.el.classList.add('off'); this.film.finish(first && this.type === 'race' ? 'GEWONNEN!' : 'IM ZIEL!'); }
+  #cross() { if (this.chain) this.#bank(); this.me.frozen = true; const P = this.P, first = this.type === 'drift' || this.rs.fin == null || this.ms.fin < this.rs.fin; P.game.audio.fanfare?.(); P.game.music.rate = 0.82; ownSong.rate(0.85); this.el.classList.add('off'); this.film.finish(first && this.type === 'race' ? 'GEWONNEN!' : 'IM ZIEL!'); }
   get won() { if (this.net?.left) return true; if (this.type === 'drift') return this.ms.fin != null && this.ms.pts >= this.rs.pts; return this.ms.fin != null && (this.rs.fin == null || this.ms.fin <= this.rs.fin); }
   #end() {
     if (this.ended) return; this.ended = true; this.state = 'done'; const P = this.P, g = P.game; if (this.type === 'drift' && !this.net) { const rest = this.way.turns.filter((t) => t.a > this.rs.i).length; this.rs.pts += rest * 125 * this.rv.drift; }
-    const win = this.won, extra = Math.min(40, Math.round(this.ms.pts / 400)), c = (win ? this.rv.coins : 12) + extra; P.earn(c, win ? `Gegen ${this.rv.name} gewonnen` : 'Straßenrennen'); P.over = true; g.music.rate = 1; g.music.level = 0;
-    const sv = g.save.pursuit ||= {}, st = sv.street ||= {}; st.races = (st.races || 0) + 1; if (win) st.wins = (st.wins || 0) + 1; st.bestDrift = Math.max(st.bestDrift || 0, Math.round(this.ms.pts)); if (win && !this.net) this.o.onWin?.(st); writeSave(g.save); win ? g.audio.fanfare() : g.audio.coinLoss?.();
+    const win = this.won, extra = Math.min(40, Math.round(this.ms.pts / 400)), c = (win ? (this.o.boss != null && this.o.boss < (g.save.pursuit?.street?.boss || 0) ? Math.round(this.rv.coins / 3) : this.rv.coins) : 12) + extra; P.earn(c, win ? `Gegen ${this.rv.name} gewonnen` : 'Straßenrennen'); P.over = true; g.music.rate = 1; g.music.level = 0; ownSong.fade(g.audio);
+    const sv = g.save.pursuit ||= {}, st = sv.street ||= {}; st.races = (st.races || 0) + 1; if (win) st.wins = (st.wins || 0) + 1; st.bestDrift = Math.max(st.bestDrift || 0, Math.round(this.ms.pts)); const boss = this.o.boss, fresh = win && boss != null && boss === (st.boss || 0); if (fresh) st.boss = boss + 1; writeSave(g.save); win ? g.audio.fanfare() : g.audio.coinLoss?.();
     const row = (n, s) => `<div><b>${this.type === 'drift' ? Math.round(s.pts) : s.fin != null ? fmt(s.fin) : '–'}</b><small>${n}</small></div>`, name = document.createElement('i'); name.textContent = this.rv.name;
-    P.result(`<h2 class="${win ? 'win' : ''}">${win ? 'GEWONNEN!' : 'VERLOREN!'}</h2><p class="pu-res-sub">${this.type === 'drift' ? 'Drift-Duell' : 'Straßenrennen'} gegen ${name.innerHTML}${this.net?.left ? ' · Freund ist weg' : ''}</p><div class="pu-res-grid">${row('Du', this.ms)}${row(name.innerHTML, this.rs)}<div><b>+${c}</b><small>Coins verdient</small></div></div><div class="pu-res-btns"><button class="btn cyan" data-pu="again">${this.net ? 'Zur Lobby' : 'Nochmal'}</button><button class="btn ghost" data-pu="menu">Menü</button></div>`, this.net ? { again: () => g.openMenu('friends'), menu: () => g.openMenu('friends') } : {});
+    if (fresh && st.boss < BOSSES.length) this.next = BOSSES[st.boss];
+    P.result(`<h2 class="${win ? 'win' : ''}">${win ? 'GEWONNEN!' : 'VERLOREN!'}</h2><p class="pu-res-sub">${this.type === 'drift' ? 'Drift-Duell' : 'Straßenrennen'} gegen ${name.innerHTML}${this.net?.left ? ' · Freund ist weg' : ''}${fresh ? ' · 🎁 Neuer Lack und Neon in der Garage' : ''}</p><div class="pu-res-grid">${row('Du', this.ms)}${row(name.innerHTML, this.rs)}<div><b>+${c}</b><small>Coins verdient</small></div></div><div class="pu-res-btns"><button class="btn cyan" data-pu="again">${this.net ? 'Zur Lobby' : this.next ? `Weiter gegen ${this.next.name}` : 'Nochmal'}</button><button class="btn ghost" data-pu="menu">Menü</button></div>`, this.net ? { again: () => g.openMenu('friends'), menu: () => g.openMenu('friends') } : {});
   }
-  dispose() { this.el.remove(); this.film.dispose(); this.net?.dispose(); const m = this.P.game.music; m.level = 1; m.rate = 1; }
+  dispose() { ownSong.stop(); this.el.remove(); this.film.dispose(); this.net?.dispose(); const m = this.P.game.music; m.level = 1; m.rate = 1; }
 }

@@ -1,7 +1,8 @@
-import { icon } from './icons.js?v=20261224155121';
-import { writeSave } from '../utils/storage.js?v=20261224155121';
-import { garageTabs } from './Garage.js?v=20261224155121';
-import { GT_PARTS, GT_MAX, GT_PAINTS, GT_NEONS, gtOf, gtTotal, gtCost } from '../progress/ChaseTuning.js?v=20261224155121';
+import { BOSSES } from '../chase/StreetRace.js?v=20261224155852';
+import { icon } from './icons.js?v=20261224155852';
+import { writeSave } from '../utils/storage.js?v=20261224155852';
+import { garageTabs } from './Garage.js?v=20261224155852';
+import { GT_PARTS, GT_MAX, GT_PAINTS, GT_NEONS, gtOf, gtTotal, gtCost } from '../progress/ChaseTuning.js?v=20261224155852';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 export const canUpgradeGt = (save) => { const t = gtOf(save); return GT_PARTS.some((p) => t[p.id] < GT_MAX && save.coins >= gtCost(t[p.id])); };
@@ -11,7 +12,7 @@ export class GtShop {
   constructor(game) { this.game = game; }
 
   render() {
-    const save = this.game.save, t = gtOf(save), n = gtTotal(save), next = [8, 20, 35, 50].find((q) => n < q);
+    const save = this.game.save, t = gtOf(save), won = BOSSES.slice(0, save.pursuit?.street?.boss || 0), n = gtTotal(save), next = [8, 20, 35, 50].find((q) => n < q);
     const row = (p) => {
       const lv = t[p.id], max = lv >= GT_MAX, cost = gtCost(lv), ok = !max && save.coins >= cost;
       return `<div class="gt-row"><span class="tc-icon">${icon(p.ic)}</span><div class="gt-mid"><div class="gt-name"><b>${p.name}</b><small>${p.desc}</small><em>${p.eff(lv)}</em></div>
@@ -22,7 +23,7 @@ export class GtShop {
     return `<div class="m-back"><button class="icon-btn" data-go="${this.from || 'garage'}" aria-label="Zurück">${BACK}</button><h2>Garage</h2>${garageTabs(save, 'gt')}</div>
       <div class="gt-shop"><div class="gt-list">
         <div class="gt-sum"><b>Stufen ${n} / ${GT_PARTS.length * GT_MAX}</b><small>${next ? `Neue Felgen ab Stufe ${next}` : 'Alle Felgen freigeschaltet'}</small></div>
-        ${dots('paint', GT_PAINTS, 'Lack')}${dots('neon', GT_NEONS, 'Neon')}
+        ${dots('paint', [...GT_PAINTS, ...won.map((q) => q.col)], 'Lack')}${dots('neon', [...GT_NEONS, ...won.map((q) => q.glow)], 'Neon')}
         ${GT_PARTS.map(row).join('')}
       </div></div>`;
   }

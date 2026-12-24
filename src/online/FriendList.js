@@ -7,10 +7,10 @@
 //   <mein Thema>/r/<Absender> und wird zusätzlich wiederholt, bis ich antworte ("Annehmen"/"Ablehnen").
 //   Bekommene und gesendete Anfragen stehen im Spielstand (save.friendReq), damit nichts verloren geht.
 // - Der Status enthält ein kleines Profil (Name, Bild, Level, Rang, Auto-Farben, Statistik) für die Profil-Ansicht.
-import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261224155121';
-import { writeSave, levelInfo } from '../utils/storage.js?v=20261224155121';
-import { validAvatar } from '../utils/avatar.js?v=20261224155121';
-import { rankOf } from '../race/Ranked.js?v=20261224155121';
+import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261224155852';
+import { writeSave, levelInfo } from '../utils/storage.js?v=20261224155852';
+import { validAvatar } from '../utils/avatar.js?v=20261224155852';
+import { rankOf } from '../race/Ranked.js?v=20261224155852';
 
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BEAT_MS = 25000;        // "bin online" alle 25 s
@@ -323,7 +323,7 @@ export class FriendList {
     const from = normFriendCode(m.from);
     // nur Einladungen von Leuten, die ich selbst als Freund eingetragen habe (kein Spam von Fremden)
     if (!this.friends.some((f) => f.code === from)) return;
-    this.invite = { from, name: String(m.name || 'Ein Freund').slice(0, 16), room: m.room, mode: ['race', 'hotlap', 'knockout', 'coup', 'life'].includes(m.mode) ? m.mode : 'race', at: Date.now() };
+    this.invite = { from, name: String(m.name || 'Ein Freund').slice(0, 16), room: m.room, mode: ['race', 'hotlap', 'knockout', 'coup', 'life', 'street'].includes(m.mode) ? m.mode : 'race', at: Date.now() };
     this.#changed();
   }
 

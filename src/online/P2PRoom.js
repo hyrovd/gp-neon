@@ -2,8 +2,8 @@
 // Die Browser verbinden sich direkt miteinander (WebRTC). Nur zum ersten "Finden" wird ein
 // kostenloser Vermittlungsdienst benutzt (PeerJS) – die Rennen-Daten laufen direkt zwischen den Spielern.
 // Bietet dieselben Funktionen wie die anderen Raum-Dienste (join -> presence / onPeers / peers / leave).
-import { loadPeerJS } from './peerjs.js?v=20261224155121';
-import { relayHost, relayClient } from './Relay.js?v=20261224155121';
+import { loadPeerJS } from './peerjs.js?v=20261224155852';
+import { relayHost, relayClient } from './Relay.js?v=20261224155852';
 const SEND_MS = 60;      // Client -> Host: höchstens ~16x pro Sekunde
 const BROADCAST_MS = 66; // Host -> alle: ~15x pro Sekunde
 const RELAY_MS = 135;    // Ersatz-Weg: ~7x pro Sekunde. Gemessen: broker.emqx.io verwirft alles über ~9 pro Sekunde und Verbindung
