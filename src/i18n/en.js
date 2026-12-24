@@ -613,4 +613,13 @@ export default {
   "Das ist keine Musikdatei": "This is not a music file",
   "Die Datei ist zu groß (höchstens 30 MB)": "The file is too large (30 MB at most)",
   "Wird geladen …": "Loading …",
+  "Bergstraße": "Mountain road",
+  "🌃 Neon-Viertel": "🌃 Neon District",
+  "⛰️ Bergstraße": "⛰️ Mountain road",
+  "🚢 Hafen": "🚢 Harbour",
+  "Enge Kurven im Abendrot": "Tight corners at sunset",
+  "Zwischen Schiffen und Kränen": "Between ships and cranes",
+  "Kreuz und quer, jedes Mal neu": "Criss-cross, new every time",
+  "Polizei! Fahr weiter ins Ziel!": "Police! Keep driving to the finish!",
+  "1. Strecke": "1. Route",
 };

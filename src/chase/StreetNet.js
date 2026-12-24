@@ -1,4 +1,4 @@
-import { validAvatar } from '../utils/avatar.js?v=20261224155852';
+import { validAvatar } from '../utils/avatar.js?v=20261224160943';
 
 // Midnight Drift gegen einen Freund: jeder rechnet sein eigenes Auto und schickt nur Ort, Tempo, Tor und Punkte.
 const r2 = (v) => Math.round(v * 100) / 100, num = (v, a = -1e4, b = 1e4) => (Number.isFinite(+v) ? Math.max(a, Math.min(b, +v)) : 0), hex = (v, q) => (/^#[0-9a-f]{6}$/i.test(v) ? v : q), RATE = 1 / 12;

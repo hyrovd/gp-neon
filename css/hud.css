@@ -695,3 +695,5 @@ body.pu-ride #touch :is(.t-left, .t-right, .t-extra) { display: none; }
 .st-chain { position: fixed; left: 50%; bottom: 23%; transform: translateX(-50%) scale(.8); opacity: 0; text-align: center; transition: opacity .15s, transform .15s; white-space: nowrap; }
 .st-chain.on { opacity: 1; transform: translateX(-50%); } .st-chain b { display: block; font: italic 900 32px/1 var(--font, system-ui); color: #ffd23a; } .st-chain small { font: 800 13px system-ui; color: #ff8ac0; }
 @media (max-height: 520px) { .st-hud { top: 8px; left: 12px; } .st-pos b { font-size: 34px; } .st-pos span { font-size: 13px; } .st-gap { font-size: 11px; } .st-pts { font-size: 13px; } .st-chain { bottom: 26%; } .st-chain b { font-size: 24px; } .st-chain small { font-size: 11px; } }
+#pursuit.street.raid .pu-stars { display: flex; position: fixed; left: 50%; top: 104px; transform: translateX(-50%); z-index: 2; } #pursuit.street .pu-stars i { font-size: 22px; }
+@media (max-height: 520px) { #pursuit.street.raid .pu-stars { top: 54px; } #pursuit.street .pu-stars i { font-size: 17px; } }

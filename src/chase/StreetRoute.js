@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { N, ROAD, BLOCK, roadLine } from './City.js?v=20261224155852';
+import { N, ROAD, BLOCK, roadLine } from './City.js?v=20261224160943';
 
 // Strecke für "Midnight Drift": jedes Mal neu gemischt, kreuz und quer durch das Neon-Viertel.
 // Gleiche Startzahl (seed) = gleiche Strecke -> beide Spieler fahren dasselbe Rennen.
@@ -107,4 +107,38 @@ export function finish(pts) {
   for (const t of turns) { const g = Math.min(end - 8, t.b + 7); if (g > start + 12 && (!gates.length || g - gates.at(-1) > 16)) gates.push(g); }
   gates.push(end);
   return { pts, n, turns, gates, start, end, length: (end - start) * STEP, step: STEP };
+}
+
+// ------------------------------------------------------------ Apex City: Bergstraße und Hafen (freies Straßen-Netz)
+// Punkte = Kreuzungen (x, z) der Stadt; gefahren wird hin oder zurück, je nach Startzahl.
+const WAYS = {
+  berg: [[[500, -300], [660, -470], [560, -620], [690, -770], [420, -790], [170, -640], [0, -345]], [[0, -345], [-270, -520], [-210, -680], [-340, -800], [-470, -600], [-560, -470], [-450, -310]], [[-450, -310], [-560, -470], [-470, -600], [-270, -520], [-210, -680], [170, -640], [0, -345]]],
+  hafen: [[[300, 490], [560, 470], [700, 420], [710, 200], [700, -40], [590, 0], [300, 0], [300, -100], [200, -100], [200, 0], [200, 100], [300, 100], [300, 200], [530, 310]], [[200, -200], [200, -100], [300, -100], [300, 0], [590, 0], [700, -40], [710, 200], [530, 310], [560, 470], [300, 490], [0, 496], [0, 335]], [[590, 0], [700, -40], [710, 200], [700, 420], [560, 470], [530, 310], [300, 200], [300, 100], [200, 100], [200, 200], [100, 200], [100, 100], [0, 100]]],
+};
+// Weg weich um Baustellen und Kanten herumführen
+function around(city, pts) {
+  const n = pts.length, off = new Float32Array(n);
+  pts.forEach((p, i) => {
+    if (city.isFree(p.x, p.z, 2.4)) return; let best = 0;
+    for (let l = 0.5; l < 6 && !best; l += 0.5) for (const s of [1, -1]) if (city.isFree(p.x - Math.cos(p.yaw) * l * s, p.z + Math.sin(p.yaw) * l * s, 2.4)) { best = l * s; break; }
+    for (let k = -8; k <= 8; k++) { const j = i + k; if (j < 1 || j > n - 2) continue; const v = best * (0.5 + 0.5 * Math.cos(k / 8 * Math.PI)); if (Math.abs(v) > Math.abs(off[j])) off[j] = v; }
+  });
+  return pts.map((p, i) => ({ x: p.x - Math.cos(p.yaw) * off[i], z: p.z + Math.sin(p.yaw) * off[i], r: 0 }));
+}
+export function buildNetRoute(city, place, seed) {
+  const r = rng(seed), L = WAYS[place] || WAYS.hafen, first = Math.floor(r() * L.length), flip = r() < 0.5; let best = null;
+  for (let t = 0; t < L.length * 2; t++) {
+    let W = L[(first + (t >> 1)) % L.length]; if ((t % 2 === 1) !== flip) W = [...W].reverse();
+    const ids = W.map(([x, z]) => city.nodes.findIndex((n) => Math.hypot(n.x - x, n.z - z) < 2)), P = []; let ok = ids.every((i) => i >= 0);
+    for (let k = 0; ok && k < ids.length - 1; k++) {
+      const q = city.adj[ids[k]].filter((a) => a.to === ids[k + 1]).sort((a, b) => a.e.len - b.e.len)[0]; if (!q) { ok = false; break; }
+      const pts = q.e.a === ids[k] && q.e.b === ids[k + 1] ? q.e.pts : [...q.e.pts].reverse(), a = pts[0], b = pts.at(-1);
+      // Punkte dicht an Kreuzungen weglassen, dort kommt eine runde Ecke hin
+      P.push({ x: a[0], z: a[1], r: k ? 14 : 0 }, ...pts.filter((p) => Math.hypot(p[0] - a[0], p[1] - a[1]) > 17 && Math.hypot(p[0] - b[0], p[1] - b[1]) > 17).map((p) => ({ x: p[0], z: p[1], r: 0 })));
+      if (k === ids.length - 2) P.push({ x: b[0], z: b[1] });
+    }
+    if (!ok) continue; const pts = densify(around(city, densify(P))); let hit = 0; for (const p of pts) if (!city.isFree(p.x, p.z, 1.9)) hit++;
+    if (!best || hit < best.hit) best = { hit, pts }; if (hit <= (t < L.length ? 0 : 3)) break;
+  }
+  const out = finish(best.pts); out.hit = best.hit; return out;
 }
