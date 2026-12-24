@@ -25,12 +25,13 @@ export class Flight {
   #clear(a, b, m) { const C = this.p.city, n = Math.ceil(a.distanceTo(b) / 5); for (let k = 1; k < n; k++) { const t = k / n, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, y = a.y + (b.y - a.y) * t; for (const [u, v] of [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]]) if (C.roofAt(x + u, z + v) > y - 3) return false; } return true; }
   // Hubschrauber: durch die Straßenschluchten der Innenstadt, über den Strand, dann zum Versteck. Jede Verbindung ist frei von Häusern.
   #heliCourse(n) {
-    const C = this.p.city, start = this.p.crew.heli.physics.position.clone(), end = V(HIDEOUT[0], 26, HIDEOUT[1]), pool = [], R = this.R; start.y += 26;
+    const C = this.p.city, start = this.p.crew.heli.physics.position.clone(), end = V(HIDEOUT[0], 26, HIDEOUT[1]), pool = [], R = this.R, y0 = start.y;
     for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) { const x = -300 + i * 100, z = -200 + j * 100; for (const [a, b] of [[0, 0], [50, 0], [0, 50]]) pool.push(V(x + a, 15 + ((i * 7 + j * 5 + a) % 5) * 4, z + b)); }
     for (let x = -420; x <= 420; x += 140) pool.push(V(x, R + 3, 606)); for (const [x, z] of [[470, 40], [470, 250], [0, 270], [-200, 280], [-420, 120], [-430, -90], [430, -270], [150, -290], [-130, -290], [640, 60], [640, 330], [-380, 420]]) pool.push(V(x, 0, z));
     const ok = pool.filter((p) => { const t = this.#top(p.x, p.z, Math.min(R, 6)); if (!p.y || t > p.y - 4) p.y = this.#top(p.x, p.z, R) + R + 5; return p.y < 75; });
     let best = null, bs = -1; const rnd = Math.random;
-    for (let t = 0; t < 260; t++) {
+    // Startet er direkt neben einem hohen Haus, erst weiter oben suchen (senkrecht steigen geht immer)
+    for (const up of [26, 48, 75, 110]) { if (best?.length === n) break; start.y = y0 + up; best = null; bs = -1; for (let t = 0; t < 260; t++) {
       const L = []; let a = start, dir = null, score = 0;
       while (L.length < n) {
         const left = n - L.length, c = ok.filter((p) => { if (L.includes(p)) return false; const e = Math.hypot(p.x - a.x, p.z - a.z); if (e < 80 || e > (L.length ? 260 : 420)) return false; if (Math.hypot(p.x - end.x, p.z - end.z) > 130 + left * 175) return false; if (dir && Math.abs(wrap(Math.atan2(p.x - a.x, p.z - a.z) - dir)) > 1.65) return false; return true; });
@@ -38,7 +39,9 @@ export class Flight {
         score += q.y < 30 ? 2 : 1; dir = Math.atan2(q.x - a.x, q.z - a.z); L.push(q); a = q;
       }
       score += L.length * 3 - Math.hypot(a.x - end.x, a.z - end.z) / 90; if (L.length && score > bs) { bs = score; best = L; } if (L.length === n && t > 60) break;
-    }
+    } }
+    // Notfall: gleichmäßig verteilte Ringe über den Dächern, damit es nie zu wenige gibt
+    if (best?.length !== n) best = Array.from({ length: n }, (_, i) => { const k = (i + 1) / (n + 1), dx = end.x - start.x, dz = end.z - start.z, l = Math.hypot(dx, dz) || 1, s = Math.sin(k * Math.PI) * (l < 500 ? 230 : 70) * (Math.hypot((start.x + end.x) / 2 - dz / l * 230, (start.z + end.z) / 2 + dx / l * 230) < Math.hypot((start.x + end.x) / 2 + dz / l * 230, (start.z + end.z) / 2 - dx / l * 230) ? 1 : -1), x = start.x + dx * k - dz / l * s, z = start.z + dz * k + dx / l * s; return V(x, this.#top(x, z, R + 6) + R + 6, z); });
     return (best || [V(0, 60, 0)]).map((p) => p.clone());
   }
   #meshes() {
