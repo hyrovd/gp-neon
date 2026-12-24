@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildFigure } from './Figure.js?v=20261224110836';
+import { buildFigure } from './Figure.js?v=20261224111122';
 
 // Motorrad: ersetzt die Karosserie eines Car-Objekts (Physik bleibt die vom Auto), legt sich in Kurven. Fahrer nur sichtbar, wenn jemand fährt.
 export function makeBike(car, { primary = '#e01f3d' } = {}) {

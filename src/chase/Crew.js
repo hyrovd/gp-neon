@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { buildFigure, buildHelicopter, buildPlane } from './Figure.js?v=20261224110836';
-import { makeStreetCar } from './StreetCar.js?v=20261224110836';
-import { Car } from '../car/Car.js?v=20261224110836';
-import { Boats } from './Boats.js?v=20261224110836';
-import { makeBike } from './Bike.js?v=20261224110836';
-import { Entry, doorOf } from './Entry.js?v=20261224110836';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261224110836';
+import { buildFigure, buildHelicopter, buildPlane } from './Figure.js?v=20261224111122';
+import { makeStreetCar } from './StreetCar.js?v=20261224111122';
+import { Car } from '../car/Car.js?v=20261224111122';
+import { Boats } from './Boats.js?v=20261224111122';
+import { makeBike } from './Bike.js?v=20261224111122';
+import { Entry, doorOf } from './Entry.js?v=20261224111122';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261224111122';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -394,7 +394,16 @@ export class Crew {
 
   // ------------------------------------------------------------ Fliegen
   // Boost in der Luft: gleiche Anzeige wie Nitro, lädt sich von selbst wieder auf
-  #airBoost(h, dt, want) { h.ers ??= 1; h.ersActive = !!want && h.ers > 0.02 && !(h.spent && h.ers < 0.15); h.spent = want ? h.ers <= 0.02 || (h.spent && h.ers < 0.15) : false; h.ers = Math.max(0, Math.min(1, h.ers + dt * (h.ersActive ? -0.2 : 0.07))); return h.ersActive; }
+  #airBoost(h, dt, want) { h.ers ??= 1; h.ersActive = !!want && h.ers > 0.02 && !(h.spent && h.ers < 0.15); h.spent = want ? h.ers <= 0.02 || (h.spent && h.ers < 0.15) : false; h.ers = Math.max(0, Math.min(1, h.ers + dt * (h.ersActive ? -0.2 : 0.07))); this.#jets(h, dt); return h.ersActive; }
+  // Boost-Düsen: zwei blaue Flammen am Heck, flackern und wachsen mit dem Schub
+  #jets(h, dt) {
+    if (!h.jets) {
+      const pl = h === this.plane, g = new THREE.ConeGeometry(0.42, 4.6, 14, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -2.3), mat = (c, o) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.6), transparent: true, opacity: o, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+      const a = mat('#1f6dff', 0.62), b = mat('#d8f4ff', 0.95); h.jets = new THREE.Group(); h.jetK = 0; for (const s of [1, -1]) { const f = new THREE.Group(); f.add(new THREE.Mesh(g, a)); const i = new THREE.Mesh(g, b); i.scale.set(0.5, 0.5, 0.55); f.add(i); const e = new THREE.Mesh(new THREE.CircleGeometry(0.4, 16), b); e.rotation.y = Math.PI; e.position.z = -0.05; f.add(e); f.position.set(s * (pl ? 1.7 : 0.62), pl ? 0.75 : 1.05, pl ? -1.1 : -1.3); h.jets.add(f); } h.jets.name = 'jets'; h.object.add(h.jets);
+    }
+    if (h.ersActive && !h.jetOn) this.P.game.audio.airBoost?.(); h.jetOn = h.ersActive;
+    h.jetK += ((h.ersActive ? 1 : 0) - h.jetK) * Math.min(1, dt * 9); h.jets.visible = h.jetK > 0.03; const k = h.jetK * (0.85 + Math.random() * 0.3); for (const f of h.jets.children) f.scale.set(h.jetK, h.jetK, k * 1.3);
+  }
   #fly(dt) {
     const h = this.heli, ph = h.physics, p = ph.position, C = this.P.city, K = this.P.over ? { fwd: 0, side: 0 } : this.P.cine.locked ? { fwd: 0, side: 0, up: true } : this.keys();
     if (this.air < 0.4 && this.P.duo?.waiting) { if (K.up) this.#waitMsg(); K.up = false; K.fwd = 0; }
@@ -600,7 +609,7 @@ export class Crew {
     this.camPos.set(this.camLook.x + dx * this.camR, this.camLook.y + sp * this.camR + (fly ? 0 : 0.25), this.camLook.z + dz * this.camR);
     this.camFirst = false;
     cam.position.copy(this.camPos); cam.lookAt(this.camLook.x, this.camLook.y + (fly ? 0 : 0.2), this.camLook.z);
-    const fov = fly ? 62 + Math.min(14, ph.speed * 0.24) : this.walker.ersActive ? 68 : 62;
+    const fov = fly ? 62 + Math.min(14, ph.speed * 0.24) + (this.P.player.ersActive ? 11 : 0) : this.walker.ersActive ? 68 : 62;
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix(); }
   }
 

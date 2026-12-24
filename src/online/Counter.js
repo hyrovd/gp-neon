@@ -1,6 +1,6 @@
 // Anonymer Besucherzähler für die öffentliche Version (GitHub). Es werden nur Zahlen hochgezählt:
 // "Besuche" bei jedem Start, "Spieler" einmal pro Gerät, "Rennen" pro beendetem Rennen. Keine Namen, keine Daten.
-import { PUBLIC } from '../brand.js?v=20261224110836';
+import { PUBLIC } from '../brand.js?v=20261224111122';
 const BASE = 'https://abacus.jasoncameron.dev', NS = 'apexrush-gpneon-2';   // -2: am 23.12.2026 neu bei 0 gestartet (vorher haben Tests mitgezählt)
 // Auf dem eigenen Rechner (Tests, start.command) wird nichts gezählt
 const LOCAL = /^(localhost|127\.|192\.168\.|10\.|\[::1\])/.test(location.hostname);
