@@ -1,4 +1,4 @@
-import { ACTION_NAMES, keyName, DEFAULT_SETTINGS } from '../core/Settings.js?v=20261224150714';
+import { ACTION_NAMES, keyName, DEFAULT_SETTINGS } from '../core/Settings.js?v=20261224155121';
 
 // Einstellungs-Menü mit Reitern. Jede Zeile ist in TABS beschrieben – neue Einstellungen einfach dort ergänzen.
 const TABS = [
@@ -25,7 +25,7 @@ const TABS = [
     { type: 'range', path: 'audio.master', label: 'Gesamt', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
     { type: 'range', path: 'audio.engine', label: 'Motor', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
     { type: 'range', path: 'audio.effects', label: 'Effekte & Coins', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
-    { type: 'range', path: 'audio.music', label: 'Lobby-Musik', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+    { type: 'range', path: 'audio.music', label: 'Musik', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
     { type: 'range', path: 'audio.ambience', label: 'Publikum & Wind', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
     { type: 'test-sound', label: 'Ton testen' },
   ] },

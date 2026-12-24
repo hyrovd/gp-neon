@@ -106,7 +106,30 @@ export const MUSIC_TRACKS = [
   },
 ];
 
+// Eigene Lieder für die Straßenrennen (street): laufen nur dort, nicht im Laden
+export const STREET_TRACKS = [
+  {
+    id: 'midnight', name: 'Midnight Drift', street: true, sub: true, bell: true, bpm: 104, root: 45, scale: 'insen', prog: [0, 0, 1, 0],
+    drums: { k: 'k..k..k...k.....', s: '....c.......c..c', h: 'h.h.h.h.h.h.hhh.' }, taiko: '..........t.t...t.....t...t.t.tt',
+    bass: '1..1..1...8.1...', dirt: 1, pad: null, lead: { wave: 'triangle', vol: 0.085, oct: 2, cut: 5000 }, delay: 0.32,
+    riff: ['0...3.4.3...1.0.', '0...3.4.6...4.3.', '3...1.0.3.4.1...', '0.1.3...4.3.1.0.'],
+  },
+  {
+    id: 'parkdeck', name: 'Parkdeck', street: true, sub: true, bell: true, bpm: 84, root: 43, scale: 'insen', prog: [0, 0, 2, 1],
+    drums: { k: 'k......k..k.....', s: '....c.......c...', h: 'h..hh..hh..hh.h.' }, taiko: '................t.......t.......',
+    bass: '1......1..5.....', dirt: 0.5, pad: { wave: 'triangle', vol: 0.035, cut: 700 }, lead: { wave: 'triangle', vol: 0.055, oct: 2, cut: 4000 }, delay: 0.4,
+    riff: ['0.....3...4.....', '3.....1.........', '4.....3...1.....', '0...............'],
+  },
+  {
+    id: 'lastboss', name: 'Last Boss', street: true, sub: true, bell: true, bpm: 136, root: 40, scale: 'insen', prog: [0, 1, 0, 3],
+    drums: { k: 'k..k..k.k..k..k.', s: '....s.......s...', h: 'hhhhhhhhhhhhhhhh' }, taiko: 't.....t...t...t.t.t...t.t.t.tttt',
+    bass: '1..1..1.1..1..8.', dirt: 2.4, pad: { wave: 'sawtooth', vol: 0.022, cut: 600 }, lead: { wave: 'triangle', vol: 0.075, oct: 2, cut: 5000 }, delay: 0.22,
+    riff: ['0.0.4.3.0.0.6.4.', '1.1.4.3.1.1.3.0.', '0.0.4.3.0.0.6.8.', '6.4.3.1.6.4.3.1.'],
+  },
+];
+
 export const SCALES = {
+  insen: [0, 1, 5, 7, 10],
   major: [0, 2, 4, 5, 7, 9, 11],
   minor: [0, 2, 3, 5, 7, 8, 10],
   dorian: [0, 2, 3, 5, 7, 9, 10],
@@ -114,5 +137,5 @@ export const SCALES = {
 };
 
 export function findTrack(id) {
-  return MUSIC_TRACKS.find((t) => t.id === id) || null;
+  return MUSIC_TRACKS.find((t) => t.id === id) || STREET_TRACKS.find((t) => t.id === id) || null;
 }

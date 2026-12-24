@@ -316,6 +316,7 @@ export class Audio {
   }
 
   discoBeat(b) { this.#burst(0.16, 130, 0.42); if (b % 2) this.#burst(0.05, 5200, 0.07, 'highpass'); this.#tone([110, 110, 131, 98][(b >> 2) % 4] * (b % 2 ? 2 : 1), 0.2, { type: 'sawtooth', vol: 0.035 }); }
+  rev() { this.#burst(0.5, 260, 0.3); this.#tone(70, 0.75, { type: 'sawtooth', vol: 0.16, slide: 260 }); this.#tone(105, 0.75, { type: 'sawtooth', vol: 0.09, slide: 390 }); this.#burst(0.3, 900, 0.12, 'bandpass'); }   // Motor heult auf
   airBoost() { this.#burst(0.9, 700, 0.3, 'bandpass'); this.#burst(0.25, 160, 0.35); this.#tone(120, 0.8, { type: 'sawtooth', vol: 0.05, slide: 420 }); }
   startLight() { this.#tone(660, 0.25, { vol: 0.18 }); }
   go() { this.#tone(1320, 0.6, { vol: 0.2, type: 'triangle' }); }

@@ -1,4 +1,4 @@
-import { SCALES, findTrack } from './MusicTracks.js?v=20261224150714';
+import { SCALES, findTrack } from './MusicTracks.js?v=20261224155121';
 
 // Spielt die Lobby-Musik live (Web Audio): Schlagzeug, Bass, Flächen, Arpeggio und Melodie
 // werden aus dem Rezept in MusicTracks.js Schritt für Schritt erzeugt.
@@ -10,6 +10,8 @@ export class Music {
     this.audio = audio;
     this.wanted = null;      // welcher Song laufen soll (auch bevor Ton erlaubt ist)
     this.song = null;        // { track, gain, step, next, melody }
+    this.level = 1;          // Straßenrennen: 0 = nur dumpfer Bass, 1 = voll, 2–3 = extra Trommeln und Glocken
+    this.rate = 1;           // Tempo (letztes Stück schneller, Zeitlupe langsamer)
     setInterval(() => this.#tick(), 25);
   }
 
@@ -33,7 +35,7 @@ export class Music {
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0, ctx.currentTime);
     gain.gain.linearRampToValueAtTime(1, ctx.currentTime + 1.2);
-    gain.connect(a.musicBus);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = track.street && this.level < 1 ? 230 : 20000; gain.connect(lp).connect(a.musicBus);
     // Echo für Melodie & Arpeggio
     const stepDur = 60 / track.bpm / 4;
     const delay = ctx.createDelay(2);
@@ -44,9 +46,12 @@ export class Music {
     wet.gain.value = track.delay || 0;
     delay.connect(fb).connect(delay);
     delay.connect(wet).connect(gain);
-    this.song = { track, gain, send: delay, step: 0, next: ctx.currentTime + 0.1, stepDur, melody: melody(track) };
+    this.song = { lp, track, gain, send: delay, step: 0, next: ctx.currentTime + 0.1, stepDur, melody: track.riff ? riff(track) : melody(track) };
     if (track.lofi) this.#crackle(gain);
   }
+
+  // Beim Startzeichen: Takt neu beginnen, voller Beat
+  drop() { const s = this.song; if (!s?.track.street) return; this.level = 1; s.step = 0; s.next = this.audio.ctx.currentTime + 0.03; this.#noise(s, s.next, 1.1, 'highpass', 5000, 0.2); }
 
   #fadeOut() {
     const s = this.song;
@@ -66,12 +71,13 @@ export class Music {
     if (this.wanted && !this.song) this.#start(this.wanted);
     const s = this.song;
     if (!s) return;
-    const ahead = a.ctx.currentTime + 0.15;
+    if (s.track.street) s.lp.frequency.setTargetAtTime(this.level < 1 ? 230 : 20000, a.ctx.currentTime, this.level < 1 ? 0.25 : 0.04);
+    const ahead = a.ctx.currentTime + 0.15, stepDur = s.stepDur / (s.track.street ? this.rate : 1);
     if (s.next < a.ctx.currentTime - 0.5) s.next = a.ctx.currentTime + 0.05;   // nach Pause neu einsetzen
     while (s.next < ahead) {
       const swing = s.step % 2 ? (s.track.swing || 0) * s.stepDur * 2 : 0;
       this.#playStep(s, s.step, s.next + swing);
-      s.next += s.stepDur;
+      s.next += stepDur;
       s.step = (s.step + 1) % LOOP;
     }
   }
@@ -90,8 +96,9 @@ export class Music {
     if (d.h[i] === 'h') this.#hat(s, t, 0.04);
     if (d.h[i] === 'o') this.#hat(s, t, 0.18);
 
+    if (tr.street) this.#street(s, tr, step, i, bar, t, note);
     const b = tr.bass[i];
-    if (b && b !== '.') {
+    if (b && b !== '.' && !tr.sub) {
       const off = { 1: 0, 3: 2, 5: 4, 8: 7 }[b] ?? 0;
       let len = 1;
       if (tr.bassLong) while (len < 8 && tr.bass[i + len] === '.') len++;
@@ -114,11 +121,29 @@ export class Music {
     }
 
     const m = s.melody[step];
-    if (m) {
+    if (m && tr.bell) this.#bell(s, midi(note(m.d, tr.lead.oct)), t, tr.lead.vol);
+    else if (m) {
       const L = tr.lead;
       this.#voice(s, midi(note(m.d, L.oct)), t, s.stepDur * m.len * 0.9, { wave: L.wave, vol: L.vol, cut: L.cut, send: 0.8, detune: L.supersaw ? [-12, 0, 12] : [0] });
     }
   }
+
+  // Straßen-Beat: tiefer 808-Bass, Trommeln und zweite Glocken-Stimme je nach Stimmung (level)
+  #street(s, tr, step, i, bar, t, note) {
+    const b = tr.bass[i];
+    if (b && b !== '.') { let len = 1; while (len < 7 && i + len < BAR && tr.bass[i + len] === '.') len++; this.#sub(s, midi(note({ 1: 0, 3: 2, 5: 4, 8: 7 }[b] ?? 0, -1)), t, s.stepDur * len, tr.dirt || 1); }
+    if (tr.taiko?.[(bar % 2) * BAR + i] === 't') this.#taiko(s, t, bar % 2 && i > 10 ? 1.25 : 1);
+    if (this.level > 1.6 && [0, 3, 6, 8, 11, 14].includes(i)) this.#taiko(s, t, i % 8 ? 1.6 : 1.1);
+    if (this.level > 1.3 && i % 2) this.#hat(s, t, 0.03);
+    if (this.level > 2.2 && i % 4 === 2) this.#bell(s, midi(note([0, 4, 2, 6][(step >> 2) % 4], tr.lead.oct + 1)), t, tr.lead.vol * 0.55);
+  }
+  #dirt(k) { const key = 'd' + k; if (!this[key]) { const n = 512, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n / 2) - 1; c[i] = Math.tanh(x * (1.5 + k * 2)); } this[key] = c; } return this[key]; }
+  #sub(s, f, t, dur, dirt) {
+    const ctx = this.audio.ctx, o = ctx.createOscillator(), g = ctx.createGain(), w = ctx.createWaveShaper(), l = ctx.createBiquadFilter(); w.curve = this.#dirt(dirt); l.type = 'lowpass'; l.frequency.value = 320 + dirt * 260;
+    o.frequency.setValueAtTime(f * 2.2, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.05); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.3, t + 0.008); g.gain.setTargetAtTime(0, t + dur * 0.75, 0.09); o.connect(w).connect(l).connect(g).connect(s.gain); o.start(t); o.stop(t + dur + 0.5);
+  }
+  #taiko(s, t, k = 1) { const ctx = this.audio.ctx, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(155 * k, t); o.frequency.exponentialRampToValueAtTime(72 * k, t + 0.18); g.gain.setValueAtTime(0.24, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3); o.connect(g).connect(s.gain); o.start(t); o.stop(t + 0.32); this.#noise(s, t, 0.05, 'bandpass', 900, 0.08); }
+  #bell(s, f, t, vol) { for (const [m, v, d] of [[1, 1, 0.7], [2.76, 0.45, 0.28], [5.4, 0.2, 0.12]]) { const ctx = this.audio.ctx, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f * m; g.gain.setValueAtTime(vol * v, t); g.gain.exponentialRampToValueAtTime(0.0008, t + d); o.connect(g).connect(s.gain); if (m === 1) { const sg = ctx.createGain(); sg.gain.value = 0.7; g.connect(sg).connect(s.send); } o.start(t); o.stop(t + d + 0.05); } }
 
   // ------------------------------------------------------------ Instrumente
 
@@ -206,6 +231,9 @@ function scaleNote(tr, degree) {
   const oct = Math.floor(degree / sc.length);
   return tr.root + sc[((degree % sc.length) + sc.length) % sc.length] + 12 * oct;
 }
+
+// Feste Melodie: '.' = Pause, Ziffer = Tonstufe
+function riff(tr) { const q = tr.riff.join(''); return Array.from({ length: LOOP }, (_, i) => (q[i] && q[i] !== '.' ? { i, d: parseInt(q[i], 36), len: 1 } : null)); }
 
 // Melodie aus Zufall mit festem Startwert: jeder Song hat immer dieselbe Melodie.
 // Takt 1+2 = Motiv, Takt 3 = Motiv wiederholt, Takt 4 = Variation.

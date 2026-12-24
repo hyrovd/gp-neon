@@ -685,3 +685,13 @@ body.touch-mode #pursuit .pu-use.dim { min-height: 46px; }
 body.pu-ride #touch :is(.t-left, .t-right, .t-extra) { display: none; }
 @media (max-height: 520px) { body.touch-mode #pursuit .pu-status { max-width: 225px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; } }
 @media (max-height: 520px) { #touch .t-drs { min-width: 56px; min-height: 42px; } }
+
+/* Midnight Drift: Straßenrennen */
+#pursuit.street .pu-stars, #pursuit.street .pu-coins, #pursuit.street .pu-status { display: none; }
+.st-hud { position: absolute; top: 14px; left: 20px; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.8); font-family: system-ui; pointer-events: none; }
+.st-hud.off { opacity: 0; transition: opacity .3s; }
+.st-pos { display: flex; align-items: baseline; gap: 6px; } .st-pos b { font: italic 900 52px/1 var(--font, system-ui); color: #ff2e88; } .st-pos.first b { color: #ffd23a; } .st-pos span { font: 800 17px system-ui; }
+.st-gap { font: 700 14px var(--mono, monospace); color: #cfe0ff; margin-top: 2px; } .st-pts { font: 800 16px system-ui; color: #27e7ff; margin-top: 3px; }
+.st-chain { position: fixed; left: 50%; bottom: 23%; transform: translateX(-50%) scale(.8); opacity: 0; text-align: center; transition: opacity .15s, transform .15s; white-space: nowrap; }
+.st-chain.on { opacity: 1; transform: translateX(-50%); } .st-chain b { display: block; font: italic 900 32px/1 var(--font, system-ui); color: #ffd23a; } .st-chain small { font: 800 13px system-ui; color: #ff8ac0; }
+@media (max-height: 520px) { .st-hud { top: 8px; left: 12px; } .st-pos b { font-size: 34px; } .st-pos span { font-size: 13px; } .st-gap { font-size: 11px; } .st-pts { font-size: 13px; } .st-chain { bottom: 26%; } .st-chain b { font-size: 24px; } .st-chain small { font-size: 11px; } }

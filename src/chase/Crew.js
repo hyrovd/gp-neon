@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { buildFigure, buildHelicopter, buildPlane } from './Figure.js?v=20261224150714';
-import { makeStreetCar } from './StreetCar.js?v=20261224150714';
-import { Car } from '../car/Car.js?v=20261224150714';
-import { Boats } from './Boats.js?v=20261224150714';
-import { makeBike } from './Bike.js?v=20261224150714';
-import { Entry, doorOf } from './Entry.js?v=20261224150714';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261224150714';
+import { buildFigure, buildHelicopter, buildPlane } from './Figure.js?v=20261224155121';
+import { makeStreetCar } from './StreetCar.js?v=20261224155121';
+import { Car } from '../car/Car.js?v=20261224155121';
+import { Boats } from './Boats.js?v=20261224155121';
+import { makeBike } from './Bike.js?v=20261224155121';
+import { Entry, doorOf } from './Entry.js?v=20261224155121';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261224155121';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -184,7 +184,7 @@ export class Crew {
 
   // ------------------------------------------------------------ Aus- und Einsteigen
   target() {   // was könnte man gerade tun? -> { text, go }
-    const P = this.P;
+    const P = this.P; if (P.race) return null;   // im Straßenrennen bleibt man im Auto
     if (this.mode === 'car') return Math.abs(this.car.physics.speed) < 5 ? { text: 'Aussteigen', go: () => this.exitCar() } : null;
     if (this.mode === 'fly') return this.air < 0.7 && Math.hypot(this.heli.physics.velocity.x, this.heli.physics.velocity.z) < 4 ? { text: 'Aussteigen', go: () => this.exitHeli() } : null;
     if (this.mode === 'plane') return this.air < 0.5 && this.plane.physics.speed < 4 ? { text: 'Aussteigen', go: () => this.exitPlane() } : null;
@@ -210,6 +210,7 @@ export class Crew {
   }
 
   interact() {
+    if (this.P.race) return;
     const t = this.target();
     if (t) { this.P.game.audio.click(); t.go(); }
     else if (this.mode === 'ride' || this.mode === 'spec') return;
@@ -656,8 +657,9 @@ export class Crew {
     const T = this.P.game.touch; if (T) { this.hand = T.root.querySelector('.t-hand'); T.onHand = () => { const P = this.P; if (!P.over && !P.game.paused && !this.gone) this.interact(); }; }
     this.P.el.appendChild(b); this.use = b; this.useT = b.querySelector('span');
   }
+  labels() { this.#labels(); }
   #hud() {
-    const t = this.P.over ? null : this.target(), txt = t?.text || (this.touch && this.mode === 'car' && !this.P.over ? 'Aussteigen' : '');   // am Handy bleibt der Knopf auch beim Fahren da (Vollbremsung und raus)
+    const t = this.P.over ? null : this.target(), txt = t?.text || (this.touch && this.mode === 'car' && !this.P.over && !this.P.street ? 'Aussteigen' : '');   // am Handy bleibt der Knopf auch beim Fahren da (Vollbremsung und raus)
     if (txt !== this.useTxt) { this.useTxt = txt; this.useT.textContent = txt; this.use.classList.toggle('hidden', !txt); if (this.hand) { this.hand.querySelector('em').textContent = txt; this.hand.classList.toggle('ready', !!txt); } }
     this.use.classList.toggle('dim', this.mode === 'car');
   }
@@ -669,7 +671,7 @@ export class Crew {
     const bike = m === 'car' && this.P.player?.streetKind === 'bike'; T.querySelector('.t-jump').textContent = bike ? 'Wheelie' : 'Sprung'; document.body.classList.toggle('pu-bike', bike);
     const d = T.querySelector('.t-drs'), e = T.querySelector('.t-ers'); d.textContent = L[2]; e.textContent = L[3]; d.style.visibility = L[2] ? '' : 'hidden';
     // Tastenhilfe bleibt zu Fuß und in der Luft immer stehen
-    const K = this.P.game.settings?.touchMode ? null : { foot: [['E', 'sprinten'], ['Shift', 'ducken'], ['Leertaste', 'springen']], fly: [['W', 'hoch'], ['S', 'runter'], ['A/D', 'lenken'], ['Shift', 'Boost']], plane: [['S', 'hoch'], ['W', 'runter'], ['A/D', 'lenken'], ['Shift', 'Boost']], car: bike ? [['Leertaste', 'Wheelie'], ['Sprung + S', 'Backflip'], ['Sprung + A/D', '360']] : null }[m];
+    const K = this.P.game.settings?.touchMode ? null : { foot: [['E', 'sprinten'], ['Shift', 'ducken'], ['Leertaste', 'springen']], fly: [['W', 'hoch'], ['S', 'runter'], ['A/D', 'lenken'], ['Shift', 'Boost']], plane: [['S', 'hoch'], ['W', 'runter'], ['A/D', 'lenken'], ['Shift', 'Boost']], car: bike ? [['Leertaste', 'Wheelie'], ['Sprung + S', 'Backflip'], ['Sprung + A/D', '360']] : this.P.street ? [['E', 'Drift'], ['Shift', 'Nitro']] : null }[m];
     if (this.help) { this.help.innerHTML = (K || []).map(([a, b]) => `<span><kbd>${a}</kbd><em>${b}</em></span>`).join(''); this.help.classList.toggle('hidden', !K); }
     document.body.classList.toggle('pu-ride', m === 'ride'); document.body.classList.toggle('pu-foot', m === 'foot'); document.body.classList.toggle('pu-car', m === 'car' && !this.gone); document.body.classList.toggle('pu-fly', m === 'fly' || m === 'plane'); document.body.classList.toggle('pu-plane', m === 'plane');
     const n = this.P.ui?.nitroBox?.querySelector('span'); if (n) n.textContent = m === 'foot' ? 'AUSDAUER' : m === 'boat' ? 'TURBO' : m === 'fly' || m === 'plane' ? 'BOOST' : 'NITRO';
