@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261224113059';
-import { RENDER } from '../config.js?v=20261224113059';
-import { ultraFog } from './UltraAtmosphere.js?v=20261224113059';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261224114004';
+import { RENDER } from '../config.js?v=20261224114004';
+import { ultraFog } from './UltraAtmosphere.js?v=20261224114004';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
 
@@ -20,7 +20,7 @@ const GROUND_NOISE = `
 const GRASS_PHOTO = { tex: { value: null }, on: { value: 0 } };
 let grassPhotoLoading = null;
 function loadGrassPhoto() {
-  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261224113059').then((m) => {
+  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261224114004').then((m) => {
     const img = new Image();
     img.onload = () => {
       const t = new THREE.Texture(img);
@@ -268,7 +268,7 @@ export class Environment {
       if (this.scene !== myScene || this.disposed) return;
       tex.mapping = THREE.EquirectangularReflectionMapping;
       const pmrem = new THREE.PMREMGenerator(renderer);
-      const env = pmrem.fromEquirectangular(tex).texture;
+      const rt = pmrem.fromEquirectangular(tex), env = rt.texture; this.envRT.push(rt);
       pmrem.dispose();
       const wet = this.weather !== 'clear';
       this.scene.environment = env;
@@ -326,6 +326,10 @@ export class Environment {
     return !!this.time.night;
   }
 
+  // Himmels-Spiegelungen freigeben (sind je etwa 6 MB groß)
+  envRT = [];
+  dispose() { this.disposed = true; for (const r of this.envRT) r.dispose(); this.envRT = []; }
+
   #sky(renderer) {
     const T = this.time, wet = this.weather !== 'clear';
     const sky = new Sky();
@@ -373,7 +377,8 @@ export class Environment {
     const envScene = new THREE.Scene();
     envScene.add(sky.clone());
     if (T.night) envScene.background = new THREE.Color('#1a2448');
-    this.scene.environment = pmrem.fromScene(envScene).texture;
+    const rt = pmrem.fromScene(envScene); this.envRT.push(rt); pmrem.dispose();
+    this.scene.environment = rt.texture;
     this.scene.environmentIntensity = T.env;
     const fog = new THREE.Color(T.fog);
     if (wet) fog.lerp(new THREE.Color('#7d8894'), T.night ? 0.15 : 0.6);

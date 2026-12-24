@@ -1,9 +1,10 @@
+import { freeOld } from '../utils/free.js?v=20261224114004';
 import * as THREE from 'three';
-import { buildStreetCar } from '../chase/StreetCar.js?v=20261224113059';
-import { buildHelicopter } from '../chase/Figure.js?v=20261224113059';
-import { buildingMaterial } from '../chase/City.js?v=20261224113059';
-import { createCarModel } from '../car/CarModel.js?v=20261224113059';
-import { isXmas, makeXmas } from './Xmas.js?v=20261224113059';
+import { buildStreetCar } from '../chase/StreetCar.js?v=20261224114004';
+import { buildHelicopter } from '../chase/Figure.js?v=20261224114004';
+import { buildingMaterial } from '../chase/City.js?v=20261224114004';
+import { createCarModel } from '../car/CarModel.js?v=20261224114004';
+import { isXmas, makeXmas } from './Xmas.js?v=20261224114004';
 
 // Startseite: zwei laufende Filmszenen nebeneinander, getrennt durch eine schräge Kante.
 // Links F1 im Sonnenuntergang, rechts die Flucht vor der Polizei bei Nacht.
@@ -174,7 +175,7 @@ export class HomeStage {
 
   #own() {   // dein eigenes Auto (gleiches Modell wie in der Garage)
     const key = `${this.show.ownRev}|${this.show.quality}`; if (key === this.ownKey || !this.show.lastCar) return; this.ownKey = key;
-    const g = this.left.own; g.clear(); const m = this.show.copyCar(g); this.left.me = m; g.add(this.#drop(3, 6.6));
+    const g = this.left.own, old = [...g.children]; g.clear(); const m = this.show.copyCar(g); this.left.me = m; g.add(this.#drop(3, 6.6)); for (const o of old) freeOld(o, g, this.show.car?.root, this.left.scene);
   }
 
   // ------------------------------------------------------------ jedes Bild

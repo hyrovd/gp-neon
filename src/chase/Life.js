@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { buildFigure, person } from './Figure.js?v=20261224113059';
-import { People } from './Venue.js?v=20261224113059';
-import { rng } from './NetCity.js?v=20261224113059';
-import { Ski } from './Ski.js?v=20261224113059';
-import { writeSave } from '../utils/storage.js?v=20261224113059';
+import { buildFigure, person } from './Figure.js?v=20261224114004';
+import { People } from './Venue.js?v=20261224114004';
+import { rng } from './NetCity.js?v=20261224114004';
+import { Ski } from './Ski.js?v=20261224114004';
+import { writeSave } from '../utils/storage.js?v=20261224114004';
 
 // Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
 const T = THREE, HI = 3.4;

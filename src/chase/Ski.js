@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure } from './Figure.js?v=20261224113059';
-import { rng } from './NetCity.js?v=20261224113059';
+import { buildFigure } from './Figure.js?v=20261224114004';
+import { rng } from './NetCity.js?v=20261224114004';
 
 // Skiberg von Follower City: eigene Piste weit außerhalb der Stadt. Hinauf geht es mit der Gondel.
 // z läuft talwärts (0 = Start, LEN = Ziel), Höhe kommt aus hill(x, z).

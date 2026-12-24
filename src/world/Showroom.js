@@ -1,11 +1,12 @@
+import { freeOld } from '../utils/free.js?v=20261224114004';
 import * as THREE from 'three';
-import { makeXmas, isXmas } from './Xmas.js?v=20261224113059';
+import { makeXmas, isXmas } from './Xmas.js?v=20261224114004';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { createCarModel } from '../car/CarModel.js?v=20261224113059';
-import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261224113059';
-import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261224113059';
-import { HomeStage } from './HomeStage.js?v=20261224113059';
+import { createCarModel } from '../car/CarModel.js?v=20261224114004';
+import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261224114004';
+import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261224114004';
+import { HomeStage } from './HomeStage.js?v=20261224114004';
 
 // Weicher Schatten direkt unter dem Auto (Reifen stehen auf dem Boden statt zu schweben)
 let contactTex = null;
@@ -235,13 +236,14 @@ export class Showroom {
 
   // livery = Teamfarben; parts = gewählte Bauteile (Etappe 6)
   showCar(livery, opts = {}) {
-    if (this.car) this.turntable.remove(this.car.root);
+    const old = this.car?.root; if (old) this.turntable.remove(old);
     this.lastCar = { args: [livery, opts], q: this.quality };
     this.ownRev = (this.ownRev || 0) + 1;   // eigenes Auto geändert -> auch in der Lobby-Reihe neu bauen
     this.car = createCarModel({ ...livery, helmet: opts.helmet || livery.helmet }, opts);
     this.car.root.position.y = 0.12;
     this.turntable.add(this.car.root);
     this.#upgrade(this.car, livery, -0.032);
+    freeOld(old, this.car.root, this.stage?.left.scene, this.turntable);
     // Licht und Leuchtkanten passen sich den Teamfarben an
     const main = /^#f{6}$/i.test(livery.primary) || /^#0{6}$/.test(livery.primary) ? '#FF2E88' : livery.primary;
     const acc = livery.accent || '#00E5FF';
@@ -287,7 +289,7 @@ export class Showroom {
     this.stageMode = mode;
     if (!mode) return;
     const key = `${this.quality}|${gtColors?.primary}|${gtColors?.glow}|${gtColors?.rim}`;
-    if (this.stage && this.stageKey !== key) { const o = this.stage; this.stage = null; for (const S of [o.left, o.right]) S.scene.traverse((q) => { q.geometry?.dispose?.(); }); }
+    if (this.stage && this.stageKey !== key) { const o = this.stage; this.stage = null; for (const S of [o.left, o.right]) freeOld(S.scene, this.car?.root); }
     if (!this.stage) { this.stage = new HomeStage(this, gtColors); this.stageKey = key; this.stage.split = mode === 'f1' ? 1 : mode === 'police' ? 0 : 0.5; this.stage.onHover = this.onHover; }
     this.stage.setMode(mode);
   }
