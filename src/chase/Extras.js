@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261227191516';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261227192338';
 
 // Extras für die Verfolgungsjagd: Neon-Chips zum Sammeln, Blitzer, Nagelbänder.
 

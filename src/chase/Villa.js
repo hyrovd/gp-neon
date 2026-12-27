@@ -1,8 +1,9 @@
-import { flaeche, laubwerk } from './Details.js?v=20261227191516';
+import { villaInnen } from './VillaInnen.js?v=20261227192338';
+import { flaeche, laubwerk } from './Details.js?v=20261227192338';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildStreetCar } from './StreetCar.js?v=20261227191516';
-import { gtLook } from '../progress/ChaseTuning.js?v=20261227191516';
+import { buildStreetCar } from './StreetCar.js?v=20261227192338';
+import { gtLook } from '../progress/ChaseTuning.js?v=20261227192338';
 
 // Deine Villa im Freien Leben: drei Stockwerke mit Säulen, Garage, Pool und Garten. Sie steht auf einem freien Platz an der Straße.
 const T = THREE, W = 26, D = 24, FRONT = 9.5;   // Grundstück und Abstand der Hauswand zur Straße
@@ -110,6 +111,7 @@ export function furnishVilla(L, R, { G, W, D, H, px, box, mat, glow, act, sofa, 
   // Whirlpool hinten in der Mitte
   mesh(new T.CylinderGeometry(1.75, 1.85, 0.6, 36), white, 0.2, 0.3, -D + 2.6); mesh(new T.CylinderGeometry(1.5, 1.5, 0.05, 36), mat('#2cc0ea', { emissive: '#1487b4', emissiveIntensity: 0.8, roughness: 0.05 }), 0.2, 0.6, -D + 2.6); mesh(new T.TorusGeometry(1.62, 0.05, 8, 48).rotateX(Math.PI / 2), glow('#ff5bd0', 1.8), 0.2, 0.62, -D + 2.6); const wp = { x0: -1.4 + px, x1: 1.8 + px, z0: -D + 1, z1: -D + 4.2, low: true, h: 0.6 }; R.solids.push(wp); act(0.2, -D + 4.8, 1.3, 'In den Whirlpool', () => L.sit(0.2, -D + 2.1, 0, wp));
   plant(-W + 0.6, -0.8); plant(W - 0.6, -0.8); plant(3.2, -0.7); plant(-3.2, -0.7); plant(W - 0.7, -12.6);
+  villaInnen(L, R, { G, W, D, H, px, act, chair });
 }
 
 // Heliplatz: freie Wiese gleich neben dem Grundstück

@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { buildFigure, person, stillFigure } from './Figure.js?v=20261227191516';
-import { People } from './Venue.js?v=20261227191516';
-import { rng } from './NetCity.js?v=20261227191516';
-import { Ski } from './Ski.js?v=20261227191516';
-import { fein } from './Details.js?v=20261227191516';
-import { einrichten, wandBild } from './Raeume.js?v=20261227191516';
-import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad } from './Villa.js?v=20261227191516';
-import { writeSave } from '../utils/storage.js?v=20261227191516';
+import { buildFigure, person, stillFigure } from './Figure.js?v=20261227192338';
+import { People } from './Venue.js?v=20261227192338';
+import { rng } from './NetCity.js?v=20261227192338';
+import { Ski } from './Ski.js?v=20261227192338';
+import { fein } from './Details.js?v=20261227192338';
+import { einrichten, wandBild } from './Raeume.js?v=20261227192338';
+import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad } from './Villa.js?v=20261227192338';
+import { writeSave } from '../utils/storage.js?v=20261227192338';
 
 // Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
 const T = THREE, ROOM_H = 3.4;
@@ -267,7 +267,7 @@ export class Life {
     const w = this.away; if (w !== this.awayWas) { this.awayWas = w; this.P.el.classList.toggle('away', w); }
     if (this.holdT > 0 && !this.P.game.paused && (this.holdT -= dt) <= 0) { const C = this.P.crew; C.busy = false; C.busyPose = null; const f = this.holdFn; this.holdFn = null; f?.(); }
     if (!this.P.game.paused) { this.#folk(dt); this.#crowdTick(dt); }
-    if (!this.inside) return; const R = this.room, ph = this.P.crew.walker.physics; R.time += dt; R.people.tick(dt, ph.position.x - R.place.x, ph.position.z, true, ph.speed, false); for (const s of R.spin) s.rotation.y += dt * 0.8;
+    if (!this.inside) return; const R = this.room, ph = this.P.crew.walker.physics; R.time += dt; R.people.tick(dt, ph.position.x - R.place.x, ph.position.z, true, ph.speed, false); for (const s of R.spin) s.rotation.y += dt * 0.8; R.tick?.(dt);
     if (R.tiles) { const b = Math.floor(R.time * 2.1), q = 1 - (R.time * 2.1) % 1; R.tiles.forEach((m, i) => m.color.setHSL(((i * 7 + b * 5) % 12) / 12, 0.9, 0.12 + 0.42 * q * ((i * 5 + b * 3) % 4 === 0 ? 1 : 0.35))); this.lamps[0].color.setHSL((b % 6) / 6, 0.9, 0.6); this.lamps[1].color.setHSL(((b + 3) % 6) / 6, 0.9, 0.6); if (b !== this.beat) { this.beat = b; this.P.game.audio.discoBeat?.(b); } }
     if (R.tv && (this.tvT = (this.tvT || 0) - dt) <= 0) {   // im Fernsehen läuft ein Rennen
       this.tvT = 0.08; const x = R.tv.c, t = R.time; x.fillStyle = '#7fc4ff'; x.fillRect(0, 0, 160, 40); x.fillStyle = '#4b8f4a'; x.fillRect(0, 40, 160, 50); const s = Math.sin(t * 0.7) * 26; for (let y = 40; y < 90; y += 2) { const k = (y - 40) / 50, m = 80 + s * (1 - k) ** 2, h = 4 + k * 62; x.fillStyle = Math.sin(18 / (k + 0.08) + t * 14) > 0 ? '#e8e8ea' : '#d32a3f'; x.fillRect(m - h * 1.12, y, h * 2.24, 2); x.fillStyle = '#4a4d55'; x.fillRect(m - h, y, h * 2, 2); }

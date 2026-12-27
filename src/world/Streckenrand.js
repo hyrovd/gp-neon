@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Topf, box, cyl, kugel } from './Topf.js?v=20261227191516';
-import { belebt, fest, neuUhr } from './Leute.js?v=20261227191516';
+import { Topf, box, cyl, kugel } from './Topf.js?v=20261227192338';
+import { belebt, fest, neuUhr } from './Leute.js?v=20261227192338';
 
 // Leben rund um die ganze Runde (nicht nur an der Zielgeraden): Kameratürme, Fotografen, Lounges, Zelte, Leinwände, Rettungswagen,
 // Fahnen, Kurvennummern und Campingplätze hinter den Kurven. Nachts dazu Lichtmasten mit hellen Flecken auf der Straße.

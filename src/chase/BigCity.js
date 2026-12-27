@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261227191516';
-import { buildingMaterial } from './City.js?v=20261227191516';
-import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261227191516';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261227191516';
-import { kranGeo, schiff } from './Hafen.js?v=20261227191516';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261227191516';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261227191516';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261227191516';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261227192338';
+import { buildingMaterial } from './City.js?v=20261227192338';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261227192338';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261227192338';
+import { kranGeo, schiff } from './Hafen.js?v=20261227192338';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261227192338';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261227192338';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261227192338';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.

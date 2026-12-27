@@ -1,8 +1,8 @@
-import { Streckenrand } from './Streckenrand.js?v=20261227191516';
+import { Streckenrand } from './Streckenrand.js?v=20261227192338';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TEAMS } from '../config.js?v=20261227191516';
-import { belebt, neuUhr } from './Leute.js?v=20261227191516';
+import { TEAMS } from '../config.js?v=20261227192338';
+import { belebt, neuUhr } from './Leute.js?v=20261227192338';
 
 // Leben neben der Rennstrecke: gemähter Rasen, Werbebanden, Bremstafeln, Fan-Zonen, Fahnen, Teamlaster,
 // Sponsoren-Bögen, Streckenposten, Heißluftballons und die Flugstaffel beim Start.
