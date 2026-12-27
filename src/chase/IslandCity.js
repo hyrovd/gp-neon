@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { NetCity, NOISE, worldPos } from './NetCity.js?v=20261227171538';
+import { NetCity, NOISE, worldPos } from './NetCity.js?v=20261227172624';
+import { plane, InselLeben } from './InselLeben.js?v=20261227172624';
 
 // Follower City (neue Stadt): Inseln mit echten Straßen UM die Häuser, Ringstraßen und Brücken.
 // Daten: assets/follower/stadt26.model.js (Häuser) + stadt26.map.js (Raster: frei/niedrig/hoch/Wasser + Straßen-Graph).
@@ -15,7 +16,7 @@ const wx = (x) => (x - CX) * S, wz = (y) => -(y - CY) * S;
 let prep = null;
 export function prepareIslandCity() {
   if (!prep) {
-    prep = Promise.all([import('../../assets/follower/stadt26.model.js?v=20261227171538'), import('../../assets/follower/stadt26.map.js?v=20261227171538')]).then(async ([m, map]) => {
+    prep = Promise.all([import('../../assets/follower/stadt26.model.js?v=20261227172624'), import('../../assets/follower/stadt26.map.js?v=20261227172624')]).then(async ([m, map]) => {
       const bin = atob(m.default), buf = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
       const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
@@ -51,7 +52,17 @@ export class IslandCity extends NetCity {
     // echte Haustüren, Plätze für Menschen und Marktstände (aus dem Modell)
     const E = m.extra; this.extra = E && { doors: E.doors.map(([x, y, nx, ny, r, g]) => ({ x: wx(x), z: wz(y), nx, nz: -ny, r: r * S, g })), people: E.people.map(([x, y]) => [wx(x), wz(y)]), stalls: E.stalls.map(([x, y, a]) => [wx(x), wz(y), a]) };
     this.#model(data.model);
+    const L = plane(this, S, CX, CY, ISLAND_SIZE); this.marks.push(...L.fest); this.neuFest(); this.leben = new InselLeben(this, L, ISLAND_SIZE); this.gras = this.leben.gras;
   }
+
+  // Platz freiräumen (Villa, Landeplatz); liefert eine Funktion, die alles zurückbringt
+  moebelWeg(x, z, r) {
+    const M = new THREE.Matrix4(), O = new THREE.Matrix4().makeScale(0, 0, 0), un = [], F = this.sdf, F0 = this.sdf0, alt = [], c = this.cell, R = r + 2;
+    for (const { m } of this.leben.tiles) for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); if (Math.hypot(M.elements[12] - x, M.elements[14] - z) < r) { un.push([m, i, M.clone()]); m.setMatrixAt(i, O); m.instanceMatrix.needsUpdate = true; } }
+    for (let j = Math.max(0, Math.floor((z - R - this.oz) / c)); j <= Math.min(this.h - 1, (z + R - this.oz) / c); j++) for (let i = Math.max(0, Math.floor((x - R - this.ox) / c)); i <= Math.min(this.w - 1, (x + R - this.ox) / c); i++) { const o = j * this.w + i; if (F0[o] > F[o] && Math.hypot(this.ox + (i + 0.5) * c - x, this.oz + (j + 0.5) * c - z) < R) { alt.push(o, F[o]); F[o] = F0[o]; } }
+    return () => { for (const [m, i, q] of un) { m.setMatrixAt(i, q); m.instanceMatrix.needsUpdate = true; } for (let k = 0; k < alt.length; k += 2) F[alt[k]] = alt[k + 1]; };
+  }
+  update(dt, time, cam) { const neu = cam && this.cullT - dt <= 0; super.update(dt, time, cam); this.leben?.update(time, cam, neu); }
 
   // Dachhöhen für den Hubschrauber: größte Modell-Höhe je 2-m-Zelle (beim ersten Gebrauch berechnet)
   #roofs() {

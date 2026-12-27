@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261227171538';
-import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261227171538';
+import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261227172624';
+import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261227172624';
 
 // Stadt mit freiem Straßen-Netz (Kreuzungen + Kanten statt Gitter): Grundlage für Follower City und die große Stadt.
 // map (alles in Metern): { w, h, cell, ox, oz, grid (0 frei, 1 niedrig, 2 hoch, 3 Wasser), nodes [[x, z]], edges [[a, b, breite, art, name, [x, z, …]]], roads [[breite, _, [x, z, …]]] }
@@ -217,6 +217,9 @@ export class NetCity {
   waterAt(x, z) { return this.sample(this.edgeF, x, z) < 0; }
 
   isFree(x, z, pad = 1.5) { return this.sample(this.sdf, x, z) > pad; }
+  // Bauplatz für Villa und Landeplatz: Bäume und parkende Autos zählen nicht, die werden dort weggeräumt
+  bauFrei(x, z, pad) { return this.sample(this.sdf0 || this.sdf, x, z) > pad; }
+  neuFest() { this.sdf0 = this.sdf; this.#solid(); }
   near() { return []; }
   nearWalls() { return []; }
   curveAt() { return null; }

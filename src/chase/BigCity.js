@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261227171538';
-import { buildingMaterial } from './City.js?v=20261227171538';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261227171538';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261227171538';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261227171538';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261227172624';
+import { buildingMaterial } from './City.js?v=20261227172624';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261227172624';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261227172624';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261227172624';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.

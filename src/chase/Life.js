@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { buildFigure, person, stillFigure } from './Figure.js?v=20261227171538';
-import { People } from './Venue.js?v=20261227171538';
-import { rng } from './NetCity.js?v=20261227171538';
-import { Ski } from './Ski.js?v=20261227171538';
-import { fein } from './Details.js?v=20261227171538';
-import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad } from './Villa.js?v=20261227171538';
-import { writeSave } from '../utils/storage.js?v=20261227171538';
+import { buildFigure, person, stillFigure } from './Figure.js?v=20261227172624';
+import { People } from './Venue.js?v=20261227172624';
+import { rng } from './NetCity.js?v=20261227172624';
+import { Ski } from './Ski.js?v=20261227172624';
+import { fein } from './Details.js?v=20261227172624';
+import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad } from './Villa.js?v=20261227172624';
+import { writeSave } from '../utils/storage.js?v=20261227172624';
 
 // Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
 const T = THREE, ROOM_H = 3.4;
@@ -39,7 +39,7 @@ export class Life {
   #villa() {
     const P = this.P, v = this.site = villaSite(P); if (!v) return; const d = new Date(), m = d.getMonth(); this.unwall = villaWalls(P.city, v); const g = this.villa = buildVilla(m === 11 || (m === 0 && d.getDate() < 7), fein(P.game.settings.data.graphics.quality)); g.position.set(v.x, 0, v.z); g.rotation.y = v.yaw; this.group.add(g);
     // Heliplatz neben der Villa, dein Hubschrauber steht dort
-    const pad = this.pad = padSite(P, v); if (pad) { const h = buildPad(); h.position.set(pad.x, 0, pad.z); h.rotation.y = v.yaw; this.group.add(h); this.padMesh = h; P.crew.netHeli(pad.x, 0, pad.z, v.yaw); P.duo?.helidrop(); }
+    const pad = this.pad = padSite(P, v); if (pad) { if (P.city.island) { const a = P.city.moebelWeg(pad.x, pad.z, 10), b = P.city.gras?.weg(pad.x, pad.z, 8.5); this.unpad = () => { b?.(); a(); }; } const h = buildPad(); h.position.set(pad.x, 0, pad.z); h.rotation.y = v.yaw; this.group.add(h); this.padMesh = h; P.crew.netHeli(pad.x, 0, pad.z, v.yaw); P.duo?.helidrop(); }
     // Auto in die Einfahrt, du stehst zu Fuß auf dem Weg vor der Haustür (zu zweit nebeneinander)
     const C = P.crew, sn = Math.sin(v.yaw), cs = Math.cos(v.yaw), at = (x, z) => new T.Vector3(v.x + x * cs + z * sn, 0, v.z - x * sn + z * cs), riding = C.mode === 'ride', c = C.ride?.car || P.player; c.physics.reset(at(-7.7, 5.2), v.yaw); c.syncVisual?.(0); const told = C.told; C.told = true;
     if (riding) { C.rideTick(0); C.exitRide(); } else C.exitCar(); C.told = told; C.walker.physics.reset(at(riding ? 1 : P.duo ? -0.7 : 0, 7.4), v.yaw + Math.PI); C.camYaw = v.yaw + Math.PI; C.camFirst = true; const w = C.walker.physics.position; C.lastX = w.x; C.lastZ = w.z;
@@ -275,7 +275,7 @@ export class Life {
   draw(x, H, k) { for (const d of this.doors) { x.save(); x.translate((d.x + H) * k, (d.z + H) * k); x.rotate(-(Math.PI + this.P.mapYaw)); x.font = `${d.kind === 'home' || d.kind === 'ski' ? 10 : 7}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(d.kind === 'ski' ? '🎿' : KINDS[d.kind].icon, 0, 0); x.restore(); } }
   showAll(on) { for (const R of Object.values(this.rooms)) R.room.visible = on; if (this.ski) this.ski.group.visible = on || this.ski.on; }
   dispose() {   // alles freigeben, damit der Speicher beim Wechseln nicht voll läuft
-    this.gone = true; this.unwall?.(); this.ski?.dispose(); this.group.removeFromParent();
+    this.gone = true; this.unpad?.(); this.unwall?.(); this.ski?.dispose(); this.group.removeFromParent();
     this.group.traverse((o) => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.dispose(); } });
   }
 }
