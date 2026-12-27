@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person } from './Figure.js?v=20261227113849';
+import { buildFigure, person } from './Figure.js?v=20261227122735';
 
 // Einrichtung und Leute für Bank und Casino (der Juwelier hat nachts zu und steht in Coup.js).
 // Alle Koordinaten sind Raum-Koordinaten: Tür bei z = 0, nach innen negativ.
@@ -80,13 +80,20 @@ export function buildBank(C, { box, mat, gold, dark, W, zA }) {
   // Säulen
   for (const a of [-9.6, 0, 9.6]) for (const s of [-1.6]) { const q = new T.Mesh(new T.CylinderGeometry(0.42, 0.48, C.HI, 24), marble); q.position.set(a + (a ? 0 : -9.6 * 0), C.HI / 2, s - 5.2); if (!a) { q.geometry.dispose(); continue; } G.add(q); for (const y of [0.14, C.HI - 0.18]) { const r = new T.Mesh(new T.CylinderGeometry(0.62, 0.62, 0.28, 24), gold); r.position.set(a, y, s - 5.2); G.add(r); } C.solids.push({ x0: a - 0.45 + C.place.x, x1: a + 0.45 + C.place.x, z0: s - 5.65 + C.place.z, z1: s - 4.75 + C.place.z }); }
   // Büro mit Glaswand: Tür zur Personalseite, Karte auf dem Schreibtisch
-  box(X, X + 0.12, -9.8, 0, C.HI, mat(C.c.wall)); box(X, X + 0.1, zA + 0.2, -13.6, 0.9, wood); { const g = box(X, X + 0.08, zA + 0.2, -13.6, 2.1, glass, { y: 0.9, deco: true }); g.renderOrder = 5; } box(X, W, -9.9, -9.8, C.HI, mat(C.c.wall)); box(X, X + 0.1, -11.4, -9.8, C.HI, mat(C.c.wall)); box(X, X + 0.1, -13.6, -11.4, C.HI - 2.5, mat(C.c.wall), { y: 2.5, deco: true });
+  // Beratung hinter Glas: zwei Schreibtische mit Beratern und Kunden
+  box(X, X + 0.12, -9.8, 0, 0.9, wood); L().low = false; { const g = box(X, X + 0.08, -9.8, 0, 2.3, glass, { y: 0.9, deco: true }); g.renderOrder = 5; } box(X, X + 0.12, -9.8, 0, C.HI - 3.2, mat(C.c.wall), { y: 3.2, deco: true }); for (const z of [-9.7, -4.9, -0.4]) box(X - 0.02, X + 0.14, z - 0.05, z + 0.05, 3.2, gold, { deco: true });
+  box(X + 0.1, W, -4.95, -4.87, 1.5, wood); for (const z of [-2.7, -7.4]) { box(X + 2, X + 4.4, z - 0.45, z + 0.45, 0.76, wood); box(X + 1.9, X + 4.5, z - 0.5, z + 0.5, 0.05, marble, { y: 0.76, deco: true }); box(X + 3.7, X + 4.2, z - 0.1, z - 0.06, 0.36, dark, { y: 0.88, deco: true }); for (const s of [-1, 1]) { box(X + 2.8, X + 3.4, z + s * 1.15 - 0.27, z + s * 1.15 + 0.27, 0.46, dark, { deco: true }); box(X + 2.8, X + 3.4, z + s * 1.42 - 0.04, z + s * 1.42 + 0.04, 0.98, dark, { deco: true }); } P.add(X + 3.1, z - 1.1, 0, 'play', 'clerk', { y: -0.02 }); P.add(X + 3.1, z + 1.1, Math.PI, 'play', 'guest', { y: -0.02 }); }
+  // Kurstafel über den Schaltern, Geldautomaten an der Eingangswand, Teppich, Sicherheitsschleuse
+  { const b = new T.Mesh(new T.PlaneGeometry(9.6, 0.86), new T.MeshBasicMaterial({ map: canvas(1024, 92, (x) => { x.fillStyle = '#07131f'; x.fillRect(0, 0, 1024, 92); x.font = '800 30px system-ui'; [['GOLD', '2.418', 1], ['SILBER', '31,20', 0], ['APEX', '128,40', 1], ['TURBO', '64,75', 1], ['HAFEN', '19,08', 0]].forEach(([a, c, u], k) => { x.fillStyle = '#d6e8f5'; x.fillText(a, 22 + k * 202, 38); x.fillStyle = u ? '#4dff9a' : '#ff6a5a'; x.fillText((u ? '▲ ' : '▼ ') + c, 22 + k * 202, 76); }); }) })); b.position.set((c0 + c1) / 2, 3.02, cz - 0.28); G.add(b); box((c0 + c1) / 2 - 4.9, (c0 + c1) / 2 + 4.9, cz - 0.4, cz - 0.3, 0.98, dark, { y: 2.53, deco: true }); }
+  for (const a of [-7.8, -6.3, -4.8]) { box(a - 0.5, a + 0.5, -0.95, -0.32, 2.1, mat('#23324a', { roughness: 0.4 })); const m = new T.Mesh(new T.PlaneGeometry(0.62, 0.42), scrM); m.position.set(a, 1.5, -0.96); m.rotation.y = Math.PI; G.add(m); box(a - 0.36, a + 0.36, -1.12, -0.95, 0.06, gold, { y: 1.02, deco: true }); } P.add(-7.8, -1.75, 0, 'type', 'guest'); P.add(-4.8, -1.8, 0, 'type', 'guest');
+  box(-1.7, 1.7, -3.3, -0.4, 0.03, mat('#1d3558', { roughness: 0.98 }), { deco: true }); for (const s of [-1, 1]) { box(s * 1.05 - 0.09, s * 1.05 + 0.09, -2.5, -1.95, 2.25, dark); box(s * 0.95 - 0.02, s * 0.95 + 0.02, -2.4, -2.05, 1.7, new T.MeshBasicMaterial({ color: new T.Color(0.3, 1.8, 0.8), toneMapped: false }), { y: 0.3, deco: true }); } box(-1.14, 1.14, -2.5, -1.95, 0.16, dark, { y: 2.25, deco: true });
+  box(X, X + 0.1, zA + 0.2, -13.6, 0.9, wood); { const g = box(X, X + 0.08, zA + 0.2, -13.6, 2.1, glass, { y: 0.9, deco: true }); g.renderOrder = 5; } box(X, W, -9.9, -9.8, C.HI, mat(C.c.wall)); box(X, X + 0.1, -11.4, -9.8, C.HI, mat(C.c.wall)); box(X, X + 0.1, -13.6, -11.4, C.HI - 2.5, mat(C.c.wall), { y: 2.5, deco: true });
   box(X + 2.2, X + 4.6, -14.6, -13.5, 0.78, wood); L().h = 0.8; box(X + 2.9, X + 3.5, -14.3, -14.26, 0.38, dark, { y: 0.86, deco: true }); const sg = new T.Mesh(new T.PlaneGeometry(1.9, 0.4), new T.MeshBasicMaterial({ transparent: true, map: canvas(256, 54, (x) => { x.fillStyle = '#d8b25a'; x.font = '800 30px system-ui'; x.textAlign = 'center'; x.fillText('FILIALLEITER', 128, 38); }) })); sg.position.set(X - 0.02, 2.9, -12.5); sg.rotation.y = -Math.PI / 2; G.add(sg);
   C.cardAt = [X + 3.9, -14.0]; C.cardY = 1.1;
   // Personalbereich: hinter dem Schalter + Büro
   C.staff = (x, z) => z < cz - 0.2; C.hint = 'Misch dich unter die Leute und renn nicht. Die Karte liegt im Büro hinter den Schaltern: dort ducken!';
   C.spots = [[W - 0.3, -10.1, X - 7, -14], [-W + 0.3, zA + 0.6, -6, -12], [X - 0.3, zA + 0.5, 4, -12], [c0 + 9, zA + 0.5, c0 + 2, -11.5], [-W + 0.3, -9, C.gx, zA]]; if (C.spots[0]) C.spots[0] = [X - 0.3, -10.3, 6, -14.5];
-  C.paths = [[[-9, -2.4], [-9.4, -8.6], [-12.6, -14.2], [-16.5, -9.5], [-14, -4.2]], [[10.5, -2.2], [-3.5, -2.2], [-4, -7.4], [10.8, -7.4]]];
+  C.paths = [[[-9, -2.4], [-9.4, -8.6], [-12.6, -14.2], [-16.5, -9.5], [-14, -4.2]], [[10.5, -2.9], [-3.5, -2.9], [-4, -7.4], [10.8, -7.4]]];
 }
 
 // ------------------------------------------------------------ Casino: Kartentische, Roulette, Automaten, Bar, Kasse -> Lagerraum

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261227122735';
 
 // Stadt mit freiem Straßen-Netz (Kreuzungen + Kanten statt Gitter): Grundlage für Follower City und die große Stadt.
 // map (alles in Metern): { w, h, cell, ox, oz, grid (0 frei, 1 niedrig, 2 hoch, 3 Wasser), nodes [[x, z]], edges [[a, b, breite, art, name, [x, z, …]]], roads [[breite, _, [x, z, …]]] }
@@ -353,10 +354,11 @@ export class NetCity {
   }
 
   #road() {
-    const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85, metalness: 0 });
+    const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85, metalness: 0 }), hi = fein(this.quality); m.customProgramCacheKey = () => 'netRoad' + (hi ? 'F' : '') + this.ox + '/' + this.w;
     m.onBeforeCompile = (sh) => {
       worldPos(sh); sh.uniforms.uMap = { value: this.mapTex };
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; uniform sampler2D uMap; float rRough; ${NOISE}`)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; uniform sampler2D uMap; float rRough, rNass; ${NOISE}
+float rdAt(vec2 q) { return texture2D(uMap, ${this.uvGlsl.replace('vWp.xz', 'q')}).r * 12.0 - 4.0; }`)
         .replace('#include <color_fragment>', `
         vec4 mp = texture2D(uMap, ${this.uvGlsl}); float rd = mp.r * 12.0 - 4.0;
         if (rd < -0.85) discard;
@@ -371,8 +373,10 @@ export class NetCity {
         c = mix(c, vec3(0.78), line * wear);
         float curb = 1.0 - smoothstep(-px, 0.0, rd);
         c = mix(c, vec3(0.42, 0.41, 0.39) * (0.8 + 0.3 * n2) * (0.88 + 0.12 * step(0.06, fract((p.x + p.y) * 0.7))), curb);
-        rRough = mix(0.82 - n1 * 0.18, 0.6, line);
+        rRough = mix(0.82 - n1 * 0.18, 0.6, line); rNass = 0.0;
+        ${hi ? STRASSE : ''}
         diffuseColor.rgb = c;`)
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + (hi ? STRASSE_KORN : ''))
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = rRough;');
     };
     const T = 14, W = this.w * this.cell / T, H = this.h * this.cell / T, has = new Uint8Array(T * T);

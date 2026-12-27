@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261227113849';
-import { buildingMaterial } from './City.js?v=20261227113849';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261227122735';
+import { buildingMaterial } from './City.js?v=20261227122735';
+import { fein, Gras, hausTeile, parker, strassenLeben } from './Details.js?v=20261227122735';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261227122735';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -100,13 +102,18 @@ function layout() {
         cells(cx + 22, cz - 6, 28, 26, 0, (o) => { roof[o] = Math.max(roof[o], 6.6); }); keep.push([cx + 10, cz + 24, 30]);
         L.station = { x: cx - 15, z: fz, w: 42, d: 26, h: 12, bays: [cx + 12.8, cx + 22, cx + 31.2], bz: cz - 5, out: cz + 31, gx: cx + 22 }; tower(cx - 26, cz - 34, 30, 16, 40); continue;
       }
-      tower(cx, cz - 8, w, d, h, sp); L.places[sp] = { x: cx, z: cz - 8 + d / 2, w, d, h, cx, cz: cz - 8 };
-      if (sp !== 'juwelier') continue;
-      tower(cx - 28, cz - 26, 20, 22, 38); tower(cx + 28, cz - 26, 20, 22, 52); continue;
+      // steht in der Häuserreihe direkt am Gehweg, links und rechts Läden, dahinter eine Gasse und weitere Häuser
+      const fz = cz + 35; tower(cx, fz - d / 2, w, d, h, sp); L.places[sp] = { x: cx, z: fz, w, d, h, cx, cz: fz - d / 2 };
+      for (const [a, b, bw, bd, bh] of HAEUSER[sp]) tower(cx + a, fz + b, bw, bd, bh);
+      for (const [a, kind] of PARKER[sp]) solid(cx + a, fz + 7, LAENGE[kind], 2, 0, 0, 1);
+      continue;
     }
     if (r() < 0.3) tower(cx, cz, 62, 58, 60 + 95 * Math.max(0.1, mid) + r() * 40);
     else for (const [a, b] of [[-20, -20], [20, -20], [-20, 20], [20, 20]]) if (r() < 0.93) tower(cx + a, cz + b, 32 + 2 * Math.floor(r() * 3), 32 + 2 * Math.floor(r() * 3), 18 + r() * 40 + Math.max(0, mid) * (30 + r() * 95));
   }
+  // parkende Autos am Bordstein (gelten auch auf "Niedrig" als feste Hindernisse, damit zu zweit alles gleich ist)
+  const vorn = [...Object.values(L.places).map((q) => [q.x, q.z + 4, 46, 9]), [L.station.x + 24, L.station.z + 16, 46, 30]], leer = (x, z, q) => !kept(x, z, q) && !vorn.some(([a, b, w, d]) => Math.abs(a - x) < w && Math.abs(b - z) < d);
+  L.leer = leer; L.parker = parker((x, z, q) => leer(x, z, q) && free(x, z, 4, 4, 0, 0.5, 0.3)); for (const [x, z, yaw] of L.parker) solid(x, z, Math.abs(Math.sin(yaw)) > 0.5 ? 4.4 : 2, Math.abs(Math.sin(yaw)) > 0.5 ? 2 : 4.4, 0, 0, 1);
   // Rand der anderen Straßen bebauen
   for (const e of edges) {
     if (e[4] === 'tunnel') continue;
@@ -212,7 +219,7 @@ export class BigCity extends NetCity {
   // große Mengen in Kacheln teilen: was weit weg ist, wird nicht gezeichnet
   #tiled(parts, list, f, far, opt) {
     const T = new Map(); for (const o of list) { const k = `${Math.floor(o[0] / 250)},${Math.floor(o[1] / 250)}`; if (!T.has(k)) T.set(k, []); T.get(k).push(o); }
-    for (const [k, l] of T) { const [a, b] = k.split(',').map(Number); for (const [geo, mat, o] of parts) { const m = this.#inst(geo, mat, l, f, { ...opt, ...o }); (this.tiles ||= []).push({ m, x: (a + 0.5) * 250, z: (b + 0.5) * 250, far, shadow: m.castShadow }); } }
+    for (const [k, l] of T) { const [a, b] = k.split(',').map(Number); for (const [geo, mat, o] of parts) { const m = this.#inst(geo, mat, l, f, { ...opt, ...o }); if (o?.name) { m.name = o.name; m.userData.hydrant = o.name === 'hydrant'; } (this.tiles ||= []).push({ m, x: (a + 0.5) * 250, z: (b + 0.5) * 250, far, shadow: m.castShadow }); } }
   }
 
   // ------------------------------------------------------------ Gelände
@@ -241,6 +248,13 @@ export class BigCity extends NetCity {
             vec3 t1 = zq < 0.38 ? vec3(1.28, 0.98, 0.78) : zq < 0.5 ? vec3(1.2, 1.1, 0.86) : zq < 0.62 ? vec3(0.86, 1.03, 1.16) : vec3(1.22, 0.9, 0.84);
             diffuseColor.rgb *= t1 * (0.93 + 0.14 * ck * (1.0 - f)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (zq < 0.5 ? vec3(0.82, 0.5, 0.4) : vec3(0.5, 0.68, 0.82)), min(bd, 1.0) * 0.75); vec2 g = abs(fract(p / 2.0) - 0.5); diffuseColor.rgb *= 1.0 - 0.22 * smoothstep(0.47, 0.49, max(g.x, g.y)) * (1.0 - f); } }`);
     };
+    if (fein(this.quality)) {
+      const L = D.L, G = this.grid, nah = (x, z, l, r) => l.some(([a, b]) => Math.abs(a - x) < r && Math.abs(b - z) < r);
+      this.gras = new Gras(this, { size: BIG_SIZE, st, n, hoehe: hs, ultra: this.quality === 'ultra', mask: (x, z) => {
+        const o = Math.floor((z + H) / CELL) * NC + Math.floor((x + H) / CELL); if (G[o] || this.roadF[o] > -1.6 || this.edgeF[o] < 2) return false;
+        const zn = zone(x, z); if (zn === 'city') return L.parks.some(([a, b, w, d]) => Math.abs(a - x) < w / 2 && Math.abs(b - z) < d / 2);
+        return (zn === 'mitte' || zn === 'villa' || zn === 'berg') && !nah(x, z, L.pads, 12) && !D.inTunnel(x, z, 6); } });
+    }
     for (let tj = 0; tj < T; tj++) for (let ti = 0; ti < T; ti++) {
       const pos = [], c = [], idx = [], id = new Map();
       const v = (i, j) => { const k = j * (n + 1) + i; if (!id.has(k)) { const x = X(i), z = X(j), h = hs[k]; id.set(k, pos.length / 3); pos.push(x, h > 0 ? h : -0.1, z); col.set(put[zone(x, z)]); if (h > 2) col.lerp(new THREE.Color('#5d6f3a'), 0.6); c.push(col.r, col.g, col.b); } return id.get(k); };
@@ -264,6 +278,8 @@ export class BigCity extends NetCity {
     const grey = new THREE.MeshStandardMaterial({ color: '#a7abb0', roughness: 0.7 });
     this.#inst(box, grey, kit, (o, P, E, Z) => { P.set(o[0], o[1], o[2]); Z.set(o[3], 1.6, o[3] * 0.8); }, { shadow: false });
     this.#inst(new THREE.CylinderGeometry(0.12, 0.3, 1, 6).translate(0, 0.5, 0), grey, L.tops, (o, P, E, Z) => { P.set(o[0], o[4], o[1]); Z.set(1, 14, 1); }, { shadow: false });
+    if (fein(this.quality)) this.teile = hausTeile(L.towers, (...a) => this.#tiled(...a), L.pads);
+    const t0 = (this.tiles ||= []).length; strassenLeben((...a) => this.#tiled(...a), L.parker, L.leer); this.moebel = this.tiles.slice(t0).filter((t) => !t.m.material.metalness).map((t) => t.m);
     for (const [k, p] of Object.entries(L.places)) this.#landmark(k, p);
     this.#police(L.station);
   }
@@ -285,7 +301,7 @@ export class BigCity extends NetCity {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const x = c.getContext('2d'); x.fillStyle = look[4]; x.fillRect(0, 0, 1024, 160); x.strokeStyle = look[3]; x.lineWidth = 8; x.strokeRect(8, 8, 1008, 144); x.fillStyle = look[3]; x.font = '900 104px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(look[2], 512, 84, 950);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     const s = new THREE.Mesh(new THREE.PlaneGeometry(p.w * 0.62, p.w * 0.62 * 160 / 1024), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); s.position.set(0, colH + (k === 'bank' ? 2.4 : 2.8), 3.75); G.add(s);
-    G.position.set(p.x, 0, p.z); this.group.add(G); p.group = G;
+    G.position.set(p.x, 0, p.z); this.group.add(G); p.group = G; this.group.add(baueViertel(k, p));
   }
 
   // Polizeistation mit drei Rolltoren (s.open(0…1)) und Blaulicht am Eingang
@@ -386,9 +402,16 @@ export class BigCity extends NetCity {
     const mid = (t.s0 + t.s1) / 2; G.position.set(t.a[0] + t.dx * mid, 0, t.a[1] + t.dz * mid); G.rotation.y = t.yaw; this.group.add(G);
   }
 
+  // Bänke, Tische usw. rund um einen Platz ausblenden (Villa); liefert eine Funktion, die sie zurückbringt
+  moebelWeg(x, z, r) {
+    const M = new THREE.Matrix4(), O = new THREE.Matrix4().makeScale(0, 0, 0), un = [];
+    for (const m of this.moebel || []) for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); if (Math.hypot(M.elements[12] - x, M.elements[14] - z) < r) { un.push([m, i, M.clone()]); m.setMatrixAt(i, O); m.instanceMatrix.needsUpdate = true; } }
+    return () => { for (const [m, i, q] of un) { m.setMatrixAt(i, q); m.instanceMatrix.needsUpdate = true; } };
+  }
+
   update(dt, time, cam) {
     const cull = cam && this.cullT - dt <= 0;
-    super.update(dt, time, cam);
+    super.update(dt, time, cam); if (this.gras) this.gras.uT.value = time % 1000;
     if (cull) for (const t of this.tiles) { const d = Math.max(0, Math.hypot(t.x - cam.x, t.z - cam.z) - 177); t.m.visible = d < t.far; t.m.castShadow = t.shadow && d < 90; }
   }
 }

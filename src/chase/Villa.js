@@ -1,7 +1,8 @@
+import { flaeche, laubwerk } from './Details.js?v=20261227122735';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildStreetCar } from './StreetCar.js?v=20261227113849';
-import { gtLook } from '../progress/ChaseTuning.js?v=20261227113849';
+import { buildStreetCar } from './StreetCar.js?v=20261227122735';
+import { gtLook } from '../progress/ChaseTuning.js?v=20261227122735';
 
 // Deine Villa im Freien Leben: drei Stockwerke mit Säulen, Garage, Pool und Garten. Sie steht auf einem freien Platz an der Straße.
 const T = THREE, W = 26, D = 24, FRONT = 9.5;   // Grundstück und Abstand der Hauswand zur Straße
@@ -33,10 +34,11 @@ export function villaWalls(C, v) {
     if (d < F[o]) { undo.push([F, o, F[o]]); F[o] = d; }
   }
   if (half) for (let x = -24; x <= 24; x++) for (let z = -24; z <= 24; z++) { const wx = v.x + x, wz = v.z + z, [a, b] = loc(wx, wz), i = Math.floor((wx + half) / C.rc), j = Math.floor((wz + half) / C.rc); if (i < 0 || j < 0 || i >= n || j >= n) continue; for (const q of RECTS) if (Math.abs(a - q[0]) <= q[2] && Math.abs(b - q[1]) <= q[3] && R[j * n + i] < q[4]) { undo.push([R, j * n + i, R[j * n + i]]); R[j * n + i] = q[4]; } }
-  return () => { for (let k = undo.length - 1; k >= 0; k--) undo[k][0][undo[k][1]] = undo[k][2]; };
+  const gras = C.gras?.weg(v.x, v.z, 25), zu = C.moebelWeg?.(v.x, v.z, 27);
+  return () => { gras?.(); zu?.(); for (let k = undo.length - 1; k >= 0; k--) undo[k][0][undo[k][1]] = undo[k][2]; };
 }
 
-export function buildVilla(xmas) {
+export function buildVilla(xmas, hi = false) {
   const G = new T.Group(), parts = {}, std = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: 0.75, ...o }), M = {
     wall: std('#f5f1ea'), dark: std('#2b2e35', { roughness: 0.45, metalness: 0.3 }), wood: std('#8a5a34', { roughness: 0.6 }), stone: std('#c9c2b4', { roughness: 0.9 }), lawn: std('#5fa044', { roughness: 1 }), hedge: std('#2f7a3c', { roughness: 1 }), gold: std('#e0b552', { metalness: 0.85, roughness: 0.25 }),
     glass: std('#ffdca6', { emissive: '#ffb765', emissiveIntensity: 0.75, roughness: 0.12, metalness: 0.2 }), rail: new T.MeshStandardMaterial({ color: '#bfe4ff', transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0.2 }), water: std('#23b4dc', { roughness: 0.06, metalness: 0.15, emissive: '#0c6f95', emissiveIntensity: 0.55 }), lamp: new T.MeshBasicMaterial({ color: new T.Color(2.4, 2, 1.3), toneMapped: false }), red: std('#c2303a', { roughness: 0.8 }) };
@@ -46,7 +48,7 @@ export function buildVilla(xmas) {
   box('hedge', -12.9, -12, 0, 1.3, -13.6, 8.6); box('hedge', 12.1, 13, 0, 1.3, -13.6, 8.6); box('hedge', -12.9, 13, 0, 1.3, -14, -13.1); box('hedge', -4.4, -2.3, 0, 0.9, 7.9, 8.6); box('hedge', 2.3, 12.4, 0, 0.9, 7.9, 8.6);
   // Erdgeschoss
   box('wall', -11, 7, 0, 4.4, -12, 0); box('dark', -11.5, 7.5, 4.4, 4.75, -12.5, 0.6); box('wood', -4, -1.9, 0.1, 4.3, 0, 0.08); box('wood', 1.9, 2.3, 0.1, 4.3, 0, 0.08);
-  box('dark', -10.3, -4.9, 0, 3.3, 0, 0.07); for (let k = 0; k < 5; k++) box('stone', -10.1, -5.1, 0.12 + k * 0.62, 0.66 + k * 0.62, 0.05, 0.12);
+  box('dark', -10.3, -4.9, 0, 3.3, 0, 0.07); for (let k = 0; k < 5; k++) box(hi ? 'wood' : 'stone', -10.1, -5.1, 0.12 + k * 0.62, 0.66 + k * 0.62, 0.05, 0.12);
   for (const x of [2.9, 4.9]) { box('dark', x - 0.1, x + 1.9, 0.5, 3.9, 0, 0.07); box('glass', x, x + 1.8, 0.6, 3.8, 0.05, 0.1); }
   // Vordach mit Säulen
   box('dark', -6, 6, 4.05, 4.45, 0, 3.3); box('gold', -6.02, 6.02, 4.2, 4.28, 3.28, 3.34); for (const x of [-5.4, -2.6, 2.6, 5.4]) { cyl('wall', 0.22, 0.26, 3.95, x, 0.1, 2.7); cyl('gold', 0.34, 0.34, 0.14, x, 0.1, 2.7); cyl('gold', 0.32, 0.28, 0.14, x, 3.92, 2.7); } for (const x of [-4, 0, 4]) cyl('lamp', 0.16, 0.16, 0.05, x, 4.02, 1.7);
@@ -64,6 +66,15 @@ export function buildVilla(xmas) {
   // Laternen, Büsche, Kugelbäume
   for (const x of [-2.2, 2.2]) for (const z of [4.4, 7.4]) { cyl('dark', 0.05, 0.07, 1.1, x, 0.1, z, 8); put('lamp', new T.SphereGeometry(0.17, 14, 10), x, 1.3, z); } for (const x of [-11.2, 7.4, 9.4, 11.3]) { cyl('wood', 0.09, 0.12, 1.5, x, 0, 5.4, 8); put('hedge', new T.IcosahedronGeometry(0.95, 2), x, 2.1, 5.4); } for (const x of [-3.2, 3.2]) { cyl('gold', 0.42, 0.3, 0.6, x, 0.1, 1, 16); put('hedge', new T.IcosahedronGeometry(0.55, 2), x, 1.05, 1); }
   if (xmas) { const c = [['#ff3b5c', 'x1'], ['#ffd23a', 'x2'], ['#3b9bff', 'x3']]; c.forEach(([k, m]) => { M[m] = new T.MeshBasicMaterial({ color: new T.Color(k).multiplyScalar(1.8), toneMapped: false }); }); for (let k = 0; k < 36; k++) put(c[k % 3][1], new T.SphereGeometry(0.085, 8, 6), -11.3 + k * 0.53, 4.36 - Math.abs(Math.sin(k * 0.55)) * 0.16, 0.68); for (let k = 0; k < 3; k++) put('hedge', new T.ConeGeometry(1.25 - k * 0.33, 1.5, 16), 10.2, 1 + k * 0.95, 2.4); for (let k = 0; k < 26; k++) { const u = k / 26, r = 1.2 * (1 - u) + 0.08; put(c[k % 3][1], new T.SphereGeometry(0.08, 8, 6), 10.2 + Math.sin(k * 2.4) * r, 0.5 + u * 3, 2.4 + Math.cos(k * 2.4) * r); } }
+  if (hi) {   // Marmor, Holz, Naturstein, echte Blätter und Halme
+    M.wall.color.set('#f3eee4'); for (const [k, a] of [['wall', 'putz'], ['wood', 'holz'], ['stone', 'stein'], ['lawn', 'rasen'], ['hedge', 'laub']]) flaeche(M[k], a); M.hedge.color.set('#3f8040'); M.marble = flaeche(std('#f7f3ec', { roughness: 0.16 }), 'marmor');
+    // Sockel aus Naturstein, Holzlamellen neben dem Eingang, Marmorstufen, Fensterbänke, Efeu
+    box('stone', -11.12, 7.12, 0, 0.75, -12.12, 0.05); box('marble', -2.6, 2.6, 0, 0.06, 0, 2.7); box('marble', -2.3, 2.3, 0.12, 0.2, 0, 1.9); box('marble', -1.9, 1.9, 0.2, 0.27, 0, 1.3);
+    for (let k = 0; k < 9; k++) box('wood', -4.02 + k * 0.24, -3.9 + k * 0.24, 0.1, 4.3, 0.08, 0.17); for (const x of [2.9, 4.9]) box('marble', x - 0.2, x + 2, 0.36, 0.5, 0, 0.24); for (const x of [-9.8, -6.9, -4, -1.1, 1.8]) box('marble', x - 0.2, x + 2.3, 4.86, 5, -1.8, -1.55);
+    for (let k = 0; k < 12; k++) box('wood', -8.9 + k * 0.62, -8.75 + k * 0.62, 11.5, 11.68, -11.2, -2.6);   // Pergola auf dem Dach
+    const buesche = [-11.2, 7.4, 9.4, 11.3].map((x) => [x, 2.1, 5.4, 0.95]).concat([-3.2, 3.2].map((x) => [x, 1.05, 1, 0.55]));
+    G.add(laubwerk([[-12.9, -12, 0, 1.3, -13.6, 8.6], [12.1, 13, 0, 1.3, -13.6, 8.6], [-12.9, 13, 0, 1.3, -14, -13.1], [-4.4, -2.3, 0, 0.9, 7.9, 8.6], [2.3, 12.4, 0, 0.9, 7.9, 8.6], [-11.1, -10.3, 0, 4.1, -0.02, 0.1]], buesche, [-12, 12, -13, 8.9], [[-11.3, 7.3, -12.3, 0.4], [-10.4, -4.8, 0, 9.4], [-2.7, 2.7, 0, 9.4], [7.3, 13, -12.5, -0.5]]));
+  }
   for (const [k, L] of Object.entries(parts)) { const q = new T.Mesh(mergeGeometries(L), M[k]); q.castShadow = !['lamp', 'rail', 'water', 'lawn', 'x1', 'x2', 'x3'].includes(k); q.receiveShadow = true; G.add(q); }
   return G;
 }

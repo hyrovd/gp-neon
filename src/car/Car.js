@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261227113849';
-import { CarPhysics } from './CarPhysics.js?v=20261227113849';
-import { createCarModel, bakeStatic } from './CarModel.js?v=20261227113849';
+import { BASE_CAR_STATS, TEAMS } from '../config.js?v=20261227122735';
+import { CarPhysics } from './CarPhysics.js?v=20261227122735';
+import { createCarModel, bakeStatic } from './CarModel.js?v=20261227122735';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Werte eines Autos aus Team-Multiplikatoren und Tuning/Bau-Boni zusammenrechnen.
@@ -258,8 +258,14 @@ export class Car {
     const pitch = THREE.MathUtils.clamp(-ph.longAccel * 0.0012, -0.025, 0.02) + hill;
     const roll = THREE.MathUtils.clamp(ph.yawRate * ph.speed * 0.0006, -0.03, 0.03);
     const k = Math.min(1, dt * 8);
-    this.body.rotation.x += (pitch - this.body.rotation.x) * k;
-    this.body.rotation.z += (roll - this.body.rotation.z) * k;
+    if (ph.handbrakeOK || ph.weich) {   // Stadt-Autos: weiche Federung, die nachschaukelt
+      const F = this.feder ||= { x: 0, z: 0, vx: 0, vz: 0 }, d = Math.min(dt, 1 / 30), cl = THREE.MathUtils.clamp, tx = cl(-ph.longAccel * 0.0036, -0.05, 0.045), tz = cl(ph.yawRate * ph.speed * 0.0021, -0.065, 0.065);
+      if (ph.stoss > 2) { F.vx += (Math.random() - 0.5) * Math.min(1.1, ph.stoss * 0.07); F.vz += (Math.random() - 0.5) * Math.min(1.4, ph.stoss * 0.09); } ph.stoss = 0;
+      F.vx += ((tx - F.x) * 95 - F.vx * 8.5) * d; F.vz += ((tz - F.z) * 80 - F.vz * 7.5) * d; F.x = cl(F.x + F.vx * d, -0.09, 0.09); F.z = cl(F.z + F.vz * d, -0.1, 0.1); this.body.rotation.x = F.x + hill; this.body.rotation.z = F.z;
+    } else {
+      this.body.rotation.x += (pitch - this.body.rotation.x) * k;
+      this.body.rotation.z += (roll - this.body.rotation.z) * k;
+    }
     this.body.position.y = ph.surface === 'curb' ? Math.sin(performance.now() * 0.09) * 0.012 * Math.min(1, ph.kmh / 80) : 0;
     this.wheelSpin += (ph.speed / 0.36) * dt;
     // Ultra: Felge + Reifenschrift verwischen bei Tempo (Drehwinkel während einer halben Bildzeit)

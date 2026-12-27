@@ -12,6 +12,12 @@ function circles(ph, out) {
   return out;
 }
 
+// Stoß an der Stelle p dreht das Auto wirklich dorthin, wo es getroffen wurde (Hebel mal Kraft)
+function drehen(ph, p, n, imp) {
+  const t = ((p.z - ph.position.z) * n.x - (p.x - ph.position.x) * n.z) * imp, max = ph.handbrakeOK || ph.weich ? 3.6 : 0.8;
+  ph.yawRate += Math.max(-max, Math.min(max, t * 0.3)); ph.stoss = Math.max(ph.stoss || 0, Math.abs(imp));
+}
+
 // Gibt für jedes Auto die stärkste Aufprall-Geschwindigkeit (m/s) zurück
 export function resolveCollisions(cars) {
   const impacts = new Map();
@@ -20,12 +26,12 @@ export function resolveCollisions(cars) {
       const a = cars[i].physics, b = cars[j].physics;
       if (a.position.distanceToSquared(b.position) > 36) continue;
       const ca = circles(a, tmpA), cb = circles(b, tmpB);
-      let best = null, depth = 0;
+      let best = null, depth = 0, pa = null, pb = null;
       for (const p of ca) for (const q of cb) {
         const d = p.distanceTo(q);
         if (d < 2 * R && 2 * R - d > depth) {
           depth = 2 * R - d;
-          best = q.clone().sub(p).setY(0);
+          best = q.clone().sub(p).setY(0); pa = p; pb = q;
         }
       }
       if (!best) continue;
@@ -38,8 +44,7 @@ export function resolveCollisions(cars) {
         a.velocity.addScaledVector(n, -imp);
         b.velocity.addScaledVector(n, imp);
         // etwas Drehung durch den Stoß
-        a.yawRate += (Math.random() - 0.5) * Math.min(1.5, -rel * 0.08);
-        b.yawRate += (Math.random() - 0.5) * Math.min(1.5, -rel * 0.08);
+        drehen(a, pa, n, -imp); drehen(b, pb, n, imp);
         impacts.set(cars[i], Math.max(impacts.get(cars[i]) || 0, -rel));
         impacts.set(cars[j], Math.max(impacts.get(cars[j]) || 0, -rel));
       }

@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { buildFigure, person, stillFigure } from './Figure.js?v=20261227113849';
-import { People } from './Venue.js?v=20261227113849';
-import { rng } from './NetCity.js?v=20261227113849';
-import { Ski } from './Ski.js?v=20261227113849';
-import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad } from './Villa.js?v=20261227113849';
-import { writeSave } from '../utils/storage.js?v=20261227113849';
+import { buildFigure, person, stillFigure } from './Figure.js?v=20261227122735';
+import { People } from './Venue.js?v=20261227122735';
+import { rng } from './NetCity.js?v=20261227122735';
+import { Ski } from './Ski.js?v=20261227122735';
+import { fein } from './Details.js?v=20261227122735';
+import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad } from './Villa.js?v=20261227122735';
+import { writeSave } from '../utils/storage.js?v=20261227122735';
 
 // Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
 const T = THREE, ROOM_H = 3.4;
@@ -36,7 +37,7 @@ export class Life {
   }
   // Deine Villa auf einem freien Platz; du startest zu Fuß davor
   #villa() {
-    const P = this.P, v = this.site = villaSite(P); if (!v) return; const d = new Date(), m = d.getMonth(); this.unwall = villaWalls(P.city, v); const g = this.villa = buildVilla(m === 11 || (m === 0 && d.getDate() < 7)); g.position.set(v.x, 0, v.z); g.rotation.y = v.yaw; this.group.add(g);
+    const P = this.P, v = this.site = villaSite(P); if (!v) return; const d = new Date(), m = d.getMonth(); this.unwall = villaWalls(P.city, v); const g = this.villa = buildVilla(m === 11 || (m === 0 && d.getDate() < 7), fein(P.game.settings.data.graphics.quality)); g.position.set(v.x, 0, v.z); g.rotation.y = v.yaw; this.group.add(g);
     // Heliplatz neben der Villa, dein Hubschrauber steht dort
     const pad = this.pad = padSite(P, v); if (pad) { const h = buildPad(); h.position.set(pad.x, 0, pad.z); h.rotation.y = v.yaw; this.group.add(h); this.padMesh = h; P.crew.netHeli(pad.x, 0, pad.z, v.yaw); P.duo?.helidrop(); }
     // Auto in die Einfahrt, du stehst zu Fuß auf dem Weg vor der Haustür (zu zweit nebeneinander)
