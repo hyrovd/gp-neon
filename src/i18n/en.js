@@ -519,7 +519,7 @@ export default {
   "Nur für 2 Spieler": "For 2 players only",
   "Coup starten": "Start heist",
   "Satt und fit": "Full and fit",
-  "MMH, KAKAO!": "MMM, COCOA!",
+  "MMH, KAKAO!": "MMM, COCOA!", "Donut essen": "Eat a donut", "LECKER, EIN DONUT!": "YUM, A DONUT!", "Frisch aus der Vitrine": "Fresh from the counter", "Fruchtcocktail trinken": "Drink a fruit cocktail", "FRUCHTCOCKTAIL!": "FRUIT COCKTAIL!", "Schmeckt nach Sommer": "Tastes like summer",
   "Der wärmt richtig auf": "That really warms you up",
   "Fernsehen, essen, schlafen oder umziehen": "Watch TV, eat, sleep or change clothes",
   "Nochmal drücken für das nächste Outfit": "Press again for the next outfit",

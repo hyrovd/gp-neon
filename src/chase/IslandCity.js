@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { NetCity, NOISE, worldPos } from './NetCity.js?v=20261227182435';
-import { plane, InselLeben } from './InselLeben.js?v=20261227182435';
+import { NetCity, NOISE, worldPos } from './NetCity.js?v=20261227183146';
+import { plane, InselLeben } from './InselLeben.js?v=20261227183146';
 
 // Follower City (neue Stadt): Inseln mit echten Straßen UM die Häuser, Ringstraßen und Brücken.
 // Daten: assets/follower/stadt26.model.js (Häuser) + stadt26.map.js (Raster: frei/niedrig/hoch/Wasser + Straßen-Graph).
@@ -16,7 +16,7 @@ const wx = (x) => (x - CX) * S, wz = (y) => -(y - CY) * S;
 let prep = null;
 export function prepareIslandCity() {
   if (!prep) {
-    prep = Promise.all([import('../../assets/follower/stadt26.model.js?v=20261227182435'), import('../../assets/follower/stadt26.map.js?v=20261227182435')]).then(async ([m, map]) => {
+    prep = Promise.all([import('../../assets/follower/stadt26.model.js?v=20261227183146'), import('../../assets/follower/stadt26.map.js?v=20261227183146')]).then(async ([m, map]) => {
       const bin = atob(m.default), buf = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
       const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');

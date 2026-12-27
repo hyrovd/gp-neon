@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { buildFigure, person, stillFigure } from './Figure.js?v=20261227182435';
-import { People } from './Venue.js?v=20261227182435';
-import { rng } from './NetCity.js?v=20261227182435';
-import { Ski } from './Ski.js?v=20261227182435';
-import { fein } from './Details.js?v=20261227182435';
-import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad } from './Villa.js?v=20261227182435';
-import { writeSave } from '../utils/storage.js?v=20261227182435';
+import { buildFigure, person, stillFigure } from './Figure.js?v=20261227183146';
+import { People } from './Venue.js?v=20261227183146';
+import { rng } from './NetCity.js?v=20261227183146';
+import { Ski } from './Ski.js?v=20261227183146';
+import { fein } from './Details.js?v=20261227183146';
+import { einrichten, wandBild } from './Raeume.js?v=20261227183146';
+import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad } from './Villa.js?v=20261227183146';
+import { writeSave } from '../utils/storage.js?v=20261227183146';
 
 // Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
 const T = THREE, ROOM_H = 3.4;
@@ -179,7 +180,7 @@ export class Life {
     const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); if (kind === 'flat') for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { c.fillStyle = K.floor[(i + j) % 2]; c.fillRect(j * 64 + (i % 2) * 20 - 20, i * 32, 84, 31); } else { c.fillStyle = K.floor[0]; c.fillRect(0, 0, 128, 128); c.fillStyle = K.floor[1]; c.fillRect(0, 0, 64, 64); c.fillRect(64, 64, 64, 64); }
     const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(K.w / 2, D / 2); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
     const fl = new T.Mesh(new T.PlaneGeometry(K.w, D).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: t, roughness: 0.4, envMapIntensity: 0.3 })); fl.position.set(0, 0.02, -D / 2); fl.receiveShadow = true; G.add(fl); const ce = box(-W, W, -D, 0, 0.2, mat(kind === 'disco' ? '#0d0a18' : '#ece7de'), { y: HI, deco: true }); ce.castShadow = true;
-    const wall = mat(K.wall); box(-W, W, -0.1, 0.2, HI, wall).castShadow = true; box(-W, W, -D - 0.2, -D, HI, wall).castShadow = true; box(-W - 0.2, -W, -D, 0, HI, wall).castShadow = true; box(W, W + 0.2, -D, 0, HI, wall).castShadow = true;
+    const wall = kind === 'home' ? mat(K.wall) : new T.MeshStandardMaterial({ map: wandBild(kind), roughness: 0.85, envMapIntensity: 0.25 }); box(-W, W, -0.1, 0.2, HI, wall).castShadow = true; box(-W, W, -D - 0.2, -D, HI, wall).castShadow = true; box(-W - 0.2, -W, -D, 0, HI, wall).castShadow = true; box(W, W + 0.2, -D, 0, HI, wall).castShadow = true;
     for (const s of [-1, 1]) box(s * (W - 0.03) - 0.03, s * (W - 0.03) + 0.03, -D, 0, 0.14, mat('#f4efe6'), { deco: true }); box(-0.75, 0.75, -0.17, -0.1, 2.4, mat('#6b3f22', { roughness: 0.5 }), { deco: true }); box(0.5, 0.58, -0.24, -0.17, 0.06, mat('#e8c34a', { metalness: 0.9, roughness: 0.3 }), { y: 1.05, deco: true });
     const lamp = (x, z, col = '#ffe9c8') => { const q = new T.Mesh(new T.SphereGeometry(0.2, 16, 12), glow(col, 1.8)); q.position.set(x, HI - 0.45, z); G.add(q); box(x - 0.01, x + 0.01, z - 0.01, z + 0.01, 0.3, mat('#222'), { y: HI - 0.3, deco: true }); };
     const win = (z, side) => { box(side * (W - 0.02) - 0.03, side * (W - 0.02) + 0.03, z - 0.8, z + 0.8, 1.3, glow('#ffc98a', 1.05), { y: 1.1, deco: true }); for (const q of [-0.8, 0, 0.8]) box(side * (W - 0.05) - 0.04, side * (W - 0.05) + 0.04, z + q - 0.04, z + q + 0.04, 1.4, mat('#f7f4ee'), { y: 1.05, deco: true }); };
@@ -216,6 +217,7 @@ export class Life {
     }
     if (kind === 'cafe' || kind === 'shop') this.#tree(G, -W + 1.1, -1.4, mat, glow);
     if (kind !== 'disco' && kind !== 'shop' && kind !== 'home') [[-W * 0.55, '#c9603a', '#f1c27b'], [-W * 0.1, '#2f6db0', '#bfe4ff'], [W * 0.25, '#2f8a4a', '#ffe08a']].forEach(([x, a, b], k) => { const z = -0.12, y = 1.45; box(x - 0.55 + (k > 1 ? 0.9 : 0), x + 0.55 + (k > 1 ? 0.9 : 0), z - 0.03, z, 0.8, mat('#2a1e16'), { y, deco: true }); box(x - 0.49 + (k > 1 ? 0.9 : 0), x + 0.49 + (k > 1 ? 0.9 : 0), z - 0.05, z - 0.02, 0.68, mat(b), { y: y + 0.06, deco: true }); box(x - 0.49 + (k > 1 ? 0.9 : 0), x + 0.49 + (k > 1 ? 0.9 : 0), z - 0.06, z - 0.04, 0.26, mat(a), { y: y + 0.06, deco: true }); });
+    if (kind !== 'home') einrichten(kind, { G, W, D, H: HI, px, R, glow, act, sofa, table, chair, plant, eat: (a, b) => this.#eat(a, b) });
     if (kind === 'flat') act(0.8, -D * 0.5, 1.5, 'Reden', () => this.talk());
     G.traverse((o) => { if (o.isMesh && !o.castShadow) o.castShadow = false; }); return R;
   }
