@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261227195120';
-import { RENDER } from '../config.js?v=20261227195120';
-import { ultraFog } from './UltraAtmosphere.js?v=20261227195120';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261227200048';
+import { RENDER } from '../config.js?v=20261227200048';
+import { ultraFog } from './UltraAtmosphere.js?v=20261227200048';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
 
@@ -20,7 +20,7 @@ const GROUND_NOISE = `
 const GRASS_PHOTO = { tex: { value: null }, on: { value: 0 } };
 let grassPhotoLoading = null;
 function loadGrassPhoto() {
-  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261227195120').then((m) => {
+  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261227200048').then((m) => {
     const img = new Image();
     img.onload = () => {
       const t = new THREE.Texture(img);
@@ -510,10 +510,10 @@ export class Environment {
       g.computeVertexNormals();
       const base = near.clone().lerp(far, ring / 2);
       const mat = new THREE.ShaderMaterial({
-        side: THREE.DoubleSide, fog: false,
+        side: THREE.DoubleSide, fog: false, defines: this.opts.mittel ? { SPAR: 1 } : {},
         uniforms: {
           uBase: { value: base }, uFog: { value: fogC }, uSun: { value: this.sunDir.clone() }, uDim: { value: dim },
-          uHaze: { value: 0.18 + ring * 0.27 }, uSnow: { value: this.opts.snow ? 1 : 0 }, uArid: { value: this.opts.scenery === 'desert' ? 1 : 0 }, uCenter: { value: this.center.clone() },
+          uHaze: { value: this.opts.mittel ? 0.1 + ring * 0.17 : 0.18 + ring * 0.27 }, uSnow: { value: this.opts.scenery === 'polar' ? 2 : this.opts.snow ? 1 : 0 }, uArid: { value: this.opts.scenery === 'desert' ? 1 : 0 }, uCenter: { value: this.center.clone() },
         },
         vertexShader: `attribute vec2 aH; varying vec2 vH; varying vec3 vW, vN;
           void main() { vH = aH; vN = normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
@@ -521,8 +521,13 @@ export class Environment {
           float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
           float nz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
             return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+          #ifdef SPAR
+          float fbm(vec2 p) { return nz(p) * 0.6 + nz(p * 2.07) * 0.34 + 0.03; }
+          float fb2(vec2 p) { return nz(p * 1.25) * 0.86 + 0.07; }
+          #else
           float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += nz(p) * a; p *= 2.07; a *= 0.5; } return s + 0.03; }
           float fb2(vec2 p) { return nz(p) * 0.62 + nz(p * 2.07 + 5.3) * 0.38; }
+          #endif
           void main() {
             // Flächen-Normale aus der Geometrie + feine Rinnen/Grate aus Rauschen
             // weiche Normale (keine Facetten-Streifen); Rückseite zur Kamera drehen
@@ -558,6 +563,13 @@ export class Environment {
             // Schnee bleibt in den Rinnen länger liegen als auf den Graten
             float snowK = uSnow * smoothstep(0.5, 0.6, h + (gul - 0.5) * 0.35 - rid * 0.08);
             c = mix(c, vec3(0.93, 0.95, 1.0), snowK);
+            if (uSnow > 1.5) {   // Polar: alles verschneit, dunkler Fels an steilen Graten, unten Nadelwald
+              vec3 sn = mix(vec3(0.62, 0.72, 0.9), vec3(0.96, 0.98, 1.0), smoothstep(0.3, 0.7, gul));
+              vec3 fe = mix(vec3(0.2, 0.23, 0.3), vec3(0.4, 0.42, 0.48), strata * 0.5 + crowns * 0.5);
+              float fk = nz(q * vec2(0.55, 0.16) + 3.0) * 0.45 + nz(q * vec2(1.6, 0.4)) * 0.3 + nz(q * vec2(0.13, 0.1) + 7.0) * 0.45;   // schmale, senkrechte Felsrippen
+              c = mix(sn, fe, smoothstep(0.7, 0.86, fk + (h - 0.4) * 0.12) * 0.85);
+              c = mix(c, vec3(0.13, 0.22, 0.22) * (0.6 + crowns * 0.8), smoothstep(0.24, 0.1, h + (gul - 0.5) * 0.25) * smoothstep(0.3, 0.5, crowns + glade * 0.2) * 0.85);
+            }
             c *= sun * uDim;
             // Luftperspektive: je weiter weg und je höher, desto mehr Dunst
             c = mix(c, uFog * uDim * 1.05, clamp(uHaze + h * 0.15, 0.0, 0.92));
@@ -574,7 +586,7 @@ export class Environment {
   }
 
   #hills() {
-    if (this.opts.ultra) return this.#hillsUltra();
+    if (this.opts.ultra || this.opts.photo || this.opts.mittel) return this.#hillsUltra();   // ab Mittel echte Berge (Mittel mit sparsamem Shader)
     const seg = 180, R = 1500;
     const pos = [], col = [], idx = [];
     const near = new THREE.Color(this.opts.hillNear || '#6f9a63'), far = new THREE.Color(this.opts.hillFar || '#a9bfd4');
