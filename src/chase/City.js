@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { planeNeon, NeonLeben } from './NeonLeben.js?v=20261227184506';
-import { FC_SCALE, FC_OFFSET, FC_BOUNDS, G_MAX, fcSampler, groundTexture } from './FollowerChase.js?v=20261227184506';
+import { planeNeon, NeonLeben } from './NeonLeben.js?v=20261227185034';
+import { FC_SCALE, FC_OFFSET, FC_BOUNDS, G_MAX, fcSampler, groundTexture } from './FollowerChase.js?v=20261227185034';
 
 // Neon-Viertel: eine erfundene Großstadt bei Nacht (Tokio-Stimmung) für die Verfolgungsjagd.
 // Alles wird beim Start aus Zufallszahlen (fester Startwert) gebaut – wenige Zeichen-Aufträge:
@@ -110,6 +110,30 @@ vec3 winLight; float winGlass;
 vec3 hueC(float t) { return 0.5 + 0.5 * cos(6.2832 * (t + vec3(0.0, 0.33, 0.67))); }
 float bN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(bH(vec3(i, 1.0)), bH(vec3(i + vec2(1, 0), 1.0)), f.x), mix(bH(vec3(i + vec2(0, 1), 1.0)), bH(vec3(i + vec2(1, 1), 1.0)), f.x), f.y); }
 float bandAA(float x, float a, float b, float w) { return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
+// Wandbild: 4 Farbreihen, 3 Motive (Berge mit Streifensonne, runde Formen im Raster, Wellen)
+vec3 mCol(float k, float i) {
+  if (k < 1.0) return i < 1.0 ? vec3(0.93, 0.86, 0.72) : i < 2.0 ? vec3(0.9, 0.46, 0.2) : i < 3.0 ? vec3(0.72, 0.17, 0.16) : i < 4.0 ? vec3(0.1, 0.36, 0.4) : vec3(0.05, 0.13, 0.2);
+  if (k < 2.0) return i < 1.0 ? vec3(0.9, 0.9, 0.85) : i < 2.0 ? vec3(0.95, 0.7, 0.2) : i < 3.0 ? vec3(0.2, 0.55, 0.72) : i < 4.0 ? vec3(0.08, 0.28, 0.5) : vec3(0.05, 0.1, 0.22);
+  if (k < 3.0) return i < 1.0 ? vec3(0.95, 0.84, 0.78) : i < 2.0 ? vec3(0.93, 0.5, 0.45) : i < 3.0 ? vec3(0.6, 0.24, 0.42) : i < 4.0 ? vec3(0.3, 0.17, 0.42) : vec3(0.12, 0.08, 0.22);
+  return i < 1.0 ? vec3(0.92, 0.9, 0.78) : i < 2.0 ? vec3(0.9, 0.62, 0.25) : i < 3.0 ? vec3(0.42, 0.6, 0.35) : i < 4.0 ? vec3(0.13, 0.4, 0.3) : vec3(0.06, 0.18, 0.16);
+}
+float zack(float x, float s) { float k = floor(x), f = fract(x), a = bH(vec3(k, s, 3.0)), b = bH(vec3(k + 1.0, s, 3.0)); return mix(a, b, f); }
+vec3 mural(vec2 q, float ms, float w) {
+  float k = floor(fract(ms * 91.7) * 4.0), art = floor(fract(ms * 57.3) * 3.0); vec3 c;
+  if (art < 1.0) {
+    c = mix(mCol(k, 0.0), mCol(k, 1.0), 0.18 * floor((1.85 - q.y) * 1.6)); vec2 m = q - vec2(0.35, 0.55); float r = length(m), str = 1.0 - step(m.y, 0.1) * bandAA(fract(m.y * 4.5), 0.0, 0.35 - m.y * 0.25, w * 4.5);
+    c = mix(c, mCol(k, 1.0), smoothstep(0.85 + w, 0.85 - w, r) * str);
+    for (int i = 0; i < 3; i++) { float f = float(i), h = 0.25 - f * 0.52 + (zack(q.x * (0.9 + f * 0.35) + ms * 40.0, f) - 0.5) * (1.25 - f * 0.25), l = zack(q.x * (0.9 + f * 0.35) + ms * 40.0 + 0.12, f) - zack(q.x * (0.9 + f * 0.35) + ms * 40.0, f); c = mix(c, mCol(k, 2.0 + f) * (l > 0.0 ? 1.18 : 0.86), smoothstep(w, -w, q.y - h)); }
+  } else if (art < 2.0) {
+    vec2 g = q * 1.29 + vec2(40.0, 40.13), z = floor(g), f = fract(g); float h = bH(vec3(z, 5.0)), n = floor(h * 5.0), n2 = mod(n + 1.0 + floor(bH(vec3(z, 6.0)) * 3.99), 5.0), t = bH(vec3(z, 7.0)); if (h * 7.0 - floor(h * 7.0) > 0.5) f.x = 1.0 - f.x; if (h * 13.0 - floor(h * 13.0) > 0.5) f.y = 1.0 - f.y;
+    float e = w * 1.3, d = t < 0.4 ? length(f) - 0.98 : t < 0.6 ? length(f - 0.5) - 0.4 : t < 0.8 ? f.x + f.y - 1.0 : max(length(f - vec2(0.5, 0.0)) - 0.49, 0.0 - f.y); c = mix(mCol(k, n), mCol(k, n2), smoothstep(e, -e, d));
+    if (t < 0.4) c = mix(c, mCol(k, n), smoothstep(e, -e, length(f) - 0.5)); else if (t < 0.6) c = mix(c, mCol(k, n), smoothstep(e, -e, length(f - 0.5) - 0.17));
+  } else {
+    c = mCol(k, 0.0); c = mix(c, mCol(k, 1.0), smoothstep(w, -w, length(q - vec2(-0.6, 0.95)) - 0.5));
+    for (int i = 0; i < 6; i++) { float f = float(i), top = 0.55 - f * 0.36, x = q.x * 1.15 + mod(f, 2.0) * 0.5; vec2 m = vec2(fract(x) - 0.5, (q.y - top + 0.42) * 1.15); float r = length(m), in1 = smoothstep(0.52 + w, 0.52 - w, m.y > 0.0 ? r : abs(m.x) * 0.99); vec3 s = r > 0.42 ? mCol(k, 0.0) : r > 0.31 ? mCol(k, 3.0) : r > 0.2 ? mCol(k, 2.0) : r > 0.1 ? mCol(k, 0.0) : mCol(k, 1.0); c = mix(c, s, in1); }
+  }
+  return c;
+}
 // Blick in ein Zimmer: Sichtstrahl trifft Seitenwand, Decke/Boden oder Rückwand (kein echtes Modell nötig)
 vec3 room(vec2 p, vec2 size, float depth, vec3 v, float seed, float shop) {
   float tx = (v.x > 0.0 ? size.x - p.x : p.x) / max(abs(v.x), 1e-3), ty = (v.y > 0.0 ? size.y - p.y : p.y) / max(abs(v.y), 1e-3), tz = depth / max(v.z, 1e-3), t = min(tx, min(ty, tz));
@@ -167,10 +191,10 @@ vec3 room(vec2 p, vec2 size, float depth, vec3 v, float seed, float shop) {
       // großes Wandbild an manchen Häusern
       float ms = bH(vec3(vOrg.xz * 0.21, 9.0));
       if (day > 0.5 && ms > 0.7 && (fx ? vWn.x : vWn.z) > 0.0 && y < 20.5) {
-        vec2 q = vec2(a - (fx ? vOrg.z : vOrg.x), y - 11.0) / 5.0; float sd = ms * 41.0, rg = bandAA(y, 4.7, 20.2, py + 0.02), w = pa * 0.3 + 0.01;
-        float dl = length(q - vec2(0.3, 0.25)), wv = q.y + 0.55 * sin(q.x * 1.7 + sd) + 0.25 * sin(q.x * 3.1);
-        vec3 mc = mix(hueC(sd), vec3(0.95, 0.75, 0.35), 0.35); mc = mix(mc, mix(hueC(sd + 0.2 + 0.13 * floor(dl * 3.0)), vec3(0.95), 0.12), smoothstep(1.35 + w, 1.35 - w, dl));
-        for (int k = 0; k < 3; k++) mc = mix(mc, hueC(sd + 0.45 + float(k) * 0.16) * (0.95 - float(k) * 0.2), smoothstep(w, -w, wv + 0.35 + float(k) * 0.5));
+        vec2 q = vec2(a - (fx ? vOrg.z : vOrg.x), y - 11.0) / 5.0; float rg = bandAA(y, 4.7, 20.2, py + 0.02); vec3 mc = mural(q, ms, pa * 0.3 + 0.008);
+        #ifdef USE_COLOR
+        mc = min(mc / max(vColor.rgb, vec3(0.16)), vec3(5.0));   // Hausfarbe herausrechnen, sonst färbt sie das Bild
+        #endif
         wall = mix(wall, mc * 0.7 * (0.82 + 0.25 * n2), rg); winGlass *= 1.0 - rg; winLight *= 1.0 - rg;
       }
     }
@@ -187,7 +211,7 @@ vec3 room(vec2 p, vec2 size, float depth, vec3 v, float seed, float shop) {
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = mix(metalnessFactor, 0.5, winGlass);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += winLight;');
   };
-  m.customProgramCacheKey = () => 'cityBuilding4' + (night ? 'N' : 'D');
+  m.customProgramCacheKey = () => 'cityBuilding6' + (night ? 'N' : 'D');
   return m;
 }
 
