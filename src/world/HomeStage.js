@@ -1,10 +1,10 @@
-import { freeOld } from '../utils/free.js?v=20261224161621';
+import { freeOld } from '../utils/free.js?v=20261227113849';
 import * as THREE from 'three';
-import { buildStreetCar } from '../chase/StreetCar.js?v=20261224161621';
-import { buildHelicopter } from '../chase/Figure.js?v=20261224161621';
-import { buildingMaterial } from '../chase/City.js?v=20261224161621';
-import { createCarModel } from '../car/CarModel.js?v=20261224161621';
-import { isXmas, makeXmas } from './Xmas.js?v=20261224161621';
+import { buildStreetCar } from '../chase/StreetCar.js?v=20261227113849';
+import { buildHelicopter } from '../chase/Figure.js?v=20261227113849';
+import { buildingMaterial } from '../chase/City.js?v=20261227113849';
+import { createCarModel } from '../car/CarModel.js?v=20261227113849';
+import { isXmas, makeXmas } from './Xmas.js?v=20261227113849';
 
 // Startseite: zwei laufende Filmszenen nebeneinander, getrennt durch eine schräge Kante.
 // Links F1 im Sonnenuntergang, rechts die Flucht vor der Polizei bei Nacht.

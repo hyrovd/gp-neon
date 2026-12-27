@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { buildBag, buildFigure } from './Figure.js?v=20261224161621';
-import { Flight } from './Flight.js?v=20261224161621';
-import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261224161621';
-import { writeSave } from '../utils/storage.js?v=20261224161621';
+import { buildBag, buildFigure } from './Figure.js?v=20261227113849';
+import { Flight } from './Flight.js?v=20261227113849';
+import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261227113849';
+import { writeSave } from '../utils/storage.js?v=20261227113849';
 
 // "Der große Coup": hinfahren, hineinlaufen, Kameras + Laser ausweichen, Tresor knacken, Taschen holen, mit dem Hubschrauber fliehen.
 // Die Räume liegen direkt im Gebäude (Außenhülle wird ausgeblendet, solange man drin ist). Keine Waffen, keine Verletzten.

@@ -1,12 +1,12 @@
-import { freeOld } from '../utils/free.js?v=20261224161621';
+import { freeOld } from '../utils/free.js?v=20261227113849';
 import * as THREE from 'three';
-import { makeXmas, isXmas } from './Xmas.js?v=20261224161621';
+import { makeXmas, isXmas } from './Xmas.js?v=20261227113849';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { createCarModel } from '../car/CarModel.js?v=20261224161621';
-import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261224161621';
-import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261224161621';
-import { HomeStage } from './HomeStage.js?v=20261224161621';
+import { createCarModel } from '../car/CarModel.js?v=20261227113849';
+import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261227113849';
+import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261227113849';
+import { HomeStage } from './HomeStage.js?v=20261227113849';
 
 // Weicher Schatten direkt unter dem Auto (Reifen stehen auf dem Boden statt zu schweben)
 let contactTex = null;
@@ -380,6 +380,8 @@ export class Showroom {
     if (!this.freeAt || now - this.freeAt > 400 || this.freeW !== innerWidth) {
       this.freeAt = now; this.freeW = innerWidth; const b = document.querySelector('.view-main .lu-go'), r = b?.getBoundingClientRect(), bar = document.querySelector('.party-bar')?.getBoundingClientRect();
       const l = r?.width ? r.right + 10 : 0, e = bar?.width ? Math.max(bar.right, innerWidth - 50) : innerWidth - 12; this.freeBox = l > innerWidth * 0.3 && e - l > 150 ? { l, r: e } : null;
+      // Freunde-Lobby: Reihe links neben die Einstellungen, sonst liegt ein '+' unter dem Menue oder ausserhalb
+      const s = document.querySelector('.view-friends .lu-side')?.getBoundingClientRect(); if (s?.width && s.left > 300) this.freeBox = { l: 12, r: s.left - 10 };
     }
     return this.freeBox;
   }
