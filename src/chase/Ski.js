@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure } from './Figure.js?v=20261227192338';
-import { rng } from './NetCity.js?v=20261227192338';
-import { Tricks } from './Tricks.js?v=20261227192338';
-import { writeSave } from '../utils/storage.js?v=20261227192338';
+import { buildFigure } from './Figure.js?v=20261227193043';
+import { rng } from './NetCity.js?v=20261227193043';
+import { Tricks } from './Tricks.js?v=20261227193043';
+import { skiDeko } from './SkiDeko.js?v=20261227193043';
+import { writeSave } from '../utils/storage.js?v=20261227193043';
 
 // Skipark von Follower City: eigene Piste weit außerhalb der Stadt. Unten steht der Sessellift, mit dem man wirklich hochfährt.
 // z läuft talwärts (0 = Start, LEN = Ziel), Höhe kommt aus hill(x, z).
@@ -57,7 +58,7 @@ export class Ski {
     this.#inst(mergeGeometries([new THREE.CylinderGeometry(0.28, 0.42, 15, 8).translate(0, 6.2, 0), box(5, 0.35, 0.4, 0, 13.5, 0)]), new THREE.MeshStandardMaterial({ color: '#59626e', metalness: 0.5, roughness: 0.45 }), Array.from({ length: 13 }, (_, k) => { const z = k * LEN / 12, x = lx + middle(z); return [x, lineY(z) - 13.6, z, 1, 1, 0]; }), true);
     for (const s of [-2.2, 2.2]) { const pts = []; for (let z = 0; z <= LEN; z += 24) { const [x, y] = this.cab(z); pts.push(new THREE.Vector3(x + s, y, z)); } G.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#20242c' }))); }
     this.cabs = new THREE.InstancedMesh(mergeGeometries([box(2.1, 0.12, 0.6, 0, -2.6, 0), box(2.1, 0.75, 0.09, 0, -2.2, 0.33), box(0.09, 2.7, 0.09, 1.12, -1.3, 0.36), box(1.2, 0.09, 0.09, 0.56, 0, 0.36), box(0.07, 0.07, 0.8, 1.06, -2.25, -0.05), box(0.07, 0.07, 0.8, -1.06, -2.25, -0.05), box(1.9, 0.06, 0.06, 0, -3.15, -0.42)]), new THREE.MeshStandardMaterial({ color: '#e0243f', roughness: 0.3, metalness: 0.3 }), 16); this.cabs.frustumCulled = false; G.add(this.cabs);
-    this.#park();
+    this.#park(); this.deko = skiDeko({ G, hill, middle, LEN, LX, r: rng(41), low, snow, gipfel: G.children[1] });
     // andere Skifahrer
     this.others = Array.from({ length: low ? 2 : 5 }, (_, k) => { const f = buildFigure({ shirt: ['#ff7a1a', '#7a3cff', '#19b36b', '#ffd23a', '#e0409a'][k], trim: '#ffffff', kind: 'driver' }); this.gear(f, ['#19b36b', '#ffd23a', '#ff2e88', '#1f7bff', '#ff7a1a'][k]); G.add(f.root); return { f, z: 90 + k * 190, v: 9 + k * 1.3, w: k * 1.7, off: (k - 2) * 5 }; });
     // Schneeflocken rund um die Kamera
@@ -153,6 +154,8 @@ export class Ski {
     else {
       const vg = (y1 - y0) / dt; if (jump && !this.jw && ok) { this.vy = Math.max(vg, this.vy) + 4.6; this.#off(K, true); } else if (this.vy - 9.8 * dt > vg + 1.1 && sp > 7) { this.#off(K, jump); } else { this.y = y1; this.vy = vg; }
     }
+    // Häuser, Felsen und Tische: man rutscht daran entlang
+    if (this.y - y1 < 4) for (const [tx, tz, q] of this.deko.fest) { const ax = this.x - tx, az = this.z - tz, d = Math.hypot(ax, az), R = q + 0.3; if (d < R) { const nx = ax / (d || 1), nz = az / (d || 1), v = this.vx * nx + this.vz * nz; this.x = tx + nx * R; this.z = tz + nz * R; if (v < 0) { this.vx -= v * nx; this.vz -= v * nz; if (v < -9 && ok && !this.valley) this.#crash(); } } }
     this.jw = jump; this.land = Math.max(0, (this.land || 0) - dt);
     if (ok && this.y - y1 < 2) for (const [tx, tz, r] of this.trees) if (Math.abs(tz - this.z) < 1 && Math.hypot(tx - this.x, tz - this.z) < r + 0.25 && sp > 2) { this.#crash(); this.x += Math.sign(this.x - tx || 1) * 1.1; break; }
     // Uhr und Tore
@@ -183,7 +186,7 @@ export class Ski {
   }
   #cabs() { for (let k = 0; k < 16; k++) { const u = ((k / 16 + this.lp) % 1) * 2, up = u < 1, z = LEN * (up ? 1 - u : u - 1), [x, y] = this.cab(z); this.cabs.setMatrixAt(k, this.M.makeRotationY(up ? 0 : Math.PI).setPosition(x + (up ? 2.2 : -2.2), y, z)); } this.cabs.instanceMatrix.needsUpdate = true; }
   #world(dt) {
-    this.time = (this.time || 0) + dt; this.lp += dt * this.rate; this.#cabs(); this.ring.visible = this.valley; this.ring.scale.setScalar(1 + Math.sin(this.time * 3) * 0.07);
+    this.time = (this.time || 0) + dt; this.lp += dt * this.rate; this.#cabs(); this.deko.tick(dt); this.ring.visible = this.valley; this.ring.scale.setScalar(1 + Math.sin(this.time * 3) * 0.07);
     for (const s of this.others) { s.z += s.v * dt; if (s.z > LEN - 5) s.z = 25; s.w += dt * 1.1; const x = middle(s.z) + s.off + Math.sin(s.w) * 5, dx = (middle(s.z + 1) - middle(s.z)) + Math.cos(s.w) * 5 * 1.1 / s.v; s.f.root.position.set(x, hill(x, s.z), s.z); s.f.root.rotation.order = 'YXZ'; s.f.root.rotation.set(Math.atan2(hill(x, s.z - 0.7) - hill(x, s.z + 0.7), 1.4), Math.atan2(dx, 1), Math.sin(s.w) * 0.16); if (Math.abs(s.z - this.z) < 130) s.f.animate(dt, 0, 'ski'); }
     const c = this.P.game.camera.position, a = this.flakes.geometry.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i) - dt * 2.2; if (y < 0) y += 26; a.setY(i, y); } a.needsUpdate = true; this.flakes.position.set(c.x - this.at.x, c.y - 13, c.z - this.at.z);
     this.dust.forEach((d, i) => { d.t = Math.max(0, d.t - dt); d.v.y -= 7 * dt; d.p.addScaledVector(d.v, dt); const s = d.t > 0 ? 0.5 + (0.5 - d.t) * 3 : 0; this.dustM.setMatrixAt(i, this.M.makeScale(s, s, s).setPosition(d.p)); }); this.dustM.instanceMatrix.needsUpdate = true;
