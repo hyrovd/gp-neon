@@ -81,7 +81,8 @@ const shared = (key, f) => { let g = shapes.get(key); if (!g) shapes.set(key, g 
 export function buildFigure(look = {}) {
   const L = { shirt: '#c22a4a', trim: '#ffffff', pants: '#23262e', shoes: '#111318', skin: '#d9a27c', hair: '#2b1c14', kind: 'driver', ...look };
   const civ = ['guest', 'croupier', 'clerk'].includes(L.kind), suit = civ && L.top !== 'dress', skin2 = [1, 0.94, 0.72].map((k) => (k === 1 ? L.skin : shade(L.skin, k))), METAL = ['#e8c34a', '#c9a544', '#b9bfca', '#a9afb8', '#d6dae2'];
-  const rough = (c) => (skin2.includes(c) ? 0.5 : c === L.hair ? 0.55 : c === L.shoes ? 0.3 : METAL.includes(c) ? 0.28 : c === '#f6f4ef' || c === '#3d2a1c' ? 0.12 : 0.9);
+  const mund = '#' + new THREE.Color(L.skin).lerp(new THREE.Color('#9c2f2c'), 0.38).getHexString(), mund2 = shade(mund, 0.72), haut3 = shade(L.skin, 0.8), iris = ['#5a3a20', '#3f6f8f', '#4f7a4a', '#2f2015', '#6b5a34'][(L.hair.charCodeAt(2) + L.skin.charCodeAt(4) + L.shirt.charCodeAt(3)) % 5];
+  const rough = (c) => (c === mund || c === mund2 ? 0.4 : c === iris || c === '#08080a' || c === '#fffffe' ? 0.1 : c === haut3 ? 0.5 : skin2.includes(c) ? 0.5 : c === L.hair ? 0.55 : c === L.shoes ? 0.3 : METAL.includes(c) ? 0.28 : c === '#f6f4ef' || c === '#3d2a1c' ? 0.12 : 0.9);
   const K = L.kind, thief = K === 'driver', cop = K === 'police', swat = K === 'swat', guard = K === 'guard', key = JSON.stringify(L), P = (n, f) => shared(n + key, () => part(f(), rough));
   const root = new THREE.Group(); root.name = 'Figure';
   const hip = new THREE.Group(); hip.position.y = 0.92; hip.rotation.order = 'YXZ'; root.add(hip);
@@ -118,9 +119,12 @@ export function buildFigure(look = {}) {
   const head = new THREE.Group(); head.position.y = 0.6; chest.add(head);
   head.add(P('head', () => {
     const sk = [[-0.112, 0.024, 0.022, 0.048], [-0.1, 0.045, 0.048, 0.034], [-0.068, 0.064, 0.077, 0.017], [-0.02, 0.074, 0.091, 0.005], [0.03, 0.078, 0.097, 0], [0.08, 0.077, 0.096, -0.004], [0.12, 0.058, 0.076, -0.008], [0.142, 0.03, 0.04, -0.01], [0.148, 0.002, 0.002, -0.01]], red = '#a8584a';
-    const o = [[loft(sk, 24), L.skin], [loft([[0.04, 0.007, 0.008, 0.092], [0.005, 0.011, 0.017, 0.096], [-0.018, 0.016, 0.02, 0.095], [-0.028, 0.008, 0.008, 0.09]], 10), L.skin],
-      [box(0.036, 0.006, 0.01).translate(0, 0, 0), red, 0, -0.055, 0.0915], [box(0.028, 0.007, 0.01), shade(red, 1.15), 0, -0.0625, 0.09]];
-    for (const s of [1, -1]) o.push([ball(0.0135, 1.15, 0.8, 0.7), '#f6f4ef', s * 0.031, 0.022, 0.0835], [ball(0.0068, 1, 1, 0.6), '#3d2a1c', s * 0.0305, 0.0215, 0.0925], [box(0.03, 0.0065, 0.012), L.hair, s * 0.032, 0.043, 0.0895, 0, s * 0.1], [box(0.029, 0.004, 0.009), shade(L.skin, 0.72), s * 0.031, 0.0325, 0.0885], [ball(0.022, 0.42, 1.15, 0.8), shade(L.skin, 0.94), s * 0.079, 0.008, -0.008]);
+    const o = [[loft(sk, 24), L.skin], [loft([[0.046, 0.0065, 0.006, 0.09], [0.022, 0.0068, 0.0105, 0.0955], [0.0, 0.009, 0.0145, 0.0985], [-0.014, 0.0118, 0.0165, 0.0985], [-0.022, 0.0115, 0.0135, 0.0965], [-0.028, 0.005, 0.006, 0.091]], 14), L.skin],
+      [cap(0.0036, 0.021).rotateZ(Math.PI / 2).scale(1, 1, 0.9), mund, 0, -0.0525, 0.0945], [cap(0.0048, 0.015).rotateZ(Math.PI / 2).scale(1, 1, 0.9), mund, 0, -0.0612, 0.0925], [box(0.03, 0.0016, 0.006), mund2, 0, -0.0567, 0.0958]];
+    for (const s of [1, -1]) o.push([ball(0.0048, 1, 0.9, 1.2), L.skin, s * 0.0105, -0.0195, 0.0965], [ball(0.0018), mund2, s * 0.0058, -0.0252, 0.1035],
+      [ball(0.0135, 1.12, 0.72, 0.7), '#f6f4ef', s * 0.031, 0.021, 0.0835], [ball(0.0072, 1, 1, 0.5), iris, s * 0.0303, 0.0212, 0.0912], [ball(0.0036, 1, 1, 0.5), '#08080a', s * 0.0302, 0.0212, 0.0939], [ball(0.0014), '#fffffe', s * 0.0302 + 0.0022, 0.0238, 0.0953],
+      [cap(0.0032, 0.021).rotateZ(Math.PI / 2 + s * 0.13).scale(1, 1, 1.3), L.hair, s * 0.0325, 0.0435, 0.0885], [cap(0.0026, 0.0215).rotateZ(Math.PI / 2 - s * 0.05), haut3, s * 0.031, 0.0325, 0.0905], [cap(0.0016, 0.018).rotateZ(Math.PI / 2 + s * 0.05), haut3, s * 0.031, 0.0112, 0.0895],
+      [ball(0.022, 0.42, 1.15, 0.8), shade(L.skin, 0.94), s * 0.079, 0.008, -0.008], [ball(0.011, 0.5, 1.2, 0.8), haut3, s * 0.0845, 0.01, -0.004]);
     if (swat) o.push([loft([[-0.06, 0.09, 0.1, -0.012], [0.0, 0.106, 0.118, -0.012], [0.06, 0.112, 0.128, -0.01], [0.12, 0.096, 0.112, -0.012], [0.16, 0.05, 0.06, -0.014], [0.17, 0.003, 0.003, -0.014]], 22), '#15181e'], [loft([[-0.02, 0.088, 0.108, 0.012], [0.05, 0.09, 0.112, 0.01]], 20), '#2f6d8a'], [loft([[-0.115, 0.05, 0.056, 0.036], [-0.05, 0.08, 0.094, 0.012]], 18), '#0d0f13']);
     else {
       // Haare: eigene Kappe mit Seitenteil, Pony und Nacken
@@ -145,7 +149,7 @@ export function buildFigure(look = {}) {
   // --- Arme und Beine mit Gelenken
   const limb = (parent, name, x, y, up, y2, low) => { const a = new THREE.Group(); a.position.set(x, y, 0); a.rotation.order = 'ZXY'; a.add(P(name + 'a', up)); const b = new THREE.Group(); b.position.y = y2; b.rotation.order = 'ZXY'; b.add(P(name + 'b', low)); a.add(b); parent.add(a); return { a, b }; };
   const arm = (s) => {
-    const j = limb(chest, 'arm' + s, s * 0.187, 0.365, () => [[loft([[0.052, 0.012, 0.014], [0.04, 0.044, 0.048], [0.01, 0.062, 0.064], [-0.03, 0.062, 0.064], [-0.12, 0.052, 0.056], [-0.22, 0.045, 0.049], [-0.29, 0.044, 0.046]], 14, 0.03), L.shirt], ...(civ ? [] : thief ? [[loft([[-0.1, 0.055, 0.059], [-0.13, 0.0535, 0.0575]], 14), L.trim]] : [[loft([[-0.05, 0.061, 0.063], [-0.11, 0.055, 0.059]], 14), cop ? '#0c1d4a' : '#2a2e37'], [box(0.01, 0.045, 0.04), '#e8c34a', s * 0.06, -0.08, 0]])], -0.27,
+    const j = limb(chest, 'arm' + s, s * 0.187, 0.365, () => [[loft([[0.049, 0.001, 0.001], [0.046, 0.018, 0.022], [0.032, 0.041, 0.046], [0.004, 0.0545, 0.0585], [-0.04, 0.0565, 0.06], [-0.12, 0.0515, 0.0555], [-0.22, 0.045, 0.049], [-0.29, 0.044, 0.046]], 14, 0.03), L.shirt], ...(civ ? [] : thief ? [[loft([[-0.1, 0.055, 0.059], [-0.13, 0.0535, 0.0575]], 14), L.trim]] : [[loft([[-0.05, 0.061, 0.063], [-0.11, 0.055, 0.059]], 14), cop ? '#0c1d4a' : '#2a2e37'], [box(0.01, 0.045, 0.04), '#e8c34a', s * 0.06, -0.08, 0]])], -0.27,
       () => [[loft([[0.03, 0.043, 0.045], [-0.03, 0.045, 0.047], [-0.12, 0.038, 0.041], [-0.22, 0.031, 0.034], [-0.245, 0.03, 0.033]], 14, 0.03), L.top === 'dress' ? L.skin : L.shirt], ...(suit ? [[loft([[-0.235, 0.0325, 0.0355], [-0.252, 0.032, 0.035]], 12), '#f3f1ec']] : []), ...(cop || guard ? [[loft([[-0.2, 0.0335, 0.0365], [-0.215, 0.0335, 0.0365]], 12), '#0a0b0e']] : [])]);
     const h = new THREE.Group(); h.position.y = -0.25; h.add(P('hand' + s, () => hand(s))); j.b.add(h); j.hand = h; return j;
   };

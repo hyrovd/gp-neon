@@ -24,7 +24,7 @@ export class Umwerfen {
   }
   #zurueck(b) { b.o.m.setMatrixAt(b.o.i, b.o.M0); b.o.m.instanceMatrix.needsUpdate = true; b.o.frei = true; }
   #wasser(o) {
-    if (!this.w) { const n = 110, m = new T.InstancedMesh(new T.IcosahedronGeometry(0.075, 0), new T.MeshStandardMaterial({ color: '#cfeaf7', roughness: 0.05, transparent: true, opacity: 0.75 }), n); m.frustumCulled = false; this.w = { m, n, d: Array.from({ length: n }, (_, i) => ({ t: -i / n * 1.5, x: 0, y: -9, z: 0, vx: 0, vy: 0, vz: 0 })) }; this.P.city.group.add(m); }
+    if (!this.w) { const n = 300, m = new T.InstancedMesh(new T.IcosahedronGeometry(0.042, 1).scale(0.6, 2.4, 0.6), new T.MeshStandardMaterial({ color: '#cfeaf7', roughness: 0.05, transparent: true, opacity: 0.55, depthWrite: false }), n); m.frustumCulled = false; this.w = { m, n, d: Array.from({ length: n }, (_, i) => ({ t: -i / n * 1.5, x: 0, y: -9, z: 0, vx: 0, vy: 0, vz: 0 })) }; this.P.city.group.add(m); }
     Object.assign(this.w, { x: o.x, z: o.z, an: 14 }); this.w.d.forEach((d, i) => { d.t = -i / this.w.n * 1.5; d.y = -9; });
   }
   update(dt) {
