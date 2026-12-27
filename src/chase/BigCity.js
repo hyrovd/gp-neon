@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261227190254';
-import { buildingMaterial } from './City.js?v=20261227190254';
-import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261227190254';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261227190254';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261227190254';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261227190254';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261227190254';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261227191109';
+import { buildingMaterial } from './City.js?v=20261227191109';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261227191109';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261227191109';
+import { kranGeo, schiff } from './Hafen.js?v=20261227191109';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261227191109';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261227191109';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261227191109';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -250,7 +251,20 @@ export class BigCity extends NetCity {
             vec2 fc = floor(p / 0.34), fp = fract(p / 0.34) - 0.5; float h1 = iN(fc * 5.37 + 3.1), h2 = iN(fc * 7.91 + 11.7);
             diffuseColor.rgb = mix(diffuseColor.rgb, h2 < 0.35 ? vec3(0.85, 0.2, 0.25) : h2 < 0.5 ? vec3(0.95, 0.75, 0.12) : h2 < 0.65 ? vec3(0.9) : vec3(0.55, 0.28, 0.8), smoothstep(0.3, 0.2, length(fp)) * step(0.6, h1) * smoothstep(0.5, 0.62, iN(p * 0.07 + 40.0)) * (1.0 - f));
           }
-          if (grey) {   // Gehweg: je Viertel andere Pflastersteine
+          if (grey && p.x > 640.0 && p.y > -90.0) {   // Hafen: Betonplatten, Kranschienen, Fahrspuren, Ölflecken
+            float px = fwidth(p.x) + fwidth(p.y); vec2 sl = p / vec2(7.0, 6.0), si = floor(sl), sf = min(fract(sl), 1.0 - fract(sl)) * vec2(7.0, 6.0); vec3 k = vec3(0.34, 0.335, 0.32) * (0.86 + 0.26 * iH(si)) * (0.72 + 0.3 * a + 0.2 * b + 0.16 * c + 0.14 * d);
+            k *= 1.0 - 0.5 * (1.0 - smoothstep(0.03, 0.07 + px, min(sf.x, sf.y))) * (1.0 - f); k *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, 0.016, abs(iN(p * 0.31 + 5.0) - 0.5) + 0.02 * b)) * (1.0 - f);
+            k = mix(k, vec3(0.07, 0.068, 0.07), 0.62 * smoothstep(0.7, 0.86, iN(p * 0.23 + 31.0) * 0.75 + 0.3 * b)); float ab = 0.45 + 0.55 * smoothstep(0.25, 0.6, iN(p * 1.9) * 0.7 + c * 0.3);
+            #define LIN(v, m, w) (1.0 - smoothstep(w, w + px, abs((v) - (m))))
+            if (p.y > -48.0 && p.y < 445.0) {
+              float ry = fract((p.y + 48.5) / 17.0) * 17.0 - 8.5, bx = max(LIN(p.x, 760.0, 14.5), LIN(p.x, 824.0, 14.5)); k = mix(k, vec3(0.8), max(LIN(abs(ry), 2.3, 0.07), 0.0) * bx * ab); k = mix(k, vec3(0.8), max(max(LIN(p.x, 745.5, 0.08), LIN(p.x, 774.5, 0.08)), max(LIN(p.x, 809.5, 0.08), LIN(p.x, 838.5, 0.08))) * LIN(ry, 0.0, 2.3) * ab);
+              k *= 1.0 - 0.3 * max(LIN(abs(p.x - 785.0), 1.1, 0.35), LIN(abs(p.x - 799.0), 1.1, 0.35)) * (0.5 + 0.5 * a);
+              k = mix(k, vec3(0.85, 0.6, 0.06), max(LIN(p.x, 778.0, 0.12), LIN(p.x, 806.0, 0.12)) * ab); k = mix(k, vec3(0.8), LIN(p.x, 792.0, 0.1) * step(0.5, fract(p.y / 9.0)) * ab);
+              float ra = min(abs(p.x - 859.0), abs(p.x - 873.0)); k = mix(k, vec3(0.06), LIN(ra, 0.0, 0.5)); k = mix(k, vec3(0.42, 0.4, 0.38), LIN(ra, 0.0, 0.11)); k = mix(k, vec3(0.85, 0.6, 0.06), LIN(ra, 1.6, 0.09) * ab);
+            }
+            if (p.x > 880.5 && p.x < 883.0) k = mix(k, mix(vec3(0.05), vec3(0.85, 0.6, 0.06), smoothstep(-px, px, abs(fract((p.x + p.y) / 1.8) - 0.5) - 0.25)), ab);
+            diffuseColor.rgb = pow(k, vec3(1.25)) * 0.62;
+          } else if (grey) {   // Gehweg: je Viertel andere Pflastersteine
             float zq = iN(floor(p / 64.0) * 3.3 + 7.0); vec2 pc = floor(p); float ck = mod(pc.x + pc.y, 2.0), bd = step(0.86, fract((p.x + 2.0) / 8.0)) + step(0.86, fract((p.y + 2.0) / 8.0));
             vec3 t1 = zq < 0.38 ? vec3(1.28, 0.98, 0.78) : zq < 0.5 ? vec3(1.2, 1.1, 0.86) : zq < 0.62 ? vec3(0.86, 1.03, 1.16) : vec3(1.22, 0.9, 0.84);
             diffuseColor.rgb *= t1 * (0.93 + 0.14 * ck * (1.0 - f)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (zq < 0.5 ? vec3(0.82, 0.5, 0.4) : vec3(0.5, 0.68, 0.82)), min(bd, 1.0) * 0.75); vec2 g = abs(fract(p / 2.0) - 0.5); diffuseColor.rgb *= 1.0 - 0.22 * smoothstep(0.47, 0.49, max(g.x, g.y)) * (1.0 - f); } }`);
@@ -356,12 +370,9 @@ export class BigCity extends NetCity {
     this.#inst(box, rib, L.boxes, (o, P, E, Z) => { P.set(o[0], o[1], o[2]); Z.set(12.2, 2.58, 2.44); }, { color: (o, C) => C.set(cc[Math.floor(o[3] * cc.length)]) });
     this.#inst(box, rib, L.sheds, (o, P, E, Z) => { P.set(o[0], -0.2, o[1]); Z.set(o[2], o[4], o[3]); }, { color: (o, C) => C.set(['#9fb3bf', '#b9a58a', '#8795a0'][Math.floor(o[5] * 3)]) });
     this.#inst(new THREE.CylinderGeometry(0.02, 0.72, 1, 4, 1).rotateY(Math.PI / 4).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: '#5c6670', roughness: 0.6 }), L.sheds, (o, P, E, Z) => { P.set(o[0], o[4] - 0.2, o[1]); Z.set(o[2], 2.4, o[3]); });
-    const b = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z), crane = mergeGeometries([...[[-7, -8], [-7, 8], [7, -8], [7, 8]].map(([x, z]) => b(1.4, 34, 1.4, x, 17, z)), b(15.4, 1.4, 1.4, 0, 12, -8), b(15.4, 1.4, 1.4, 0, 12, 8), b(1.4, 1.4, 17, -7, 33, 0), b(1.4, 1.4, 17, 7, 33, 0), b(70, 1.8, 3, 14, 35, 0), b(6, 4, 5, -14, 38, 0), b(1, 14, 1, 0, 42, 0), b(3, 3, 3, 30, 32.5, 0), b(0.2, 14, 0.2, 30, 25, 0)]);
-    this.#inst(crane, new THREE.MeshStandardMaterial({ color: '#d8572a', roughness: 0.5, metalness: 0.3 }), L.cranes, (o, P) => P.set(o[0], 0, o[1]));
+    this.#inst(kranGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3 }), L.cranes, (o, P) => P.set(o[0], 0, o[1]));
     // Frachtschiff am Kai
-    const ship = new THREE.Group(), hs = new THREE.Shape(); hs.moveTo(-12, -70); hs.lineTo(12, -70); hs.lineTo(12, 48); hs.quadraticCurveTo(10, 68, 0, 78); hs.quadraticCurveTo(-10, 68, -12, 48);
-    const add = (g, c, x, y, z) => { const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 })); m.position.set(x, y, z); m.castShadow = true; ship.add(m); };
-    const hull = new THREE.ExtrudeGeometry(hs, { depth: 9, bevelEnabled: false }).rotateX(-Math.PI / 2); add(hull, '#1f2f4a', 0, -2.5, 0); add(new THREE.BoxGeometry(20, 14, 14), '#eef1f4', 0, 13, 58); add(new THREE.BoxGeometry(24, 2.5, 5), '#2a3a4c', 0, 19, 54); add(new THREE.CylinderGeometry(2, 2.4, 7, 14), '#c8432e', 0, 23, 62);
+    const ship = schiff(this.quality === 'low');
     const load = []; for (let z = -44; z < 46; z += 13) for (let x = -9; x < 10; x += 2.6) for (let y = 0, n = 1 + Math.floor(hash(x, z) * 4); y < n; y++) load.push([x, 6.5 + y * 2.6, z, hash(x + y, z)]);
     const lm = new THREE.InstancedMesh(box, rib, load.length), mm = new THREE.Matrix4(), c = new THREE.Color(); load.forEach((o, i) => { lm.setMatrixAt(i, mm.makeScale(2.44, 2.58, 12.2).setPosition(o[0], o[1], o[2])); lm.setColorAt(i, c.set(cc[Math.floor(o[3] * cc.length)])); }); lm.castShadow = true; ship.add(lm);
     ship.position.set(908, 0, 190); this.group.add(ship);
