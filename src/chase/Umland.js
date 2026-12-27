@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fein } from './Details.js?v=20261227182206';
+import { fein } from './Details.js?v=20261227182435';
 
 // Straßenränder außerhalb der Innenstadt (Bergstraße, Hafen, Villen, Flugplatz): Strommasten mit Leitungen, Felsen, Plakatwände,
 // Leitplanken und Kurvenschilder, Leitpfosten, Büsche, dazu Fässer, Paletten, Kisten und Gabelstapler im Hafen.
@@ -69,7 +69,8 @@ export function umlandBauen(city, D, tiled) {
   // Kurvenschild: schaut zum Fahrer, Pfeile zeigen in die Kurve (1 = links, -1 = rechts)
   for (const k of [1, -1]) { const l = tafel.filter((o) => o[3] === k), pf = []; if (!l.length) continue; for (const m of [-0.36, 0.24]) for (const a of [-1, 1]) pf.push(farbe(new T.BoxGeometry(0.5, 0.16, 0.02).rotateZ(k * a * 0.75).translate(k * m + 0.06 * k, 1.32 + a * 0.16, 0.05), '#ffffff')); tiled([[mergeGeometries([bx(-0.55, 0, 0, 0.07, 1.75, 0.07, '#7c838d'), bx(0.55, 0, 0, 0.07, 1.75, 0.07, '#7c838d'), bx(0, 0.88, 0.02, 1.7, 0.88, 0.04, '#c8202c'), bx(0, 0.88, -0.02, 1.7, 0.88, 0.03, '#8d949d'), ...pf]), mat, { name: 'tafel' }]], l, (o, P, E) => steh([o[0], o[1], o[2]], P, E), F, { shadow: hi }); }
   if (pfosten.length) tiled([[mergeGeometries([bx(0, 0, 0, 0.13, 0.95, 0.09, '#eceff2'), bx(0, 0.66, 0, 0.14, 0.17, 0.1, '#17191e'), bx(0, 0.69, 0, 0.06, 0.11, 0.12, '#ff9a2e')]), mat, { name: 'pfosten' }]], pfosten, steh, 130, { shadow: false });
-  if (strauch.length) tiled([[busch(), bunt, { color: (o, C) => C.set(['#ff7aa8', '#ffd23a', '#ffffff', '#b58cff', '#4c7a30'][Math.floor(h2(o[0], o[1] + 3) * 5)]) }]], strauch, (o, P, E, Z) => { P.set(o[0], -0.06, o[1]); E.y = o[2]; Z.setScalar(o[3]); }, hi ? 170 : 100, { shadow: hi });
+  const tb = city.tiles.length; if (strauch.length) tiled([[busch(), bunt, { color: (o, C) => C.set(['#ff7aa8', '#ffd23a', '#ffffff', '#b58cff', '#4c7a30'][Math.floor(h2(o[0], o[1] + 3) * 5)]) }]], strauch, (o, P, E, Z) => { P.set(o[0], -0.06, o[1]); E.y = o[2]; Z.setScalar(o[3]); }, hi ? 170 : 100, { shadow: hi });
+  city.raeumbar = city.tiles.slice(tb).map((t) => t.m);   // Büsche: weichen der Villa und dem Landeplatz des Spielers
   const faerb = (C0) => ({ color: (o, C) => C.set(C0[Math.floor(h2(o[0] * 1.3, o[1]) * C0.length)]) });
   if (hafen.fass.length) tiled([[mergeGeometries([cy(0, 0, 0, 0.3, 0.3, 0.88, '#ffffff', 14), ...[0.02, 0.3, 0.58, 0.84].map((y) => cy(0, y, 0, 0.315, 0.315, 0.035, '#3c4048', 14))]), bunt, { name: 'fass', ...faerb(['#2a62a8', '#c8432e', '#3b8f5a', '#e0a12c']) }]], hafen.fass, steh, F);
   if (hafen.palette.length) tiled([[mergeGeometries([0, 1, 2, 3].flatMap((k) => [...[-0.5, -0.25, 0, 0.25, 0.5].map((z) => bx(0, 0.1 + k * 0.15, z, 1.2, 0.025, 0.17, k % 2 ? '#b08a5c' : '#a27d50')), ...[-0.5, 0, 0.5].map((x) => bx(x, k * 0.15, 0, 0.1, 0.1, 1.1, '#8d6b42'))])), mat, { name: 'palette' }]], hafen.palette, steh, F);

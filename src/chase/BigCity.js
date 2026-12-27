@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261227182206';
-import { buildingMaterial } from './City.js?v=20261227182206';
-import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261227182206';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261227182206';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261227182206';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261227182206';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261227182206';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261227182435';
+import { buildingMaterial } from './City.js?v=20261227182435';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261227182435';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261227182435';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261227182435';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261227182435';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261227182435';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -412,7 +412,7 @@ export class BigCity extends NetCity {
   // Bänke, Tische usw. rund um einen Platz ausblenden (Villa); liefert eine Funktion, die sie zurückbringt
   moebelWeg(x, z, r) {
     const M = new THREE.Matrix4(), O = new THREE.Matrix4().makeScale(0, 0, 0), un = [];
-    for (const m of this.moebel || []) for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); if (Math.hypot(M.elements[12] - x, M.elements[14] - z) < r) { un.push([m, i, M.clone()]); m.setMatrixAt(i, O); m.instanceMatrix.needsUpdate = true; } }
+    for (const m of [...(this.moebel || []), ...(this.raeumbar || [])]) for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); if (Math.hypot(M.elements[12] - x, M.elements[14] - z) < r) { un.push([m, i, M.clone()]); m.setMatrixAt(i, O); m.instanceMatrix.needsUpdate = true; } }
     return () => { for (const [m, i, q] of un) { m.setMatrixAt(i, q); m.instanceMatrix.needsUpdate = true; } };
   }
 

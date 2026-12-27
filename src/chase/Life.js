@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { buildFigure, person, stillFigure } from './Figure.js?v=20261227182206';
-import { People } from './Venue.js?v=20261227182206';
-import { rng } from './NetCity.js?v=20261227182206';
-import { Ski } from './Ski.js?v=20261227182206';
-import { fein } from './Details.js?v=20261227182206';
-import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad } from './Villa.js?v=20261227182206';
-import { writeSave } from '../utils/storage.js?v=20261227182206';
+import { buildFigure, person, stillFigure } from './Figure.js?v=20261227182435';
+import { People } from './Venue.js?v=20261227182435';
+import { rng } from './NetCity.js?v=20261227182435';
+import { Ski } from './Ski.js?v=20261227182435';
+import { fein } from './Details.js?v=20261227182435';
+import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad } from './Villa.js?v=20261227182435';
+import { writeSave } from '../utils/storage.js?v=20261227182435';
 
 // Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
 const T = THREE, ROOM_H = 3.4;
@@ -39,7 +39,7 @@ export class Life {
   #villa() {
     const P = this.P, v = this.site = villaSite(P); if (!v) return; const d = new Date(), m = d.getMonth(); this.unwall = villaWalls(P.city, v); const g = this.villa = buildVilla(m === 11 || (m === 0 && d.getDate() < 7), fein(P.game.settings.data.graphics.quality)); g.position.set(v.x, 0, v.z); g.rotation.y = v.yaw; this.group.add(g);
     // Heliplatz neben der Villa, dein Hubschrauber steht dort
-    const pad = this.pad = padSite(P, v); if (pad) { if (P.city.island) { const a = P.city.moebelWeg(pad.x, pad.z, 10), b = P.city.gras?.weg(pad.x, pad.z, 8.5); this.unpad = () => { b?.(); a(); }; } const h = buildPad(); h.position.set(pad.x, 0, pad.z); h.rotation.y = v.yaw; this.group.add(h); this.padMesh = h; P.crew.netHeli(pad.x, 0, pad.z, v.yaw); P.duo?.helidrop(); }
+    const pad = this.pad = padSite(P, v); if (pad) { if (P.city.moebelWeg) { const a = P.city.moebelWeg(pad.x, pad.z, 10), b = P.city.gras?.weg?.(pad.x, pad.z, 8.5); this.unpad = () => { b?.(); a(); }; } const h = buildPad(); h.position.set(pad.x, 0, pad.z); h.rotation.y = v.yaw; this.group.add(h); this.padMesh = h; P.crew.netHeli(pad.x, 0, pad.z, v.yaw); P.duo?.helidrop(); }
     // Auto in die Einfahrt, du stehst zu Fuß auf dem Weg vor der Haustür (zu zweit nebeneinander)
     const C = P.crew, sn = Math.sin(v.yaw), cs = Math.cos(v.yaw), at = (x, z) => new T.Vector3(v.x + x * cs + z * sn, 0, v.z - x * sn + z * cs), riding = C.mode === 'ride', c = C.ride?.car || P.player; c.physics.reset(at(-7.7, 5.2), v.yaw); c.syncVisual?.(0); const told = C.told; C.told = true;
     if (riding) { C.rideTick(0); C.exitRide(); } else C.exitCar(); C.told = told; C.walker.physics.reset(at(riding ? 1 : P.duo ? -0.7 : 0, 7.4), v.yaw + Math.PI); C.camYaw = v.yaw + Math.PI; C.camFirst = true; const w = C.walker.physics.position; C.lastX = w.x; C.lastZ = w.z;
