@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FC_SCALE, FC_OFFSET, FC_BOUNDS, G_MAX, fcSampler, groundTexture } from './FollowerChase.js?v=20261227172624';
+import { planeNeon, NeonLeben } from './NeonLeben.js?v=20261227174010';
+import { FC_SCALE, FC_OFFSET, FC_BOUNDS, G_MAX, fcSampler, groundTexture } from './FollowerChase.js?v=20261227174010';
 
 // Neon-Viertel: eine erfundene Großstadt bei Nacht (Tokio-Stimmung) für die Verfolgungsjagd.
 // Alles wird beim Start aus Zufallszahlen (fester Startwert) gebaut – wenige Zeichen-Aufträge:
@@ -265,9 +266,9 @@ float gN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     }
   }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.08, markRough);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += poolLight * diffuseColor.rgb * 6.0 + wetLight;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { vec3 pl = poolLight * diffuseColor.rgb * 6.0; pl /= 1.0 + 1.5 * max(pl.r, max(pl.g, pl.b)); totalEmissiveRadiance += pl + wetLight; }   // weiche Grenze: weiße Striche dürfen nicht blenden');
   };
-  m.customProgramCacheKey = () => 'cityGround2' + (night ? 'N' : 'D');
+  m.customProgramCacheKey = () => 'cityGround3' + (night ? 'N' : 'D');
   return m;
 }
 
@@ -289,7 +290,7 @@ function sidewalkMaterial(night) {
 }
 
 export class City {
-  constructor({ night = true, seed = 4242, follower = null } = {}) {
+  constructor({ night = true, seed = 4242, follower = null, quality = 'high' } = {}) {
     this.group = new THREE.Group();
     this.group.name = 'City';
     this.night = night;
@@ -318,6 +319,7 @@ export class City {
     this.#edges();
     this.#viaduct();
     this.#signs(r);
+    const L = planeNeon(this, BLOCK / 2); for (const b of L.fest) this.#addBox(...b).h = 1.9; this.leben = new NeonLeben(this, L, quality, ROAD, PITCH, N, roadLine);
   }
 
   // ------------------------------------------------------------ Follower City (Insel-Stadt)
@@ -707,7 +709,7 @@ export class City {
   }
 
   #blocks(r) {
-    const tall = [], sidewalks = [], parks = [];
+    const tall = [], sidewalks = [], parks = []; this.bloecke = [];
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
       const x0 = roadLine(i) + ROAD / 2, z0 = roadLine(j) + ROAD / 2, cx = x0 + BLOCK / 2, cz = z0 + BLOCK / 2;
       const cv = CURVY[i + ',' + j];
@@ -715,10 +717,10 @@ export class City {
       sidewalks.push([cx, cz, BLOCK, BLOCK]);
       const center = Math.hypot(cx, cz) / HALF;          // 0 = Mitte (Hochhäuser), 1 = Rand
       const type = (i === 4 && j === 4) || (i === 2 && j === 6) ? 'plaza' : (i === 6 && j === 2) || (i === 1 && j === 1) ? 'park' : 'city';
-      if (type === 'plaza') { this.plazas = (this.plazas || []).concat([[cx, cz]]); continue; }
-      if (type === 'park') { parks.push([cx, cz]); continue; }
+      if (type === 'plaza') { this.plazas = (this.plazas || []).concat([[cx, cz]]); this.bloecke.push([cx, cz, type, null]); continue; }
+      if (type === 'park') { this.bloecke.push([cx, cz, type, null]); parks.push([cx, cz]); continue; }
       // manche Blöcke haben eine schmale Gasse in der Mitte (Fluchtweg!)
-      const alley = r() < 0.35 ? (r() < 0.5 ? 'x' : 'z') : null;
+      const alley = r() < 0.35 ? (r() < 0.5 ? 'x' : 'z') : null; this.bloecke.push([cx, cz, 'city', alley]);
       if (alley) (this.alleys ||= []).push({ x: cx, z: cz, axis: alley });
       const inset = 4, inner = BLOCK - inset * 2;
       const lots = alley === 'x' ? [[x0 + inset, z0 + inset, inner, (inner - 8) / 2], [x0 + inset, z0 + inset + (inner + 8) / 2, inner, (inner - 8) / 2]]
@@ -778,7 +780,7 @@ export class City {
         mtx.makeScale(1, 3.5, 1).setPosition(x, 0, z); trunk.setMatrixAt(k, mtx);
       });
       crown.castShadow = true;
-      this.group.add(crown, trunk);
+      this.group.add(crown, trunk); this.parkBaum = { l: trees, alt: [crown, trunk] };
     }
     // Plätze: Brunnen in der Mitte (Hindernis), sonst frei befahrbar
     for (const [x, z] of this.plazas || []) {
@@ -1078,6 +1080,7 @@ export class City {
 
   update(dt, time, cam) {
     if (this.chunks && cam && (this.cullT -= dt) <= 0) { this.cullT = 0.2; this.#cull(cam); }
+    if (this.leben) { const neu = (this.lebT = (this.lebT || 0) - dt) <= 0; if (neu) this.lebT = 0.2; if (cam) this.leben.update(time, cam, neu); }
     const tr = this.train;
     if (tr) {
       tr.t += dt;

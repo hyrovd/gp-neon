@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildCuffs } from './Figure.js?v=20261227172624';
+import { buildCuffs } from './Figure.js?v=20261227174010';
 
 // Filmszenen, Zeitlupe und Wiederholung für die Verfolgungsjagd. Jede Szene kann man überspringen (Tippen, F, Leertaste, Enter).
 // Eine Szene = Liste von Einstellungen: { t: Sekunden, k: Tempo der Spielwelt (1 = normal), cam(u, o), tick(dt, u), start() }

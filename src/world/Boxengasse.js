@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { TEAMS } from '../config.js?v=20261227172624';
-import { Topf, box, cyl, ring, kugel } from './Topf.js?v=20261227172624';
-import { belebt, fest, neuUhr, HAUT, HAAR } from './Leute.js?v=20261227172624';
+import { TEAMS } from '../config.js?v=20261227174010';
+import { Topf, box, cyl, ring, kugel } from './Topf.js?v=20261227174010';
+import { belebt, fest, neuUhr, HAUT, HAAR } from './Leute.js?v=20261227174010';
 
 // Boxenanlage an der Start-Ziel-Geraden: elf offene Garagen mit Autos und Technik, Lounge mit Balkon, Dachterrasse, Rennleitung-Turm,
 // Boxengasse mit Kommandoständen und dahinter das Fahrerlager mit Teamhäusern und Lastern.

@@ -1,32 +1,32 @@
 import * as THREE from 'three';
-import { JagdFX, Lichtbalken } from './JagdFX.js?v=20261227172624';
-import { City, N, roadLine, PITCH, ROAD, SIZE, carBeam } from './City.js?v=20261227172624';
-import { IslandCity } from './IslandCity.js?v=20261227172624';
-import { BigCity, BIG_SIZE } from './BigCity.js?v=20261227172624';
-import { Traffic } from './Traffic.js?v=20261227172624';
-import { PursuitExtras } from './Extras.js?v=20261227172624';
-import { makeStreetCar } from './StreetCar.js?v=20261227172624';
-import { GtCockpit } from './GtCockpit.js?v=20261227172624';
-import { gtApply, gtLook } from '../progress/ChaseTuning.js?v=20261227172624';
-import { Life } from './Life.js?v=20261227172624';
-import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261227172624';
-import { Environment } from '../world/Environment.js?v=20261227172624';
-import { Car } from '../car/Car.js?v=20261227172624';
-import { Umwerfen } from './Umwerfen.js?v=20261227172624';
-import { Wetter } from './Wetter.js?v=20261227172624';
-import { Luft } from './Luft.js?v=20261227172624';
-import { resolveCollisions } from '../race/Collisions.js?v=20261227172624';
-import { Sparks } from '../world/Sparks.js?v=20261227172624';
-import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261227172624';
-import { writeSave } from '../utils/storage.js?v=20261227172624';
-import { LiveReflections } from '../world/LiveReflections.js?v=20261227172624';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261227172624';
-import { Duo } from './Duo.js?v=20261227172624';
-import { Crew, roofAt } from './Crew.js?v=20261227172624';
-import { Cine, Replay } from './Cine.js?v=20261227172624';
-import { Coup, COUPS } from './Coup.js?v=20261227172624';
-import { buildHelicopter } from './Figure.js?v=20261227172624';
-import { StreetRace } from './StreetRace.js?v=20261227172624';
+import { JagdFX, Lichtbalken } from './JagdFX.js?v=20261227174010';
+import { City, N, roadLine, PITCH, ROAD, SIZE, carBeam } from './City.js?v=20261227174010';
+import { IslandCity } from './IslandCity.js?v=20261227174010';
+import { BigCity, BIG_SIZE } from './BigCity.js?v=20261227174010';
+import { Traffic } from './Traffic.js?v=20261227174010';
+import { PursuitExtras } from './Extras.js?v=20261227174010';
+import { makeStreetCar } from './StreetCar.js?v=20261227174010';
+import { GtCockpit } from './GtCockpit.js?v=20261227174010';
+import { gtApply, gtLook } from '../progress/ChaseTuning.js?v=20261227174010';
+import { Life } from './Life.js?v=20261227174010';
+import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261227174010';
+import { Environment } from '../world/Environment.js?v=20261227174010';
+import { Car } from '../car/Car.js?v=20261227174010';
+import { Umwerfen } from './Umwerfen.js?v=20261227174010';
+import { Wetter } from './Wetter.js?v=20261227174010';
+import { Luft } from './Luft.js?v=20261227174010';
+import { resolveCollisions } from '../race/Collisions.js?v=20261227174010';
+import { Sparks } from '../world/Sparks.js?v=20261227174010';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261227174010';
+import { writeSave } from '../utils/storage.js?v=20261227174010';
+import { LiveReflections } from '../world/LiveReflections.js?v=20261227174010';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261227174010';
+import { Duo } from './Duo.js?v=20261227174010';
+import { Crew, roofAt } from './Crew.js?v=20261227174010';
+import { Cine, Replay } from './Cine.js?v=20261227174010';
+import { Coup, COUPS } from './Coup.js?v=20261227174010';
+import { buildHelicopter } from './Figure.js?v=20261227174010';
+import { StreetRace } from './StreetRace.js?v=20261227174010';
 
 // 🚨 Verfolgungsjagd: frei durch das Neon-Viertel fahren, die Polizei abhängen.
 // Kein Rennen – keine Runden, kein Ziel. Fahndungs-Sterne 1–6:
@@ -233,7 +233,7 @@ export function getCity(map, quality, fc) {
   const key = map + quality;
   if (lastCity?.key !== key) {
     lastCity?.city.group.traverse((o) => { o.geometry?.dispose?.(); }); lastCity = null;
-    lastCity = { key, city: map === 'big' ? new BigCity({ quality }) : fc?.island ? new IslandCity(fc, { quality }) : new City({ night: map === 'neon', follower: fc }) };
+    lastCity = { key, city: map === 'big' ? new BigCity({ quality }) : fc?.island ? new IslandCity(fc, { quality }) : new City({ night: map === 'neon', follower: fc, quality }) };
   }
   return lastCity.city;
 }
