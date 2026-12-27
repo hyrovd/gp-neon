@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261227174010';
-import { buildingMaterial } from './City.js?v=20261227174010';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261227174010';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261227174010';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261227174010';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261227175225';
+import { buildingMaterial } from './City.js?v=20261227175225';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261227175225';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261227175225';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261227175225';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261227175225';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -147,7 +148,8 @@ function layout() {
   // niedrige Häuser bekommen eine von zehn Dachformen (gilt überall, damit Hubschrauber und Freunde dasselbe Dach sehen)
   for (const t of L.towers) { const [x, z, w, d, h, tag] = t; if (tag || h > 46 || L.pads.some(([a, b]) => Math.hypot(a - x, b - z) < 32)) continue; const n = Math.floor(hash(x * 0.71 + 5, z * 0.53) * 10); if (n === 9 && h > 34) continue; t[5] = null; t[6] = n; cells(x, z, w, d, 0, (o) => { roof[o] = Math.max(roof[o], h + DACH_H(n, Math.min(w, d))); }); }
   for (const t of [L.trees, L.palms, L.pines]) for (const [x, z, , h] of t) if (!h) solid(x, z, 1.9, 1.9, 0, 0, 1);
-  return { map: { w: NC, h: NC, cell: CELL, ox: -H, oz: -H, grid, nodes: R.nodes, edges, roads: edges.map((e) => [e[2], 0, e[5]]) }, L, roof, height, roadD, inTunnel, tunnel };
+  umlandPlan({ edges, walk, zone, kept, free, solid, height, inTunnel }, L);
+  return { map: { w: NC, h: NC, cell: CELL, ox: -H, oz: -H, grid, nodes: R.nodes, edges, roads: edges.map((e) => [e[2], 0, e[5]]) }, L, roof, height, roadD, inTunnel, tunnel, zone };
 }
 
 // Stadtplan nur einmal pro Sitzung berechnen (im Menü schon vorbereitet)
@@ -184,7 +186,7 @@ export class BigCity extends NetCity {
     super(D.map, { quality, size: BIG_SIZE, banners: true });
     this.kind = 'big'; this.big = true;
     this.roofF = D.roof; this.rc = CELL; this.pads = D.L.pads; this.places = D.L.places; this.station = D.L.station; this.runway = RUNWAY; this.tunnel = D.tunnel; this.inTunnel = D.inTunnel;
-    this.#ground(D); this.#towers(D.L); this.#villas(D.L); this.#harbour(D.L); this.#airfield(D.L); this.#plants(D.L); this.#tunnel(D.tunnel); this.#ramps();
+    this.#ground(D); this.#towers(D.L); this.#villas(D.L); this.#harbour(D.L); this.#airfield(D.L); this.#plants(D.L); this.#tunnel(D.tunnel); this.#ramps(); umlandBauen(this, D, (...a) => this.#tiled(...a));
     // Reihenfolge: erst Häuser, dann Straße, Boden, Meer – Verdecktes wird so gar nicht erst berechnet
     this.group.traverse((o) => { if (o.isMesh) o.renderOrder = o.name === 'Sea' ? 3 : o.name === 'CityGround' ? (o.material.vertexColors ? 2 : 1) : 0; });
   }
@@ -391,7 +393,7 @@ export class BigCity extends NetCity {
     const tree = mergeGeometries([col(new THREE.CylinderGeometry(0.18, 0.28, 3, 6).translate(0, 1.5, 0), '#6b4e35'), blob(0, 4.4, 0, 2, '#4d7f33'), blob(1.1, 3.7, 0.4, 1.3, '#5b8f3b'), blob(-0.9, 3.8, -0.6, 1.4, '#44752e')]);
     const pine = mergeGeometries([col(new THREE.CylinderGeometry(0.2, 0.3, 2, 5).translate(0, 1, 0), '#5a4330'), ...[[2.1, 3.4, 2.6], [1.6, 3, 4.6], [1.05, 2.6, 6.5]].map(([a, h, y], i) => col(new THREE.ConeGeometry(a, h, 7).translate(0, y, 0), ['#2f5a30', '#376637', '#40703c'][i]))]);
     const pos = (o, P, E, Z) => { P.set(o[0], (o[3] || 0) - 0.15, o[1]); E.y = o[0] * 3; Z.setScalar(o[2]); };
-    this.#tiled([[palm, mat]], L.palms, pos, low ? 260 : 520); if (fein(this.quality)) baeume((...a) => this.#tiled(...a), L.trees, pos, this.quality === 'ultra', this.laubT = { value: 0 }); else this.#tiled([[tree, mat]], L.trees, pos, low ? 220 : 430); this.#tiled([[pine, mat]], L.pines, pos, low ? 300 : 650);
+    this.#tiled([[palm, mat]], L.palms, pos, low ? 260 : 520); if (fein(this.quality)) baeume((...a) => this.#tiled(...a), L.trees, pos, this.quality === 'ultra', this.laubT = { value: 0 }); else this.#tiled([[tree, mat]], L.trees, pos, low ? 220 : 430); if (fein(this.quality)) this.#tiled([[tanne(), mat]], L.pines, pos, 230); this.#tiled([[pine, mat, fein(this.quality) ? { ab: 230 } : {}]], L.pines, pos, low ? 300 : 650);
     const um = mergeGeometries([col(new THREE.CylinderGeometry(0.04, 0.04, 2.3, 5).translate(0, 1.15, 0), '#eeeeee'), col(new THREE.ConeGeometry(1.5, 0.6, 10, 1, true).translate(0, 2.3, 0), '#ffffff'), col(new THREE.BoxGeometry(0.7, 0.25, 1.9).translate(1.4, 0.2, 0), '#ffffff')]);
     this.#tiled([[um, mat]], L.umbrellas, (o, P, E) => { P.set(o[0], -0.1, o[1]); E.y = o[2] * 6; }, 300, { color: (o, C) => C.set(['#ff5a4e', '#ffd23a', '#3aa8ff', '#ffffff', '#ff8ac0'][Math.floor(o[2] * 5)]) });
     this.#inst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#5f9140', roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), L.parks, (o, P, E, Z) => { P.set(o[0], -0.04, o[1]); Z.set(o[2], 1, o[3]); }, { shadow: false });

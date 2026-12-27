@@ -1,13 +1,13 @@
-import { freeOld } from '../utils/free.js?v=20261227174010';
+import { freeOld } from '../utils/free.js?v=20261227175225';
 import * as THREE from 'three';
-import { makeXmas, isXmas } from './Xmas.js?v=20261227174010';
+import { makeXmas, isXmas } from './Xmas.js?v=20261227175225';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { createCarModel } from '../car/CarModel.js?v=20261227174010';
-import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261227174010';
-import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261227174010';
-import { HomeStage } from './HomeStage.js?v=20261227174010';
-import { baueWerkstatt } from './Werkstatt.js?v=20261227174010';
+import { createCarModel } from '../car/CarModel.js?v=20261227175225';
+import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261227175225';
+import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261227175225';
+import { HomeStage } from './HomeStage.js?v=20261227175225';
+import { baueWerkstatt } from './Werkstatt.js?v=20261227175225';
 
 // Weicher Schatten direkt unter dem Auto (Reifen stehen auf dem Boden statt zu schweben)
 let contactTex = null;
