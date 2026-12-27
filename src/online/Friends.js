@@ -1,13 +1,13 @@
-import { validAvatar } from '../utils/avatar.js?v=20261227191109';
+import { validAvatar } from '../utils/avatar.js?v=20261227191516';
 import * as THREE from 'three';
-import { createCarModel, bakeStatic } from '../car/CarModel.js?v=20261227191109';
-import { lanRoomService } from './LanRoom.js?v=20261227191109';
-import { p2pRoomService } from './P2PRoom.js?v=20261227191109';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261227191109';
-import { registerSharedTrack } from '../track/CustomTracks.js?v=20261227191109';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261227191109';
-import { gtLook } from '../progress/ChaseTuning.js?v=20261227191109';
-import { resolveCollisions } from '../race/Collisions.js?v=20261227191109';
+import { createCarModel, bakeStatic } from '../car/CarModel.js?v=20261227191516';
+import { lanRoomService } from './LanRoom.js?v=20261227191516';
+import { p2pRoomService } from './P2PRoom.js?v=20261227191516';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261227191516';
+import { registerSharedTrack } from '../track/CustomTracks.js?v=20261227191516';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261227191516';
+import { gtLook } from '../progress/ChaseTuning.js?v=20261227191516';
+import { resolveCollisions } from '../race/Collisions.js?v=20261227191516';
 
 // Zeit vom Startsignal bis "Ampel aus": Kameraflug (~4 s) + Startampel (5,6 s)
 export const LIGHTS_SEQ = 5.6;

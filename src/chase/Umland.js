@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fein } from './Details.js?v=20261227191109';
+import { fein } from './Details.js?v=20261227191516';
 
 // Straßenränder außerhalb der Innenstadt (Bergstraße, Hafen, Villen, Flugplatz): Strommasten mit Leitungen, Felsen, Plakatwände,
 // Leitplanken und Kurvenschilder, Leitpfosten, Büsche, dazu Fässer, Paletten, Kisten und Gabelstapler im Hafen.

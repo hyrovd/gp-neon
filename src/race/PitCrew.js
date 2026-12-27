@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { Topf, box, cyl } from '../world/Topf.js?v=20261227191109';
-import { fest, HAUT } from '../world/Leute.js?v=20261227191109';
-import { reifen } from '../world/Boxengasse.js?v=20261227191109';
+import { Topf, box, cyl } from '../world/Topf.js?v=20261227191516';
+import { fest, HAUT } from '../world/Leute.js?v=20261227191516';
+import { reifen } from '../world/Boxengasse.js?v=20261227191516';
 
 // Boxencrew am PIT-Feld: Mechaniker in Teamfarbe, Ampel ("Lollipop") vor dem Auto.
 // Beim Stopp laufen sie an die Räder (Schlagschrauber!), die Ampel springt von Rot auf Grün.

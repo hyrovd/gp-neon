@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { buildFigure, person } from './Figure.js?v=20261227191109';
+import { buildFigure, person } from './Figure.js?v=20261227191516';
+import { driftDeko } from './DriftDeko.js?v=20261227191516';
 
 // Der Anfang von "Midnight Drift" (etwa 12 Sekunden): Parkhaus, Gegner, Startlinie, Fahne.
 const V = (x, y, z) => new THREE.Vector3(x, y, z), GX = 2600, HEX = (c, k) => new THREE.Color(c).multiplyScalar(k);
@@ -17,13 +18,13 @@ export class DriftFilm {
     x.globalCompositeOperation = 'source-over'; x.strokeStyle = 'rgba(235,235,245,.65)'; x.lineWidth = 4; for (let k = 0; k <= 14; k++) for (const a of [0, 392]) { x.beginPath(); x.moveTo(a, k * 73); x.lineTo(a + 120, k * 73); x.stroke(); }
     const ft = new THREE.CanvasTexture(c); ft.colorSpace = THREE.SRGBColorSpace; ft.anisotropy = 8;
     const add = (g, m, a, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(a, y, z); G.add(o); return o; };
-    add(new THREE.PlaneGeometry(26, 64).rotateX(-Math.PI / 2), this.floor = new THREE.MeshStandardMaterial({ envMapIntensity: 0.25, map: ft, emissiveMap: ft, emissive: '#ffffff', emissiveIntensity: 0.8, roughness: 0.25, metalness: 0.2 }), 0, 0.01, 0);
+    add(new THREE.PlaneGeometry(26, 64).rotateX(-Math.PI / 2), this.floor = new THREE.MeshStandardMaterial({ color: '#6a6a74', envMapIntensity: 0.25, map: ft, emissiveMap: ft, emissive: '#ffffff', emissiveIntensity: 0.8, roughness: 0.25, metalness: 0.2 }), 0, 0.01, 0);
     add(new THREE.BoxGeometry(26, 0.4, 64), std('#2b2d36'), 0, 4.5, 0); const wall = std('#343744'); for (const s of [1, -1]) add(new THREE.BoxGeometry(0.4, 4.6, 64), wall, s * 13, 2.2, 0); for (const s of [1, -1]) add(new THREE.BoxGeometry(26, 4.6, 0.4), wall, 0, 2.2, s * 32);
     const pil = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 4.4, 0.8), std('#50545f'), 14), band = new THREE.InstancedMesh(new THREE.BoxGeometry(0.84, 0.35, 0.84), neon('#ffd23a', 0.7), 14), tA = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.1, 6), neon('#ff2e88', 2.6), 8), tB = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.1, 6), neon('#27d7ff', 2.4), 8), m = new THREE.Matrix4();
     for (let k = 0; k < 14; k++) { const px = k % 2 ? 5.6 : -5.6, z = -27 + Math.floor(k / 2) * 9; pil.setMatrixAt(k, m.makeTranslation(px, 2.2, z)); band.setMatrixAt(k, m.makeTranslation(px, 1.1, z)); } for (let k = 0; k < 8; k++) { tA.setMatrixAt(k, m.makeTranslation(-3.2, 4.2, -28 + k * 8)); tB.setMatrixAt(k, m.makeTranslation(3.2, 4.2, -28 + k * 8)); } G.add(pil, band, tA, tB);
     // Leuchtschrift an der Rückwand
     const s = document.createElement('canvas'); s.width = 1024; s.height = 256; const y = s.getContext('2d'); y.textAlign = 'center'; y.textBaseline = 'middle'; y.font = 'italic 900 118px system-ui'; for (const [b, col, w] of [[44, '#ff2e88', 0], [18, '#ff2e88', 0], [6, '#ffd9ea', 1]]) { y.shadowColor = '#ff2e88'; y.shadowBlur = b; y.fillStyle = w ? '#fff' : col; y.fillText('MIDNIGHT DRIFT', 512, 100, 980); } y.shadowColor = '#27e7ff'; y.shadowBlur = 20; y.fillStyle = '#c9fbff'; y.font = '900 62px "Hiragino Sans",sans-serif'; y.fillText('真夜中ドリフト', 512, 205); const st = new THREE.CanvasTexture(s); st.colorSpace = THREE.SRGBColorSpace;
-    add(new THREE.PlaneGeometry(13, 3.25), new THREE.MeshBasicMaterial({ map: st, transparent: true, toneMapped: false, color: HEX('#ffffff', 1.5) }), 0, 2.5, 31.7).rotation.y = Math.PI; return G;
+    add(new THREE.PlaneGeometry(13, 3.25), new THREE.MeshBasicMaterial({ map: st, transparent: true, toneMapped: false, color: HEX('#ffffff', 1.5) }), 0, 2.5, 31.7).rotation.y = Math.PI; driftDeko(G); return G;
   }
   #people() {
     const low = this.P.game.settings.data.graphics.quality === 'low'; this.crowd = Array.from({ length: low ? 5 : 10 }, (_, k) => { const f = buildFigure(person(k * 3 + 2)); this.P.game.scene.add(f.root); return { f, pose: ['cheer', 'clap', 'dance', 'talk', 'point'][k % 5], on: true }; });
@@ -50,7 +51,8 @@ export class DriftFilm {
     if (R.o.boss != null) setTimeout(() => P.banner(R.rv.name.toUpperCase(), R.rv.title, 2), 5600);
     const line = () => { light(h0); R.line(); this.startLine(); };
     P.cine.play({ lock: true, end: () => { line(); done(); }, shots: [
-      { t: 3.8, k: 1, start: () => { light(P.big ? 1.1 : 2.6); this.floor.emissiveIntensity = P.big ? 0.45 : 0.8; set(me, GX, -26, 0, 5); set(rv, bx, bz, Math.PI); this.boss.root.visible = true; this.boss.root.position.set(bx + 1.7, 0, bz - 0.8); this.boss.root.rotation.y = Math.PI; }, tick: (dt, u) => { set(me, GX, -26 + u * 21, 0, 5.5); this.bp = 'talk'; }, cam: (u, o) => { const z = -26 + u * 21; o.pos.set(GX - 2.6 + u * 1.1, 0.75 + u * 0.5, z + 7.5 - u * 1.5); o.look.set(GX + 0.4, 0.85, z); o.fov = 52; o.roll = 0.03; } },
+      { t: 3.8, k: 1, start: () => { light(P.big ? 1.1 : 2.6); this.floor.emissiveIntensity = P.big ? 0.45 : 0.8; if (P.big) this.floor.envMapIntensity = 0.015;   // tagsüber spiegelt sich sonst der helle Himmel im Boden
+        set(me, GX, -26, 0, 5); set(rv, bx, bz, Math.PI); this.boss.root.visible = true; this.boss.root.position.set(bx + 1.7, 0, bz - 0.8); this.boss.root.rotation.y = Math.PI; }, tick: (dt, u) => { set(me, GX, -26 + u * 21, 0, 5.5); this.bp = 'talk'; }, cam: (u, o) => { const z = -26 + u * 21; o.pos.set(GX - 2.6 + u * 1.1, 0.75 + u * 0.5, z + 7.5 - u * 1.5); o.look.set(GX + 0.4, 0.85, z); o.fov = 52; o.roll = 0.03; } },
       { t: 1.6, k: 0.6, tick: (dt, u) => { set(me, GX, -5 + u * 5, 0, 4); }, cam: (u, o) => { const z = -5 + u * 5; o.pos.set(GX + 1.5, 1.5, z - 5.5); o.look.set(GX - 0.4, 1.2, z + 14); o.fov = 48 - u * 4; } },
       { t: 2.2, k: 0.7, start: () => gas(1), tick: (dt, u) => { set(rv, bx, bz, Math.PI); this.bp = u > 0.45 ? 'point' : null; if (u > 0.3 && Math.random() < 0.4) R.puff(rv, 0.6); }, cam: (u, o) => { o.pos.set(bx + 2.9 - u * 0.7, 1.35 - u * 0.15, bz - 4.6 + u * 0.7); o.look.set(bx + 1.1, 1.15, bz - 0.6); o.fov = 40 - u * 6; o.roll = -0.03; } },
       { t: 1.5, k: 0.8, start: () => { line(); gas(2); }, tick: (dt, u) => { if (Math.random() < 0.5) R.puff(u < 0.5 ? me : rv, 0.6); }, cam: (u, o) => { const p = this.at(q, -4.6 + u * 1.6, 0.2); o.pos.set(p.x, 0.42, p.z); const l = this.at(q, 3, 0); o.look.set(l.x, 0.9, l.z); o.fov = 58; } },

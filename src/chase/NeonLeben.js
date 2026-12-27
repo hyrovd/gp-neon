@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fein, baeume } from './Details.js?v=20261227191109';
-import { moebel, wagen, AUTOS, AUTO_L, LACKE } from './Varianten.js?v=20261227191109';
+import { fein, baeume } from './Details.js?v=20261227191516';
+import { moebel, wagen, AUTOS, AUTO_L, LACKE } from './Varianten.js?v=20261227191516';
 
 // Neon-Viertel zum Leben erwecken: Getränkeautomaten, Fahrräder und Roller, Essensstände, Müllsäcke, parkende Autos auf dem Gehweg,
 // Lampion-Ketten über der Straße, Kabel, Klimageräte an den Wänden, Dachtechnik mit roten Warnlichtern und Dampf aus den Gullys.
