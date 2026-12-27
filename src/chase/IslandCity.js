@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { NetCity, NOISE, worldPos } from './NetCity.js?v=20261227185034';
-import { plane, InselLeben } from './InselLeben.js?v=20261227185034';
+import { NetCity, NOISE, worldPos } from './NetCity.js?v=20261227190254';
+import { plane, InselLeben } from './InselLeben.js?v=20261227190254';
+import { hausStil, STIL_GLSL } from './InselHaus.js?v=20261227190254';
 
 // Follower City (neue Stadt): Inseln mit echten Straßen UM die Häuser, Ringstraßen und Brücken.
 // Daten: assets/follower/stadt26.model.js (Häuser) + stadt26.map.js (Raster: frei/niedrig/hoch/Wasser + Straßen-Graph).
@@ -16,7 +17,7 @@ const wx = (x) => (x - CX) * S, wz = (y) => -(y - CY) * S;
 let prep = null;
 export function prepareIslandCity() {
   if (!prep) {
-    prep = Promise.all([import('../../assets/follower/stadt26.model.js?v=20261227185034'), import('../../assets/follower/stadt26.map.js?v=20261227185034')]).then(async ([m, map]) => {
+    prep = Promise.all([import('../../assets/follower/stadt26.model.js?v=20261227190254'), import('../../assets/follower/stadt26.map.js?v=20261227190254')]).then(async ([m, map]) => {
       const bin = atob(m.default), buf = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
       const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
@@ -51,7 +52,7 @@ export class IslandCity extends NetCity {
     this.kind = 'follower'; this.island = true;
     // echte Haustüren, Plätze für Menschen und Marktstände (aus dem Modell)
     const E = m.extra; this.extra = E && { doors: E.doors.map(([x, y, nx, ny, r, g]) => ({ x: wx(x), z: wz(y), nx, nz: -ny, r: r * S, g })), people: E.people.map(([x, y]) => [wx(x), wz(y)]), stalls: E.stalls.map(([x, y, a]) => [wx(x), wz(y), a]) };
-    this.#model(data.model);
+    this.#model(data.model); this.waende = this.extra ? hausStil(this.chunks, this.extra.doors, S, CX, CY) : 0;
     const L = plane(this, S, CX, CY, ISLAND_SIZE); this.marks.push(...L.fest); this.neuFest(); this.leben = new InselLeben(this, L, ISLAND_SIZE); this.gras = this.leben.gras;
   }
 
@@ -110,19 +111,20 @@ export class IslandCity extends NetCity {
     };
     const matt = std({ roughness: 0.82 });
     matt.onBeforeCompile = (sh) => {
-      worldPos(sh);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; ${NOISE}`)
+      worldPos(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aStil; flat varying float vStil;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vStil = aStil;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; flat varying float vStil; ${NOISE}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 N = normalize((vec4(normal, 0.0) * viewMatrix).xyz), c = diffuseColor.rgb, p = vWp; float dist = length(vViewPosition), nah = 1.0 - smoothstep(25.0, 110.0, dist), up = abs(N.y);
           vec2 q = up > 0.6 ? p.xz : vec2(abs(N.x) > abs(N.z) ? p.z : p.x, p.y);
           float a = iN(q * 0.45), b = iN(q * 3.1), k = 1.0;
           bool leaf = c.g > c.r * 1.25 && c.g > c.b * 1.7 && c.g < 0.6, wood = c.r > c.g * 1.35 && c.g > c.b * 1.2 && c.r < 0.35;
-          if (leaf) { float l = iN(q * 5.5) * 0.6 + iN(q * 13.0) * 0.5; k = mix(1.0, 0.45 + 1.0 * l, 0.35 + 0.65 * nah) * (0.72 + 0.4 * smoothstep(-0.6, 0.8, N.y)); normal = normalize(normal + (viewMatrix * vec4(iN(q * 4.0) - 0.5, iN(q * 4.0 + 17.0) - 0.5, iN(q * 4.0 + 31.0) - 0.5, 0.0)).xyz * 1.1 * nah); }
+          if (leaf) { vec2 lq = q * 4.6 + 0.6 * vec2(iN(q * 2.0), iN(q * 2.0 + 9.0)), li = floor(lq); float ld = 9.0, lh = 0.0; if (nah > 0.02) for (int x = -1; x < 2; x++) for (int y = -1; y < 2; y++) { vec2 o = vec2(x, y), r = o + vec2(iH(li + o), iH(li + o + 40.0)) - fract(lq); float an = iH(li + o + 80.0) * 6.28; r = vec2(r.x * cos(an) - r.y * sin(an), r.x * sin(an) + r.y * cos(an)); float e = length(r * vec2(1.0, 1.9)); if (e < ld) { ld = e; lh = iH(li + o + 120.0); } }
+            float l = mix(0.55, (0.35 + 0.8 * lh) * (1.0 - 0.75 * smoothstep(0.25, 0.8, ld)) + 0.25 * iN(q * 1.3), nah); k = mix(1.0, 0.45 + 1.0 * l, 0.35 + 0.65 * nah) * (0.72 + 0.4 * smoothstep(-0.6, 0.8, N.y)); normal = normalize(normal + (viewMatrix * vec4(iN(q * 4.0) - 0.5, iN(q * 4.0 + 17.0) - 0.5, iN(q * 4.0 + 31.0) - 0.5, 0.0)).xyz * 1.1 * nah); }
           else if (wood) k = 0.75 + 0.5 * mix(0.5, iN(vec2(q.x * 9.0, q.y * 0.9)), nah);
           else if (up > 0.25 && up < 0.93 && N.y > 0.0) {   // schräges Dach: Ziegelreihen
             float r = p.y / (0.34 * sqrt(max(0.05, 1.0 - up * up))) , ro = floor(r), hz = (abs(N.x) > abs(N.z) ? p.z : p.x) / 0.42 + 0.5 * mod(ro, 2.0), ff = fract(r), gg = fract(hz);
             k = mix(1.0, (0.78 + 0.34 * iH(vec2(floor(hz), ro))) * (0.62 + 0.45 * smoothstep(0.0, 0.3, ff)) * (0.75 + 0.25 * smoothstep(0.0, 0.1, min(gg, 1.0 - gg))), nah); }
-          else if (up < 0.25) { k = 0.86 + 0.16 * a + 0.12 * mix(0.5, b, nah); k *= 1.0 - 0.13 * smoothstep(0.55, 0.85, iN(vec2(q.x * 1.3, q.y * 0.15))); }
+          else if (up < 0.25) { k = 0.86 + 0.16 * a + 0.12 * mix(0.5, b, nah); k *= 1.0 - 0.13 * smoothstep(0.55, 0.85, iN(vec2(q.x * 1.3, q.y * 0.15))); ${STIL_GLSL} }
           else k = 0.85 + 0.3 * mix(0.5, b, nah);
           k *= mix(0.68, 1.0, smoothstep(0.0, 1.6, p.y));                     // unten dunkler (Schmutz, wenig Licht)
           diffuseColor.rgb *= k; }`);

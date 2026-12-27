@@ -1,7 +1,8 @@
 import * as T from 'three';
+import { tuerTeile } from './InselHaus.js?v=20261227190254';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fein, Gras, baeume } from './Details.js?v=20261227185034';
-import { moebel, wagen, AUTOS, AUTO_L, LACKE } from './Varianten.js?v=20261227185034';
+import { fein, Gras, baeume } from './Details.js?v=20261227190254';
+import { moebel, wagen, AUTOS, AUTO_L, LACKE } from './Varianten.js?v=20261227190254';
 
 // Follower City zum Leben erwecken: parkende Autos, Bänke, Tonnen, Cafés, Bäume, Poller am Kai, Dachtechnik, Liegen am Strand und echtes Gras.
 // Alles steht nach festen Regeln (kein Zufall zur Laufzeit), damit bei Freunden dieselben Autos am selben Platz parken.
@@ -64,6 +65,9 @@ export class InselLeben {
     for (const e of city.edges) for (const seite of [-1, 1]) for (let s = 10; s < e.len - 9; s += low ? 15 : 8) {
       const p = city.at(e, s + h2(e.len, s) * 3, seite * (e.w / 2 + 2.9)), h = h2(p.x * 0.7, p.z * 1.1); if (h > 0.5 || tuer(p.x, p.z, 2.6) || belegt(p.x, p.z, 1.5) || !frei(p.x, p.z, 0.9, 2)) continue;
       M[A[Math.floor(h * 10) % 5]].push([p.x, p.z, H(p.x, p.z), p.yaw + (seite > 0 ? -Math.PI / 2 : Math.PI / 2)]); nimm(p.x, p.z, 1.2);
+    }
+    {   // Haustüren mit Rahmen, Laterne, Klinke
+      const t = tuerTeile(), l = (city.extra?.doors || []).filter((d) => !d.g).map((d) => [d.x - d.nx * 0.09, d.z - d.nz * 0.09, 0, Math.atan2(d.nx, d.nz)]); if (l.length) tiled([[t.matt.mesh(mat).geometry, mat], [t.licht.mesh(mat).geometry, new T.MeshBasicMaterial({ vertexColors: true, color: new T.Color(1.5, 1.4, 1.2), toneMapped: false }), { shadow: false }]], l, steh, low ? 110 : 190);
     }
     // Cafétische vor Haustüren und Läden (neben dem Eingang, nicht davor)
     for (const d of city.extra?.doors || []) { if (h2(d.x, d.z) > 0.6) continue; for (const w of [-4.6, 4.6]) { const x = d.x + d.nx * 3 - d.nz * w, z = d.z + d.nz * 3 + d.nx * w; if (tuer(x, z, 2.4) || belegt(x, z, 1.8) || !frei(x, z, 1.4, 2.2) || city.sample(city.roadF, x, z) < -13) continue; M.cafe.push([x, z, H(x, z), Math.atan2(d.nx, d.nz)]); nimm(x, z, 1.7); } }

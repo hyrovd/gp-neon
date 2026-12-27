@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fest } from '../world/Leute.js?v=20261227185034';
-import { fein } from './Details.js?v=20261227185034';
+import { fest } from '../world/Leute.js?v=20261227190254';
+import { fein } from './Details.js?v=20261227190254';
 
 // Besondere Orte in Apex City: Villen mit Terrasse und Pool, Flugplatz mit Terminal und echten Flugzeugen, Strand und Stadtpark.
 // Feste Sachen stehen im Stadtplan (ortePlan), das Aussehen kommt aus orteBauen.
