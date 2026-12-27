@@ -331,23 +331,3 @@ export function buildCuffs() {
 }
 
 // Kleines Fluchtflugzeug (Propeller vorn, T-Leitwerk). Nase zeigt nach +z, steht mit den Rädern auf y = 0.
-export function buildPlane({ body = '#f2f4f7', stripe = '#ff2e88' } = {}) {
-  const G = new THREE.Group(); G.name = 'Plane';
-  const fus = [[-5.4, 0.1, 0.14, 0.5], [-4.2, 0.28, 0.36, 0.36], [-2.4, 0.56, 0.66, 0.12], [-0.6, 0.74, 0.86, 0], [1.2, 0.76, 0.86, 0], [2.6, 0.66, 0.66, -0.08], [3.5, 0.5, 0.5, -0.1], [3.9, 0.3, 0.3, -0.1], [4.0, 0.02, 0.02, -0.1]];
-  const lay = (g) => g.rotateX(Math.PI / 2), P = [];   // loft läuft entlang y -> auf z legen (z-Versatz wird zur Höhe, umgedreht)
-  P.push([lay(loft(fus.map(([y, w, d, z]) => [y, w, d, -z]), 28)).translate(0, 1.75, 0), body]);
-  P.push([lay(loft(fus.slice(1, 7).map(([y, w, d, z]) => [y, w * 1.012, d * 0.16, -z - 0.05]), 24)).translate(0, 1.75, 0), stripe]);
-  const wing = (span, c0, c1, th) => { const s = new THREE.Shape(); s.moveTo(-span, -c1 / 2); s.lineTo(0, -c0 / 2); s.lineTo(span, -c1 / 2); s.lineTo(span, c1 / 2); s.lineTo(0, c0 / 2); s.lineTo(-span, c1 / 2); return new THREE.ExtrudeGeometry(s, { depth: th, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.04, bevelSegments: 2 }).rotateX(Math.PI / 2); };
-  P.push([wing(6.2, 1.75, 1.15, 0.1), body, 0, 1.35, 0.7], [wing(2.2, 1.0, 0.7, 0.06), body, 0, 3.45, -5.0]);
-  { const s = new THREE.Shape(); s.moveTo(-1.5, 0); s.lineTo(0.7, 0); s.lineTo(-0.5, 1.5); s.lineTo(-1.35, 1.5); P.push([new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(0.05, 2.0, -4.4), stripe]); }
-  for (const s of [-1, 1]) P.push([new THREE.BoxGeometry(0.5, 0.13, 1.2), stripe, s * 6.05, 1.36, 0.7], [new THREE.CylinderGeometry(0.05, 0.06, 0.9, 10), '#8b929c', s * 1.5, 0.75, 0.35], [new THREE.CylinderGeometry(0.3, 0.3, 0.2, 18).rotateZ(Math.PI / 2), '#121419', s * 1.5, 0.3, 0.35], [new THREE.SphereGeometry(1, 14, 10).scale(0.18, 0.26, 0.5), body, s * 1.5, 0.45, 0.33]);
-  P.push([new THREE.CylinderGeometry(0.05, 0.05, 0.9, 10), '#8b929c', 0, 0.72, 3.0], [new THREE.CylinderGeometry(0.26, 0.26, 0.18, 18).rotateZ(Math.PI / 2), '#121419', 0, 0.26, 3.0]);
-  const m = part(P); m.castShadow = true; G.add(m);
-  const glass = new THREE.Mesh(lay(loft([[-1.6, 0.1, 0.1, -0.55], [-1.0, 0.5, 0.42, -0.62], [0.4, 0.62, 0.52, -0.68], [1.5, 0.56, 0.4, -0.55], [2.1, 0.2, 0.1, -0.5]], 22)).translate(0, 1.75, 0), new THREE.MeshPhysicalMaterial({ color: '#16303f', roughness: 0.04, metalness: 0.4, clearcoat: 1 })); G.add(glass);
-  const prop = new THREE.Group(); prop.position.set(0, 1.85, 4.0); const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 20).rotateX(Math.PI / 2).translate(0, 0, 0.18), new THREE.MeshStandardMaterial({ color: stripe, roughness: 0.3, metalness: 0.3 })); prop.add(cone);
-  const bl = new THREE.Group(); for (let k = 0; k < 3; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.15, 0.035).translate(0, 0.62, 0), new THREE.MeshStandardMaterial({ color: '#20242b', roughness: 0.4 })); b.rotation.z = k * Math.PI * 2 / 3; bl.add(b); } prop.add(bl);
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.2, 40), new THREE.MeshBasicMaterial({ color: '#c8d0da', transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide })); prop.add(disc); G.add(prop);
-  const lamp = (x, y, z, c) => { const b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), toneMapped: false })); b.position.set(x, y, z); G.add(b); return b; };
-  lamp(6.1, 1.4, 1.3, [0.3, 3.5, 0.6]); lamp(-6.1, 1.4, 1.3, [4, 0.3, 0.3]); const blink = lamp(0, 2.75, -1.2, [4, 0.4, 0.4]);
-  return { group: G, blink, turn(dt, p) { prop.rotation.z += dt * (4 + p * 46) * (p > 0.01 ? 1 : 0); disc.visible = p > 0.3; bl.visible = p < 0.75; } };
-}

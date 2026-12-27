@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildFigure } from './Figure.js?v=20261227200048';
-import { nameTag } from '../online/Friends.js?v=20261227200048';
-import { validAvatar } from '../utils/avatar.js?v=20261227200048';
+import { buildFigure } from './Figure.js?v=20261227205159';
+import { nameTag } from '../online/Friends.js?v=20261227205159';
+import { validAvatar } from '../utils/avatar.js?v=20261227205159';
 
 // Der große Coup ZU ZWEIT. Läuft über denselben Raum wie die Freunde-Rennen:
 //  d  = mein Zustand (Position, Auto, Haltung …), ev = wichtige Ereignisse (werden wiederholt, bis sie angekommen sind),
@@ -115,7 +115,7 @@ export class Duo {
   // Figur auf den Beifahrersitz setzen
   seat(f, c, dt) {
     const C = this.P.crew, air = typeof c === 'string', o = air ? (c === 'a' ? C.plane : C.heli)?.object : this.cars[c]?.object; if (!o || !o.visible || !air && this.cars[c].streetKind === 'bike' && false) { f.root.visible = false; return; }
-    const v = this.sv ||= new THREE.Vector3(), bike = !air && this.cars[c].streetKind === 'bike'; v.set(...(c === 'a' ? [0, 0.35, -0.9] : air ? [-0.42, 0.62, 1.0] : bike ? [0, 0.42, -0.45] : this.cars[c].streetKind ? [-0.36, -0.13, -0.12] : [0, 0.5, -1.1])); o.updateMatrixWorld(); f.root.position.copy(o.localToWorld(v)); f.root.rotation.copy(o.rotation); f.root.scale.setScalar(air || bike ? 0.95 : 0.88); f.animate(dt, 0, 'sit'); f.root.rotation.copy(o.rotation); f.root.visible = true;
+    const v = this.sv ||= new THREE.Vector3(), bike = !air && this.cars[c].streetKind === 'bike'; v.set(...(c === 'a' ? [0, 0.95, 0] : air ? [-0.42, 0.62, 1.0] : bike ? [0, 0.42, -0.45] : this.cars[c].streetKind ? [-0.36, -0.13, -0.12] : [0, 0.5, -1.1])); o.updateMatrixWorld(); f.root.position.copy(o.localToWorld(v)); f.root.rotation.copy(o.rotation); f.root.scale.setScalar(air || bike ? 0.95 : 0.88); f.animate(dt, 0, 'sit'); f.root.rotation.copy(o.rotation); f.root.visible = true;
   }
 
   // ------------------------------------------------------------ Polizei (Host schickt, Freund zeigt an)
@@ -166,7 +166,7 @@ export class Duo {
     const P = this.P, C = P.crew, d = this.d; if (!d || this.left) return null; const D = Math.hypot(this.body.position.x - p.x, this.body.position.z - p.z);
     if (d.m === 'cuffed' && D < 2.4 && !P.coup?.inside) return { text: `${this.name} befreien`, go: () => { C.busy = true; C.busyPose = 'free'; clearTimeout(this.fT); this.freeing = 1.5; } };
     if ((d.m === 'car' || d.m === 'fly' || d.m === 'plane') && Math.abs(d.s) < 5) {
-      const kind = d.m === 'car' ? 'car' : d.m === 'fly' ? 'heli' : 'plane', o = kind === 'car' ? this.cars[d.c] : C[kind], q = o?.physics.position; if (q && Math.hypot(q.x - p.x, q.z - p.z) < (kind === 'car' ? 3.8 : 5.2) && Math.abs(q.y - p.y) < 2.5) return { text: `Bei ${this.name} einsteigen`, go: () => C.hopRide(kind, o) };
+      const kind = d.m === 'car' ? 'car' : d.m === 'fly' ? 'heli' : 'plane', o = kind === 'car' ? this.cars[d.c] : C[kind], q = o?.physics.position; if (q && Math.hypot(q.x - p.x, q.z - p.z) < (kind === 'car' ? 3.8 : kind === 'plane' ? 6.5 : 5.2) && Math.abs(q.y - p.y) < 2.5) return { text: `Bei ${this.name} einsteigen`, go: () => C.hopRide(kind, o) };
     }
     return null;
   }

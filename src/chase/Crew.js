@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { buildFigure, buildHelicopter, buildPlane } from './Figure.js?v=20261227200048';
-import { makeStreetCar } from './StreetCar.js?v=20261227200048';
-import { Car } from '../car/Car.js?v=20261227200048';
-import { Boats } from './Boats.js?v=20261227200048';
-import { makeBike } from './Bike.js?v=20261227200048';
-import { Entry, doorOf } from './Entry.js?v=20261227200048';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261227200048';
+import { buildFigure, buildHelicopter } from './Figure.js?v=20261227205159';
+import { buildPlane, FlugFX } from './Flieger.js?v=20261227205159';
+import { makeStreetCar } from './StreetCar.js?v=20261227205159';
+import { Car } from '../car/Car.js?v=20261227205159';
+import { Boats } from './Boats.js?v=20261227205159';
+import { makeBike } from './Bike.js?v=20261227205159';
+import { Entry, doorOf } from './Entry.js?v=20261227205159';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261227205159';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -202,7 +203,7 @@ export class Crew {
     if (ex) return ex;
     const hp = this.heli.physics.position;
     if (this.heli.object.visible && Math.hypot(hp.x - p.x, hp.z - p.z) < 4.2 && Math.abs(hp.y - p.y) < 2) return { text: 'In den Hubschrauber', go: () => this.#hop('heli') };
-    const ap = this.plane?.physics.position; if (ap && Math.hypot(ap.x - p.x, ap.z - p.z) < 5 && p.y < 3) return { text: 'Ins Flugzeug', go: () => this.#hop('plane') };
+    const ap = this.plane?.physics.position; if (ap && Math.hypot(ap.x - p.x, ap.z - p.z) < 6.5 && p.y < 3) return { text: 'Ins Flugzeug', go: () => this.#hop('plane') };
     let best = null, bd = 3.6;
     for (const c of new Set([this.car, ...this.fleet])) { if (c.remote) continue; const q = c.physics.position, d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd && Math.abs(q.y - p.y) < 2) { bd = d; best = c; } }
     const bt = !best && this.boats?.nearest(p, 8); if (bt) return { text: 'Ins Boot', go: () => this.enterBoat(bt) };
@@ -294,9 +295,9 @@ export class Crew {
   }
   enterPlane() {
     this.walker.fig.root.visible = false; this.mode = 'plane'; this.camYaw = this.plane.physics.yaw; this.airT = 0; this.flown = false; this.#become(this.plane); this.#recall(); this.lift = false;
-    this.P.banner('VOLLGAS!', this.touch ? 'Es rollt von selbst los · Joystick nach hinten ziehen = hoch, nach vorn = runter' : 'Es rollt von selbst los · S halten zum Abheben · W runter · A/D lenken · Shift Boost', 4.2);
+    this.P.banner('VOLLGAS!', this.touch ? 'Es rollt von selbst los · Joystick nach hinten ziehen = hoch, nach vorn = runter' : 'Es rollt von selbst los · S halten zum Abheben · W runter · A/D lenken · zweimal schnell A oder D: Fassrolle · Shift Boost', 4.2);
   }
-  exitPlane() { const h = this.plane.physics; this.lift = false; h.velocity.set(0, 0, 0); h.speed = 0; this.#placeWalker(h.position, h.yaw, 2.6); this.mode = 'foot'; this.#become(this.walker); }
+  exitPlane() { const h = this.plane.physics; this.lift = false; h.velocity.set(0, 0, 0); h.speed = 0; this.#placeWalker(h.position.clone().addScaledVector(h.forward, 3.8), h.yaw, 2); this.mode = 'foot'; this.#become(this.walker); }
   enterBoat(b) {
     this.walker.fig.root.visible = false; this.boats.active = b; this.mode = 'boat'; this.camYaw = b.physics.yaw; this.#become(b); this.#recall();
     this.P.banner('LEINEN LOS!', this.touch ? 'Ab 2 Sternen kommen Polizeiboote' : 'WASD fahren · Shift Turbo · ab 2 Sternen kommen Polizeiboote', 3);
@@ -456,15 +457,24 @@ export class Crew {
   }
 
   // Flugzeug: rollen, beschleunigen, abheben. In der Luft zieht es immer vorwärts.
+  // Zu Fuß nicht durch den Rumpf oder die Motoren laufen: sanft zur Seite schieben
+  #rumpf(x, z) { const h = this.plane; if (!h?.object.visible) return null; const q = h.physics, f = q.forward, dx = x - q.position.x, dz = z - q.position.z, a = dx * f.x + dz * f.z, b = dx * f.z - dz * f.x; return { f, a, b }; }   // a = nach vorn, b = zur Seite
+  #ausRumpf(p) {
+    const q = this.P.indoor ? null : this.#rumpf(p.x, p.z); if (!q || Math.abs(p.y - this.plane.physics.position.y) > 2) return; const { f, a, b } = q, m = Math.abs(b);
+    if (a > -5 && a < 6 && m < 1.3) { const w = (1.3 - m) * (Math.sign(b) || 1); p.x += f.z * w; p.z -= f.x * w; } else if (a > 0 && a < 3 && m > 2.1 && m < 3.4) p.addScaledVector(f, 3 - a);
+  }
   #flyPlane(dt) {
     const h = this.plane, ph = h.physics, p = ph.position, P = this.P, C = P.city, film = P.cine.locked, K = P.over ? { fwd: 1, side: 0, up: true } : film ? { fwd: 1, side: 0, up: true } : this.keys(), strip = C.strip && Math.abs(p.x - C.strip.x) < C.strip.l / 2 + 22 && Math.abs(p.z - C.strip.z) < 40, ground = strip ? 0.3 : Math.max(roofAt(C, p.x, p.z), C.waterAt?.(p.x, p.z) ? 1 : 0), onG = p.y < ground + 0.12;
     // Autopilot: rollt von selbst an, bremst nach der Landung und wird im Landeanflug langsamer
-    if (!onG && (this.airT || 0) > 1.5) this.flown = true; const F = P.coup?.flight, bo = this.#airBoost(h, dt, K.boost && ph.speed > 5), fin = !onG && ((F?.landing && F.kind === 'plane' && Math.hypot(F.end.x - p.x, F.end.z - p.z) < 420) || (K.dn && p.y - ground < 14));
+    if (!onG && (this.airT || 0) > 1.5) this.flown = true; const F = P.coup?.flight, bo = this.#airBoost(h, dt, K.boost && ph.speed > 5), fin = h.fin = !onG && ((F?.landing && F.kind === 'plane' && Math.hypot(F.end.x - p.x, F.end.z - p.z) < 420) || (K.dn && p.y - ground < 14));
     if (K.auto) K.fwd = onG ? (K.dn ? -1 : !this.flown || K.up ? 1 : Math.abs(ph.speed) > 1 ? -0.5 : 0) : 0;
     if (onG && P.duo?.waiting && !P.over) { if (K.up) this.#waitMsg(); K.fwd = 0; K.up = false; }
     h.power = Math.min(1, h.power + dt * 0.8);
-    const want = onG ? (K.fwd > 0 ? 82 : K.fwd === -0.5 ? 0 : K.fwd < 0 ? -4 : ph.speed * 0.985) : fin && !bo ? 46 : bo ? 104 : K.auto ? 68 : 82; ph.speed += Math.max(-(onG ? 15 : 9) * dt, Math.min((onG ? 9.5 : 8) * (bo ? 2 : 1) * h.power * dt, want - ph.speed));
+    const want = onG ? (K.fwd > 0 ? 82 : K.fwd === -0.5 ? 0 : K.fwd < 0 ? -4 : ph.speed * 0.985) : (fin && !bo ? 46 : bo ? 104 : K.auto ? 68 : 82) + (fin ? 0 : Math.max(-7, Math.min(13, -ph.velocity.y * 0.7))); ph.speed += Math.max(-(onG ? 15 : 9) * dt, Math.min((onG ? 9.5 : 8) * (bo ? 2 : 1) * h.power * dt, want - ph.speed));
     const steer = -K.side * (onG ? Math.min(1, Math.abs(ph.speed) / 5) * (1.15 - Math.min(0.85, ph.speed / 70)) : 0.62); ph.yawRate += (steer - ph.yawRate) * Math.min(1, dt * (onG ? 6 : 2.2)); ph.yaw += ph.yawRate * dt;
+    // Zweimal schnell in dieselbe Richtung tippen = Fassrolle
+    { const sd = Math.abs(K.side) > 0.6 ? Math.sign(K.side) : 0, t = P.time || 0; if (sd && sd !== this.sdOld && !film && !P.over) { if (sd === this.tapS && t - this.tapT < 0.38 && !onG && p.y - ground > 14 && !h.rolle) { h.rolle = { s: sd, t: 0 }; this.tapT = -9; if (t - (this.rollAt ?? -99) > 25) { this.rollAt = t; P.earn(5, 'Fassrolle!'); } } else this.tapT = t; this.tapS = sd; } this.sdOld = sd; }
+    if (onG && Math.abs(ph.speed) > 18) P.cine.shake = Math.max(P.cine.shake, Math.min(0.16, ph.speed * 0.0024));
     const can = ph.speed > 36, vy = onG ? (can && K.up ? 9 : 0) : ph.speed < 32 ? -14 : K.up ? 17 * K.up : K.dn ? -15 * K.dn : 0; ph.velocity.y += (vy - ph.velocity.y) * Math.min(1, dt * (onG ? 3 : 1.7));
     const f = ph.forward, k = Math.min(1, dt * (onG ? 9 : 2.6)); ph.velocity.x += (f.x * ph.speed - ph.velocity.x) * k; ph.velocity.z += (f.z * ph.speed - ph.velocity.z) * k;
     // Hindernis voraus: hochziehen, notfalls abprallen
@@ -473,11 +483,26 @@ export class Crew {
     const lim = P.H + 700; if (!P.over && (Math.abs(p.x) > lim || Math.abs(p.z) > lim)) ph.yaw += wrap(Math.atan2(-p.x, -p.z) - ph.yaw) * dt;
     this.airT = onG ? 0 : (this.airT || 0) + dt; if (!this.lift && !onG && p.y > ground + 0.6 && P.stars > 0 && !P.over) { this.lift = true; this.#takeoff(h); }
     if (!onG) this.#closeCall(dt, ph);
+    // Neben der Insel-Landebahn gelandet: neuer Anflug genau auf die Bahn
+    if (F?.landing && F.kind === 'plane' && !F.done && this.flown && !film && !P.over && C.strip && p.y < 1.6 && Math.abs(ph.speed) < 15 && (Math.abs(p.z - C.strip.z) > C.strip.w / 2 + 5 || Math.abs(p.x - C.strip.x) > C.strip.l / 2 + 10)) {
+      if ((this.nassT = (this.nassT || 0) + dt) > 4) { this.nassT = 0; p.set(C.strip.x + C.strip.l / 2 + 330, 34, C.strip.z); ph.yaw = -Math.PI / 2; ph.yawRate = 0; ph.speed = 48; ph.velocity.set(-48, 0, 0); this.camYaw = ph.yaw; this.camFirst = true; P.banner('NEUER ANFLUG!', this.touch ? 'Geradeaus fliegen, Joystick nach vorn' : 'Geradeaus fliegen und W halten', 2.6); }
+    } else this.nassT = 0;
+    // Am Berg, auf einem Dach oder mitten in der Stadt hängen geblieben: nach kurzer Zeit wieder in die Luft setzen (Richtung nächster Ring)
+    if (F && !F.done && this.flown && !film && !P.over && (ground > 1.5 || !F.landing) && p.y < ground + 12 && Math.abs(ph.speed) < 20) {
+      if ((this.festT = (this.festT || 0) + dt) > (ground > 1.5 ? 1.8 : 3)) {
+        this.festT = 0; const t = F.target; ph.yaw = Math.atan2(t.x - p.x, t.z - p.z); ph.yawRate = 0; let y = 0; const g = ph.forward; for (let k = -2; k < 14; k++) for (const s of [-14, 0, 14]) y = Math.max(y, roofAt(C, p.x + g.x * k * 14 + g.z * s, p.z + g.z * k * 14 - g.x * s));
+        p.y = Math.min(200, Math.max(y + 16, t.y)); ph.speed = 62; ph.velocity.set(g.x * 62, 0, g.z * 62); this.camFirst = true; P.banner('WIEDER IN DER LUFT!', 'Pass auf Berge und Dächer auf', 2);
+      }
+    } else this.festT = Math.max(0, (this.festT || 0) - dt * 0.5);
     this.#syncPlane(dt);
   }
   #syncPlane(dt) {
     const h = this.plane, ph = h.physics, o = h.object, k = Math.min(1, dt * 3), up = ph.position.y > 0.3; o.position.copy(ph.position); o.rotation.order = 'YXZ'; o.rotation.y = ph.yaw;
-    o.rotation.x += ((up ? -Math.atan2(ph.velocity.y, Math.max(30, ph.speed)) * 0.8 : ph.speed > 34 && ph.velocity.y > 0.5 ? -0.12 : 0) - o.rotation.x) * k; o.rotation.z += ((up ? -ph.yawRate * 0.95 : 0) - o.rotation.z) * k;
+    const C = this.P.city, q = ph.position, st = C.strip, g0 = st && Math.abs(q.x - st.x) < st.l / 2 + 22 && Math.abs(q.z - st.z) < 40 ? 0.3 : roofAt(C, q.x, q.z), luft = q.y - g0;
+    o.rotation.x += ((up ? -Math.atan2(ph.velocity.y, Math.max(30, ph.speed)) * 0.95 : ph.speed > 34 && ph.velocity.y > 0.5 ? -0.12 : 0) - o.rotation.x) * k; h.bank = (h.bank || 0) + ((up && luft > 1 ? -ph.yawRate * 1.45 : 0) - (h.bank || 0)) * k;
+    let roll = 0; if (h.rolle) { h.rolle.t += dt / 0.95; const u = Math.min(1, h.rolle.t); roll = h.rolle.s * Math.PI * 2 * u * u * (3 - 2 * u); if (u >= 1) h.rolle = null; } o.rotation.z = h.bank + roll;
+    h.model.pose(dt, luft, Math.max(-1, Math.min(1, -ph.yawRate * 1.8 + (roll ? h.rolle?.s || 0 : 0))), Math.max(-1, Math.min(1, ph.velocity.y / 15)), !!h.fin && luft < 60);
+    if (dt > 0) { const an = this.airKind === 'plane' || ph.speed > 6; if (an && !this.flugFX) this.flugFX = new FlugFX(this.P.game.scene, this.P.game.settings.data.graphics.quality === 'low'); this.flugFX?.tick(dt, o, ph, luft, an, ph.yawRate + (roll ? 1 : 0)); }
     h.model.turn(dt, h.power); h.model.blink.visible = ((this.P.time || 0) % 1.1) < 0.12;
   }
 
@@ -506,7 +531,7 @@ export class Crew {
     P.banner('AUF DER INSEL!', `${coins} Coins und keine Polizei weit und breit`, 3.2);
     P.cine.play({ lock: true, puppet: true, end: done, shots: [
       { t: 2.6, k: 1, tick: (dt) => { this.plane.power = Math.max(0, this.plane.power - dt * 0.5); this.#syncPlane(dt); }, cam: (u, o) => { o.pos.set(p.x + g.x * (15 - u * 4) + r.x * side * 9, p.y + 2 + u, p.z + g.z * (15 - u * 4) + r.z * side * 9); o.look.set(p.x, p.y + 1.7, p.z); o.fov = 48; } },
-      { t: 3.6, k: 1, start: () => { f.root.visible = true; }, tick: (dt, u) => { this.plane.power = Math.max(0, this.plane.power - dt * 0.5); this.#syncPlane(dt); const q = Math.min(1, u * 2), a = 1.7 + q * 2.9; f.root.position.set(p.x + g.x * 0.9 + r.x * side * a, p.y, p.z + g.z * 0.9 + r.z * side * a); f.root.rotation.y = q < 1 ? Math.atan2(r.x * side, r.z * side) : h.yaw + side * -0.4; f.animate(dt, q < 1 ? 2.1 : 0, q < 1 ? null : 'cheer'); if (q >= 1) P.duo?.celebrate(f.root, dt); }, cam: (u, o) => { const q = f.root.position; o.pos.set(q.x + g.x * (4.4 - u) + r.x * side * 1.3, q.y + 1.5, q.z + g.z * (4.4 - u) + r.z * side * 1.3); o.look.set(q.x, q.y + 1.2, q.z); o.fov = 46; } },
+      { t: 3.6, k: 1, start: () => { f.root.visible = true; }, tick: (dt, u) => { this.plane.power = Math.max(0, this.plane.power - dt * 0.5); this.#syncPlane(dt); const q = Math.min(1, u * 2), a = 1.7 + q * 2.9; f.root.position.set(p.x + g.x * (3.2 + q * 2.4) + r.x * side * (a - 0.5), p.y, p.z + g.z * (3.2 + q * 2.4) + r.z * side * (a - 0.5)); f.root.rotation.y = q < 1 ? Math.atan2(r.x * side, r.z * side) : h.yaw + side * -0.4; f.animate(dt, q < 1 ? 2.1 : 0, q < 1 ? null : 'cheer'); if (q >= 1) P.duo?.celebrate(f.root, dt); }, cam: (u, o) => { const q = f.root.position; o.pos.set(q.x + g.x * (4.4 - u) + r.x * side * 1.3, q.y + 1.5, q.z + g.z * (4.4 - u) + r.z * side * 1.3); o.look.set(q.x, q.y + 1.2, q.z); o.fov = 46; } },
     ] });
   }
   #syncHeli(dt) {
@@ -590,7 +615,7 @@ export class Crew {
   update(dt) {
     this.#bailTick(dt);
     const puppet = this.P.cine.puppet;
-    if (this.mode === 'foot' && !puppet) { if (this.P.life?.ski?.on) this.P.life.ski.tick(dt); else this.#walk(dt); }
+    if (this.mode === 'foot' && !puppet) { if (this.P.life?.ski?.on) this.P.life.ski.tick(dt); else { this.#walk(dt); this.#ausRumpf(this.walker.physics.position); } }
     if (this.mode === 'plane') this.#flyPlane(dt);
     if (this.mode === 'ride' && !puppet) this.rideTick(dt);
     if (this.mode === 'fly') this.#fly(dt);
@@ -610,17 +635,17 @@ export class Crew {
     const g = this.P.game, cam = g.camera, low = this.mode === 'ride' && this.ride.kind === 'car' || this.mode === 'spec' && !this.P.duo.air, boat = this.mode === 'boat' || low, fly = this.mode !== 'foot', ph = this.P.player.physics, C = this.P.city, first = this.camFirst;
     this.dragT += dt;
     if (this.dragT > 1.3 && (fly || ph.speed > 0.6)) { const k = 1 - Math.exp(-dt * (fly ? 2.6 : 1.7)); this.camYaw += wrap(ph.yaw - this.camYaw) * (fly || Math.abs(wrap(ph.yaw - this.camYaw)) < 2.6 ? k : 0); this.camPitch += ((fly ? 0.2 : 0.16) - this.camPitch) * k; }
-    const ski = this.P.life?.ski?.on, inside = this.P.indoor, plane = this.airKind === 'plane', dist = low ? 6.8 : boat ? 11 : plane ? 20 : fly ? 17 : inside ? 3.6 : ski ? 5.4 : 4.4, hy = low ? 1.4 : fly ? 2.6 : 1.55, cp = Math.cos(this.camPitch), sp = Math.sin(this.camPitch);
+    const ski = this.P.life?.ski?.on, inside = this.P.indoor, plane = this.airKind === 'plane', dist = low ? 6.8 : boat ? 11 : plane ? 22 : fly ? 17 : inside ? 3.6 : ski ? 5.4 : 4.4, hy = low ? 1.4 : fly ? 2.6 : 1.55, cp = Math.cos(this.camPitch), sp = Math.sin(this.camPitch);
     const look = W.copy(ph.position); look.y += hy;
     this.camLook.lerp(look, first ? 1 : 1 - Math.exp(-dt * (fly ? 9 : 14)));
     const dx = -Math.sin(this.camYaw) * cp, dz = -Math.cos(this.camYaw) * cp;
     // nicht durch Wände schauen: Abstand verkürzen
-    let r = dist; const hp = this.heli.physics.position, hf = this.heli.physics.forward, blocked = (x, y, z) => ski ? false : (!fly && this.heli.object.visible && y < hp.y + 3.4 && y > hp.y - 1 && Math.min(Math.hypot(x - hp.x - hf.x, z - hp.z - hf.z), Math.hypot(x - hp.x + hf.x * 2, z - hp.z + hf.z * 2)) < 1.6) || (inside ? this.solids.some((b) => !b.low && x > b.x0 - 0.15 && x < b.x1 + 0.15 && z > b.z0 - 0.15 && z < b.z1 + 0.15) : roofAt(C, x, z) > y - 0.3 && !(y < 5 && C.isFree(x, z, 0.2)));
+    let r = dist; const hp = this.heli.physics.position, hf = this.heli.physics.forward, blocked = (x, y, z) => ski ? false : (!fly && this.plane && y < this.plane.physics.position.y + 3 && y > this.plane.physics.position.y - 1 && ((q) => q && q.a > -5.2 && q.a < 6.2 && Math.abs(q.b) < 1.1)(this.#rumpf(x, z))) || (!fly && this.heli.object.visible && y < hp.y + 3.4 && y > hp.y - 1 && Math.min(Math.hypot(x - hp.x - hf.x, z - hp.z - hf.z), Math.hypot(x - hp.x + hf.x * 2, z - hp.z + hf.z * 2)) < 1.6) || (inside ? this.solids.some((b) => !b.low && x > b.x0 - 0.15 && x < b.x1 + 0.15 && z > b.z0 - 0.15 && z < b.z1 + 0.15) : roofAt(C, x, z) > y - 0.3 && !(y < 5 && C.isFree(x, z, 0.2)));
     for (let q = 0.6; q <= dist; q += fly ? 1.5 : 0.35) if (blocked(this.camLook.x + dx * q, this.camLook.y + sp * q, this.camLook.z + dz * q)) { r = Math.max(fly ? 5 : 0.9, q - (fly ? 1.5 : 0.4)); break; }
     this.camR = first ? r : this.camR + (r - this.camR) * (r < this.camR ? 1 : 1 - Math.exp(-dt * 4));
     this.camPos.set(this.camLook.x + dx * this.camR, this.camLook.y + sp * this.camR + (fly ? 0 : 0.25), this.camLook.z + dz * this.camR);
     this.camFirst = false;
-    cam.position.copy(this.camPos); cam.lookAt(this.camLook.x, this.camLook.y + (fly ? 0 : 0.2), this.camLook.z);
+    cam.position.copy(this.camPos); cam.lookAt(this.camLook.x, this.camLook.y + (fly ? 0 : 0.2), this.camLook.z); if (plane) cam.rotateZ(-(this.plane.bank || 0) * 0.3);   // Horizont neigt sich mit
     const fov = ski ? 62 + Math.min(22, ph.speed * 0.75) : fly ? 62 + Math.min(14, ph.speed * 0.24) + (this.P.player.ersActive ? 11 : 0) : this.walker.ersActive ? 68 : 62;
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix(); }
   }
@@ -697,7 +722,7 @@ export class Crew {
 
   dispose() {
     this.gone = true; if (this.P.game.touch) this.P.game.touch.onHand = null; this.mode = 'car'; this.#labels(); document.body.classList.remove('pu-ride', 'pu-car', 'pu-foot', 'pu-fly', 'pu-plane', 'pu-bike');
-    this.dragOff.abort();
+    this.dragOff.abort(); this.flugFX?.dispose();
     if (this.snd) { try { this.snd.n.stop(); this.snd.lfo.stop(); this.snd.out.disconnect(); } catch {} }
   }
 }

@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { buildBag, buildFigure } from './Figure.js?v=20261227200048';
-import { Flight } from './Flight.js?v=20261227200048';
-import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261227200048';
-import { tresorDeko } from './Tresor.js?v=20261227200048';
-import { Passanten } from './Viertel.js?v=20261227200048';
-import { writeSave } from '../utils/storage.js?v=20261227200048';
+import { buildBag, buildFigure } from './Figure.js?v=20261227205159';
+import { Flight } from './Flight.js?v=20261227205159';
+import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261227205159';
+import { halle } from './Halle.js?v=20261227205159';
+import { tresorDeko } from './Tresor.js?v=20261227205159';
+import { Passanten } from './Viertel.js?v=20261227205159';
+import { writeSave } from '../utils/storage.js?v=20261227205159';
 
 // "Der große Coup": hinfahren, hineinlaufen, Kameras + Laser ausweichen, Tresor knacken, Taschen holen, mit dem Hubschrauber fliehen.
 // Die Räume liegen direkt im Gebäude (Außenhülle wird ausgeblendet, solange man drin ist). Keine Waffen, keine Verletzten.
@@ -13,7 +14,7 @@ import { writeSave } from '../utils/storage.js?v=20261227200048';
 export const COUPS = [
   { id: 'juwelier', name: 'Juwelier', icon: '💎', cams: 2, lasers: 2, stops: 3, bags: 3, value: 90, stars: 3, floor: '#3a3446', wall: '#d9cfc0' },
   { id: 'bank', name: 'Bank', icon: '🏦', cams: 3, lasers: 3, stops: 4, bags: 5, value: 160, stars: 3, floor: '#b9ad98', wall: '#e9e2d0' },
-  { id: 'casino', name: 'Casino', icon: '🎰', cams: 5, lasers: 4, stops: 5, bags: 7, value: 250, stars: 4, floor: '#7a1830', wall: '#caa15a' },
+  { id: 'casino', name: 'Casino', icon: '🎰', cams: 5, lasers: 4, stops: 5, bags: 7, value: 250, stars: 4, floor: '#7a1830', wall: '#2f6a5e' },
 ];
 // Schwierigkeit: frei wählbar. Leicht = wenig Polizei und wenig Geld, Extrem = sehr viel von beidem.
 // money = Geld-Faktor, stars = Sterne dazu, delay = Sekunden, bis die Wache ausrückt, lock = Sekunden, bis der offene Tresor Alarm meldet
@@ -46,7 +47,7 @@ export class Coup {
     if (k === 'andersrum') for (const q of this.guards) { const L = [...q.path].reverse(), v = L.reduce((m, a, i) => (a[1] > L[m][1] ? i : m), 0); q.path = [...L.slice(v + 1), ...L.slice(0, v + 1)]; q.x = q.path[0][0]; q.z = q.path[0][1]; }   // fängt so an, dass er zuletzt an der Tür vorbeikommt
     if (k === 'kamera' && this.cams[0]) { this.cams[0].off = true; this.cams[0].cone.visible = false; this.cams[0].g.children[1].visible = false; }
     if (k === 'besuch') { let b = 0; g.path.forEach((q, i) => { if (i && q[1] > (b ? g.path[b][1] : -99)) b = i; }); g.visit = { i: b, t: 15, at: [g.path[b][0] - 1.1, g.path[b][1] - 0.5] }; if (P) P.add(...g.visit.at, Math.atan2(1.1, 0.5), 'talk', 'guest', { suit: true }); }
-    if (k === 'andrang') for (const [i, q] of (this.c.id === 'bank' ? [[-6, -3.2], [-3.2, -3.8], [-6.6, -6.4], [9.4, -4], [11.8, -4.6], [12.4, -7.4], [-13.4, -7]] : [[-2, -3.8], [8, -4.4], [9, -8.4], [-3.4, -11.6], [1.4, -11.8]]).entries()) P.add(...q, i * 1.7, [null, 'talk', 'drink'][i % 3], 'guest');
+    if (k === 'andrang') for (const [i, q] of (this.c.id === 'bank' ? [[-6, -3.2], [-3.2, -3.8], [-6.6, -6.4], [9.4, -4], [11.8, -4.6], [12.4, -7.4], [-12.6, -5.3]] : [[-2, -3.8], [8, -4.4], [9, -8.4], [-3.4, -11.6], [1.4, -11.8]]).entries()) P.add(...q, i * 1.7, [null, 'talk', 'drink'][i % 3], 'guest');
     this.tipp = { andersrum: 'Der Wachmann läuft heute andersherum!', besuch: this.open ? 'Heute kommt Besuch: Der Wachmann wird abgelenkt.' : 'Der Wachmann telefoniert heute länger.', kamera: 'Eine Kamera ist heute kaputt!', andrang: 'Heute ist viel los: In der Menge fällst du weniger auf.' }[k];
   }
   // Beute in Coins
@@ -128,7 +129,7 @@ export class Coup {
       for (const y of [0.3, 0.9, 1.5]) { const q = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, zA - zB - 0.4, 6).rotateX(Math.PI / 2), m); q.position.set(0, y, (zA + zB) / 2); g.add(q); }
       g.position.x = lx; G.add(g); return { g, x: lx, per: 2.6 + k * 0.25, ph: k * 0.9, on: true };
     });
-    tresorDeko(this, { W, D, zA, zB, HI });
+    tresorDeko(this, { W, D, zA, zB, HI }); this.halle = halle(this, { W, zA, HI });
     // Tresortür + Schatz
     const vd = this.vdoor = new THREE.Group(), disc = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 0.5, 36).rotateX(Math.PI / 2), mat('#aab2bb', { metalness: 0.9, roughness: 0.25 })), rim = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.16, 10, 40), gold), wheel = this.wheel = new THREE.Group(); wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.06, 8, 26), gold)); for (let k = 0; k < 4; k++) { const q = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.2, 8).rotateZ(k * Math.PI / 4), gold); wheel.add(q); } wheel.position.z = 0.36;
     disc.position.set(1.6, 1.75, 0); rim.position.copy(disc.position); rim.position.z = 0.2; wheel.position.x = 1.6; wheel.position.y = 1.75; vd.add(disc, rim, wheel); vd.position.set(vx - 1.6, 0, zB); G.add(vd); box(vx - 1.5, vx + 1.5, zB - 0.2, zB + 0.2, 1.5, dark, { y: 3.5, deco: true });
@@ -355,7 +356,7 @@ export class Coup {
     let seen = 0, camSeen = false; const sp = P.crew.walker.physics.speed, zone = z < this.zA + 0.2 || this.staff(x, z), hall = z > this.zA + 0.2;   // zone = hier darf man nicht sein
     this.noise = Math.max(0, (this.noise || 0) - dt * 0.45);
     if (this.people?.tick(dt, x, z, duck, sp, zone && hall)) seen = Math.max(seen, 0.8);
-    if (this.wheelR) { this.wheelR.rotation.y += dt * 1.6; const a = this.time * -3.1; this.ballR.position.set(Math.cos(a) * 0.55, 1.0, Math.sin(a) * 0.55); this.slotM.forEach((m, k) => m.color.setScalar(1.25 + Math.sin(this.time * 5 + k * 2) * 0.25)); }
+    this.halle.tick(dt); if (this.wheelR) { this.wheelR.rotation.y += dt * 1.6; const a = this.time * -3.1; this.ballR.position.set(Math.cos(a) * 0.55, 1.0, Math.sin(a) * 0.55); this.slotM.forEach((m, k) => m.color.setScalar(1.25 + Math.sin(this.time * 5 + k * 2) * 0.25)); }
     for (const c of this.cams) {
       if (c.off) continue;
       const y = c.yaw + Math.sin(this.time * c.sp + c.ph) * 0.95, dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), a = Math.atan2(dx, dz) - y; c.g.rotation.y = y;

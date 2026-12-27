@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person } from './Figure.js?v=20261227200048';
+import { buildFigure, person } from './Figure.js?v=20261227205159';
 
 // Einrichtung und Leute für Bank und Casino (der Juwelier hat nachts zu und steht in Coup.js).
 // Alle Koordinaten sind Raum-Koordinaten: Tür bei z = 0, nach innen negativ.
@@ -150,7 +150,8 @@ export function buildStore(C, { box, mat, gold, dark, W, D, zA, zB }) {
     const strip = (x0, x1, z0, z1) => { box(x0, x1, z0, z1, hh, pan, { deco: true }); box(x0 - 0.015, x1 + 0.015, z0 - 0.015, z1 + 0.015, 0.07, gold, { y: hh, deco: true }); };
     for (const s of [-1, 1]) { strip(s > 0 ? W - 0.05 : -W, s > 0 ? W : -W + 0.05, zA + 0.2, 0); strip(s > 0 ? 2 : -W, s > 0 ? W : -2, -0.35, -0.3); }
     strip(C.gx + 1.6, casino ? 1.9 : W, zA + 0.2, zA + 0.25); if (casino) strip(8.4, W, zA + 0.2, zA + 0.25);
-    for (const s of side) for (let k = 0; k < 4; k++) lamps.push([s * (W - 0.14), 2.7, -2.4 - k * 4.2]); for (let k = 0; k < 6; k++) { const x = C.gx + 5 + k * (W - C.gx - 9) / 5; if (casino && x > 1 && x < 9.4) continue; lamps.push([x, 2.7, zA + 0.32]); frames.push(x); }
+    for (const s of side) for (let k = 0; k < 4; k++) lamps.push([s * (W - 0.14), 2.7, -2.4 - k * 4.2]); for (let k = 0; k < 6; k++) { const x = C.gx + 5 + k * (W - C.gx - 9) / 5; if (casino && x > 1 && x < 9.4 || !casino && x > -7.6) continue;   // Bank: dort steht die Holzwand aus Halle.js
+      lamps.push([x, 2.7, zA + 0.32]); frames.push(x); }
     inst(G, new T.CylinderGeometry(0.09, 0.15, 0.32, 14, 1, true), lamp, lamps); inst(G, new T.CylinderGeometry(0.03, 0.05, 0.22, 10).translate(0, -0.24, 0), gold, lamps);
     const art = [0, 1, 2].map((n) => new T.MeshStandardMaterial({ roughness: 0.6, map: canvas(192, 128, (x) => { const g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, ['#f0a35a', '#3a6ea5', '#e9d9b0'][n]); g.addColorStop(1, ['#6b2148', '#0f2740', '#9c5a2e'][n]); x.fillStyle = g; x.fillRect(0, 0, 192, 128); for (let k = 0; k < 9; k++) { x.fillStyle = `hsla(${n * 90 + k * 22},60%,${30 + k * 5}%,.75)`; x.beginPath(); x.moveTo(k * 24 - 20, 128); x.lineTo(k * 24 + 12, 40 + (k * 37) % 60); x.lineTo(k * 24 + 50, 128); x.fill(); } }) }));
     frames.forEach((x, k) => { if (k === frames.length - 1 || casino && k < 2) return; const a = x + 1.35; if (casino && a > 0.6 && a < 9.6) return; box(a - 0.82, a + 0.82, zA + 0.2, zA + 0.26, 1.16, gold, { y: 2.0, deco: true }); const m = new T.Mesh(new T.PlaneGeometry(1.5, 1.02), art[k % 3]); m.position.set(a, 2.58, zA + 0.275); G.add(m); });

@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261227200048';
-import { belebt, neuUhr } from '../world/Leute.js?v=20261227200048';
+import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261227205159';
+import { belebt, neuUhr } from '../world/Leute.js?v=20261227205159';
 
 // Skipark: Skidorf unten, Zuschauer am Ziel, Fangzäune, Pistenrand, Schneekanonen, Pistenraupe, Felsen, Schneemänner.
 // x = quer, z = talwärts, Höhe aus hill(x, z). Gibt feste Hindernisse [x, z, r] und tick(dt) zurück.

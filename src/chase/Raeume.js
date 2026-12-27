@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { Topf, box, cyl, kugel } from '../world/Topf.js?v=20261227200048';
-import { fest } from '../world/Leute.js?v=20261227200048';
+import { Topf, box, cyl, kugel } from '../world/Topf.js?v=20261227205159';
+import { fest } from '../world/Leute.js?v=20261227205159';
 
 // Einrichtung für die Zimmer im Freien Leben. Alles Kleine wird je Raum zu einem Mesh zusammengefasst (schnell).
 const PI = Math.PI, BUNT = ['#c22a4a', '#2f6db0', '#ffd23a', '#2f8a4a', '#7a3cff', '#ff7a1a', '#f6f4ef', '#22252c'];
