@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { buildFigure, person, stillFigure } from './Figure.js?v=20261227183146';
-import { People } from './Venue.js?v=20261227183146';
-import { rng } from './NetCity.js?v=20261227183146';
-import { Ski } from './Ski.js?v=20261227183146';
-import { fein } from './Details.js?v=20261227183146';
-import { einrichten, wandBild } from './Raeume.js?v=20261227183146';
-import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad } from './Villa.js?v=20261227183146';
-import { writeSave } from '../utils/storage.js?v=20261227183146';
+import { buildFigure, person, stillFigure } from './Figure.js?v=20261227184506';
+import { People } from './Venue.js?v=20261227184506';
+import { rng } from './NetCity.js?v=20261227184506';
+import { Ski } from './Ski.js?v=20261227184506';
+import { fein } from './Details.js?v=20261227184506';
+import { einrichten, wandBild } from './Raeume.js?v=20261227184506';
+import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad } from './Villa.js?v=20261227184506';
+import { writeSave } from '../utils/storage.js?v=20261227184506';
 
 // Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
 const T = THREE, ROOM_H = 3.4;

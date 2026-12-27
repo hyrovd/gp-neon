@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { buildBag, buildFigure } from './Figure.js?v=20261227183146';
-import { Flight } from './Flight.js?v=20261227183146';
-import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261227183146';
-import { Passanten } from './Viertel.js?v=20261227183146';
-import { writeSave } from '../utils/storage.js?v=20261227183146';
+import { buildBag, buildFigure } from './Figure.js?v=20261227184506';
+import { Flight } from './Flight.js?v=20261227184506';
+import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261227184506';
+import { tresorDeko } from './Tresor.js?v=20261227184506';
+import { Passanten } from './Viertel.js?v=20261227184506';
+import { writeSave } from '../utils/storage.js?v=20261227184506';
 
 // "Der große Coup": hinfahren, hineinlaufen, Kameras + Laser ausweichen, Tresor knacken, Taschen holen, mit dem Hubschrauber fliehen.
 // Die Räume liegen direkt im Gebäude (Außenhülle wird ausgeblendet, solange man drin ist). Keine Waffen, keine Verletzten.
@@ -127,6 +128,7 @@ export class Coup {
       for (const y of [0.3, 0.9, 1.5]) { const q = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, zA - zB - 0.4, 6).rotateX(Math.PI / 2), m); q.position.set(0, y, (zA + zB) / 2); g.add(q); }
       g.position.x = lx; G.add(g); return { g, x: lx, per: 2.6 + k * 0.25, ph: k * 0.9, on: true };
     });
+    tresorDeko(this, { W, D, zA, zB, HI });
     // Tresortür + Schatz
     const vd = this.vdoor = new THREE.Group(), disc = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 0.5, 36).rotateX(Math.PI / 2), mat('#aab2bb', { metalness: 0.9, roughness: 0.25 })), rim = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.16, 10, 40), gold), wheel = this.wheel = new THREE.Group(); wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.06, 8, 26), gold)); for (let k = 0; k < 4; k++) { const q = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.2, 8).rotateZ(k * Math.PI / 4), gold); wheel.add(q); } wheel.position.z = 0.36;
     disc.position.set(1.6, 1.75, 0); rim.position.copy(disc.position); rim.position.z = 0.2; wheel.position.x = 1.6; wheel.position.y = 1.75; vd.add(disc, rim, wheel); vd.position.set(vx - 1.6, 0, zB); G.add(vd); box(vx - 1.5, vx + 1.5, zB - 0.2, zB + 0.2, 1.5, dark, { y: 3.5, deco: true });
