@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TEAMS } from '../config.js?v=20261227150512';
+import { TEAMS } from '../config.js?v=20261227171538';
+import { belebt, neuUhr } from './Leute.js?v=20261227171538';
 
 // Leben neben der Rennstrecke: gemähter Rasen, Werbebanden, Bremstafeln, Fan-Zonen, Fahnen, Teamlaster,
 // Sponsoren-Bögen, Streckenposten, Heißluftballons und die Flugstaffel beim Start.
@@ -78,6 +79,7 @@ export class RaceLife {
     for (const sign of [1, -1]) for (let s = 0; s < tr.length - L; s += L + 0.4) {
       if (tun && s / tr.length > tun[0] - 0.02 && s / tr.length < tun[1] + 0.02) continue;
       const a = tr.at(Math.round(s / tr.ds)), b = tr.at(Math.round((s + L) / tr.ds)); if (Math.abs(a.curvature) > 1 / 160 || Math.abs(b.curvature) > 1 / 160 || a.h > 0.5) continue;
+      if (sign < 0 && this.decor.boxen && s > 62 && s < 238) continue;   // freie Sicht in die Boxengasse
       if (Math.floor(s / 150) % 3 === (sign > 0 ? 1 : 2)) continue;   // Lücken, damit man noch etwas von der Landschaft sieht
       const wa = (sign > 0 ? a.wallPlus : a.wallMinus) + 0.7, wb = (sign > 0 ? b.wallPlus : b.wallMinus) + 0.7, ad = (n++ >> 2) % ADS.length;
       const p = [this.#col(a, sign, wa, 0.95), this.#col(b, sign, wb, 0.95), this.#col(a, sign, wa, 2.15), this.#col(b, sign, wb, 2.15)], flip = sign < 0; for (const q of p) { P.push(...q); N.push(-a.side.x * sign, 0, -a.side.z * sign); }
@@ -115,6 +117,7 @@ export class RaceLife {
 
   // Fahrerlager: Teamlaster in Teamfarben hinter dem Boxengebäude
   #trucks() {
+    if (this.decor.boxen) return;   // das Fahrerlager steht schon
     const D = this.decor, teams = Object.values(TEAMS), b = this.bag; let i = 0;
     for (let row = 0; row < 2; row++) for (let s = 70; s < 250; s += 9) {
       const { pos, yaw } = D.besideTrack(s, -1, 42 + row * 24); if (!D.isFree(D.footprint(pos, yaw, 5, 17), 6)) continue; const t = teams[i++ % teams.length], c = t.colors?.primary || t.primary || t.color || '#ff2e88', c2 = t.colors?.secondary || '#f4f6fa';
@@ -138,7 +141,10 @@ export class RaceLife {
     }
     for (let s = 10; s < 400; s += 26) { const { pos, yaw } = D.besideTrack(s, 1, 2); const a = tr.at(Math.round(s / tr.ds)); if (Math.abs(a.curvature) > 1 / 300 || a.h > 1) continue; flags.push({ p: pos, y: yaw, c: cols[(s / 26 | 0) % 8], h: 8 }); }
     // Menschen: ein einfacher Körper mit Kopf und Armen, hüpfen in der Grafikkarte
-    if (ppl.length) {
+    if (ppl.length && D.echt) {   // echte Menschen (Hoch am Computer und Ultra)
+      this.uhr = neuUhr(); this.uhr.uLift.value = this.night ? 0.4 : 0.08; const cells = new Map(); this.people = []; for (const q of ppl) { const k = Math.floor(q.p.x / 160) + '|' + Math.floor(q.p.z / 160); if (!cells.has(k)) cells.set(k, []); cells.get(k).push({ x: q.p.x, y: q.p.y, z: q.p.z, yaw: q.y, gr: q.s, shirt: q.c, hose: ['#2c3a55', '#1b1b1d', '#8b7d5e', '#46597a'][(r() * 4) | 0], art: (r() * 4) | 0, tun: [0, 0, 1, 2, 3, 4][(r() * 6) | 0], kraft: 0.4 + r() * 0.6, kurz: r() < 0.4 ? 1 : 0 }); }
+      for (const list of cells.values()) { const m = belebt(list, this.uhr, r); m.userData.dynamic = true; this.group.add(m); this.people.push(m); } this.nPeople = ppl.length;
+    } else if (ppl.length) {
       const part = (g, cr, sc, tr2) => { const q = g.clone(); q.deleteAttribute('uv'); q.scale(...sc); q.translate(...tr2); const a = new Float32Array(q.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = cr[0]; a[i + 1] = cr[1]; a[i + 2] = cr[2]; } q.setAttribute('part', new THREE.BufferAttribute(a, 3)); return q; };
       const head = new THREE.IcosahedronGeometry(1, 0).toNonIndexed(), B = BOX.toNonIndexed();
       const g = mergeGeometries([part(B, [1, 0, 0], [0.46, 0.62, 0.26], [0, 1.12, 0]), part(B, [0, 0, 1], [0.38, 0.82, 0.22], [0, 0.41, 0]), part(head, [0, 1, 0], [0.14, 0.17, 0.15], [0, 1.6, 0]), part(B, [1, 0, 0], [0.12, 0.6, 0.13], [-0.32, 1.52, 0.04]), part(B, [1, 0, 0], [0.12, 0.6, 0.13], [0.32, 1.52, 0.04]), part(B, [0, 0, 1], [0.27, 0.09, 0.27], [0, 1.72, -0.02])]);
@@ -201,6 +207,7 @@ export class RaceLife {
 
   update(dt, cheer = 0, cam = null) {
     this.t += dt; this.uTime.value = this.t; this.uCheer.value += (Math.min(1, cheer) - this.uCheer.value) * Math.min(1, dt * 3);
+    if (this.uhr) { this.uhr.uTime.value = this.t; this.uhr.uCheer.value = this.uCheer.value; if (cam) this.uhr.uCar.value.copy(cam); }
     for (const b of this.balloons || []) { b.position.y = b.userData.y + Math.sin(this.t * 0.25 + b.userData.k) * 5; b.position.x = b.userData.x + Math.sin(this.t * 0.04 + b.userData.k) * 25; b.rotation.y += dt * 0.05; }
     if (cam && this.people && (this.cullT = (this.cullT || 0) - dt) <= 0) { this.cullT = 0.3; for (const m of this.people) m.visible = m.boundingSphere.center.distanceTo(cam) - m.boundingSphere.radius < (this.q === 'medium' ? 130 : 220); }
     const j = this.jet; if (j) { j.t += dt; const d = j.t * 150; j.g.position.copy(j.o).addScaledVector(j.dir, d); j.g.position.y = j.o.y + Math.max(0, d - 600) * 0.12; const fade = Math.max(0, 1 - Math.max(0, j.t - 6) / 5); for (const q of j.list) { q.s.scale.set(1, 1, Math.min(620, d)); q.s.material.opacity = fade; } if (j.t > 11) this.#dropJets(); }

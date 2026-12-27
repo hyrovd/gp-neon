@@ -226,9 +226,9 @@ body.replay-mode #hud, body.replay-mode #minimap, body.replay-mode #tower, body.
 
 /* ===== Siegerehrung ===== */
 body.podium-mode #hud, body.podium-mode #minimap, body.podium-mode #tower, body.podium-mode #touch, body.podium-mode #slip-lines { display: none !important; }
-#podium-ui { position: fixed; inset: 0; z-index: 40; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 6vh;
-  background: linear-gradient(transparent 60%, rgba(5,7,14,.7)); }
-#podium-ui .pd-title { font: 900 italic clamp(34px, 6vw, 72px) var(--font); letter-spacing: .06em; background: linear-gradient(90deg, #FFC83D, #fff, #FFC83D);
+#podium-ui { position: fixed; inset: 0; z-index: 40; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 3vh;
+  background: linear-gradient(transparent 72%, rgba(5,7,14,.7)); }
+#podium-ui .pd-title { font: 900 italic clamp(22px, 3.4vw, 44px) var(--font); letter-spacing: .06em; background: linear-gradient(90deg, #FFC83D, #fff, #FFC83D);
   -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 18px rgba(255,200,61,.6)); animation: pd-in .8s cubic-bezier(.2,1.4,.4,1); }
 #podium-ui .pd-rows { display: flex; gap: 14px; margin-top: 10px; flex-wrap: wrap; justify-content: center; }
 #podium-ui .pd-r { display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: rgba(10,14,26,.85); font: 700 18px var(--font); color: #fff;

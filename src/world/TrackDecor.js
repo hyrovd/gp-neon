@@ -1,9 +1,11 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261227150512';
-import { buildUltraCrowd } from './UltraCrowd.js?v=20261227150512';
+import { ultraTreeParts } from './UltraTrees.js?v=20261227171538';
+import { baueTribuenen, rasenLogos } from './Tribuene.js?v=20261227171538';
+import { Boxengasse, boxenPlatz } from './Boxengasse.js?v=20261227171538';
+import { buildUltraCrowd } from './UltraCrowd.js?v=20261227171538';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadModel } from '../utils/models.js?v=20261227150512';
-import { gravelTexture, adTexture } from '../utils/textures.js?v=20261227150512';
+import { loadModel } from '../utils/models.js?v=20261227171538';
+import { gravelTexture, adTexture } from '../utils/textures.js?v=20261227171538';
 
 // Streckenbauten aus blender/build_props.py automatisch entlang der Strecke platzieren:
 // Start-Brücke, Boxengebäude, Tribünen mit Publikum, Kiesbetten, Reifenstapel, Werbetafeln, Flutlicht, Bäume.
@@ -79,6 +81,9 @@ export class TrackDecor {
     this.track = track;
     this.scenery = opts.scenery || null;   // Landschaft bestimmt, welche Bäume passen
     this.ultra = !!opts.ultra;
+    this.q = opts.quality || 'high'; this.licht = { night: !!opts.night, dark: !!opts.dark };
+    // echte Menschen auf nahen Tribünen: Ultra immer, Hoch nur am Computer (Handys sparen)
+    this.echt = this.ultra || (this.q === 'high' && !matchMedia('(pointer: coarse)').matches);
     this.group = new THREE.Group();
     this.group.name = 'Decor';
     this.occupied = [];        // belegte Flächen: { x, z, r }
@@ -251,6 +256,11 @@ export class TrackDecor {
     // Boxengebäude an der Start-Ziel-Geraden, gegenüber den Tribünen
     const sign = -1;
     const { pos, yaw } = this.besideTrack(150, sign, 10);
+    if (this.q !== 'low' && boxenPlatz(this.track)) {
+      this.boxen = new Boxengasse(this.track, this, { quality: this.q, ...this.licht }); this.group.add(this.boxen.group);
+      const c = Math.cos(yaw), s = Math.sin(yaw); for (let x = -72; x <= 88; x += 16) for (const z of [-6, -30, -54]) this.occupy(new THREE.Vector3(pos.x + c * x + s * z, 0, pos.z - s * x + c * z), 17);
+      return;
+    }
     this.place(this.prop('PitBuilding'), pos, yaw);
     this.occupy(pos.clone(), 40);
     // Boxengasse (Asphalt zwischen Leitplanke und Garagen)
@@ -287,6 +297,8 @@ export class TrackDecor {
     }
     // alle Tribünen als Instanzen: ein Draw-Call je Bauteil und Streckenbereich statt ~8 je Tribüne
     if (this.grandstands.length) this.instance('Grandstand', this.grandstands, { cell: 320 });
+    if (this.grandstands.length && (this.q === 'high' || this.ultra)) this.group.add(baueTribuenen(this.grandstands, { ultra: this.ultra, night: this.licht.night }));
+    if (this.q !== 'low' && this.scenery !== 'follower') { const l = rasenLogos(tr, (sg, s) => !(sg < 0 && this.boxen && s < 100)); if (l) this.group.add(l); }
     this.#crowd();
   }
 
@@ -300,7 +312,7 @@ export class TrackDecor {
     const nearestStand = (p) => { let bi = 0, bd = Infinity; stands.forEach((g, i) => { const d = (g.pos.x - p.x) ** 2 + (g.pos.z - p.z) ** 2; if (d < bd) { bd = d; bi = i; } }); return bi; };
     const byStand = (items, posOf) => { const out = stands.map(() => []); for (const it of items) out[nearestStand(posOf(it))].push(it); return out.filter((a) => a.length); };
     let near = null, nearCount = 0;
-    if (this.ultra) {
+    if (this.echt) {
       // Ultra: echte Menschen (Beine, Arme, Köpfe, Haare, Kappen, Fahnen …), siehe UltraCrowd.js
       const { meshes, count } = buildUltraCrowd({ grandstands: this.grandstands, G, colors: CROWD_COLORS, uniforms: this.crowdUniforms, chunk: byStand });
       near = meshes; nearCount = count;
@@ -509,13 +521,14 @@ export class TrackDecor {
         l.near.visible = near; l.far.visible = !near;
       }
     }
+    this.boxen?.update(dt, carPos, cheer);
     if (!this.crowdUniforms) return;
     this.crowdUniforms.uTime.value = this.time;
     this.crowdUniforms.uCar.value.copy(carPos);
     this.crowdUniforms.uCheer.value = cheer;
     if (this.crowdLod && this.crowdOn !== false) {
       for (const l of this.crowdLod) {
-        const isNear = Math.hypot(l.pos.x - camPos.x, l.pos.z - camPos.z) < 150;
+        const isNear = Math.hypot(l.pos.x - camPos.x, l.pos.z - camPos.z) < (this.ultra ? 150 : 75);
         for (const m of l.near) m.visible = isNear;
         for (const m of l.far) m.visible = !isNear;
       }

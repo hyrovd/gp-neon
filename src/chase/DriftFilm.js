@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildFigure, person } from './Figure.js?v=20261227150512';
+import { buildFigure, person } from './Figure.js?v=20261227171538';
 
 // Der Anfang von "Midnight Drift" (etwa 12 Sekunden): Parkhaus, Gegner, Startlinie, Fahne.
 const V = (x, y, z) => new THREE.Vector3(x, y, z), GX = 2600, HEX = (c, k) => new THREE.Color(c).multiplyScalar(k);

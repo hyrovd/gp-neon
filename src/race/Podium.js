@@ -1,9 +1,13 @@
 import * as THREE from 'three';
+import { Feuerwerk, Konfetti } from './Feuerwerk.js?v=20261227171538';
+import { Topf, box, cyl, ring } from '../world/Topf.js?v=20261227171538';
+import { belebt, neuUhr } from '../world/Leute.js?v=20261227171538';
+import { buildFigure, person } from '../chase/Figure.js?v=20261227171538';
 
 // Siegerehrung nach dem Rennen (wenn der Spieler auf Platz 1–3 landet):
 // Treppchen neben Start/Ziel, die drei besten Autos darauf, Konfetti, Champagner-Spritzer,
-// nachts zusätzlich Feuerwerk. Die Kamera kreist um das Podium.
-const DURATION = 8;
+// Feuerwerk und jubelnde Leute. Die Kamera kreist um das Podium.
+const DURATION = 10;
 
 function numberTex(n, color) {
   const c = document.createElement('canvas');
@@ -23,6 +27,9 @@ function numberTex(n, color) {
   return t;
 }
 
+// Rennanzug: sehr helle Farben etwas abdunkeln, sonst leuchtet der Fahrer im Scheinwerfer grell
+const stoff = (f) => { const c = new THREE.Color(f), h = Math.max(c.r, c.g, c.b); if (h > 0.5) c.multiplyScalar(0.5 / h); return '#' + c.getHexString(); };
+
 export class Podium {
   constructor(game, top3, { night = false } = {}) {
     this.game = game;
@@ -31,8 +38,10 @@ export class Podium {
     this.group = new THREE.Group();
     this.group.name = 'Podium';
     const tr = game.track;
-    const p = tr.pointAt(tr.length - 70);
-    const out = p.side.clone().multiplyScalar(-(tr.halfWidth + 26));
+    // Bühne im Auslauf der Zielgeraden, die Fans stehen auf der Strecke. Auf engen Strecken (Follower City) steht sie wie früher daneben.
+    const wand = tr.at(Math.round(262 / tr.ds)), weit = wand.wallMinus > tr.halfWidth + 12 && Math.abs(wand.curvature) < 1 / 500 && wand.h < 0.5 && tr.length > 700;
+    const p = tr.pointAt(weit ? 262 : tr.length - 70);
+    const out = p.side.clone().multiplyScalar(-(weit ? wand.wallMinus - 7.6 : tr.halfWidth + 26));
     this.center = p.pos.clone().add(out);
     this.group.position.copy(this.center);
     this.group.rotation.y = Math.atan2(p.side.x, p.side.z);   // Vorderseite zur Strecke
@@ -61,7 +70,7 @@ export class Podium {
     g.fillText('APEX RUSH', 512, 170);
     const wt = new THREE.CanvasTexture(wc);
     wt.colorSpace = THREE.SRGBColorSpace;
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(26, 6.5), new THREE.MeshBasicMaterial({ map: wt, toneMapped: false }));
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(26, 6.5), new THREE.MeshBasicMaterial({ map: wt, color: night ? '#8a8a92' : '#e8e8ee' }));
     wall.position.set(0, 6.5, -5);
     this.group.add(wall);
 
@@ -76,50 +85,63 @@ export class Podium {
       this.group.add(o);
     });
     game.scene.add(this.group);
+    this.weg = game.cars.map((c) => c.object).filter((o) => o.visible); for (const o of this.weg) o.visible = false;   // die Strecke gehört jetzt den Fans
+    for (const o of [game.pitCrew?.group, game.racingLine]) if (o?.visible) { o.visible = false; this.weg.push(o); }
 
-    // Konfetti
-    const N = 700;
-    this.cPos = new Float32Array(N * 3);
-    this.cVel = new Float32Array(N * 3);
-    const col = new Float32Array(N * 3);
-    const palette = ['#FF2E88', '#00E5FF', '#FFC83D', '#ffffff', '#2bff88', '#8A2BE2'].map((c) => new THREE.Color(c));
-    for (let i = 0; i < N; i++) {
-      this.#resetConfetti(i, true);
-      palette[i % palette.length].toArray(col, i * 3);
-    }
-    const cg = new THREE.BufferGeometry();
-    cg.setAttribute('position', new THREE.BufferAttribute(this.cPos, 3));
-    cg.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    this.confetti = new THREE.Points(cg, new THREE.PointsMaterial({ size: 0.22, vertexColors: true }));
-    this.confetti.frustumCulled = false;
-    this.group.add(this.confetti);
+    this.night = night; this.#buehne(top3);
+    // Konfetti-Kanonen links und rechts, Funkenfontänen und Raketen hinter der Bühne
+    const q = game.settings.data.graphics.quality, viele = q === 'high' || q === 'ultra';
+    this.fw = new Feuerwerk(this.group, { night, viele }); this.ko = new Konfetti(this.group, viele ? 1400 : 600); this.viele = viele; this.kT = 0.3; this.rT = 0.6; this.fT = 0.8;
 
     // Champagner (weiße, schnelle Tropfen vom Sieger)
-    const M = 260;
-    this.sPos = new Float32Array(M * 3);
+    const M = 420;
+    this.sPos = new Float32Array(M * 3).fill(-99);
     this.sVel = new Float32Array(M * 3);
     this.sLife = new Float32Array(M);
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(this.sPos, 3));
-    this.spray = new THREE.Points(sg, new THREE.PointsMaterial({ size: 0.12, color: '#fff7d6', transparent: true, opacity: 0.85 }));
+    this.spray = new THREE.Points(sg, new THREE.PointsMaterial({ size: 0.07, color: '#fff3cf', transparent: true, opacity: 0.8, depthWrite: false }));
     this.spray.frustumCulled = false;
     this.group.add(this.spray);
     this.sNext = 0;
 
-    // Feuerwerk (nur nachts)
-    this.fireworks = [];
-    this.fwTimer = 0.5;
-
     this.#overlay(top3);
   }
 
-  #resetConfetti(i, initial) {
-    this.cPos[i * 3] = (Math.random() - 0.5) * 26;
-    this.cPos[i * 3 + 1] = initial ? 6 + Math.random() * 14 : 16 + Math.random() * 4;
-    this.cPos[i * 3 + 2] = (Math.random() - 0.5) * 14;
-    this.cVel[i * 3] = (Math.random() - 0.5) * 1.2;
-    this.cVel[i * 3 + 1] = -1.2 - Math.random() * 1.5;
-    this.cVel[i * 3 + 2] = (Math.random() - 0.5) * 1.2;
+  // Bühne: Fahrer mit Pokalen, Traversen mit Licht, Leuchtwand, Mechaniker und Fans davor
+  #buehne(top3) {
+    const m = new Topf(), g = new Topf(), l = new Topf(), P = this.place; this.fahrer = []; this.uhr = neuUhr(); this.uhr.uCheer.value = 1; this.uhr.uLift.value = this.night ? 0.5 : 0.1; this.uhr.uCar.value.copy(this.center);
+    m.add(box(27, 0.5, 13), '#1b2030', 0, 0.02, -0.5); g.add(box(27.2, 0.12, 0.2), '#ff2e88', 0, 0.2, 6.02); for (let k = 0; k < 14; k++) l.add(box(1.4, 0.1, 0.06), k % 2 ? '#20d5ff' : '#ff2e88', -12.6 + k * 1.94, 0.06, 6.05);
+    // Traversen: zwei Türme und Querträger mit Scheinwerfern
+    for (const s of [-1, 1]) { for (const [x, z] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) g.add(cyl(0.05, 0.05, 11, 6), '#c3c9d4', s * 13.4 + x, 5.5, -4.6 + z); for (let k = 0; k < 11; k++) { g.add(cyl(0.03, 0.03, 0.95, 5), '#c3c9d4', s * 13.4, 0.6 + k, -4.3, 0, 0, k % 2 ? 0.75 : -0.75); g.add(cyl(0.03, 0.03, 0.95, 5), '#c3c9d4', s * 13.4 - s * 0.3, 0.6 + k, -4.6, k % 2 ? 0.75 : -0.75); } m.add(box(1.5, 2.6, 1.2), '#12151d', s * 11.6, 1.5, -3.8); m.add(cyl(0.5, 0.5, 0.1, 16), '#23283a', s * 11.6, 2.1, -3.18, Math.PI / 2); m.add(cyl(0.5, 0.5, 0.1, 16), '#23283a', s * 11.6, 0.95, -3.18, Math.PI / 2); }
+    for (const [y, z] of [[10.7, -4.9], [11.3, -4.9], [10.7, -4.3], [11.3, -4.3]]) g.add(cyl(0.05, 0.05, 27.4, 6), '#c3c9d4', 0, y, z, 0, 0, Math.PI / 2); for (let k = 0; k < 27; k++) g.add(cyl(0.03, 0.03, 0.95, 5), '#c3c9d4', -13 + k, 11, -4.3, 0, 0, k % 2 ? 0.9 : -0.9);
+    for (let k = 0; k < 9; k++) { m.add(cyl(0.22, 0.3, 0.5, 10), '#14161c', -12 + k * 3, 10.3, -4.2, 0.6); l.add(cyl(0.2, 0.2, 0.04, 12), '#fff3d8', -12 + k * 3, 10.08, -4.05, 0.6); }
+    // Lichtkegel
+    const kegel = new THREE.ConeGeometry(1.9, 10, 18, 1, true).translate(0, -5, 0); { const y = kegel.attributes.position, k = new Float32Array(y.count * 4); for (let i = 0; i < y.count; i++) k.set([1, 1, 1, y.getY(i) > -1 ? 1 : 0], i * 4); kegel.setAttribute('color', new THREE.BufferAttribute(k, 4)); } this.strahl = []; for (let k = 0; k < 6; k++) { const o = new THREE.Mesh(kegel, new THREE.MeshBasicMaterial({ vertexColors: true, color: ['#ff2e88', '#20d5ff', '#ffd98a'][k % 3], transparent: true, opacity: this.night ? 0.3 : 0.1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); o.position.set(-11.2 + k * 4.5, 10.1, -4.1); this.group.add(o); this.strahl.push(o); }
+    // Fahrer auf den Stufen vor ihren Autos, jeder mit Pokal
+    top3.forEach((car, i) => {
+      if (!car) return; const sp = this.spots[i + 1], c = car.team?.colors || {}, f = buildFigure({ ...person(i * 7 + 3), kind: 'driver', shirt: stoff(c.primary || car.color), trim: stoff(c.accent || '#ffffff'), pants: stoff(c.primary || car.color), shoes: '#15171c', tall: 1 });
+      f.root.position.set(sp.x + (i === 1 ? 1.9 : -1.9), sp.y, 2.35); f.root.rotation.y = i === 1 ? -0.15 : 0.15; this.group.add(f.root);
+      const gold = ['#ffc83d', '#dfe4ee', '#d08a4a'][i], pk = new Topf(); pk.add(cyl(0.1, 0.13, 0.08, 14), '#1a1410', 0, 0, 0); pk.add(cyl(0.025, 0.05, 0.14, 10), gold, 0, 0.11, 0); pk.add(cyl(0.13, 0.05, 0.24, 16), gold, 0, 0.29, 0); pk.add(cyl(0.135, 0.135, 0.02, 16), gold, 0, 0.41, 0); for (const s of [-1, 1]) pk.add(ring(0.07, 0.014, 12), gold, s * 0.15, 0.3, 0); const po = pk.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.95, roughness: 0.18 }), true); po.scale.setScalar(i ? 1.1 : 1.45); this.group.add(po);
+      this.fahrer.push({ f, po, i });
+    });
+    // Mechaniker der drei Teams und Fans hinter dem Absperrgitter
+    const list = [], c0 = Math.cos(this.group.rotation.y), s0 = Math.sin(this.group.rotation.y), da = (x, z, o) => list.push({ x: this.center.x + c0 * x + s0 * z, y: this.center.y, z: this.center.z - s0 * x + c0 * z, yaw: this.group.rotation.y + Math.PI + (Math.random() - 0.5) * 0.5, ...o });
+    const q = this.game.settings.data.graphics.quality, n = q === 'low' ? 24 : q === 'medium' ? 60 : 130, FAN = ['#ff2e88', '#20d5ff', '#ffc83d', '#f4f6fa', '#e2182c', '#19b35a', '#ff7a1a', '#3657ff'];
+    for (let k = 0; k < n; k++) { const crew = k < n * 0.35, t = top3[k % 3]?.team?.colors, row = crew ? 0 : 1 + ((Math.random() * 4) | 0); da((Math.random() - 0.5) * (crew ? 17 : 26), crew ? 8.4 + Math.random() * 0.9 : 9.8 + row * 0.85 + Math.random() * 0.4, { shirt: crew && t ? t.primary : FAN[(Math.random() * 8) | 0], hose: '#1f2430', art: crew ? 2 : (Math.random() * 4) | 0, kappe: crew && t ? t.primary : null, tun: [0, 0, 1, 2, 3, 4, 0][(Math.random() * 7) | 0], kraft: 0.6 + Math.random() * 0.4, lang: crew ? 1 : 0 }); }
+    this.leute = belebt(list, this.uhr); this.game.scene.add(this.leute);
+    for (let k = 0; k < 14; k++) { const x = -13 + k * 2; g.add(box(1.94, 0.05, 0.05), '#d8dde6', x, 1.1, 7.6); g.add(box(1.94, 0.05, 0.05), '#d8dde6', x, 0.18, 7.6); for (let j = 0; j < 9; j++) g.add(box(0.025, 0.92, 0.025), '#d8dde6', x - 0.88 + j * 0.22, 0.64, 7.6); g.add(box(0.05, 0.05, 0.9), '#d8dde6', x - 0.9, 0.05, 7.6); }
+    this.group.add(m.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), true), g.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.6 }), true), l.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })));
+    if (this.night || this.game.conditions?.time !== 'day') { const li = new THREE.PointLight('#fff0d8', 120, 40, 1.8); li.position.set(0, 9.5, 7); this.group.add(li); }
+  }
+  #buehnenTick(dt) {
+    this.uhr.uTime.value += dt; const t = this.t;
+    for (const { f, po, i } of this.fahrer) { const hoch = t > 1.2 + i * 0.35 && (t * 0.6 + i * 0.4) % 2.4 < 1.9; f.animate(dt, 0, i === 0 ? (hoch ? 'cuff' : 'clap') : hoch ? 'cuff' : 'clap'); const p = f.root.position, u = f.root.userData.k = (f.root.userData.k || 0) + ((hoch ? 1 : 0) - (f.root.userData.k || 0)) * Math.min(1, dt * 7); po.position.set(p.x, p.y + 1.12 + u * 0.93, p.z + 0.38 - u * 0.33); po.rotation.y = Math.sin(t * 2 + i) * 0.4; f.root.position.y = this.spots[i + 1].y + (hoch ? Math.abs(Math.sin(t * 6 + i)) * 0.07 : 0); }
+    this.strahl.forEach((o, k) => { o.rotation.z = Math.sin(t * 0.9 + k * 1.3) * 0.5; o.rotation.x = -0.35 + Math.sin(t * 0.7 + k) * 0.25; });
+    if ((this.kT -= dt) <= 0) { this.kT = 2.1; for (const s of [-1, 1]) this.ko.schuss(s * 12.5, 1, 4.5, -s * 0.55, 1.05, 0.05, 19, this.viele ? 230 : 90, 0.32); this.game.audio?.firework?.(); }
+    if ((this.fT -= dt) <= 0) { this.fT = 2.6; for (const s of [-1, 1]) this.fw.fontaene(s * 9.6, 0.4, 3.6); }
+    if ((this.rT -= dt) <= 0) { this.rT = 0.4 + Math.random() * 0.45; this.fw.rakete((Math.random() - 0.5) * 80, 0, -32 - Math.random() * 40, 26 + Math.random() * 22); }
+    this.fw.update(dt, this.game.audio); this.ko.update(dt);
   }
 
   #overlay(top3) {
@@ -143,22 +165,16 @@ export class Podium {
     // Kamera kreist langsam
     const a = 0.6 + this.t * 0.18;
     const world = (x, y, z) => this.group.localToWorld(new THREE.Vector3(x, y, z));
-    camera.position.copy(world(Math.sin(a) * 18, 5 + Math.sin(this.t * 0.4) * 1.5, 14 + Math.cos(a) * 6));
-    camera.lookAt(world(0, 2.6, 0));
-    camera.fov = 50;
+    const nah = Math.max(0, Math.min(1, (this.t - 3.4) / 1.4)) * (1 - Math.max(0, Math.min(1, (this.t - 6.6) / 1.2))), w = nah * nah * (3 - 2 * nah);
+    camera.position.copy(world(Math.sin(a) * 17 * (1 - w) - 0.4 * w, (4.6 + Math.sin(this.t * 0.4) * 1.2) * (1 - w) + 3.7 * w, (13 + Math.cos(a) * 6) * (1 - w) + 8.6 * w));
+    camera.lookAt(world(-1.6 * w, 2.6 + 0.3 * w, 0));
+    camera.fov = 52 - w * 10;
     camera.updateProjectionMatrix();
-    // Konfetti fällt und flattert
-    for (let i = 0; i < this.cPos.length / 3; i++) {
-      this.cPos[i * 3] += (this.cVel[i * 3] + Math.sin(this.t * 3 + i) * 0.6) * dt;
-      this.cPos[i * 3 + 1] += this.cVel[i * 3 + 1] * dt;
-      this.cPos[i * 3 + 2] += this.cVel[i * 3 + 2] * dt;
-      if (this.cPos[i * 3 + 1] < 0.1) this.#resetConfetti(i, false);
-    }
-    this.confetti.geometry.attributes.position.needsUpdate = true;
+    this.#buehnenTick(dt);
     // Champagner vom Sieger (ab Sekunde 1,5)
     if (this.t > 1.5) {
-      const from = this.spots[1].clone().add(new THREE.Vector3(0, 2.2, 0));
-      for (let k = 0; k < 6; k++) {
+      const from = this.spots[1].clone().add(new THREE.Vector3(-1.9, 2.35, 2.4));
+      for (let k = 0; k < 7 && this.t % 3 < 1.8; k++) {
         const i = this.sNext;
         this.sNext = (this.sNext + 1) % this.sLife.length;
         const dir = new THREE.Vector3(Math.sin(this.t * 1.7) * 0.8 + (Math.random() - 0.5) * 0.4, 1, 0.5 + (Math.random() - 0.5) * 0.4).normalize().multiplyScalar(7 + Math.random() * 3);
@@ -174,49 +190,11 @@ export class Podium {
       for (let k = 0; k < 3; k++) this.sPos[i * 3 + k] += this.sVel[i * 3 + k] * dt;
     }
     this.spray.geometry.attributes.position.needsUpdate = true;
-    if (this.night) this.#fireworks(dt);
-  }
-
-  #fireworks(dt) {
-    this.fwTimer -= dt;
-    if (this.fwTimer <= 0) {
-      this.fwTimer = 0.5 + Math.random() * 0.7;
-      const n = 120, pos = new Float32Array(n * 3), vel = [];
-      const c = new THREE.Vector3((Math.random() - 0.5) * 60, 30 + Math.random() * 20, -20 - Math.random() * 30);
-      for (let i = 0; i < n; i++) {
-        c.toArray(pos, i * 3);
-        vel.push(new THREE.Vector3().randomDirection().multiplyScalar(10 + Math.random() * 4));
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const color = new THREE.Color().setHSL(Math.random(), 1, 0.6);
-      const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.9, color, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-      pts.frustumCulled = false;
-      this.group.add(pts);
-      this.fireworks.push({ pts, vel, life: 1.8 });
-      this.game.audio?.firework?.();
-    }
-    for (const f of this.fireworks) {
-      f.life -= dt;
-      const p = f.pts.geometry.attributes.position;
-      f.vel.forEach((v, i) => {
-        v.y -= 6 * dt;
-        v.multiplyScalar(0.98);
-        p.setXYZ(i, p.getX(i) + v.x * dt, p.getY(i) + v.y * dt, p.getZ(i) + v.z * dt);
-      });
-      p.needsUpdate = true;
-      f.pts.material.opacity = Math.max(0, f.life / 1.8);
-    }
-    this.fireworks = this.fireworks.filter((f) => {
-      if (f.life > 0) return true;
-      this.group.remove(f.pts);
-      f.pts.geometry.dispose();
-      return false;
-    });
   }
 
   dispose() {
+    for (const o of this.weg) o.visible = true;
     this.el.remove();
-    this.game.scene.remove(this.group);
+    this.game.scene.remove(this.group); this.leute?.removeFromParent(); this.leute?.geometry.dispose(); this.fw.dispose(); this.ko.dispose();
   }
 }

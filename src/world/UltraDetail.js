@@ -332,7 +332,7 @@ export class UltraDetail {
     this.group = new THREE.Group();
     this.group.name = 'UltraDetail';
     this.track = track;
-    this.env = env;
+    this.env = env; this.decor = decor;
     this.uni = { uTime: { value: 0 } };
     this.#road();
     this.#curbs();
@@ -390,7 +390,7 @@ export class UltraDetail {
 
   // Fangzaun über den Mauern (Maschendraht + Pfosten), wie an jeder echten Rennstrecke
   #fence() {
-    const tr = this.track, H0 = 1.2, H1 = 4.4;
+    const tr = this.track, H0 = 1.2, H1 = 4.4, offen = (sign, s) => sign < 0 && this.decor?.boxen && s > 78 && s < 234;   // vor der Boxengasse kein Zaun
     const tex = fenceTexture();
     const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.04, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.45, metalness: 0.6, color: '#a9aeb6' });
     mat.userData.noAO = true;
@@ -414,7 +414,7 @@ export class UltraDetail {
         pos.push(x, smp.h + H0, z, x, smp.h + H1, z);
         const u = (k === n ? tr.length : smp.s) / 1.6;
         uv.push(u, 0, u, (H1 - H0) / 1.6);
-        if (k > 0) { const p = (k - 1) * 2; idx.push(p, p + 2, p + 1, p + 1, p + 2, p + 3); }
+        if (k > 0 && !offen(sign, smp.s)) { const p = (k - 1) * 2; idx.push(p, p + 2, p + 1, p + 1, p + 2, p + 3); }
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -426,6 +426,7 @@ export class UltraDetail {
       this.group.add(mesh);
       // Pfosten alle ~4 m
       for (let s = 0; s < tr.length; s += 4) {
+        if (offen(sign, s)) continue;
         const smp = tr.samples[Math.floor(s / tr.ds) % n];
         const o = sign > 0 ? smp.wallPlus : -smp.wallMinus;
         posts.push(new THREE.Vector3(smp.pos.x + smp.side.x * (o + sign * 0.1), smp.h, smp.pos.z + smp.side.z * (o + sign * 0.1)));
