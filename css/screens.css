@@ -1455,3 +1455,6 @@ body.touch-mode .party-bar .pb-code { min-height: 40px; }
 @media (max-width: 760px) { .play-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-height: 520px) { .play-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .play-card, .play-card.big { min-height: 84px; padding-right: 28px; } .play-card small { font-size: 12.5px; } .play-card em { right: 8px; bottom: 6px; } }
 .hm-txt small { text-shadow: 0 1px 4px #000, 0 0 10px #000, 0 0 18px #000; }
+
+/* Schmale dunkle Scrollbalken statt der weißen vom Browser */
+* { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.28) transparent; }

@@ -1,12 +1,13 @@
-import { freeOld } from '../utils/free.js?v=20261227143809';
+import { freeOld } from '../utils/free.js?v=20261227150512';
 import * as THREE from 'three';
-import { makeXmas, isXmas } from './Xmas.js?v=20261227143809';
+import { makeXmas, isXmas } from './Xmas.js?v=20261227150512';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { createCarModel } from '../car/CarModel.js?v=20261227143809';
-import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261227143809';
-import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261227143809';
-import { HomeStage } from './HomeStage.js?v=20261227143809';
+import { createCarModel } from '../car/CarModel.js?v=20261227150512';
+import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261227150512';
+import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261227150512';
+import { HomeStage } from './HomeStage.js?v=20261227150512';
+import { baueWerkstatt } from './Werkstatt.js?v=20261227150512';
 
 // Weicher Schatten direkt unter dem Auto (Reifen stehen auf dem Boden statt zu schweben)
 let contactTex = null;
@@ -105,7 +106,7 @@ export class Showroom {
     s.environmentIntensity = 0.55;
     pmrem.dispose();
     s.background = new THREE.Color('#05070d');
-    s.fog = new THREE.Fog('#05070d', 16, 34);
+    s.fog = new THREE.Fog('#05070d', 20, 44);
 
     s.add(new THREE.HemisphereLight('#a9bcff', '#120a16', 0.35));
     const key = new THREE.SpotLight('#ffffff', 260, 30, 0.55, 0.6);
@@ -178,6 +179,8 @@ export class Showroom {
     box.rotation.x = Math.PI / 2;
     box.position.set(0, 8.5, 0);
     s.add(box);
+
+    this.werkstatt = baueWerkstatt(); s.add(this.werkstatt);
 
     // Weihnachten: Christbaum neben dem Auto, Socken am Boden, Schnee
     if (isXmas()) { this.xmas = makeXmas(); s.add(this.xmas.group); }

@@ -34,8 +34,8 @@ export class Flight {
     for (const up of [26, 48, 75, 110]) { if (best?.length === n) break; start.y = y0 + up; best = null; bs = -1; for (let t = 0; t < 260; t++) {
       const L = []; let a = start, dir = null, score = 0;
       while (L.length < n) {
-        const left = n - L.length, c = ok.filter((p) => { if (L.includes(p)) return false; const e = Math.hypot(p.x - a.x, p.z - a.z); if (e < 80 || e > (L.length ? 260 : 420)) return false; if (Math.hypot(p.x - end.x, p.z - end.z) > 130 + left * 175) return false; if (dir && Math.abs(wrap(Math.atan2(p.x - a.x, p.z - a.z) - dir)) > 1.65) return false; return true; });
-        let q = null; for (let k = 0; k < 7 && c.length; k++) { const p = c.splice(Math.floor(rnd() * c.length), 1)[0]; if (this.#clear(a, p, 4) ) { q = p; break; } } if (!q) break;
+        const left = n - L.length, c = ok.filter((p) => { if (L.includes(p)) return false; const e = Math.hypot(p.x - a.x, p.z - a.z); if (e < 80 || e > (L.length ? 260 : 420)) return false; if (Math.hypot(p.x - end.x, p.z - end.z) > 130 + left * 175) return false; if (dir != null && Math.abs(wrap(Math.atan2(p.x - a.x, p.z - a.z) - dir)) > (t < 150 ? 1.2 : 1.65)) return false; return true; });
+        let q = null; for (let k = 0; k < 7 && c.length; k++) { const p = c.splice(Math.floor(rnd() * c.length), 1)[0]; if (this.#clear(a, p, t < 150 ? 11 : 4)) { q = p; break; } } if (!q) break;
         score += q.y < 30 ? 2 : 1; dir = Math.atan2(q.x - a.x, q.z - a.z); L.push(q); a = q;
       }
       score += L.length * 3 - Math.hypot(a.x - end.x, a.z - end.z) / 90; if (L.length && score > bs) { bs = score; best = L; } if (L.length === n && t > 60) break;

@@ -1,10 +1,10 @@
-import { freeOld } from '../utils/free.js?v=20261227143809';
+import { freeOld } from '../utils/free.js?v=20261227150512';
 import * as THREE from 'three';
-import { buildStreetCar } from '../chase/StreetCar.js?v=20261227143809';
-import { buildHelicopter } from '../chase/Figure.js?v=20261227143809';
-import { buildingMaterial } from '../chase/City.js?v=20261227143809';
-import { createCarModel } from '../car/CarModel.js?v=20261227143809';
-import { isXmas, makeXmas } from './Xmas.js?v=20261227143809';
+import { buildStreetCar } from '../chase/StreetCar.js?v=20261227150512';
+import { buildHelicopter } from '../chase/Figure.js?v=20261227150512';
+import { buildingMaterial } from '../chase/City.js?v=20261227150512';
+import { createCarModel } from '../car/CarModel.js?v=20261227150512';
+import { isXmas, makeXmas } from './Xmas.js?v=20261227150512';
 
 // Startseite: zwei laufende Filmszenen nebeneinander, getrennt durch eine schräge Kante.
 // Links F1 im Sonnenuntergang, rechts die Flucht vor der Polizei bei Nacht.
@@ -98,6 +98,15 @@ export class HomeStage {
     // Start-Brücke mit Ampel
     const ban = canvasTex(1024, 128, (x) => { x.fillStyle = '#0a0e1a'; x.fillRect(0, 0, 1024, 128); for (let i = 0; i < 64; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) { x.fillStyle = '#fff'; x.fillRect(i * 16, j * 12, 16, 12); x.fillRect(i * 16, 104 + j * 12, 16, 12); } x.fillStyle = '#ff2e88'; x.font = 'italic 900 78px "Barlow Condensed", "Arial Narrow", sans-serif'; x.textAlign = 'center'; x.fillText('APEX RUSH GRAND PRIX', 512, 92); });
     for (const k of [-2, 1, 4]) { const g = new THREE.Group(), b = new THREE.Mesh(new THREE.BoxGeometry(20.4, 1.9, 0.7), [steel, steel, steel, steel, new THREE.MeshBasicMaterial({ map: ban }), new THREE.MeshBasicMaterial({ map: ban })]); b.position.y = 7.4; g.add(b); for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7, 0.5), steel); p.position.set(s * 10, 3.5, 0); g.add(p); } g.position.z = k * T + 58; (L.arches ||= []).push(g); W.add(g); }
+    // Fahnen auf den Dächern, Flutlicht, Wolken im Abendrot und Heißluftballons
+    W.add(inst(new THREE.CylinderGeometry(0.04, 0.05, 3.4, 6), steel, rep((z) => [-1, 1].flatMap((s) => [8, 19, 30, 41, 52].map((k) => [s * 13.6, 12.3, z + k])))));
+    W.add(inst(new THREE.PlaneGeometry(2.1, 1.15, 6, 1).translate(1.1, 0, 0), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.8 }), rep((z) => [-1, 1].flatMap((s) => [8, 19, 30, 41, 52].map((k) => [s * 13.6, 13.35, z + k, 1, 1, 1, 0.5 + k * 0.04]))), ['#ff2e88', '#ffc83d', '#00c2e0', '#f7f2ee', '#e8202c']));
+    W.add(inst(new THREE.CylinderGeometry(0.18, 0.32, 25, 8), steel, rep((z) => [[-29, 12.5, z + 2], [29, 12.5, z + 2]]))); W.add(inst(new THREE.BoxGeometry(5, 2.2, 0.4), steel, rep((z) => [[-28.6, 25.4, z + 2, 1, 1, 1, 0.5], [28.6, 25.4, z + 2, 1, 1, 1, -0.5]])));
+    W.add(inst(new THREE.SphereGeometry(0.42, 10, 8), lit(4, 3.4, 2.6), rep((z) => [-1, 1].flatMap((s) => Array.from({ length: 8 }, (_, i) => [s * 28.6 + ((i % 4) - 1.5) * 1.1, 25 + (i >> 2) * 0.95, z + 2 + (i % 2 ? 0.35 : -0.35)])))));
+    if (!this.low) for (let k = 0; k < 16; k++) { const a = 0.35 + k * 0.42, q = this.#sprite(k % 3 ? '#ffb28f' : '#ffd7c2', 1, 0.2 + (k % 4) * 0.05); q.material.blending = THREE.NormalBlending; q.position.set(Math.cos(a) * 400, 78 + (k * 41 % 70), Math.sin(a) * 400); q.scale.set(150 + (k * 37 % 90), 20 + (k * 13 % 16), 1); q.renderOrder = -6; sc.add(q); }
+    L.ballons = [['#e8202c', '#fff4ea', -62, 52, 150], ['#ffc83d', '#1c3fd0', 74, 66, 190], ['#00b3a4', '#ff2e88', -96, 74, -170], ['#7a4bff', '#ffd23a', 70, 48, -140]].map(([c1, c2, x, y, z]) => {
+      const g = new THREE.Group(), hu = new THREE.SphereGeometry(7, 24, 16), p = hu.attributes.position, cc = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const Y = p.getY(i), f = Y < 0 ? 1 + Y / 7 * 0.42 : 1; COL.set(i % 25 % 6 < 3 ? c1 : c2); cc.set([COL.r, COL.g, COL.b], i * 3); p.setXYZ(i, p.getX(i) * f, Y < 0 ? Y * 1.3 : Y, p.getZ(i) * f); } hu.setAttribute('color', new THREE.BufferAttribute(cc, 3)); hu.computeVertexNormals();
+      const ko = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.5, 1.8), new THREE.MeshStandardMaterial({ color: '#7a5230', roughness: 0.9 })); ko.position.y = -12.6; g.add(new THREE.Mesh(hu, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, fog: false })), ko, inst(new THREE.CylinderGeometry(0.04, 0.04, 4, 4), steel, [[-0.8, -10.4, -0.8], [0.8, -10.4, -0.8], [-0.8, -10.4, 0.8], [0.8, -10.4, 0.8]])); g.position.set(x, y, z); g.userData.y = y; sc.add(g); return g; });
     // Hügel am Horizont
     { const l = []; for (let k = 0; k < 26; k++) { const a = k / 26 * Math.PI * 2, r = 330 + (k % 3) * 25; l.push([Math.cos(a) * r, -14, Math.sin(a) * r, 80 + (k * 37 % 50), 34 + (k * 53 % 34), 80]); } sc.add(inst(new THREE.SphereGeometry(1, 16, 8), new THREE.MeshBasicMaterial({ color: '#7a4a66' }), l)); }
     // Gegner hinter dir
@@ -190,7 +199,7 @@ export class HomeStage {
   #animate(dt) {
     const L = this.left, R = this.right, t = this.t;
     if (this.split > 0.001) {
-      L.d += L.speed * dt; L.world.position.z = -(L.d % 60); const spin = L.speed * dt / 0.36;
+      L.d += L.speed * dt; L.world.position.z = -(L.d % 60); L.ballons.forEach((g, i) => { g.position.y = g.userData.y + Math.sin(this.t * 0.35 + i * 1.9) * 2.5; g.rotation.y += dt * 0.06; }); const spin = L.speed * dt / 0.36;
       L.arches.forEach((g, i) => { g.position.z = ((i * 160 - (L.d % 480) + 480) % 480) - 100 - L.world.position.z; });
       const wheels = (m, s) => { for (const n of ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR']) if (m?.parts[n]) m.parts[n].rotation.x += s; };
       wheels(L.me, spin); L.own.position.set(Math.sin(t * 0.7) * 0.25, Math.sin(t * 43) * 0.004, Math.sin(t * 0.5) * 0.3); L.own.rotation.y = Math.cos(t * 0.7) * 0.012;
