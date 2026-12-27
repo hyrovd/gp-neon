@@ -1,29 +1,30 @@
 import * as THREE from 'three';
-import { City, N, roadLine, PITCH, ROAD, SIZE, carBeam } from './City.js?v=20261227131224';
-import { IslandCity } from './IslandCity.js?v=20261227131224';
-import { BigCity, BIG_SIZE } from './BigCity.js?v=20261227131224';
-import { Traffic } from './Traffic.js?v=20261227131224';
-import { PursuitExtras } from './Extras.js?v=20261227131224';
-import { makeStreetCar } from './StreetCar.js?v=20261227131224';
-import { GtCockpit } from './GtCockpit.js?v=20261227131224';
-import { gtApply, gtLook } from '../progress/ChaseTuning.js?v=20261227131224';
-import { Life } from './Life.js?v=20261227131224';
-import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261227131224';
-import { Environment } from '../world/Environment.js?v=20261227131224';
-import { Car } from '../car/Car.js?v=20261227131224';
-import { Umwerfen } from './Umwerfen.js?v=20261227131224';
-import { resolveCollisions } from '../race/Collisions.js?v=20261227131224';
-import { Sparks } from '../world/Sparks.js?v=20261227131224';
-import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261227131224';
-import { writeSave } from '../utils/storage.js?v=20261227131224';
-import { LiveReflections } from '../world/LiveReflections.js?v=20261227131224';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261227131224';
-import { Duo } from './Duo.js?v=20261227131224';
-import { Crew, roofAt } from './Crew.js?v=20261227131224';
-import { Cine, Replay } from './Cine.js?v=20261227131224';
-import { Coup, COUPS } from './Coup.js?v=20261227131224';
-import { buildHelicopter } from './Figure.js?v=20261227131224';
-import { StreetRace } from './StreetRace.js?v=20261227131224';
+import { City, N, roadLine, PITCH, ROAD, SIZE, carBeam } from './City.js?v=20261227133620';
+import { IslandCity } from './IslandCity.js?v=20261227133620';
+import { BigCity, BIG_SIZE } from './BigCity.js?v=20261227133620';
+import { Traffic } from './Traffic.js?v=20261227133620';
+import { PursuitExtras } from './Extras.js?v=20261227133620';
+import { makeStreetCar } from './StreetCar.js?v=20261227133620';
+import { GtCockpit } from './GtCockpit.js?v=20261227133620';
+import { gtApply, gtLook } from '../progress/ChaseTuning.js?v=20261227133620';
+import { Life } from './Life.js?v=20261227133620';
+import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261227133620';
+import { Environment } from '../world/Environment.js?v=20261227133620';
+import { Car } from '../car/Car.js?v=20261227133620';
+import { Umwerfen } from './Umwerfen.js?v=20261227133620';
+import { Luft } from './Luft.js?v=20261227133620';
+import { resolveCollisions } from '../race/Collisions.js?v=20261227133620';
+import { Sparks } from '../world/Sparks.js?v=20261227133620';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261227133620';
+import { writeSave } from '../utils/storage.js?v=20261227133620';
+import { LiveReflections } from '../world/LiveReflections.js?v=20261227133620';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261227133620';
+import { Duo } from './Duo.js?v=20261227133620';
+import { Crew, roofAt } from './Crew.js?v=20261227133620';
+import { Cine, Replay } from './Cine.js?v=20261227133620';
+import { Coup, COUPS } from './Coup.js?v=20261227133620';
+import { buildHelicopter } from './Figure.js?v=20261227133620';
+import { StreetRace } from './StreetRace.js?v=20261227133620';
 
 // 🚨 Verfolgungsjagd: frei durch das Neon-Viertel fahren, die Polizei abhängen.
 // Kein Rennen – keine Runden, kein Ziel. Fahndungs-Sterne 1–6:
@@ -407,7 +408,7 @@ export class Pursuit {
     if (g.chase.modeName === 'TV') g.chase.next();
     g.hud.show(false);
     this.#hud();
-    this.extras = new PursuitExtras(this); this.umwerfen = new Umwerfen(this);
+    this.extras = new PursuitExtras(this); this.umwerfen = new Umwerfen(this); this.luft = big && (q === 'high' || ultra) ? new Luft(this, ultra) : null;
     g.scene.add(this.extras.group);
     this.cine = new Cine(this); this.replay = new Replay(this);
     if (this.duoOpts) this.duo = new Duo(this, this.duoOpts);
@@ -683,7 +684,7 @@ export class Pursuit {
       if (!this.over && this.stars === 0 && this.anySees) this.#setStars(1, 'Unfall vor den Augen der Polizei!');
     }
     this.lastImpact = impact; if (impact > 3) { g.audio.crash(Math.min(1, impact / 25)); this.sparks.emit(this.player.physics.position, this.player.physics.forward, 10, 0.5); }
-    this.umwerfen?.update(dt);
+    this.umwerfen?.update(dt); this.luft?.update(dt);
     for (const c of g.cars) { c.physics.weich = true; c.syncVisual(dt); if (c.hop) { const u = c.hop, o = c.object.rotation; o.order = 'YXZ'; o.x += ((u.y > 0.03 ? -Math.atan2(u.v, Math.max(8, Math.abs(c.physics.speed))) : 0) - o.x) * Math.min(1, dt * 9); } c.lod(g.camera.position); }
     if (this.popped > 0) {
       this.popped -= dt;
@@ -1198,7 +1199,7 @@ export class Pursuit {
 
   get online() { return !!(this.duo || this.street?.net); }   // zu zweit: keine Pause, zurück in die Lobby
   dispose() {
-    this.umwerfen?.dispose(); this.race?.dispose(); this.mission?.dispose(); this.cockpit?.dispose(); this.game.camera.near = 0.3; this.game.camera.updateProjectionMatrix();
+    this.umwerfen?.dispose(); this.luft?.dispose(); this.race?.dispose(); this.mission?.dispose(); this.cockpit?.dispose(); this.game.camera.near = 0.3; this.game.camera.updateProjectionMatrix();
     if (this.sir) { try { this.sir.o1.stop(); this.sir.o2.stop(); this.sir.gn.disconnect(); } catch {} this.sir = null; }
     clearTimeout(this.bannerT);
     this.city?.mapTex?.dispose();

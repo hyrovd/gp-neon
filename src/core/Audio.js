@@ -319,6 +319,7 @@ export class Audio {
   rev() { this.#burst(0.5, 260, 0.3); this.#tone(70, 0.75, { type: 'sawtooth', vol: 0.16, slide: 260 }); this.#tone(105, 0.75, { type: 'sawtooth', vol: 0.09, slide: 390 }); this.#burst(0.3, 900, 0.12, 'bandpass'); }   // Motor heult auf
   airBoost() { this.#burst(0.9, 700, 0.3, 'bandpass'); this.#burst(0.25, 160, 0.35); this.#tone(120, 0.8, { type: 'sawtooth', vol: 0.05, slide: 420 }); }
   alarmBell(hi, k = 1) { this.#tone(hi ? 920 : 690, 0.34, { type: 'square', vol: 0.045 * k }); }
+  flatter() { for (let i = 0; i < 7; i++) setTimeout(() => this.#burst(0.05, 1500 + i * 90, 0.05), i * 62); }   // Tauben fliegen auf
   startLight() { this.#tone(660, 0.25, { vol: 0.18 }); }
   go() { this.#tone(1320, 0.6, { vol: 0.2, type: 'triangle' }); }
 

@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { buildFigure, buildHelicopter, buildPlane } from './Figure.js?v=20261227131224';
-import { makeStreetCar } from './StreetCar.js?v=20261227131224';
-import { Car } from '../car/Car.js?v=20261227131224';
-import { Boats } from './Boats.js?v=20261227131224';
-import { makeBike } from './Bike.js?v=20261227131224';
-import { Entry, doorOf } from './Entry.js?v=20261227131224';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261227131224';
+import { buildFigure, buildHelicopter, buildPlane } from './Figure.js?v=20261227133620';
+import { makeStreetCar } from './StreetCar.js?v=20261227133620';
+import { Car } from '../car/Car.js?v=20261227133620';
+import { Boats } from './Boats.js?v=20261227133620';
+import { makeBike } from './Bike.js?v=20261227133620';
+import { Entry, doorOf } from './Entry.js?v=20261227133620';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261227133620';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),

@@ -1,8 +1,8 @@
-import { icon } from './icons.js?v=20261227131224';
-import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, tierOf, totalLevel, TIERS } from '../progress/Tuning.js?v=20261227131224';
-import { writeSave } from '../utils/storage.js?v=20261227131224';
-import { esc } from './Menu.js?v=20261227131224';
-import { canUpgradeGt } from './GtShop.js?v=20261227131224';
+import { icon } from './icons.js?v=20261227133620';
+import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, tierOf, totalLevel, TIERS } from '../progress/Tuning.js?v=20261227133620';
+import { writeSave } from '../utils/storage.js?v=20261227133620';
+import { esc } from './Menu.js?v=20261227133620';
+import { canUpgradeGt } from './GtShop.js?v=20261227133620';
 
 // Reiter oben: welches Auto wird verbessert und lackiert?
 export const garageTabs = (save, on) => `<div class="g-tabs"><button class="${on === 'f1' ? 'on' : ''}" data-go="garage">F1-Auto</button><button class="${on === 'gt' ? 'on' : ''}" data-go="gtshop">Neon GT${canUpgradeGt(save) ? ' <i>!</i>' : ''}</button></div>`;

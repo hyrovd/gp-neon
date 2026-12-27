@@ -5,9 +5,35 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Jeder Körperteil ist EIN Mesh mit Farben in den Ecken -> eine Figur kostet nur 9 Zeichen-Aufträge.
 
 let figMat = null;
+// Feine Oberfläche direkt berechnet: Stoff mit Falten und Webmuster, Haut mit leichter Röte, Haare mit Strähnen. Weit weg blendet alles aus.
+function stoff(s) {
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFP; varying mat3 vFN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFP = position; vFN = normalMatrix;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vFP; varying mat3 vFN;
+float fgH(vec3 p) { p = fract(p * 0.3183 + 0.17); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float fgN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(fgH(i), fgH(i + vec3(1,0,0)), f.x), mix(fgH(i + vec3(0,1,0)), fgH(i + vec3(1,1,0)), f.x), f.y), mix(mix(fgH(i + vec3(0,0,1)), fgH(i + vec3(1,0,1)), f.x), mix(fgH(i + vec3(0,1,1)), fgH(i + vec3(1,1,1)), f.x), f.y), f.z); }
+float fgHoehe(float r, vec3 vFP) {
+  if (r > 0.86) { float q = fgN(vFP * vec3(9.0, 15.0, 9.0) + 3.0), w = 1.0 - abs(fgN(vec3(vFP.x * 13.0 + q * 2.5, vFP.y * 21.0 + vFP.x * 14.0, vFP.z * 13.0)) * 2.0 - 1.0); return w * w * 0.0042 + q * 0.005; }
+  if (r > 0.53 && r < 0.57) return fgN(vec3(vFP.x * 170.0, vFP.y * 14.0, vFP.z * 170.0)) * 0.0028;
+  return 0.0;
+}`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+#ifdef USE_COLOR_ALPHA
+  roughnessFactor = vColor.a;
+  { float r = vColor.a, nah = 1.0 - smoothstep(5.0, 16.0, vViewPosition.z);
+    if (nah > 0.0) {
+      if (r > 0.86) { float px = length(fwidth(vFP)), web = sin(vFP.x * 1500.0 + vFP.z * 1500.0) * sin(vFP.y * 1500.0) * clamp(1.0 - px * 700.0, 0.0, 1.0); diffuseColor.rgb *= 1.0 + nah * (web * 0.12 + (fgHoehe(r, vFP) - 0.004) * 22.0); }
+      else if (r > 0.53 && r < 0.57) { float h = fgN(vec3(vFP.x * 150.0, vFP.y * 9.0, vFP.z * 150.0)); diffuseColor.rgb *= 1.0 + nah * (h - 0.42) * 0.95; roughnessFactor = mix(r, 0.36 + h * 0.3, nah); }
+      else if (r > 0.49 && r < 0.51) { float h = fgN(vFP * 38.0); diffuseColor.rgb *= 1.0 + nah * vec3(0.09, -0.05, -0.06) * (h - 0.35); roughnessFactor = r + nah * (fgN(vFP * 420.0) - 0.5) * 0.16; }
+    } }
+#endif`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+#ifdef USE_COLOR_ALPHA
+  { float r = vColor.a, nah = 1.0 - smoothstep(5.0, 16.0, vViewPosition.z);
+    if (nah > 0.0 && (r > 0.86 || (r > 0.53 && r < 0.57))) { const float e = 0.004; float h = fgHoehe(r, vFP); vec3 g = vec3(fgHoehe(r, vFP + vec3(e, 0.0, 0.0)), fgHoehe(r, vFP + vec3(0.0, e, 0.0)), fgHoehe(r, vFP + vec3(0.0, 0.0, e))) - h; g = vFN * g * (nah / e); g -= dot(g, normal) * normal; float l = length(g); g *= min(1.0, 0.7 / max(l, 0.0001)); normal = normalize(normal - g); } }
+#endif`);
+}
 // Der vierte Farbwert ist die Rauheit: Haut glänzt leicht, Stoff ist matt, Schuhe und Metall spiegeln
 const mat = () => {
-  if (!figMat) { figMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.02 }); figMat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n#ifdef USE_COLOR_ALPHA\n  roughnessFactor = vColor.a;\n#endif'); }; }
+  if (!figMat) { figMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.02 }); figMat.onBeforeCompile = stoff; }
   return figMat;
 };
 
