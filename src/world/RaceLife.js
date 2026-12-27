@@ -1,7 +1,8 @@
+import { Streckenrand } from './Streckenrand.js?v=20261227180832';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TEAMS } from '../config.js?v=20261227175225';
-import { belebt, neuUhr } from './Leute.js?v=20261227175225';
+import { TEAMS } from '../config.js?v=20261227180832';
+import { belebt, neuUhr } from './Leute.js?v=20261227180832';
 
 // Leben neben der Rennstrecke: gemähter Rasen, Werbebanden, Bremstafeln, Fan-Zonen, Fahnen, Teamlaster,
 // Sponsoren-Bögen, Streckenposten, Heißluftballons und die Flugstaffel beim Start.
@@ -50,7 +51,7 @@ export class RaceLife {
     if (quality === 'high' && !fc && ['park', 'coast', 'mountain'].includes(scenery)) { this.#mowing(); tag('mow'); }
     this.#brakeBoards();
     if (!fc) { this.#adWalls(); this.#arches(); tag('ads'); this.#trucks(); this.#fanZones(); tag('fans'); }
-    this.#treeLine(); tag('trees');
+    try { this.rand = new Streckenrand(track, decor, { quality, scenery, night, rain }); this.group.add(this.rand.group); } catch (e) { console.error('Streckenrand', e); } this.#treeLine(); tag('trees');
     this.#marshals(); tag('marshal');
     if (!rain) { this.#balloons(); tag('balloon'); }
     this.bag.build(this.group, this.mat); tag('bag');
@@ -205,7 +206,7 @@ export class RaceLife {
   }
   #dropJets() { if (!this.jet) return; this.jet.g.removeFromParent(); this.jet.g.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); this.jet = null; }
 
-  update(dt, cheer = 0, cam = null) {
+  update(dt, cheer = 0, cam = null) { this.rand?.update(dt, cheer, cam);
     this.t += dt; this.uTime.value = this.t; this.uCheer.value += (Math.min(1, cheer) - this.uCheer.value) * Math.min(1, dt * 3);
     if (this.uhr) { this.uhr.uTime.value = this.t; this.uhr.uCheer.value = this.uCheer.value; if (cam) this.uhr.uCar.value.copy(cam); }
     for (const b of this.balloons || []) { b.position.y = b.userData.y + Math.sin(this.t * 0.25 + b.userData.k) * 5; b.position.x = b.userData.x + Math.sin(this.t * 0.04 + b.userData.k) * 25; b.rotation.y += dt * 0.05; }

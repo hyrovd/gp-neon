@@ -1,7 +1,7 @@
-import { enhanceTemplate, addBodyText } from './CarDetails.js?v=20261227175225';
+import { enhanceTemplate, addBodyText } from './CarDetails.js?v=20261227180832';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadModel } from '../utils/models.js?v=20261227175225';
+import { loadModel } from '../utils/models.js?v=20261227180832';
 
 // Lädt das Auto-Modell aus Blender einmal und erzeugt daraus beliebig viele lackierte Kopien.
 // Die Lackier-Slots heißen wie die Materialien in blender/build_car.py.
