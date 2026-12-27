@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildFigure } from './Figure.js?v=20261227193043';
-import { Tricks } from './Tricks.js?v=20261227193043';
-import { writeSave } from '../utils/storage.js?v=20261227193043';
+import { buildFigure } from './Figure.js?v=20261227194156';
+import { Tricks } from './Tricks.js?v=20261227194156';
+import { writeSave } from '../utils/storage.js?v=20261227194156';
 
 // Motorrad: ersetzt die Karosserie eines Car-Objekts (Physik bleibt die vom Auto), legt sich in Kurven. Fahrer nur sichtbar, wenn jemand fährt.
 // Leertaste = Wheelie, in der Luft S = Backflip, W = Frontflip, A/D = 360. P = Verfolgungsjagd (für Meldungen und Coins)

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inselDeko } from './InselDeko.js?v=20261227194156';
 
 // Flucht durch die Luft: leuchtende Ringe zwischen Hochhäusern, über Berge und knapp übers Wasser, am Ende selbst landen.
 // Verpasste Ringe: Die Polizei-Hubschrauber holen auf. Hubschrauber und Flugzeug haben eigene Strecken.
@@ -29,7 +30,7 @@ export class Flight {
     for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) { const x = -300 + i * 100, z = -200 + j * 100; for (const [a, b] of [[0, 0], [50, 0], [0, 50]]) pool.push(V(x + a, 15 + ((i * 7 + j * 5 + a) % 5) * 4, z + b)); }
     for (let x = -420; x <= 420; x += 140) pool.push(V(x, R + 3, 606)); for (const [x, z] of [[470, 40], [470, 250], [0, 270], [-200, 280], [-420, 120], [-430, -90], [430, -270], [150, -290], [-130, -290], [640, 60], [640, 330], [-380, 420]]) pool.push(V(x, 0, z));
     const ok = pool.filter((p) => { const t = this.#top(p.x, p.z, Math.min(R, 6)); if (!p.y || t > p.y - 4) p.y = this.#top(p.x, p.z, R) + R + 5; return p.y < 75; });
-    let best = null, bs = -1; const rnd = Math.random;
+    let best = null, bs = -1; const rnd = Math.random, ziel = V(end.x, C.roofAt(end.x, end.z) + 24, end.z);
     // Startet er direkt neben einem hohen Haus, erst weiter oben suchen (senkrecht steigen geht immer)
     for (const up of [26, 48, 75, 110]) { if (best?.length === n) break; start.y = y0 + up; best = null; bs = -1; for (let t = 0; t < 260; t++) {
       const L = []; let a = start, dir = null, score = 0;
@@ -42,7 +43,9 @@ export class Flight {
     } }
     // Notfall: gleichmäßig verteilte Ringe über den Dächern, damit es nie zu wenige gibt
     if (best?.length !== n) best = Array.from({ length: n }, (_, i) => { const k = (i + 1) / (n + 1), dx = end.x - start.x, dz = end.z - start.z, l = Math.hypot(dx, dz) || 1, s = Math.sin(k * Math.PI) * (l < 500 ? 230 : 70) * (Math.hypot((start.x + end.x) / 2 - dz / l * 230, (start.z + end.z) / 2 + dx / l * 230) < Math.hypot((start.x + end.x) / 2 + dz / l * 230, (start.z + end.z) / 2 - dx / l * 230) ? 1 : -1), x = start.x + dx * k - dz / l * s, z = start.z + dz * k + dx / l * s; return V(x, this.#top(x, z, R + 6) + R + 6, z); });
-    return (best || [V(0, 60, 0)]).map((p) => p.clone());
+    const weg = (best || [V(0, 60, 0)]).map((p) => p.clone()), z = weg[weg.length - 1];
+    for (let k = 0; k < 14 && z.y < 62 && !this.#clear(z, ziel, 5); k++) z.y += 3;   // letzten Ring so hoch, dass kein Haus vor dem Versteck im Weg steht
+    return weg;
   }
   #meshes() {
     const g = new THREE.TorusGeometry(this.R, Math.max(0.35, this.R * 0.045), 12, 64), g2 = new THREE.TorusGeometry(this.R * 0.9, 0.09, 8, 64), f = new THREE.CircleGeometry(this.R * 0.9, 48);
@@ -54,13 +57,12 @@ export class Flight {
   #island() {
     const s = STRIP, G = new THREE.Group(); G.position.set(s.x, 0, s.z); this.group.add(G); const off = { polygonOffset: true };
     const sand = new THREE.CylinderGeometry(1, 1.09, 3.2, 72, 1).scale(s.l / 2 + 46, 1, 62), p = sand.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + 0.05 * Math.sin(a * 5) + 0.035 * Math.sin(a * 9 + 1); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } sand.computeVertexNormals();
-    const add = (g, m, x = 0, y = 0, z = 0) => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); q.receiveShadow = true; G.add(q); return q; }; add(sand, new THREE.MeshStandardMaterial({ color: '#dcc592', roughness: 0.98 }), 0, -1.38);
-    add(new THREE.CircleGeometry(1, 60).rotateX(-Math.PI / 2).scale(s.l / 2 + 24, 1, 44), new THREE.MeshStandardMaterial({ color: '#71984a', roughness: 1, ...off, polygonOffsetFactor: -1 }), 0, 0.24);
+    const add = (g, m, x = 0, y = 0, z = 0) => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); q.receiveShadow = true; G.add(q); return q; }; const strand = new THREE.MeshStandardMaterial({ color: '#dcc592', roughness: 0.98 }), gras = new THREE.MeshStandardMaterial({ color: '#71984a', roughness: 1, ...off, polygonOffsetFactor: -1 }); add(sand, strand, 0, -1.38);
+    add(new THREE.CircleGeometry(1, 60).rotateX(-Math.PI / 2).scale(s.l / 2 + 24, 1, 44), gras, 0, 0.24);
     const c = document.createElement('canvas'); c.width = 1024; c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#4a4d52'; x.fillRect(0, 0, 1024, 96); for (let k = 0; k < 5000; k++) { x.fillStyle = `rgba(${k % 2 ? 0 : 255},${k % 2 ? 0 : 255},${k % 2 ? 0 : 255},.05)`; x.fillRect(Math.random() * 1024, Math.random() * 96, 5, 2); } x.fillStyle = '#eee'; x.fillRect(0, 4, 1024, 2); x.fillRect(0, 90, 1024, 2); for (let k = 90; k < 940; k += 60) x.fillRect(k, 46, 32, 4); for (const a of [16, 968]) for (let k = 0; k < 6; k++) x.fillRect(a, 12 + k * 13, 40, 6);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; add(new THREE.PlaneGeometry(s.l, s.w).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, ...off, polygonOffsetFactor: -3 }), 0, 0.3);
     const M = new THREE.Matrix4(), n = 32, lm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.24, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 3, 1.2), toneMapped: false }), n); for (let k = 0; k < n; k++) lm.setMatrixAt(k, M.makeTranslation(-s.l / 2 + Math.floor(k / 2) * s.l / 15, 0.5, (k % 2 ? 1 : -1) * (s.w / 2 + 1))); lm.computeBoundingSphere(); G.add(lm);
-    const tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.32, 8, 7).translate(0, 4, 0), new THREE.MeshStandardMaterial({ color: '#8a6f4e', roughness: 0.9 }), 26), leaf = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 4).scale(0.42, 0.07, 2.3).translate(0, 0, 1.9).rotateX(0.32), new THREE.MeshStandardMaterial({ color: '#4d8a3a', roughness: 0.85 }), 26 * 8), Q = new THREE.Matrix4(); for (let k = 0; k < 26; k++) { const a = k * 0.7 + 0.2, X = Math.cos(a) * (s.l / 2 + 18 + (k * 7) % 18) * (k % 3 ? 0.62 : 0.9), Z = (k % 2 ? 1 : -1) * (30 + (k * 5) % 17); tr.setMatrixAt(k, M.makeTranslation(X, 0, Z)); for (let j = 0; j < 8; j++) leaf.setMatrixAt(k * 8 + j, Q.makeRotationY(j * 0.785 + k).setPosition(X, 8, Z)); } tr.computeBoundingSphere(); leaf.computeBoundingSphere(); tr.castShadow = leaf.castShadow = true; G.add(tr, leaf);
-    const hut = new THREE.MeshStandardMaterial({ color: '#b08a5c', roughness: 0.9 }), h = add(new THREE.BoxGeometry(9, 3.4, 6), hut, -s.l / 2 + 40, 1.9, -28), r = add(new THREE.ConeGeometry(7.4, 2.8, 4).rotateY(Math.PI / 4), new THREE.MeshStandardMaterial({ color: '#8b3b2e', roughness: 0.8 }), -s.l / 2 + 40, 5, -28); h.castShadow = r.castShadow = true;
+    this.deko = inselDeko(G, { l: s.l, gras, strand, low: this.p.game.settings.data.graphics.quality === 'low' });
   }
 
   get landing() { return this.i >= this.rings.length; }
@@ -69,7 +71,7 @@ export class Flight {
   get sub() { const t = this.target, p = this.p.player.physics.position, d = Math.round(Math.hypot(t.x - p.x, t.z - p.z)), h = Math.round(t.y - p.y); return `${d} m${this.landing ? '' : h > 5 ? ` · ⬆ ${h} m` : h < -5 ? ` · ⬇ ${-h} m` : ' · Höhe passt'}`; }
 
   update(dt) {
-    if (this.done) return; const P = this.p, crew = P.crew, ph = crew.vehicle.physics, p = ph.position; this.t += dt; this.tail = Math.max(0, this.tail - dt);
+    this.deko?.tick(dt); if (this.done) return; const P = this.p, crew = P.crew, ph = crew.vehicle.physics, p = ph.position; this.t += dt; this.tail = Math.max(0, this.tail - dt);
     for (const [k, r] of this.rings.entries()) if (this.move) r.pos.y = r.y0 + Math.sin(this.t * 0.9 + k * 1.7) * this.move * (r.y0 > this.R + 6 ? 1 : 0.2);
     this.vis.forEach((o, k) => { const r = this.rings[this.i + k]; o.visible = !!r; if (!r) return; o.position.copy(r.pos); o.rotation.y = Math.atan2(r.dir.x, r.dir.z); o.scale.setScalar(k ? 1 : 1 + Math.sin(this.t * 5) * 0.025); });
     if (this.pop.visible) { this.popT += dt * 2.2; this.pop.scale.setScalar(1 + this.popT * 0.7); this.pop.material.opacity = Math.max(0, 1 - this.popT); if (this.popT > 1) this.pop.visible = false; }
