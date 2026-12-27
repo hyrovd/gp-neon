@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person } from './Figure.js?v=20261227122735';
+import { buildFigure, person } from './Figure.js?v=20261227131224';
+import { wagen } from './Varianten.js?v=20261227131224';
 
 // Umgebung von Bank, Juwelier und Casino: Läden nebenan, Vorplatz, Gasse mit Hinterausgang, Rollläden – und Passanten beim Coup.
 // Koordinaten wie im Gebäude: Tür bei x = 0, z = 0; +z zeigt zur Straße (Gehweg 8,6 m breit), -z ins Haus.
@@ -36,7 +37,11 @@ class Sammler {
   mesh(mat, shadow = true) { if (!this.l.length) return new T.Group(); const m = new T.Mesh(mergeGeometries(this.l), mat); this.l.forEach((g) => g.dispose()); m.castShadow = shadow; m.receiveShadow = true; return m; }
 }
 
-function auto(S, GL, LI, x, z, kind) {
+function auto(S, GL, LI, x, z, kind, AU) {
+  if (kind !== 'geld') {   // dieselben Autos wie am Straßenrand
+    const [n, c] = { taxi: [0, '#f2b21c'], limo: [0, '#17191f'], auto: [1, '#3d6f9e'] }[kind], g = wagen(n); AU.put(g.lack, c, x, 0, z, Math.PI / 2); AU.l.push(g.rest.rotateY(Math.PI / 2).translate(x, 0, z));
+    if (kind === 'taxi') LI.box(x - 0.3, 1.47, z, 0.28, 0.17, 0.62, '#ffe08a'); return;
+  }
   const L = LAENGE[kind], a = Math.PI / 2, col = { taxi: '#f2b21c', auto: '#3d6f9e', limo: '#17191f', geld: '#5d6a5c' }[kind], hell = new T.Color(col).multiplyScalar(0.55);
   const W = 1.86, q = (dx, y, w, h, d, c, G = S) => G.box(x + dx, y, z, w, h, d, c);
   if (kind === 'geld') {   // Geldtransporter: hoher Kasten mit Streifen
@@ -51,7 +56,7 @@ function auto(S, GL, LI, x, z, kind) {
 
 // Alles, was fest in der Stadt steht (auch bei freier Fahrt zu sehen). 5 Zeichenaufrufe je Ort.
 export function baueViertel(k, p) {
-  const G = new T.Group(), S = new Sammler(), GL = new Sammler(), LI = new Sammler(), SH = new Sammler(), shops = NACHBARN[k], casino = k === 'casino', bank = k === 'bank'; G.name = 'Viertel-' + k;
+  const G = new T.Group(), S = new Sammler(), GL = new Sammler(), LI = new Sammler(), SH = new Sammler(), AU = new Sammler(), shops = NACHBARN[k], casino = k === 'casino', bank = k === 'bank'; G.name = 'Viertel-' + k;
   const half = p.w / 2, cv = document.createElement('canvas'); cv.width = 1024; cv.height = 1024; const x = cv.getContext('2d'), quads = []; let row = 0;
   const schild = (txt, bg, fg, X, Y, Z, w, h, ry = 0) => { const y = row++ * 85; x.fillStyle = bg; x.fillRect(0, y, 1024, 84); x.strokeStyle = fg; x.lineWidth = 5; x.strokeRect(6, y + 6, 1012, 72); x.fillStyle = fg; x.font = '900 60px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.save(); x.translate(512, y + 45); x.scale(Math.min(1, w / h / 8), 1); x.fillText(txt, 0, 0, 1600); x.restore(); const g = new T.PlaneGeometry(w, h), u = g.attributes.uv; for (let i = 0; i < 4; i++) u.setY(i, 1 - (y + 1 + (1 - u.getY(i)) * 82) / 1024); if (ry) g.rotateY(ry); quads.push(g.translate(X, Y, Z)); };
   // --- Läden nebenan: Schaufenster, Tür, gestreifte Markise, Schild, Auslage
@@ -82,13 +87,13 @@ export function baueViertel(k, p) {
     schild('GELDAUTOMAT 24 H', '#23324a', '#ffd77a', -13.5, 2.85, 0.75, 2.9, 0.42);
   }
   // --- parkende Autos, Parkstreifen
-  for (const [X, kind] of PARKER[k]) { auto(S, GL, LI, X, 7, kind); for (const s of [-1, 1]) S.box(X + s * (LAENGE[kind] / 2 + 0.7), 0.008, 7, 0.1, 0.012, 2.3, '#f1f1ec'); }
+  for (const [X, kind] of PARKER[k]) { auto(S, GL, LI, X, 7, kind, AU); for (const s of [-1, 1]) S.box(X + s * (LAENGE[kind] / 2 + 0.7), 0.008, 7, 0.1, 0.012, 2.3, '#f1f1ec'); }
   // --- Gasse hinter dem Haus: Hinterausgang, Container, Kisten, Lampe
   const bz = -p.d; S.box(-half + 5, 0, bz - 0.06, 1.5, 2.6, 0.14, '#5a3c26').box(-half + 5, 2.6, bz - 0.5, 2.2, 0.1, 1, '#4b525c'); LI.box(-half + 5, 2.75, bz - 0.12, 0.9, 0.28, 0.06, '#58ff9a'); schild('NOTAUSGANG', '#0f5a34', '#e8fff0', -half + 5, 3.25, bz - 0.14, 1.9, 0.36, Math.PI);
   for (const [X, c] of [[-half + 10, '#2f6b4a'], [-half + 13, '#3a5f8a'], [half - 6, '#2f6b4a']]) S.box(X, 0.15, bz - 0.85, 2.1, 1.05, 1.15, c).box(X, 1.2, bz - 0.85, 2.2, 0.09, 1.25, '#23272e'); for (let i = 0; i < 5; i++) S.box(half - 10 - i * 0.95, i % 3 === 2 ? 0.62 : 0, bz - 0.6 - (i % 2) * 0.2, 0.8, 0.6, 0.7, i % 2 ? '#b0804a' : '#9a6a3a', i * 0.2);
   // --- Alarmlampen an der Schauseite
   const lampM = new T.MeshBasicMaterial({ color: '#5a1512', toneMapped: false }), lamps = new Sammler(); for (const s of [-1, 1]) lamps.put(new T.SphereGeometry(0.26, 12, 8), '#ffffff', s * 2.95, 4.75, 0.3);
-  G.add(S.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 })), GL.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.55, envMapIntensity: 1.4 }), false), LI.mesh(new T.MeshBasicMaterial({ vertexColors: true }), false), lamps.mesh(lampM, false));
+  G.add(S.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 })), GL.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.55, envMapIntensity: 1.4 }), false), AU.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.3, envMapIntensity: 1.2 })), LI.mesh(new T.MeshBasicMaterial({ vertexColors: true }), false), lamps.mesh(lampM, false));
   const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; G.add(new T.Mesh(mergeGeometries(quads), new T.MeshStandardMaterial({ map: t, roughness: 0.6, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.35 })));
   const sh = SH.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.4 }), false); sh.position.y = 4.4; sh.scale.y = 0.02; G.add(sh);
   // zu: 0 = offen, 1 = Rollläden ganz unten; an = Alarmlampe

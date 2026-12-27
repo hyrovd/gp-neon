@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { moebel, wagen, baum, AUTOS, BAEUME, LACKE } from './Varianten.js?v=20261227131224';
 
 // Feine Details für die Stadt: Straße (Pfützen, Gullys, Reifenspuren), Gras aus einzelnen Halmen, Teile an den Häusern.
 // Nur auf "Hoch" und "Ultra"; auf "Niedrig" und "Mittel" bleibt alles wie vorher (Handy).
@@ -85,7 +86,7 @@ const bH = (a, b, c) => { const f = (v) => v - Math.floor(v); let x = f(a * 0.10
 
 export function hausTeile(towers, tiled, sperre = []) {
   const L = Object.fromEntries(Object.keys(TEIL).map((k) => [k, []])), brust = [];
-  for (const [x, z, w, d, h, tag] of towers) {
+  for (const [x, z, w, d, h, tag, form] of towers) {
     if (tag) continue; const st = bH(x * 0.37, z * 0.37, 4), art = h2(x + 3, z - 7), glas = st > 0.72, bunt = bH(x * 0.21, z * 0.21, 9) > 0.69;
     const wand = [[0, 1, w, d / 2, 0], [0, -1, w, d / 2, Math.PI], [1, 0, d, w / 2, Math.PI / 2], [-1, 0, d, w / 2, -Math.PI / 2]];
     if (!glas) wand.forEach(([nx, nz, len, off, yaw], f) => {
@@ -97,7 +98,7 @@ export function hausTeile(towers, tiled, sperre = []) {
       else for (let c = von; c <= bis; c++) for (let k = 2; k < floors; k++) { const q = h2(c * 1.7 + x, k * 5.3 + z + f); if (q < 0.09) L.klima.push(at((c + (q < 0.045 ? 0.25 : 0.75)) * 3.4, k * 3.2 + 0.28)); else if (q > 0.93) L.kasten.push(at((c + 0.5) * 3.4 - 0.85, k * 3.2 + 0.72)); }
       for (const s of [-1, 1]) if (h2(x + s, z + f) < 0.5) L.rohr.push([...at(mitte + s * (len / 2 - 0.35), 0), Math.min(h, 60)]);
     });
-    brust.push([x, z, w, d, h]);
+    if (form != null) continue; brust.push([x, z, w, d, h]);
     if (h < 56) { const nah = sperre.some(([a, b]) => Math.hypot(a - x, b - z) < 24); if (nah) continue; const q = h2(z, x), s = h2(x * 1.3, z), dach = q < 0.24 ? 'tank' : q < 0.45 ? 'solar' : q < 0.68 ? 'garten' : 'luefter'; L[dach].push([x + (s - 0.5) * (w - 8), z + (h2(z * 1.7, x) - 0.5) * (d - 8), h, Math.floor(s * 4) * Math.PI / 2]); if (q > 0.35 && q < 0.8) L.antenne.push([x - w * 0.36, z - d * 0.33, h, s * 6]); }
   }
   const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), pos = (o, P, E, Z) => { P.set(o[0], o[2], o[1]); E.y = o[3]; if (o[4]) Z.set(1, o[4], 1); };
@@ -160,19 +161,35 @@ const MOEBEL = {
 const LACK = ['#c9ced4', '#1f2a44', '#8d1f24', '#2f5b46', '#e8e6df', '#20242a', '#c58a2a', '#3d6f9e'];
 // frei(x, z) = Platz gehört niemand anderem; feste Autos meldet die Stadt selbst an
 export function parker(frei) {
-  const L = []; for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) { const cx = -250 + i * 100, cz = -150 + j * 100; for (let s = 0; s < 4; s++) for (let k = 0; k < 9; k++) { const a = -28 + k * 7, h = h2(cx + k * 3, cz + s * 11 + k); if (h > 0.4) continue; const [x, z, yaw] = s < 2 ? [cx + a, cz + (s ? -41.4 : 41.4), Math.PI / 2] : [cx + (s === 2 ? 41.4 : -41.4), cz + a, 0]; if (frei(x, z, 3.4)) L.push([x, z, yaw + (h < 0.2 ? Math.PI : 0), Math.floor(h * 100) % LACK.length]); } }
+  const L = []; for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) { const cx = -250 + i * 100, cz = -150 + j * 100; for (let s = 0; s < 4; s++) for (let k = 0; k < 9; k++) { const a = -28 + k * 7, h = h2(cx + k * 3, cz + s * 11 + k); if (h > 0.62) continue; const [x, z, yaw] = s < 2 ? [cx + a, cz + (s ? -42.2 : 42.2), Math.PI / 2] : [cx + (s === 2 ? 42.2 : -42.2), cz + a, 0]; if ([-2, 0, 2].every((o) => frei(x + Math.sin(yaw) * o, z + Math.cos(yaw) * o, 3.4))) L.push([x, z, yaw + (h < 0.06 ? Math.PI : 0), Math.floor(h * 100) % LACK.length, Math.floor(h2(x * 0.31 + 9, z * 0.47) * AUTOS)]); } }
   return L;
 }
-export function strassenLeben(tiled, autos, frei) {
+// Welche Sorte steht wo? Jedes Viertel (250-m-Feld) hat je drei eigene Sorten, wie in echten Städten. Zusammen kommen alle zehn vor.
+const sorte = (x, z, n = 10, je = 3) => { const v = (Math.floor(x / 250) + 40) + (Math.floor(z / 250) + 40) * 4; return (v * 3 + Math.floor(h2(x * 0.7 + 3, z * 0.9 + 1) * je)) % n; };
+const gruppen = (l, f) => { const m = new Map(); for (const o of l) { const k = f(o); if (!m.has(k)) m.set(k, []); m.get(k).push(o); } return m; };
+// Bäume: nah mit einzelnen Blättern im Wind, weiter weg dieselbe Form ohne Blätter
+export function baeume(tiled, liste, pos, ultra, zeit) {
+  const holz = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), laub = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: T.DoubleSide });
+  laub.onBeforeCompile = (s) => { s.uniforms.uT = zeit; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec4 q = instanceMatrix * vec4(position, 1.0); float w = sin(uT * 1.7 + q.x * 0.35 + q.z * 0.3) * 0.05 + sin(uT * 4.3 + q.x * 2.1 + q.y * 3.0) * 0.018; transformed.x += w * position.y * 0.3; transformed.z += w * position.y * 0.18; }'); }; laub.customProgramCacheKey = () => 'laubWind';
+  const G = Array.from({ length: BAEUME }), nah = ultra ? 120 : 20;
+  for (const [n, l] of gruppen(liste, (o) => sorte(o[0], o[1], BAEUME))) { const g = (G[n] ||= baum(n)); tiled([[g.stamm, holz]], l, pos, 430); tiled([[g.blatt, laub]], l, pos, nah, { shadow: ultra }); tiled([[g.fern, holz, { ab: nah }]], l, pos, 430, { shadow: false }); }
+}
+export function strassenLeben(tiled, autos, frei, hi = false) {
   const L = Object.fromEntries(Object.keys(MOEBEL).map((k) => [k, []])), saeulen = [], K = Object.keys(MOEBEL), nahAuto = (x, z) => autos.some((a) => Math.hypot(a[0] - x, a[1] - z) < 3.6);
   for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) { const cx = -250 + i * 100, cz = -150 + j * 100; for (let s = 0; s < 4; s++) {
     const at = (a, o) => (s === 0 ? [cx + a, cz + o, 0] : s === 1 ? [cx + a, cz - o, Math.PI] : s === 2 ? [cx + o, cz + a, Math.PI / 2] : [cx - o, cz + a, -Math.PI / 2]);
     for (let k = 0; k < 13; k++) { const a = -36 + k * 6 + h2(k + cx, s + cz) * 2, h = h2(cx * 1.3 + k * 7, cz + s * 5), [x, z, y] = at(a, 40.2); if (h > 0.62 || !frei(x, z, 1.5) || nahAuto(x, z)) continue; if (h > 0.55) saeulen.push([x, z, 0, y, h]); else L[K[Math.floor(h / 0.11) % 5]].push([x, z, 0, y]); }
     if (h2(cx + s * 3, cz) < 0.3) { const a0 = (h2(cz, cx + s) - 0.5) * 36; for (let k = 0; k < 4; k++) { const [x, z, y] = at(a0 + k * 2.9, 38); if (frei(x, z, 1.2)) L.cafe.push([x, z, 0, y, Math.floor(h2(cx, s) * 4)]); } }
   } }
-  const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.65 }), lack = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.35, envMapIntensity: 1.2 }), pos = (o, P, E) => { P.set(o[0], -0.08, o[1]); E.y = o[3]; };
-  for (const k of K) if (L[k].length) tiled([[mergeGeometries(MOEBEL[k]()), mat, { name: k }]], L[k], pos, k === 'cafe' ? 220 : 130);
-  LACK.forEach((c, n) => { const l = autos.filter((a) => a[3] === n); if (l.length) tiled([[mergeGeometries(auto(c)), lack]], l, (o, P, E) => { P.set(o[0], -0.06, o[1]); E.y = o[2]; }, 260); });
+  const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, side: hi ? T.DoubleSide : T.FrontSide }), lack = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.35, envMapIntensity: 1.2 }), pos = (o, P, E) => { P.set(o[0], -0.08, o[1]); E.y = o[3]; };
+  if (hi) for (const k of K) for (const [n, l] of gruppen(L[k], (o) => sorte(o[0], o[1]))) tiled([[moebel(k, n), mat, { name: k }]], l, pos, k === 'cafe' ? 220 : 130);
+  else for (const k of K) if (L[k].length) tiled([[mergeGeometries(MOEBEL[k]()), mat, { name: k }]], L[k], pos, k === 'cafe' ? 220 : 130);
+  if (hi) {
+    // Lack und Rest in einem Netz: nur ganz weiße Eckpunkte (= Lack) bekommen die Wagenfarbe. Halbiert die Zeichenaufrufe.
+    const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.28, envMapIntensity: 1.25 }), platz = (o, P, E) => { P.set(o[0], -0.06, o[1]); E.y = o[2]; };
+    m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <color_vertex>', 'vColor = color;\n#ifdef USE_INSTANCING_COLOR\nif (min(color.r, min(color.g, color.b)) > 0.999) vColor = instanceColor;\n#endif'); }; m.customProgramCacheKey = () => 'wagenLack';
+    for (const [n, l] of gruppen(autos, (o) => o[4])) { const g = wagen(n); tiled([[mergeGeometries([g.lack, g.rest]), m, { color: (o, C) => C.set(LACKE[Math.floor(h2(o[0] * 1.1, o[1] * 1.7) * LACKE.length)]) }]], l, platz, 260); }
+  } else LACK.forEach((c, n) => { const l = autos.filter((a) => a[3] === n); if (l.length) tiled([[mergeGeometries(auto(c)), lack]], l, (o, P, E) => { P.set(o[0], -0.06, o[1]); E.y = o[2]; }, 260); });
   // Plakatsäulen mit vier eigenen Plakaten
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const q = cv.getContext('2d'); [['APEX RUSH', 'GRAND PRIX', '#e0263c', '#ffd23a'], ['NEON NIGHTS', 'LIVE AM HAFEN', '#24105a', '#ff5bd0'], ['CAFÉ LUNA', 'FRISCH GEBRÜHT', '#4a2a16', '#ffe0b0'], ['MIDNIGHT DRIFT', 'HEUTE NACHT', '#0b1c2c', '#27e7ff']].forEach(([a, b, bg, fg], k) => { const X = k * 256; q.fillStyle = bg; q.fillRect(X, 0, 256, 512); q.fillStyle = fg; q.globalAlpha = 0.28; for (let i = 0; i < 6; i++) { q.beginPath(); q.moveTo(X, 170 + i * 56); q.lineTo(X + 256, 90 + i * 56); q.lineTo(X + 256, 112 + i * 56); q.lineTo(X, 192 + i * 56); q.fill(); } q.globalAlpha = 1; q.beginPath(); q.arc(X + 128, 285, 62, 0, 7); q.fill(); q.fillStyle = bg; q.beginPath(); q.arc(X + 128, 285, 40, 0, 7); q.fill(); q.fillStyle = fg; q.textAlign = 'center'; q.font = '900 34px system-ui'; q.fillText(a, X + 128, 92, 226); q.font = '700 24px system-ui'; q.fillText(b, X + 128, 446, 226); });
   const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;

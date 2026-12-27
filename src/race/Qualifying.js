@@ -1,8 +1,8 @@
-import { Car } from '../car/Car.js?v=20261227122735';
-import { AIController } from '../car/AIController.js?v=20261227122735';
-import { TEAMS } from '../config.js?v=20261227122735';
-import { formatTime } from '../utils/format.js?v=20261227122735';
-import { esc } from '../ui/Menu.js?v=20261227122735';
+import { Car } from '../car/Car.js?v=20261227131224';
+import { AIController } from '../car/AIController.js?v=20261227131224';
+import { TEAMS } from '../config.js?v=20261227131224';
+import { formatTime } from '../utils/format.js?v=20261227131224';
+import { esc } from '../ui/Menu.js?v=20261227131224';
 
 // Qualifying: Der Spieler fährt eine schnelle Runde allein. Die Gegner fahren ihre Runde
 // unsichtbar im Hintergrund – mit derselben Fahrphysik und KI wie im Rennen (kein Würfeln).

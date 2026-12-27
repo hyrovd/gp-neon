@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261227122735';
-import { buildingMaterial } from './City.js?v=20261227122735';
-import { fein, Gras, hausTeile, parker, strassenLeben } from './Details.js?v=20261227122735';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261227122735';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261227131224';
+import { buildingMaterial } from './City.js?v=20261227131224';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261227131224';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261227131224';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261227131224';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -113,7 +114,7 @@ function layout() {
   }
   // parkende Autos am Bordstein (gelten auch auf "Niedrig" als feste Hindernisse, damit zu zweit alles gleich ist)
   const vorn = [...Object.values(L.places).map((q) => [q.x, q.z + 4, 46, 9]), [L.station.x + 24, L.station.z + 16, 46, 30]], leer = (x, z, q) => !kept(x, z, q) && !vorn.some(([a, b, w, d]) => Math.abs(a - x) < w && Math.abs(b - z) < d);
-  L.leer = leer; L.parker = parker((x, z, q) => leer(x, z, q) && free(x, z, 4, 4, 0, 0.5, 0.3)); for (const [x, z, yaw] of L.parker) solid(x, z, Math.abs(Math.sin(yaw)) > 0.5 ? 4.4 : 2, Math.abs(Math.sin(yaw)) > 0.5 ? 2 : 4.4, 0, 0, 1);
+  L.leer = leer; L.parker = parker((x, z, q) => leer(x, z, q) && free(x, z, 2, 2, 0, 0, -1.5)); for (const [x, z, yaw, , n] of L.parker) solid(x, z, Math.abs(Math.sin(yaw)) > 0.5 ? AUTO_L[n] : 2, Math.abs(Math.sin(yaw)) > 0.5 ? 2 : AUTO_L[n], 0, 0, 1);
   // Rand der anderen Straßen bebauen
   for (const e of edges) {
     if (e[4] === 'tunnel') continue;
@@ -143,6 +144,8 @@ function layout() {
   for (let k = 0; k < 900; k++) { const x = (r() - 0.5) * 1700, z = 508 + r() * 48; if (shore(x, z) < 6 || kept(x, z, 3) || roadD(x, z) < 4) continue; if (k % 9 === 0) L.palms.push([x, z, 0.8 + r() * 0.5]); else if (k % 5 === 0) L.umbrellas.push([x, z, r()]); }
   for (let k = 0; k < 7000 && L.pines.length < 1500; k++) { const x = -720 + r() * 1580, z = -925 + r() * 560, h = height(x, z); if (shore(x, z) < 12 || inTunnel(x, z, 8) || kept(x, z, 4) || roadD(x, z) < 5 || h > 95) continue; if (h > 0 || free(x, z, 2, 2, 0, 1, 5)) (h > 14 || x > -70 ? L.pines : L.trees).push([x, z, 0.75 + r() * 0.7, h]); }
   for (let k = 0; k < 900; k++) { const x = (r() - 0.5) * 1050, z = (r() - 0.5) * 700; if (zone(x, z) === 'city' || kept(x, z, 3) || !free(x, z, 2, 2, 0, 2, 3)) continue; L.trees.push([x, z, 0.8 + r() * 0.5]); }
+  // niedrige Häuser bekommen eine von zehn Dachformen (gilt überall, damit Hubschrauber und Freunde dasselbe Dach sehen)
+  for (const t of L.towers) { const [x, z, w, d, h, tag] = t; if (tag || h > 46 || L.pads.some(([a, b]) => Math.hypot(a - x, b - z) < 32)) continue; const n = Math.floor(hash(x * 0.71 + 5, z * 0.53) * 10); if (n === 9 && h > 34) continue; t[5] = null; t[6] = n; cells(x, z, w, d, 0, (o) => { roof[o] = Math.max(roof[o], h + DACH_H(n, Math.min(w, d))); }); }
   for (const t of [L.trees, L.palms, L.pines]) for (const [x, z, , h] of t) if (!h) solid(x, z, 1.9, 1.9, 0, 0, 1);
   return { map: { w: NC, h: NC, cell: CELL, ox: -H, oz: -H, grid, nodes: R.nodes, edges, roads: edges.map((e) => [e[2], 0, e[5]]) }, L, roof, height, roadD, inTunnel, tunnel };
 }
@@ -219,7 +222,7 @@ export class BigCity extends NetCity {
   // große Mengen in Kacheln teilen: was weit weg ist, wird nicht gezeichnet
   #tiled(parts, list, f, far, opt) {
     const T = new Map(); for (const o of list) { const k = `${Math.floor(o[0] / 250)},${Math.floor(o[1] / 250)}`; if (!T.has(k)) T.set(k, []); T.get(k).push(o); }
-    for (const [k, l] of T) { const [a, b] = k.split(',').map(Number); for (const [geo, mat, o] of parts) { const m = this.#inst(geo, mat, l, f, { ...opt, ...o }); if (o?.name) { m.name = o.name; m.userData.hydrant = o.name === 'hydrant'; } (this.tiles ||= []).push({ m, x: (a + 0.5) * 250, z: (b + 0.5) * 250, far, shadow: m.castShadow }); } }
+    for (const [k, l] of T) { const [a, b] = k.split(',').map(Number); for (const [geo, mat, o] of parts) { const m = this.#inst(geo, mat, l, f, { ...opt, ...o }); if (o?.name) { m.name = o.name; m.userData.hydrant = o.name === 'hydrant'; } (this.tiles ||= []).push({ m, x: (a + 0.5) * 250, z: (b + 0.5) * 250, far, ab: o?.ab ?? -1, shadow: m.castShadow }); } }
   }
 
   // ------------------------------------------------------------ Gelände
@@ -274,12 +277,14 @@ export class BigCity extends NetCity {
     const all = [...L.towers.map((t) => [t[0], t[1], t[2], t[3], t[4], 0, t[5]]), ...L.tops.map((t) => [t[0], t[1], t[2], t[3], t[4] - t[5], t[5], null])];
     this.#inst(box, mat, all.filter((t) => !t[6]), (o, P, E, Z) => { P.set(o[0], o[5] || -0.2, o[1]); Z.set(o[2], o[4], o[3]); }, { color: (o, C) => C.set(pal[Math.floor(hash(o[0], o[1]) * pal.length)]) });
     // Dachaufbauten + Brüstung
-    const kit = []; for (const [x, z, w, d, h, tag] of L.towers) if (!tag) for (let k = 0; k < 3; k++) kit.push([x + (hash(x + k, z) - 0.5) * w * 0.7, h, z + (hash(x, z + k) - 0.5) * d * 0.7, 2 + hash(k, x) * 3]);
+    const kit = []; for (const [x, z, w, d, h, tag, form] of L.towers) if (!tag && form == null) for (let k = 0; k < 3; k++) kit.push([x + (hash(x + k, z) - 0.5) * w * 0.7, h, z + (hash(x, z + k) - 0.5) * d * 0.7, 2 + hash(k, x) * 3]);
     const grey = new THREE.MeshStandardMaterial({ color: '#a7abb0', roughness: 0.7 });
     this.#inst(box, grey, kit, (o, P, E, Z) => { P.set(o[0], o[1], o[2]); Z.set(o[3], 1.6, o[3] * 0.8); }, { shadow: false });
     this.#inst(new THREE.CylinderGeometry(0.12, 0.3, 1, 6).translate(0, 0.5, 0), grey, L.tops, (o, P, E, Z) => { P.set(o[0], o[4], o[1]); Z.set(1, 14, 1); }, { shadow: false });
     if (fein(this.quality)) this.teile = hausTeile(L.towers, (...a) => this.#tiled(...a), L.pads);
-    const t0 = (this.tiles ||= []).length; strassenLeben((...a) => this.#tiled(...a), L.parker, L.leer); this.moebel = this.tiles.slice(t0).filter((t) => !t.m.material.metalness).map((t) => t.m);
+    { const T = new Map(), dm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }); for (const [x, z, w, d, h, , n] of L.towers) if (n != null) { const a = Math.floor(x / 250), b = Math.floor(z / 250), k = `${a},${b}`; if (!T.has(k)) T.set(k, { a, b, l: [] }); T.get(k).l.push(hausform(n, w, d, h, hash(x, z)).translate(x, 0, z)); }
+      for (const { a, b, l } of T.values()) { const m = new THREE.Mesh(mergeGeometries(l), dm); m.castShadow = m.receiveShadow = true; m.name = 'Dachform'; this.group.add(m); (this.tiles ||= []).push({ m, x: (a + 0.5) * 250, z: (b + 0.5) * 250, far: this.quality === 'low' ? 420 : 900, shadow: true }); } }
+    const t0 = (this.tiles ||= []).length; strassenLeben((...a) => this.#tiled(...a), L.parker, L.leer, fein(this.quality)); this.moebel = this.tiles.slice(t0).filter((t) => !t.m.material.metalness).map((t) => t.m);
     for (const [k, p] of Object.entries(L.places)) this.#landmark(k, p);
     this.#police(L.station);
   }
@@ -386,7 +391,7 @@ export class BigCity extends NetCity {
     const tree = mergeGeometries([col(new THREE.CylinderGeometry(0.18, 0.28, 3, 6).translate(0, 1.5, 0), '#6b4e35'), blob(0, 4.4, 0, 2, '#4d7f33'), blob(1.1, 3.7, 0.4, 1.3, '#5b8f3b'), blob(-0.9, 3.8, -0.6, 1.4, '#44752e')]);
     const pine = mergeGeometries([col(new THREE.CylinderGeometry(0.2, 0.3, 2, 5).translate(0, 1, 0), '#5a4330'), ...[[2.1, 3.4, 2.6], [1.6, 3, 4.6], [1.05, 2.6, 6.5]].map(([a, h, y], i) => col(new THREE.ConeGeometry(a, h, 7).translate(0, y, 0), ['#2f5a30', '#376637', '#40703c'][i]))]);
     const pos = (o, P, E, Z) => { P.set(o[0], (o[3] || 0) - 0.15, o[1]); E.y = o[0] * 3; Z.setScalar(o[2]); };
-    this.#tiled([[palm, mat]], L.palms, pos, low ? 260 : 520); this.#tiled([[tree, mat]], L.trees, pos, low ? 220 : 430); this.#tiled([[pine, mat]], L.pines, pos, low ? 300 : 650);
+    this.#tiled([[palm, mat]], L.palms, pos, low ? 260 : 520); if (fein(this.quality)) baeume((...a) => this.#tiled(...a), L.trees, pos, this.quality === 'ultra', this.laubT = { value: 0 }); else this.#tiled([[tree, mat]], L.trees, pos, low ? 220 : 430); this.#tiled([[pine, mat]], L.pines, pos, low ? 300 : 650);
     const um = mergeGeometries([col(new THREE.CylinderGeometry(0.04, 0.04, 2.3, 5).translate(0, 1.15, 0), '#eeeeee'), col(new THREE.ConeGeometry(1.5, 0.6, 10, 1, true).translate(0, 2.3, 0), '#ffffff'), col(new THREE.BoxGeometry(0.7, 0.25, 1.9).translate(1.4, 0.2, 0), '#ffffff')]);
     this.#tiled([[um, mat]], L.umbrellas, (o, P, E) => { P.set(o[0], -0.1, o[1]); E.y = o[2] * 6; }, 300, { color: (o, C) => C.set(['#ff5a4e', '#ffd23a', '#3aa8ff', '#ffffff', '#ff8ac0'][Math.floor(o[2] * 5)]) });
     this.#inst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#5f9140', roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), L.parks, (o, P, E, Z) => { P.set(o[0], -0.04, o[1]); Z.set(o[2], 1, o[3]); }, { shadow: false });
@@ -411,7 +416,7 @@ export class BigCity extends NetCity {
 
   update(dt, time, cam) {
     const cull = cam && this.cullT - dt <= 0;
-    super.update(dt, time, cam); if (this.gras) this.gras.uT.value = time % 1000;
-    if (cull) for (const t of this.tiles) { const d = Math.max(0, Math.hypot(t.x - cam.x, t.z - cam.z) - 177); t.m.visible = d < t.far; t.m.castShadow = t.shadow && d < 90; }
+    super.update(dt, time, cam); if (this.gras) this.gras.uT.value = time % 1000; if (this.laubT) this.laubT.value = time % 1000;
+    if (cull) for (const t of this.tiles) { const d = Math.max(0, Math.hypot(t.x - cam.x, t.z - cam.z) - 177); t.m.visible = d < t.far && !(d < t.ab); t.m.castShadow = t.shadow && d < 90; }
   }
 }

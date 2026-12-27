@@ -1,5 +1,5 @@
-import { icon } from '../ui/icons.js?v=20261227122735';
-import { writeSave } from '../utils/storage.js?v=20261227122735';
+import { icon } from '../ui/icons.js?v=20261227131224';
+import { writeSave } from '../utils/storage.js?v=20261227131224';
 
 // Tägliche Belohnung: jeden Tag einmal abholen. Mehr Coins, je länger die Serie (max. Tag 7).
 export const DAILY_REWARDS = [30, 45, 60, 90, 120, 180, 300];

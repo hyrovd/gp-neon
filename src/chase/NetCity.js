@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261227122735';
+import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261227131224';
 
 // Stadt mit freiem Straßen-Netz (Kreuzungen + Kanten statt Gitter): Grundlage für Follower City und die große Stadt.
 // map (alles in Metern): { w, h, cell, ox, oz, grid (0 frei, 1 niedrig, 2 hoch, 3 Wasser), nodes [[x, z]], edges [[a, b, breite, art, name, [x, z, …]]], roads [[breite, _, [x, z, …]]] }
