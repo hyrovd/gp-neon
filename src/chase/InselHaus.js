@@ -1,12 +1,13 @@
 import * as T from 'three';
-import { Topf, box, cyl, kugel, ring } from '../world/Topf.js?v=20261227194156';
+import { Topf, box, cyl, kugel, ring } from '../world/Topf.js?v=20261227195120';
+import { NOISE, worldPos } from './NetCity.js?v=20261227195120';
 
 // Follower City: jede Hauswand bekommt einen festen Stil (Fachwerk, Ziegel, Putz mit Steinsockel, Holzlatten, Naturstein).
 // Dazu werden die hellen, senkrechten Flächen aus dem Modell zu Wänden zusammengesucht und der nächsten Haustür zugeordnet.
 const h2 = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
 export function hausStil(chunks, doors, S, CX, CY) {
-  let wände = 0; const D = doors.filter((d) => !d.g); if (!D.length) return 0;
+  let wände = 0; const D = doors ? doors.filter((d) => !d.g) : null; if (D && !D.length) return 0;   // doors = null: Stil allein aus dem Ort des Hauses
   for (const { mesh } of chunks) {
     if (mesh.name !== 'matt') continue; const g = mesh.geometry; if (g.attributes.aStil) { wände += g.userData.stil || 0; continue; }
     const P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color, I = g.index; if (!C || !N || !I) continue;
@@ -17,7 +18,7 @@ export function hausStil(chunks, doors, S, CX, CY) {
     for (let i = 0; i < P.count; i++) if (inTri[i]) { const k = `${Math.round(P.getX(i) * 50)},${Math.round(P.getY(i) * 50)},${Math.round(P.getZ(i) * 50)},${Math.round(C.getX(i) * 20)}${Math.round(C.getZ(i) * 20)}`, q = ort.get(k); if (q === undefined) ort.set(k, i); else eins(q, i); }
     const B = new Map(); for (let i = 0; i < P.count; i++) if (inTri[i]) { const r = wurzel(i), b = B.get(r) || [1e9, -1e9, 1e9, -1e9, 1e9, -1e9]; B.set(r, b); const x = (P.getX(i) - CX) * S, y = P.getY(i) * S, z = (P.getZ(i) + CY) * S; b[0] = Math.min(b[0], x); b[1] = Math.max(b[1], x); b[2] = Math.min(b[2], y); b[3] = Math.max(b[3], y); b[4] = Math.min(b[4], z); b[5] = Math.max(b[5], z); }
     const stil = new Map(); for (const [r, b] of B) {
-      const w = b[1] - b[0], d = b[5] - b[4], h = b[3] - b[2]; if (Math.max(w, d) < 5 || Math.max(w, d) > 40 || h < 4 || h > 24 || b[2] > 1.5) continue;
+      const w = b[1] - b[0], d = b[5] - b[4], h = b[3] - b[2]; if (Math.max(w, d) < 5 || Math.max(w, d) > 40 || h < 4 || h > 24 || b[2] > (D ? 1.5 : 4)) continue; if (!D) { if (Math.min(w, d) < 4) continue; const x = Math.round((b[0] + b[1]) / 4), z = Math.round((b[4] + b[5]) / 4); stil.set(r, 1 + Math.floor(h2(x * 0.13, z * 0.17) * 5) + h2(z, x) * 0.9); wände++; continue; }
       let n = -1, nd = 1e9; const x = (b[0] + b[1]) / 2, z = (b[4] + b[5]) / 2; D.forEach((t, i) => { const e = Math.hypot(Math.max(b[0] - t.x, 0, t.x - b[1]), Math.max(b[4] - t.z, 0, t.z - b[5])) + Math.hypot(t.x - x, t.z - z) * 0.01; if (e < nd) { nd = e; n = i; } });
       if (nd < 3) { stil.set(r, 1 + Math.floor(h2(D[n].x * 0.13, D[n].z * 0.17) * 5) + h2(D[n].z, D[n].x) * 0.9); wände++; }
     }
@@ -55,6 +56,27 @@ export const STIL_GLSL = `
     }
     diffuseColor.rgb = w * 0.92;
   }`;
+
+// Wände, Dächer, Blätter und Holz der Follower-City-Modelle (Freies Leben und F1-Strecke)
+export function mattShader(sh) {
+      worldPos(sh); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aStil; flat varying float vStil;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vStil = aStil;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; flat varying float vStil; ${NOISE}`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec3 N = normalize((vec4(normal, 0.0) * viewMatrix).xyz), c = diffuseColor.rgb, p = vWp; float dist = length(vViewPosition), nah = 1.0 - smoothstep(25.0, 110.0, dist), up = abs(N.y);
+          vec2 q = up > 0.6 ? p.xz : vec2(abs(N.x) > abs(N.z) ? p.z : p.x, p.y);
+          float a = iN(q * 0.45), b = iN(q * 3.1), k = 1.0;
+          bool leaf = c.g > c.r * 1.25 && c.g > c.b * 1.7 && c.g < 0.6, wood = c.r > c.g * 1.35 && c.g > c.b * 1.2 && c.r < 0.35;
+          if (leaf) { vec2 lq = q * 4.6 + 0.6 * vec2(iN(q * 2.0), iN(q * 2.0 + 9.0)), li = floor(lq); float ld = 9.0, lh = 0.0; if (nah > 0.02) for (int x = -1; x < 2; x++) for (int y = -1; y < 2; y++) { vec2 o = vec2(x, y), r = o + vec2(iH(li + o), iH(li + o + 40.0)) - fract(lq); float an = iH(li + o + 80.0) * 6.28; r = vec2(r.x * cos(an) - r.y * sin(an), r.x * sin(an) + r.y * cos(an)); float e = length(r * vec2(1.0, 1.9)); if (e < ld) { ld = e; lh = iH(li + o + 120.0); } }
+            float l = mix(0.55, (0.35 + 0.8 * lh) * (1.0 - 0.75 * smoothstep(0.25, 0.8, ld)) + 0.25 * iN(q * 1.3), nah); k = mix(1.0, 0.45 + 1.0 * l, 0.35 + 0.65 * nah) * (0.72 + 0.4 * smoothstep(-0.6, 0.8, N.y)); normal = normalize(normal + (viewMatrix * vec4(iN(q * 4.0) - 0.5, iN(q * 4.0 + 17.0) - 0.5, iN(q * 4.0 + 31.0) - 0.5, 0.0)).xyz * 1.1 * nah); }
+          else if (wood) k = 0.75 + 0.5 * mix(0.5, iN(vec2(q.x * 9.0, q.y * 0.9)), nah);
+          else if (up > 0.25 && up < 0.93 && N.y > 0.0) {   // schräges Dach: Ziegelreihen
+            float r = p.y / (0.34 * sqrt(max(0.05, 1.0 - up * up))) , ro = floor(r), hz = (abs(N.x) > abs(N.z) ? p.z : p.x) / 0.42 + 0.5 * mod(ro, 2.0), ff = fract(r), gg = fract(hz);
+            k = mix(1.0, (0.78 + 0.34 * iH(vec2(floor(hz), ro))) * (0.62 + 0.45 * smoothstep(0.0, 0.3, ff)) * (0.75 + 0.25 * smoothstep(0.0, 0.1, min(gg, 1.0 - gg))), nah); }
+          else if (up < 0.25) { k = 0.86 + 0.16 * a + 0.12 * mix(0.5, b, nah); k *= 1.0 - 0.13 * smoothstep(0.55, 0.85, iN(vec2(q.x * 1.3, q.y * 0.15))); ${STIL_GLSL} }
+          else k = 0.85 + 0.3 * mix(0.5, b, nah);
+          k *= mix(0.68, 1.0, smoothstep(0.0, 1.6, p.y));                     // unten dunkler (Schmutz, wenig Licht)
+          diffuseColor.rgb *= k; }`);
+}
 
 // Haustüren: Rahmen, Füllungen, Klinke, Oberlicht, Laterne, Hausnummer, Briefkasten, Fußmatte
 export function tuerTeile() {

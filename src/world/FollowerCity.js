@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { hausStil, mattShader } from '../chase/InselHaus.js?v=20261227195120';
 
 // Follower City: die Stadt aus der Insta-Serie (Blender, Stand Part 23) als Kulisse.
 // Die Datei wird einmal geladen und dann für jedes Rennen wiederverwendet.
@@ -12,7 +13,7 @@ export function preloadFollowerCity() {
     const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
     const loader = new GLTFLoader().setDRACOLoader(draco);
     // Stadt liegt als JS-Modul vor (funktioniert auf GitHub und claude.ai) und wird erst bei Bedarf geladen
-    cache = import('../../assets/follower/stadt.model.js?v=20261227194156')
+    cache = import('../../assets/follower/stadt.model.js?v=20261227195120')
       .then((m) => {
         const bin = atob(m.default);
         const buf = new Uint8Array(bin.length);
@@ -29,10 +30,12 @@ const sharedMats = new Map();
 function shared(m, e) {
   const k = `${(m.roughness ?? 1).toFixed(1)}|${(m.metalness ?? 0).toFixed(1)}|${e}|${m.side}`;
   if (!sharedMats.has(k)) {
-    sharedMats.set(k, new THREE.MeshStandardMaterial({
+    const matt = e === '0' && (m.roughness ?? 1) >= 0.45 && (m.metalness ?? 0) < 0.35, mat = new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: m.roughness ?? 1, metalness: m.metalness ?? 0, side: m.side,
       emissive: e !== '0' ? m.emissive.clone() : 0x000000, emissiveIntensity: e !== '0' ? m.emissiveIntensity : 1,
-    }));
+    });
+    if (matt) { mat.onBeforeCompile = mattShader; mat.customProgramCacheKey = () => 'fcMatt1'; mat.userData.matt = true; }
+    sharedMats.set(k, mat);
   }
   return sharedMats.get(k);
 }
@@ -71,7 +74,7 @@ function bake(root) {
         gg.setAttribute('color', new THREE.BufferAttribute(c, 3));
         gg.computeBoundingSphere();
         const ce = gg.boundingSphere.center, cell = Math.floor(ce.x / 120) + ',' + Math.floor(ce.z / 120);
-        const e = m.emissive && m.emissiveIntensity > 0 ? m.emissive.getHexString() + (m.emissiveIntensity).toFixed(1) : '0';
+        const e = m.emissive && m.emissiveIntensity > 0 && m.emissive.getHex() ? m.emissive.getHexString() + (m.emissiveIntensity).toFixed(1) : '0';
         const key = `vc|${(m.roughness ?? 1).toFixed(1)}|${(m.metalness ?? 0).toFixed(1)}|${e}|${m.side}|${cell}`;
         if (!groups.has(key)) groups.set(key, { m: shared(m, e), list: [] });
         groups.get(key).list.push(gg);
@@ -93,6 +96,7 @@ function bake(root) {
     mesh.castShadow = geo.boundingSphere.radius < 90;
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
+    if (m.userData.matt) hausStil([{ mesh: { name: 'matt', geometry: geo } }], null, 3, 0, 0);
     out.add(mesh);
   }
   return out;
@@ -228,7 +232,9 @@ function clipCity(root, zones) {
       if (!patched.has(key)) {
         const nm = mat.clone();
         if (tunnel) nm.side = THREE.DoubleSide;
+        const vor = mat.userData.matt ? mattShader : null;
         nm.onBeforeCompile = (sh) => {
+          vor?.(sh);
           Object.assign(sh.uniforms, uniforms);
           sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCutP;')
             .replace('#include <project_vertex>', '#include <project_vertex>\nvCutP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -237,7 +243,7 @@ varying vec3 vCutP; uniform vec3 uCutC[${N}]; uniform vec3 uCutH[${N}];`)
             .replace('void main() {', `void main() {
   for (int i = 0; i < ${N}; i++) { vec3 d = abs(vCutP - uCutC[i]) - uCutH[i]; if (max(d.x, max(d.y, d.z)) < 0.0) discard; }`);
         };
-        nm.customProgramCacheKey = () => 'fcclip' + (tunnel ? 't' : '');
+        nm.customProgramCacheKey = () => 'fcclip' + (tunnel ? 't' : '') + (vor ? 'm' : '');
         patched.set(key, nm);
       }
       return patched.get(key);
