@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261227133620';
+import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261227141143';
+import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261227141143';
 
 // Stadt mit freiem Straßen-Netz (Kreuzungen + Kanten statt Gitter): Grundlage für Follower City und die große Stadt.
 // map (alles in Metern): { w, h, cell, ox, oz, grid (0 frei, 1 niedrig, 2 hoch, 3 Wasser), nodes [[x, z]], edges [[a, b, breite, art, name, [x, z, …]]], roads [[breite, _, [x, z, …]]] }
@@ -356,8 +357,8 @@ export class NetCity {
   #road() {
     const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85, metalness: 0 }), hi = fein(this.quality); m.customProgramCacheKey = () => 'netRoad' + (hi ? 'F' : '') + this.ox + '/' + this.w;
     m.onBeforeCompile = (sh) => {
-      worldPos(sh); sh.uniforms.uMap = { value: this.mapTex };
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; uniform sampler2D uMap; float rRough, rNass; ${NOISE}
+      worldPos(sh); sh.uniforms.uMap = { value: this.mapTex }; strasseNass(sh);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; uniform sampler2D uMap; uniform float uNassW, uRegenW, uZeitW; float rRough, rNass, rWell; ${NOISE}
 float rdAt(vec2 q) { return texture2D(uMap, ${this.uvGlsl.replace('vWp.xz', 'q')}).r * 12.0 - 4.0; }`)
         .replace('#include <color_fragment>', `
         vec4 mp = texture2D(uMap, ${this.uvGlsl}); float rd = mp.r * 12.0 - 4.0;
@@ -373,11 +374,13 @@ float rdAt(vec2 q) { return texture2D(uMap, ${this.uvGlsl.replace('vWp.xz', 'q')
         c = mix(c, vec3(0.78), line * wear);
         float curb = 1.0 - smoothstep(-px, 0.0, rd);
         c = mix(c, vec3(0.42, 0.41, 0.39) * (0.8 + 0.3 * n2) * (0.88 + 0.12 * step(0.06, fract((p.x + p.y) * 0.7))), curb);
-        rRough = mix(0.82 - n1 * 0.18, 0.6, line); rNass = 0.0;
+        rRough = mix(0.82 - n1 * 0.18, 0.6, line); rNass = 0.0; rWell = 0.0;
         ${hi ? STRASSE : ''}
+        ${STRASSE_NASS}
         diffuseColor.rgb = c;`)
-        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + (hi ? STRASSE_KORN : ''))
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = rRough;');
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + (hi ? STRASSE_KORN + STRASSE_RINGE : ''))
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = rRough;')
+        .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )\n  radiance *= 1.0 - ${hi ? '0.2' : '0.78'} * uNassW;\n#endif`);
     };
     const T = 14, W = this.w * this.cell / T, H = this.h * this.cell / T, has = new Uint8Array(T * T);
     for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) if (this.roadF[j * this.w + i] > -1.5) has[Math.floor(j / this.h * T) * T + Math.floor(i / this.w * T)] = 1;

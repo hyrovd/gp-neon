@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { moebel, wagen, baum, AUTOS, BAEUME, LACKE } from './Varianten.js?v=20261227133620';
+import { moebel, wagen, baum, AUTOS, BAEUME, LACKE } from './Varianten.js?v=20261227141143';
 
 // Feine Details für die Stadt: Straße (Pfützen, Gullys, Reifenspuren), Gras aus einzelnen Halmen, Teile an den Häusern.
 // Nur auf "Hoch" und "Ultra"; auf "Niedrig" und "Mittel" bleibt alles wie vorher (Handy).
@@ -22,7 +22,7 @@ export const STRASSE = `
     float pu = smoothstep(0.735, 0.76, iN(p * 0.42 + 31.0) * 0.72 + iN(p * 1.7 + 3.0) * 0.28 + 0.07 * (1.0 - smoothstep(0.0, 1.8, rd))) * step(0.5, iN(p * 0.03 + 61.0)) * step(0.02, rd);   // Pfützen, eher am Rand
     c *= 1.0 - 0.62 * pu; rRough = mix(rRough, 0.03, pu); rNass = pu; }`;
 export const STRASSE_KORN = `
-  if (length(vViewPosition) < 34.0) { vec2 kp = vWp.xz * 21.0; float k0 = iN(kp), kf = (1.0 - length(vViewPosition) / 34.0) * (1.0 - rNass) * 0.1;
+  if (length(vViewPosition) < 34.0) { vec2 kp = vWp.xz * 21.0; float k0 = iN(kp), kf = (1.0 - length(vViewPosition) / 34.0) * (1.0 - max(rNass, min(1.0, uNassW * 0.85 + rWell))) * 0.1;
     normal = normalize(normal + (viewMatrix * vec4(k0 - iN(kp + vec2(0.7, 0.0)), 0.0, k0 - iN(kp + vec2(0.0, 0.7)), 0.0)).xyz * kf); }`;
 
 // ------------------------------------------------------------ Gras: ein Feld aus Halmen, das mit der Kamera mitwandert (ein Zeichenaufruf)
@@ -39,7 +39,7 @@ export class Gras {
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('aH', new T.Float32BufferAttribute(hy, 1));
     const o = new Float32Array(N * 4); let q = 7; const r = () => (q = (q * 16807) % 2147483647) / 2147483647; for (let i = 0; i < o.length; i += 4) { o[i] = r() * S; o[i + 1] = r() * S; o[i + 2] = r(); o[i + 3] = r(); }
     g.setAttribute('aO', new T.InstancedBufferAttribute(o, 4)); g.instanceCount = N;
-    const m = new T.MeshLambertMaterial({ color: '#ffffff', side: T.DoubleSide }), uT = this.uT = { value: 0 };
+    const m = new T.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0, side: T.DoubleSide }), uT = this.uT = { value: 0 };
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, { uG: { value: t }, uHo: { value: ht }, uT });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aO; attribute float aH; uniform sampler2D uG, uHo; uniform float uT; varying vec3 vGr;')
@@ -54,7 +54,7 @@ export class Gras {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGr;').replace('#include <color_fragment>', 'diffuseColor.rgb = vGr;')
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);');
     };
-    m.customProgramCacheKey = () => 'gras' + S;
+    m.customProgramCacheKey = () => 'grasS' + S;
     const mesh = this.mesh = new T.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.name = 'Gras'; mesh.raycast = () => {}; city.group.add(mesh);
   }
   // Gras an einer Stelle wegnehmen (Villa); liefert eine Funktion, die es zurückbringt

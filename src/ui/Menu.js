@@ -1,18 +1,19 @@
-import { rankOf, rankedState } from '../race/Ranked.js?v=20261227133620';
-import { getCounts } from '../online/Counter.js?v=20261227133620';
-import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261227133620';
-import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261227133620';
-import { icon } from './icons.js?v=20261227133620';
-import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261227133620';
-import { PUBLIC } from '../brand.js?v=20261227133620';
-import { levelInfo, writeSave } from '../utils/storage.js?v=20261227133620';
-import { formatTime } from '../utils/format.js?v=20261227133620';
-import { CALENDAR } from '../progress/Championship.js?v=20261227133620';
-import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261227133620';
-import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261227133620';
-import { COUPS } from '../chase/Coup.js?v=20261227133620';
-import { gtLook } from '../progress/ChaseTuning.js?v=20261227133620';
-import { findTrack } from '../audio/MusicTracks.js?v=20261227133620';
+import { kartenBilder } from './kartenBilder.js?v=20261227141143';
+import { rankOf, rankedState } from '../race/Ranked.js?v=20261227141143';
+import { getCounts } from '../online/Counter.js?v=20261227141143';
+import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261227141143';
+import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261227141143';
+import { icon } from './icons.js?v=20261227141143';
+import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261227141143';
+import { PUBLIC } from '../brand.js?v=20261227141143';
+import { levelInfo, writeSave } from '../utils/storage.js?v=20261227141143';
+import { formatTime } from '../utils/format.js?v=20261227141143';
+import { CALENDAR } from '../progress/Championship.js?v=20261227141143';
+import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261227141143';
+import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261227141143';
+import { COUPS } from '../chase/Coup.js?v=20261227141143';
+import { gtLook } from '../progress/ChaseTuning.js?v=20261227141143';
+import { findTrack } from '../audio/MusicTracks.js?v=20261227141143';
 
 // Menüs: Hauptmenü, Autohaus (Autos kaufen/wählen), Profil, Online.
 // Weitere Bildschirme (Garage, Baukasten, Meisterschaft) melden sich über `registerView` an.
@@ -124,6 +125,8 @@ export class Menu {
 
   // ------------------------------------------------------------ Fahren: Modus wählen
   #play() {
+    kartenBilder();
+    const FARBE = { race: '#ff2e88', friends: '#00e5ff', ranked: '#ffc83d', timetrial: '#7d8bff', drift: '#ff8a3d', championship: '#ffd86b', knockout: '#ff4d5e', license: '#4dff9d', editor: '#b07cff' };
     const g = this.game, save = this.save, fr = g.friends, ch = save.championship;
     const chTxt = !ch ? `${CALENDAR.length} Rennen um den Titel` : ch.done ? 'Saison fertig – neue starten' : `Rennen ${ch.round + 1} von ${CALENDAR.length}`;
     const lic = Object.values(save.license || {}).filter((x) => x.level >= 3).length;
@@ -142,7 +145,7 @@ export class Menu {
       <div class="m-back"><button class="icon-btn" data-go="main" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>Modus wählen</h2></div>
       <div class="play-grid">
         ${modes.map(([id, ic, name, sub, big], i) => `
-          <button class="play-card ${big ? 'big' : ''}" data-go="${id}" style="--i:${i}">
+          <button class="play-card ${big ? 'big' : ''}" data-go="${id}" style="--i:${i};--b:var(--b-${id},none);--c:${FARBE[id] || '#ff2e88'}">
             <i class="m-ic">${icon(ic)}</i><b>${name}</b><small>${esc(sub)}</small><em>${icon('play')}</em>
           </button>`).join('')}
       </div>`;
@@ -456,7 +459,7 @@ export class Menu {
     if ('daily' in d) return g.daily.show();
     if ('drivercard' in d) {
       b.disabled = true;
-      import('./DriverCard.js?v=20261227133620').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
+      import('./DriverCard.js?v=20261227141143').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
       return;
     }
     if (d.helmet || d.helmet2) {

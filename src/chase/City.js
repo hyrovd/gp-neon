@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FC_SCALE, FC_OFFSET, FC_BOUNDS, G_MAX, fcSampler, groundTexture } from './FollowerChase.js?v=20261227133620';
+import { FC_SCALE, FC_OFFSET, FC_BOUNDS, G_MAX, fcSampler, groundTexture } from './FollowerChase.js?v=20261227141143';
 
 // Neon-Viertel: eine erfundene Großstadt bei Nacht (Tokio-Stimmung) für die Verfolgungsjagd.
 // Alles wird beim Start aus Zufallszahlen (fester Startwert) gebaut – wenige Zeichen-Aufträge:
@@ -99,12 +99,12 @@ export function buildingMaterial(night) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uNight = { value: night ? 1 : 0 };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn; varying vec3 vOrg;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn; flat varying vec3 vOrg;')
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
   { mat4 im = modelMatrix * instanceMatrix; vWp = (im * vec4(transformed, 1.0)).xyz; vWn = normalize(mat3(im) * objectNormal); vOrg = (im * vec4(0.0, 0.0, 0.0, 1.0)).xyz; }`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec3 vWp; varying vec3 vWn; varying vec3 vOrg; uniform float uNight; ${FACADE}
+varying vec3 vWp; varying vec3 vWn; flat varying vec3 vOrg; uniform float uNight; ${FACADE}
 vec3 winLight; float winGlass;
 vec3 hueC(float t) { return 0.5 + 0.5 * cos(6.2832 * (t + vec3(0.0, 0.33, 0.67))); }
 float bN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(bH(vec3(i, 1.0)), bH(vec3(i + vec2(1, 0), 1.0)), f.x), mix(bH(vec3(i + vec2(0, 1), 1.0)), bH(vec3(i + vec2(1, 1), 1.0)), f.x), f.y); }
@@ -186,7 +186,7 @@ vec3 room(vec2 p, vec2 size, float depth, vec3 v, float seed, float shop) {
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = mix(metalnessFactor, 0.5, winGlass);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += winLight;');
   };
-  m.customProgramCacheKey = () => 'cityBuilding3' + (night ? 'N' : 'D');
+  m.customProgramCacheKey = () => 'cityBuilding4' + (night ? 'N' : 'D');
   return m;
 }
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SHAPES, buildShell, buildWheel, caliper, seam, path, section, lerpT, clean } from './CarLoft.js?v=20261227133620';
+import { SHAPES, buildShell, buildWheel, caliper, seam, path, section, lerpT, clean } from './CarLoft.js?v=20261227141143';
+import { lackZustand } from './Wetter.js?v=20261227141143';
 
 // Straßenautos für die Verfolgungsjagd (eigene Formen, gewölbte Karosserie aus CarLoft.js):
 //  'gt' – "Neon GT" (Breitbau, Flügel, Neon, Nitro) · 'police' – Streifenwagen · 'interceptor' – Sport-Streifenwagen · 'swat' – Geländewagen
@@ -66,6 +67,7 @@ function paintMaterial(color, gt, accent) {
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.014, 0.015, 0.019), smoothstep(aw, -aw, e));
           diffuseColor.rgb = mix(diffuseColor.rgb, uAcc, smoothstep(0.009 + aw, 0.009, abs(e - 0.012)));
           diffuseColor.rgb *= 1.0 + fd * (k * 0.55 - 0.22); roughnessFactor = clamp(roughnessFactor + fd * (fH(c + 7.0) - 0.5) * 0.25, 0.08, 1.0); }`);
+      lackZustand(sh);
     };
     m.customProgramCacheKey = () => 'carHyper';
   }

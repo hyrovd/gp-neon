@@ -1431,3 +1431,27 @@ body.touch-mode .party-bar .pb-code { min-height: 40px; }
 /* Handy: "Hinzufügen" und "Scannen" unter das Code-Feld, sonst liegen sie außerhalb des Bildschirms */
 @media (max-height: 520px), (max-width: 1000px) { .fl-me > * { min-width: 0; } .fl-add { flex-wrap: wrap; } .fl-add input { flex: 1 1 100%; } .fl-add .btn { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; min-height: 40px; } }
 @media (max-height: 520px) and (max-width: 900px) { .friends:not(.lobby) .fl-me { grid-template-columns: 1fr; gap: 8px; } }
+
+/* ===== Auswahlkarten mit echten Bildern aus dem Spiel ===== */
+.play-grid { max-width: 1240px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.play-card, .ps-card, .lf-card { isolation: isolate; overflow: hidden; }
+.play-card::before, .ps-card::before, .lf-card::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--b, none) center / cover no-repeat; opacity: 0; transition: opacity .35s, transform .6s cubic-bezier(.2,.8,.2,1); }
+.bilder :is(.play-card, .ps-card, .lf-card)::before { opacity: 1; }
+:is(.play-card, .ps-card, .lf-card):is(:hover, :focus-visible)::before { transform: scale(1.07); }
+.play-card::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, rgba(8,11,22,.94) 12%, rgba(8,11,22,.72) 52%, rgba(8,11,22,.18)), linear-gradient(0deg, color-mix(in srgb, var(--c) 34%, transparent), transparent 55%); }
+.play-card, .play-card.big { min-height: 132px; background: #0d1222; border-color: color-mix(in srgb, var(--c) 55%, transparent); padding-right: 42px; font-family: var(--font); }
+.play-card.big { min-height: 176px; } .play-card { align-content: center; row-gap: 5px; } .play-card b { align-self: end; } .play-card small { align-self: start; }
+.play-card .m-ic, .play-card.big .m-ic { color: #fff; background: color-mix(in srgb, var(--c) 55%, rgba(8,11,22,.7)); }
+.play-card small { font: 600 15px/1.25 var(--font); color: #dbe3f7; } .play-card b { text-shadow: 0 2px 8px rgba(0,0,0,.7); }
+.play-card em { right: 12px; top: auto; bottom: 10px; transform: none; opacity: .8; color: var(--c); } .play-card:hover em { transform: translateX(4px); }
+.play-card:hover, .play-card:focus-visible { border-color: var(--c); box-shadow: 0 12px 34px color-mix(in srgb, var(--c) 35%, transparent); }
+.ps-card::before { left: 34%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 60%); mask-image: linear-gradient(90deg, transparent, #000 60%); }
+.bilder .ps-card::before { opacity: .62; } .bilder .ps-card.on::before { opacity: 1; }
+.ps-card b, .ps-card small { text-shadow: 0 1px 5px #080b16, 0 0 12px #080b16; } .ps-card small { color: #c3cce4; } .ps-card em { text-shadow: 0 0 6px #000, 0 0 3px #000; }
+.lf-card { position: relative; } .lf-card, .lf-card.follower { background: #0d1222; }
+.lf-card::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, rgba(8,11,22,.9) 10%, rgba(8,11,22,.62) 48%, rgba(8,11,22,.05)); }
+.btn.ghost { background: color-mix(in srgb, var(--c1) 20%, rgba(10,14,26,.75)); }
+@media (min-height: 760px) { .ps-card { min-height: 92px; } .play-card { min-height: 150px; } .play-card.big { min-height: 214px; } }
+@media (max-width: 760px) { .play-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-height: 520px) { .play-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .play-card, .play-card.big { min-height: 84px; padding-right: 28px; } .play-card small { font-size: 12.5px; } .play-card em { right: 8px; bottom: 6px; } }
+.hm-txt small { text-shadow: 0 1px 4px #000, 0 0 10px #000, 0 0 18px #000; }

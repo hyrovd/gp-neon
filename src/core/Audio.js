@@ -320,6 +320,7 @@ export class Audio {
   airBoost() { this.#burst(0.9, 700, 0.3, 'bandpass'); this.#burst(0.25, 160, 0.35); this.#tone(120, 0.8, { type: 'sawtooth', vol: 0.05, slide: 420 }); }
   alarmBell(hi, k = 1) { this.#tone(hi ? 920 : 690, 0.34, { type: 'square', vol: 0.045 * k }); }
   flatter() { for (let i = 0; i < 7; i++) setTimeout(() => this.#burst(0.05, 1500 + i * 90, 0.05), i * 62); }   // Tauben fliegen auf
+  donner(s = 1) { setTimeout(() => { this.#burst(1.6, 160, 0.3); this.#burst(2.6, 90, 0.26); }, s * 1000); }   // fernes Grollen
   startLight() { this.#tone(660, 0.25, { vol: 0.18 }); }
   go() { this.#tone(1320, 0.6, { vol: 0.2, type: 'triangle' }); }
 
