@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261227180832';
-import { buildingMaterial } from './City.js?v=20261227180832';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261227180832';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261227180832';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261227180832';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261227180832';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261227182206';
+import { buildingMaterial } from './City.js?v=20261227182206';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261227182206';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261227182206';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261227182206';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261227182206';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261227182206';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -147,6 +148,7 @@ function layout() {
   for (let k = 0; k < 900; k++) { const x = (r() - 0.5) * 1050, z = (r() - 0.5) * 700; if (zone(x, z) === 'city' || kept(x, z, 3) || !free(x, z, 2, 2, 0, 2, 3)) continue; L.trees.push([x, z, 0.8 + r() * 0.5]); }
   // niedrige Häuser bekommen eine von zehn Dachformen (gilt überall, damit Hubschrauber und Freunde dasselbe Dach sehen)
   for (const t of L.towers) { const [x, z, w, d, h, tag] = t; if (tag || h > 46 || L.pads.some(([a, b]) => Math.hypot(a - x, b - z) < 32)) continue; const n = Math.floor(hash(x * 0.71 + 5, z * 0.53) * 10); if (n === 9 && h > 34) continue; t[5] = null; t[6] = n; cells(x, z, w, d, 0, (o) => { roof[o] = Math.max(roof[o], h + DACH_H(n, Math.min(w, d))); }); }
+  ortePlan({ shore, kept, free, solid, roadD }, L);
   for (const t of [L.trees, L.palms, L.pines]) for (const [x, z, , h] of t) if (!h) solid(x, z, 1.9, 1.9, 0, 0, 1);
   umlandPlan({ edges, walk, zone, kept, free, solid, height, inTunnel }, L);
   return { map: { w: NC, h: NC, cell: CELL, ox: -H, oz: -H, grid, nodes: R.nodes, edges, roads: edges.map((e) => [e[2], 0, e[5]]) }, L, roof, height, roadD, inTunnel, tunnel, zone };
@@ -186,7 +188,7 @@ export class BigCity extends NetCity {
     super(D.map, { quality, size: BIG_SIZE, banners: true });
     this.kind = 'big'; this.big = true;
     this.roofF = D.roof; this.rc = CELL; this.pads = D.L.pads; this.places = D.L.places; this.station = D.L.station; this.runway = RUNWAY; this.tunnel = D.tunnel; this.inTunnel = D.inTunnel;
-    this.#ground(D); this.#towers(D.L); this.#villas(D.L); this.#harbour(D.L); this.#airfield(D.L); this.#plants(D.L); this.#tunnel(D.tunnel); this.#ramps(); umlandBauen(this, D, (...a) => this.#tiled(...a));
+    this.#ground(D); this.#towers(D.L); this.#villas(D.L); this.#harbour(D.L); this.#airfield(D.L); this.#plants(D.L); this.#tunnel(D.tunnel); this.#ramps(); umlandBauen(this, D, (...a) => this.#tiled(...a)); orteBauen(this, D, (...a) => this.#tiled(...a));
     // Reihenfolge: erst Häuser, dann Straße, Boden, Meer – Verdecktes wird so gar nicht erst berechnet
     this.group.traverse((o) => { if (o.isMesh) o.renderOrder = o.name === 'Sea' ? 3 : o.name === 'CityGround' ? (o.material.vertexColors ? 2 : 1) : 0; });
   }
@@ -372,12 +374,10 @@ export class BigCity extends NetCity {
     x.font = '900 46px Arial'; x.textAlign = 'center'; x.fillText('18', 64, 190); x.save(); x.translate(64, 1860); x.rotate(Math.PI); x.fillText('36', 0, 0); x.restore();
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16;
     const flat = (w, l, mat, px, pz, y) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2), mat); m.position.set(px, y, pz); m.receiveShadow = true; this.group.add(m); }, off = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 };
-    flat(100, 600, new THREE.MeshStandardMaterial({ color: '#7f817e', roughness: 0.95, ...off }), -710, 0, -0.03); flat(RUNWAY.w, RUNWAY.l, new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, ...off, polygonOffsetFactor: -2 }), RUNWAY.x, RUNWAY.z, 0);
+    flat(100, 600, new THREE.MeshStandardMaterial({ map: betonTex(), color: '#c9cbc8', roughness: 0.95, ...off }), -710, 0, -0.03); flat(RUNWAY.w, RUNWAY.l, new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, ...off, polygonOffsetFactor: -2 }), RUNWAY.x, RUNWAY.z, 0);
     const hg = new THREE.CylinderGeometry(0.5, 0.5, 1, 24, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2);
     this.#inst(hg, new THREE.MeshStandardMaterial({ color: '#c3ccd2', roughness: 0.35, metalness: 0.5, side: THREE.DoubleSide }), L.hangars, (o, P, E, Z) => { P.set(o[0], -0.1, o[1]); Z.set(o[2], 25, o[3]); });
     this.#inst(new THREE.BoxGeometry(0.4, 9, 20).translate(0, 4.5, 0), new THREE.MeshStandardMaterial({ color: '#39424c', roughness: 0.6 }), L.hangars, (o, P) => P.set(o[0] - o[2] / 2, 0, o[1]));
-    const body = new THREE.CapsuleGeometry(1.5, 17, 6, 16).rotateX(Math.PI / 2).translate(0, 2.8, 0), wing = new THREE.BoxGeometry(22, 0.3, 3).translate(0, 2.3, 0.5), tail = new THREE.BoxGeometry(7, 0.25, 1.8).translate(0, 4.2, -9), fin = new THREE.BoxGeometry(0.3, 4.2, 2.6).translate(0, 5.4, -9), eng = [-5, 5].map((k) => new THREE.CylinderGeometry(0.8, 0.7, 3.2, 14).rotateX(Math.PI / 2).translate(k, 1.5, 1.3)), legs = [[0, 7], [-2, -1], [2, -1]].map(([a, b]) => new THREE.CylinderGeometry(0.35, 0.35, 1.5, 8).translate(a, 0.75, b));
-    this.#inst(mergeGeometries([body, wing, tail, fin, ...eng, ...legs].map((g) => g.toNonIndexed())), new THREE.MeshStandardMaterial({ color: '#f3f5f7', roughness: 0.3, metalness: 0.2 }), L.planes, (o, P, E) => { P.set(o[0], 0, o[1]); E.y = o[2]; });
     const tw = new THREE.Group(), a = (g, col, y, o = {}) => { const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: col, roughness: 0.6, ...o })); m.position.y = y; m.castShadow = true; tw.add(m); };
     a(new THREE.CylinderGeometry(2.4, 3.2, 24, 16), '#e4e2dc', 12); a(new THREE.CylinderGeometry(5.4, 3.8, 4.4, 10), '#20303e', 26, { roughness: 0.05, metalness: 0.7 }); a(new THREE.CylinderGeometry(5.9, 5.9, 0.7, 10), '#e4e2dc', 28.5); tw.position.set(-672, 0, 175); this.group.add(tw);
     for (let q = -3; q <= 3; q += 2) for (let v = -3; v <= 3; v += 2) { const k = Math.floor((175 + v + H) / CELL) * NC + Math.floor((-672 + q + H) / CELL); this.roofF[k] = 29; }
