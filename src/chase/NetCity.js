@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, F } from '../utils/foto.js?v=20261228222103';
-import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261228222103';
-import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261228222103';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, F } from '../utils/foto.js?v=20261228223500';
+import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261228223500';
+import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261228223500';
 
 // Stadt mit freiem Straßen-Netz (Kreuzungen + Kanten statt Gitter): Grundlage für Follower City und die große Stadt.
 // map (alles in Metern): { w, h, cell, ox, oz, grid (0 frei, 1 niedrig, 2 hoch, 3 Wasser), nodes [[x, z]], edges [[a, b, breite, art, name, [x, z, …]]], roads [[breite, _, [x, z, …]]] }
@@ -197,6 +197,19 @@ export class NetCity {
     const a = edt(s, w, h), b = edt(f, w, h);
     for (let i = 0; i < a.length; i++) a[i] = (a[i] > 0 ? a[i] - 0.5 : 0.5 - b[i]) * cell;
     this.sdf = a;
+  }
+
+  // Ein festes Ding verschwindet (geparktes Auto wird geklaut): nur dort neu rechnen, wo sich etwas ändert. Liefert eine Funktion, die es zurückbringt
+  platzFrei(x, z, yaw, hw, hl) {
+    const { w, h, cell, ox, oz, grid } = this, F = this.sdf, n = Math.ceil(18 / cell), ci = Math.floor((x - ox) / cell), cj = Math.floor((z - oz) / cell), i0 = Math.max(0, ci - n), j0 = Math.max(0, cj - n), W = Math.min(w, ci + n) - i0, H = Math.min(h, cj + n) - j0, alt = [], zell = [], R = hl + 7;
+    const nah = this.marks.filter((o) => Math.hypot(o.x - x, o.z - z) < 40 + Math.hypot(o.hw, o.hl)), rechne = () => {
+      const s = new Uint8Array(W * H), f = new Uint8Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const o = (j + j0) * w + i + i0; s[j * W + i] = (grid[o] === 1 || grid[o] === 2) && this.roadF[o] < 0 || this.edgeF[o] < 0.2 ? 1 : 0; }
+      for (const m of nah) this.#cells(m, (o) => { const i = o % w - i0, j = Math.floor(o / w) - j0; if (i >= 0 && j >= 0 && i < W && j < H) s[j * W + i] = 1; });
+      for (let i = 0; i < s.length; i++) f[i] = 1 - s[i]; const a = edt(s, W, H), b = edt(f, W, H); for (let i = 0; i < a.length; i++) a[i] = (a[i] > 0 ? a[i] - 0.5 : 0.5 - b[i]) * cell; return a;
+    };
+    const vor = rechne(); this.#cells({ x, z, yaw, hw, hl }, (o) => { if (grid[o] === 2 || grid[o] === 1) { zell.push(o, grid[o]); grid[o] = 0; } }); const nach = rechne();
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i, o = (j + j0) * w + i + i0; if (nach[k] > vor[k] + 0.01 && Math.abs(F[o] - vor[k]) < 0.4 && Math.hypot(ox + (i + i0 + 0.5) * cell - x, oz + (j + j0 + 0.5) * cell - z) < R) { alt.push(o, F[o]); F[o] = Math.min(nach[k], 9); } }
+    return () => { for (let k = 0; k < alt.length; k += 2) F[alt[k]] = alt[k + 1]; for (let k = 0; k < zell.length; k += 2) grid[zell[k]] = zell[k + 1]; };
   }
 
   // Zellen in einem gedrehten Rechteck {x, z, yaw, hw, hl}

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildFigure } from './Figure.js?v=20261228222103';
-import { nameTag } from '../online/Friends.js?v=20261228222103';
-import { validAvatar } from '../utils/avatar.js?v=20261228222103';
+import { buildFigure } from './Figure.js?v=20261228223500';
+import { nameTag } from '../online/Friends.js?v=20261228223500';
+import { validAvatar } from '../utils/avatar.js?v=20261228223500';
 
 // Der große Coup ZU ZWEIT. Läuft über denselben Raum wie die Freunde-Rennen:
 //  d  = mein Zustand (Position, Auto, Haltung …), ev = wichtige Ereignisse (werden wiederholt, bis sie angekommen sind),
@@ -13,7 +13,7 @@ const MODES = ['car', 'foot', 'ride', 'fly', 'plane', 'boat', 'cuffed', 'out'];
 const POSES = [null, 'crouch', 'jump', 'land', 'work', 'pickup', 'prone', 'door', 'carIn', 'sit', 'vault', 'talk', 'free', 'kneelCuffed', 'cheer', 'sit', 'dance', 'ski', 'skiTuck', 'skiAir', 'drink'];
 const FAR = 12000;   // Zimmer und Skipark liegen weit außerhalb der Stadt
 const OFF = ['off', 'run', 'back', 'late', 'watch', 'down'];
-const EVENTS = ['card', 'safe', 'bag', 'lose', 'dia', 'alarm', 'grab', 'talkend', 'reset', 'park', 'heli', 'fleet', 'course', 'win', 'lost', 'free', 'stars', 'esc', 'jam', 'left', 'noise', 'strom', 'laut', 'innen', 'hinten'];
+const EVENTS = ['card', 'safe', 'bag', 'lose', 'dia', 'alarm', 'grab', 'talkend', 'reset', 'park', 'heli', 'fleet', 'course', 'win', 'lost', 'free', 'stars', 'esc', 'jam', 'left', 'noise', 'strom', 'laut', 'innen', 'hinten', 'klau'];
 const SEND = 1 / 14, FREE_S = 45;
 export const LINES = ['Schöne Uhr haben Sie da!', 'Wie lange geht Ihre Schicht noch?', 'Wissen Sie, wo die Toilette ist?', 'Ist das hier immer so ruhig?', 'Mein Onkel war auch Wachmann!', 'Haben Sie das Spiel gestern gesehen?', 'Ganz schön warm hier drin, oder?', 'Welches Auto fahren Sie so?'];
 const ANSWERS = ['Hm, ja. Danke.', 'Noch drei Stunden …', 'Da hinten links.', 'Meistens schon.', 'Ach, wirklich?', 'Klar, was für ein Tor!', 'Kann man so sagen.', 'Einen alten Kombi.'];
@@ -63,7 +63,8 @@ export class Duo {
   #event(t, a) {
     const P = this.P, C = P.crew, K = P.coup, txt = (v) => String(v || '').slice(0, 80);
     if (t === 'fleet') { (a[0] || []).slice(0, 7).forEach((q, i) => { const c = this.cars[i + 1]; if (c && Array.isArray(q)) C.netPark(c, num(q[0]), num(q[1]), num(q[2], -10, 10)); }); return; }
-    if (t === 'park') { const c = this.cars[num(a[0], 0, 9)]; if (c && !(C.mode === 'car' && C.car === c)) { c.remote = false; C.netPark(c, num(a[1]), num(a[2]), num(a[3], -10, 10)); } return; }
+    if (t === 'klau') { C.klau?.vonFreund(a); return; }
+    if (t === 'park') { const c = this.cars[num(a[0], 0, 13)]; if (c && !(C.mode === 'car' && C.car === c)) { c.remote = false; C.netPark(c, num(a[1]), num(a[2]), num(a[3], -10, 10)); } return; }
     if (t === 'heli') { const q = a[0] || []; if (C.airKind !== 'fly') C.netHeli(num(q[0]), num(q[1], 0, 200), num(q[2]), num(q[3], -10, 10)); return; }
     if (t === 'free') { if (this.cuffed) this.#freed(); return; }
     if (t === 'stars') { if (this.host) P.setStars(Math.round(num(a[0], 0, 6)), txt(a[1]) || undefined); return; }
@@ -84,7 +85,7 @@ export class Duo {
   }
   #state(d) {
     if (!d || typeof d !== 'object' || !Array.isArray(d.p)) return; const m = MODES[num(d.m, 0, 7)] || 'foot', o = this.d;
-    this.d = { m, x: num(d.p[0], -FAR, FAR), y: num(d.p[1], -2, 700), z: num(d.p[2], -FAR, FAR), k: Array.isArray(d.k) ? [num(d.k[0], -99, 99), num(d.k[1], -99, 99), num(d.k[2], -9, 9), num(d.k[3], 0, 1)] : null, yaw: num(d.y, -40, 40), s: num(d.s, -90, 140), vx: num(d.v?.[0], -140, 140), vz: num(d.v?.[1], -140, 140), vy: num(d.v?.[2], -40, 40), pose: POSES[num(d.o, 0, POSES.length - 1)] || null, c: typeof d.c === 'string' ? (d.c === 'a' ? 'a' : 'h') : num(d.c, 0, 9), st: num(d.st, -1, 1), in: !!d.i, sus: num(d.u, 0, 1), tk: num(d.t, -1, 3, -1), nit: !!d.n, fl: Array.isArray(d.f) ? d.f.map((v) => num(v, 0, 40)) : null };
+    this.d = { m, x: num(d.p[0], -FAR, FAR), y: num(d.p[1], -2, 700), z: num(d.p[2], -FAR, FAR), k: Array.isArray(d.k) ? [num(d.k[0], -99, 99), num(d.k[1], -99, 99), num(d.k[2], -9, 9), num(d.k[3], 0, 1)] : null, yaw: num(d.y, -40, 40), s: num(d.s, -90, 140), vx: num(d.v?.[0], -140, 140), vz: num(d.v?.[1], -140, 140), vy: num(d.v?.[2], -40, 40), pose: POSES[num(d.o, 0, POSES.length - 1)] || null, c: typeof d.c === 'string' ? (d.c === 'a' ? 'a' : 'h') : num(d.c, 0, 13), st: num(d.st, -1, 1), in: !!d.i, sus: num(d.u, 0, 1), tk: num(d.t, -1, 3, -1), nit: !!d.n, fl: Array.isArray(d.f) ? d.f.map((v) => num(v, 0, 40)) : null };
     this.age = 0; if (!o || Math.hypot(o.x - this.d.x, o.z - this.d.z) > 25 || o.in !== this.d.in) this.snap = true; if (o && o.m !== m) this.#modeChange(o, this.d);
   }
   #modeChange(o, n) {

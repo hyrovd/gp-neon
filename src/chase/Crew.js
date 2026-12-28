@@ -1,13 +1,14 @@
-import { Sprint } from './Sprint.js?v=20261228222103';
+import { Sprint } from './Sprint.js?v=20261228223500';
 import * as THREE from 'three';
-import { buildFigure, buildHelicopter } from './Figure.js?v=20261228222103';
-import { buildPlane, FlugFX } from './Flieger.js?v=20261228222103';
-import { makeStreetCar } from './StreetCar.js?v=20261228222103';
-import { Car } from '../car/Car.js?v=20261228222103';
-import { Boats } from './Boats.js?v=20261228222103';
-import { makeBike } from './Bike.js?v=20261228222103';
-import { Entry, doorOf } from './Entry.js?v=20261228222103';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261228222103';
+import { buildFigure, buildHelicopter } from './Figure.js?v=20261228223500';
+import { buildPlane, FlugFX } from './Flieger.js?v=20261228223500';
+import { makeStreetCar } from './StreetCar.js?v=20261228223500';
+import { Car } from '../car/Car.js?v=20261228223500';
+import { Boats } from './Boats.js?v=20261228223500';
+import { Klau } from './Klau.js?v=20261228223500';
+import { makeBike } from './Bike.js?v=20261228223500';
+import { Entry, doorOf } from './Entry.js?v=20261228223500';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261228223500';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -89,6 +90,8 @@ export class Crew {
       this.fleet.push(car);
       this.#parkCar(car, 40 + k * 45, 160 + k * 60);
     }
+
+    this.klau = P.street ? null : new Klau(this);   // alle anderen Autos der Stadt
 
     // Polizisten zu Fuß
     this.officers = Array.from({ length: low ? 4 : 7 }, () => {
@@ -174,9 +177,10 @@ export class Crew {
     const P = this.P, g = P.game, pp = P.player.physics.position;
     if ((this.fleetT = (this.fleetT || 0) - dt) > 0) return;
     this.fleetT = 0.3;
-    for (const c of this.fleet) {
+    for (const c of [...this.fleet]) {
       if (c === this.car && this.mode === 'car' || c.remote) continue;
       const d = c.physics.position.distanceTo(pp);
+      if (c.geklaut && d > 260 && c !== this.car && !P.duo) { this.klau.frei(c); continue; }
       if (d > 420 && c !== this.car && !P.duo) { this.#parkCar(c, 130, 330); continue; }
       const near = d < 75, vis = d < 190; if (d < 14 && this.mode === 'foot') doorOf(c, 1), doorOf(c, -1);
       if (c.object.visible !== vis) c.object.visible = vis;
@@ -207,6 +211,7 @@ export class Crew {
     const ap = this.plane?.physics.position; if (ap && Math.hypot(ap.x - p.x, ap.z - p.z) < 6.5 && Math.abs(ap.y - p.y) < 3) return { text: 'Ins Flugzeug', go: () => this.#hop('plane') };
     let best = null, bd = 3.6;
     for (const c of new Set([this.car, ...this.fleet])) { if (c.remote) continue; const q = c.physics.position, d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd && Math.abs(q.y - p.y) < 2) { bd = d; best = c; } }
+    const kl = !P.indoor && this.klau?.ziel(p, bd); if (kl) return kl;
     const bt = !best && this.boats?.nearest(p, 8); if (bt) return { text: 'Ins Boot', go: () => this.enterBoat(bt) };
     return best ? { text: best === this.car ? 'Einsteigen' : `${best.niceName || 'Auto'} nehmen`, go: () => this.#hop('car', best) } : !P.indoor && p.y - (this.jy || 0) > groundAt(P.city, p.x, p.z) + 1.5 ? { text: 'Runterklettern', go: () => this.#runter() } : null;
   }
@@ -226,6 +231,7 @@ export class Crew {
   #hop(kind, car) {
     const w = this.walker.physics, t = kind === 'car' ? car : this[kind]; w.velocity.set(0, 0, 0); this.duck = false; this.entering = { kind, car, e: new Entry(kind, t, w.position) };
   }
+  rein(car, ziehen) { this.#hop('car', car); if (ziehen) { const e = this.entering.e; e.halt = 0.75; e.beimHalt = ziehen; } }   // geklautes Auto
   hopRide(kind, t) { const w = this.walker.physics; w.velocity.set(0, 0, 0); this.duck = false; this.entering = { kind, car: t, ride: true, e: new Entry(kind, t, w.position) }; }
 
   // ------------------------------------------------------------ zu zweit: mitfahren, Fahrzeuge vom Freund, gefesselt, zuschauen
@@ -283,7 +289,7 @@ export class Crew {
     if (!g.cars.includes(c)) g.cars = [...g.cars, c];
     if (swap && !this.fleet.includes(old)) this.fleet.push(old);
     this.walker.fig.root.visible = false; this.mode = 'car'; this.#become(c);
-    if (g.reflect) g.reflect.attach(c);
+    if (g.reflect) c.geklaut ? g.reflect.detach() : g.reflect.attach(c);
     this.#recall();
     // Fahrzeug gewechselt, ohne dass es jemand gesehen hat -> Beschreibung passt nicht mehr
     if (swap && P.stars > 0) {
@@ -636,7 +642,7 @@ export class Crew {
     if (this.shut) { this.shut.t -= dt; this.shut.d.set(1.1 * Math.max(0, Math.min(1, this.shut.t / 0.45))); if (this.shut.t <= 0) this.shut = null; }
     this.boats?.update(dt);
     if (!puppet) this.#officerTick(dt);
-    this.#fleetTick(dt);
+    this.#fleetTick(dt); this.klau?.update(dt);
     this.#escapeTick();
     this.#sound();
     this.#hud();
@@ -734,7 +740,7 @@ export class Crew {
   }
 
   dispose() {
-    this.gone = true; if (this.P.game.touch) this.P.game.touch.onHand = null; this.mode = 'car'; this.#labels(); document.body.classList.remove('pu-ride', 'pu-car', 'pu-foot', 'pu-fly', 'pu-plane', 'pu-bike');
+    this.gone = true; this.klau?.dispose(); if (this.P.game.touch) this.P.game.touch.onHand = null; this.mode = 'car'; this.#labels(); document.body.classList.remove('pu-ride', 'pu-car', 'pu-foot', 'pu-fly', 'pu-plane', 'pu-bike');
     this.dragOff.abort(); this.renn?.dispose(); this.flugFX?.dispose();
     if (this.snd) { try { this.snd.n.stop(); this.snd.lfo.stop(); this.snd.out.disconnect(); } catch {} }
   }

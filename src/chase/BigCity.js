@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261228222103';
-import { buildingMaterial } from './City.js?v=20261228222103';
-import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261228222103';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261228222103';
-import { kranGeo, schiff } from './Hafen.js?v=20261228222103';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261228222103';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F } from '../utils/foto.js?v=20261228222103';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261228222103';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261228222103';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261228223500';
+import { buildingMaterial } from './City.js?v=20261228223500';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261228223500';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261228223500';
+import { kranGeo, schiff } from './Hafen.js?v=20261228223500';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261228223500';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F } from '../utils/foto.js?v=20261228223500';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261228223500';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261228223500';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -317,7 +317,7 @@ export class BigCity extends NetCity {
     if (fein(this.quality)) this.teile = hausTeile(L.towers, (...a) => this.#tiled(...a), L.pads);
     { const T = new Map(), dm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }); for (const [x, z, w, d, h, , n] of L.towers) if (n != null) { const a = Math.floor(x / 250), b = Math.floor(z / 250), k = `${a},${b}`; if (!T.has(k)) T.set(k, { a, b, l: [] }); T.get(k).l.push(hausform(n, w, d, h, hash(x, z)).translate(x, 0, z)); }
       for (const { a, b, l } of T.values()) { const m = new THREE.Mesh(mergeGeometries(l), dm); m.castShadow = m.receiveShadow = true; m.name = 'Dachform'; this.group.add(m); (this.tiles ||= []).push({ m, x: (a + 0.5) * 250, z: (b + 0.5) * 250, far: this.quality === 'low' ? 420 : 900, shadow: true }); } }
-    const t0 = (this.tiles ||= []).length; strassenLeben((...a) => this.#tiled(...a), L.parker, L.leer, fein(this.quality)); this.moebel = this.tiles.slice(t0).filter((t) => !t.m.material.metalness).map((t) => t.m);
+    this.parker = L.parker; const t0 = (this.tiles ||= []).length; strassenLeben((...a) => this.#tiled(...a), L.parker, L.leer, fein(this.quality)); this.moebel = this.tiles.slice(t0).filter((t) => !t.m.material.metalness).map((t) => t.m);
     for (const [k, p] of Object.entries(L.places)) this.#landmark(k, p);
     this.#police(L.station);
   }

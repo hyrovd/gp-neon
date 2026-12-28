@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { N, roadLine, PITCH } from './City.js?v=20261228222103';
-import { TYPEN, alltag, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261228222103';
+import { N, roadLine, PITCH } from './City.js?v=20261228223500';
+import { TYPEN, alltag, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261228223500';
 
 // Stadtverkehr: einfache Autos (Kleinwagen, Taxis, Lieferwagen) fahren auf der LINKEN Spur (wie in Japan),
 // biegen an Kreuzungen zufällig ab und bremsen vor Hindernissen. Zwei Zeichen-Aufträge für alle
@@ -28,9 +28,9 @@ export class Traffic {
     for (let k = 0; k < count; k++) {
       let r = Math.random() * sum, typ = mix[0][0]; for (const [q, n] of mix) { if ((r -= n) < 0) { typ = q; break; } }
       const set = setOf(typ), van = typ === 8, hue = col.set(typ === 't' ? '#f0b81a' : van && Math.random() < 0.6 ? '#eceef0' : ALLTAG_LACK[Math.floor(Math.random() * ALLTAG_LACK.length)]).clone();
-      this.cars.push({ hue, set, van, speed: 10 + Math.random() * 5, v: 0, pos: new THREE.Vector3(), yaw: 0, knock: null, sleep: false, roll: 0, brems: 1 });
+      this.cars.push({ typ, hue, set, van, speed: 10 + Math.random() * 5, v: 0, pos: new THREE.Vector3(), yaw: 0, knock: null, sleep: false, roll: 0, brems: 1 });
     }
-    this.sets = [...sets.values()];
+    this.sets = [...sets.values()]; this.teile = (k) => ({ ...geo(k, low || city.quality === 'medium' ? 1 : 2, { licht: true, innen: !low }), lack: matN, leuchte: lm, scheibe: glas });   // Form und Lack für ein einzelnes echtes Auto (Klau.js)
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.s = new THREE.Vector3(1, 1, 1); this.up = new THREE.Vector3(0, 1, 0); this.bl = new THREE.Color();
   }
 
@@ -69,6 +69,8 @@ export class Traffic {
     else { c.pos.set(c.s, 0, roadLine(c.line) - off); c.yaw = c.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
   }
 
+  nimm(c, p) { this.#spawn(c, p, 170, 380); c.rp = null; c.halt = 0; }   // geklaut: dafür fährt woanders ein neues los
+
   reset(p) {
     for (const c of this.cars) this.#spawn(c, p, 40, 500);
   }
@@ -96,7 +98,7 @@ export class Traffic {
       if (c.pos.distanceTo(pp) > 420) { this.#spawn(c, pp, 170, 380); continue; }
       // Hindernis vor mir? (Spieler, Polizei, anderer Verkehr)
       const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
-      let block = false;
+      let block = false; if (c.halt > 0) { c.halt -= dt; block = true; c.v = Math.max(0, c.v - 7 * dt); }   // jemand steht an der Tür: scharf bremsen
       const check = (x, z) => {
         const dx = x - c.pos.x, dz = z - c.pos.z, a = dx * fx + dz * fz, lat = Math.abs(dx * fz - dz * fx);
         return a > 2 && a < 9 + c.v * 0.6 && lat < 2.4;
