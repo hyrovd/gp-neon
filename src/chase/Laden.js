@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { writeSave } from '../utils/storage.js?v=20261228194806';
-import { buildStreetCar } from './StreetCar.js?v=20261228194806';
+import { writeSave } from '../utils/storage.js?v=20261228220001';
+import { buildStreetCar } from './StreetCar.js?v=20261228220001';
 
 // Läden in der Stadt: Karte im Café, Schuhe und Kleidung bei VOLT Sports, Ausstellung im Autohaus. Bezahlt wird mit Coins.
 const T = THREE;

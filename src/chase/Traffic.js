@@ -1,55 +1,37 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { N, roadLine, PITCH } from './City.js?v=20261228194806';
-import { SHAPES, buildShell, buildWheel, colored, section, lerpT } from './CarLoft.js?v=20261228194806';
+import { N, roadLine, PITCH } from './City.js?v=20261228220001';
+import { TYPEN, alltag, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261228220001';
 
 // Stadtverkehr: einfache Autos (Kleinwagen, Taxis, Lieferwagen) fahren auf der LINKEN Spur (wie in Japan),
 // biegen an Kreuzungen zufällig ab und bremsen vor Hindernissen. Zwei Zeichen-Aufträge für alle
 // (Karosserie + Lichter als InstancedMesh). Rammt man sie, schleudern sie weg.
 
 const LANE = 4.4;
-const COLORS = ['#e8e8ec', '#1c1d22', '#9aa0aa', '#b3261e', '#1f4fa8', '#d9b02a', '#2e7d4f', '#f2f2f2', '#5a2a7a', '#ff8a1e'];
 const R = 1.15;   // Kollisionskreis (2 pro Auto)
 
-// zwei Formen (Limousine, Geländewagen/Van), niedrige Auflösung, alles in einer Geometrie mit Eckfarben
-function carGeometry(shape, far = false) {
-  const P = SHAPES[shape], B = buildShell(P, far ? 0.2 : 0.5), [zr, zf] = P.L, add = (m, g, x, y, z) => (B[m] ||= []).push(g.translate(x, y, z));
-  for (const s of [1, -1]) {
-    P.wheelZ.forEach((z, i) => { if (far) { add('tyre', new THREE.CylinderGeometry(P.wheelR, P.wheelR, P.tyreW[i], 10).rotateZ(Math.PI / 2), s * P.track, P.wheelR, z); add('rim', new THREE.CircleGeometry(P.wheelR * 0.7, 8).rotateY(s * Math.PI / 2), s * (P.track + P.tyreW[i] / 2 + 0.005), P.wheelR, z); } else for (const [m, l] of Object.entries(buildWheel(P.wheelR, P.tyreW[i], s, { spokes: 5, twin: false, detail: 0.4 }))) for (const g of l) add(m, g, s * P.track, P.wheelR, z); });
-    add('pillar', new THREE.BoxGeometry(0.16, 0.12, 0.12), s * P.W * 1.0, lerpT(P.hood, 0.6) + 0.12, P.cab.side[1] - 0.05);
-    add('hole', new THREE.BoxGeometry(0.02, 0.5, 0.012), s * (section(P, P.cab.bpillar, 0.3)[0] + 0.002), 0.62, P.cab.bpillar);
-    add('chrome', new THREE.BoxGeometry(0.02, 0.025, 0.14), s * (section(P, -0.4, 0.42)[0] + 0.01), section(P, -0.4, 0.42)[1], -0.4);
-  }
-  add('hole', new THREE.BoxGeometry(P.W * 1.1, 0.16, 0.05), 0, lerpT(P.sill, zf) + 0.16, zf + 0.03);
-  add('hole', new THREE.BoxGeometry(P.W * 1.5, 0.12, 0.08), 0, lerpT(P.sill, zr) + 0.05, zr);
-  add('plate', new THREE.BoxGeometry(0.48, 0.11, 0.02), 0, lerpT(P.sill, zr) + 0.24, zr - 0.04);
-  return colored(B, { paint: [1, 1, 1], black: [0.02, 0.02, 0.025], pillar: [0.015, 0.016, 0.02], hole: [0.008, 0.008, 0.01], glass: [0.02, 0.028, 0.036], tyre: [0.02, 0.02, 0.022], rim: [0.5, 0.52, 0.56], cap: [0.3, 0.3, 0.32], disc: [0.2, 0.2, 0.21], chrome: [0.7, 0.72, 0.75], plate: [0.8, 0.8, 0.76] });
-}
-
-function lightGeometry(shape) {
-  const P = SHAPES[shape], [zr, zf] = P.L, L = [];
-  for (const s of [1, -1]) { L.push([new THREE.BoxGeometry(0.32, 0.1, 0.05), s * P.W * 0.62, lerpT(P.hood, zf) - 0.09, zf + 0.012, [2.4, 2.3, 2.0]]); L.push([new THREE.BoxGeometry(0.34, 0.1, 0.05), s * P.W * 0.62, lerpT(P.hood, zr) - 0.12, zr - 0.02, [2.4, 0.08, 0.07]]); }
-  return mergeGeometries(L.map(([g, x, y, z, c]) => { g.translate(x, y, z); g.deleteAttribute('uv'); const a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) a.set(c, i); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }));
-}
+// Wie oft welche Form fährt (Nummern aus Alltag.js); 't' = Taxi mit Schild
+const MIX = [[0, 5], [1, 3], [2, 5], [3, 4], [4, 2], [5, 2], [6, 2], [7, 5], [8, 3], ['t', 4]], MIX_LOW = [[0, 5], [2, 4], [7, 4], [8, 2]], G = new Map();
+function geo(k, fein, opt) { const n = `${k}-${fein}`; if (!G.has(n)) G.set(n, alltag(k === 't' ? 0 : k, fein, { ...opt, taxi: k === 't' })); return G.get(n); }
+const teilen = (g) => { const n = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) n.setAttribute(k, a); if (g.index) n.setIndex(g.index); return n; };   // gleiche Daten, eigenes Rad-Attribut
 
 export class Traffic {
   constructor(city, count = 44) {
     this.city = city;
     this.group = new THREE.Group();
     this.cars = [];
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0.25 }), lm = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-    // [Limousinen, Geländewagen]: je ein Zeichen-Auftrag für Karosserie und Licht
-    this.sets = ['sedan', 'suv'].map((k) => { const body = new THREE.InstancedMesh(carGeometry(k), mat, count), low = new THREE.InstancedMesh(carGeometry(k, true), mat, count), lights = new THREE.InstancedMesh(lightGeometry(k), lm, count); body.castShadow = true; body.frustumCulled = low.frustumCulled = lights.frustumCulled = false; this.group.add(body, low, lights); return { body, low, lights, n: 0, nb: 0, nl: 0 }; });
+    const low = city.quality === 'low', mat = autoLack(), matN = low ? mat : autoLack({ rollt: true }), lm = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), glas = low ? null : new THREE.MeshStandardMaterial({ color: '#0b1218', roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.62, envMapIntensity: 1.6 });
+    lm.onBeforeCompile = (q) => { q.vertexShader = q.vertexShader.replace('#include <color_vertex>', 'vColor = color;\n#ifdef USE_INSTANCING_COLOR\nif (color.b < 0.5) vColor *= instanceColor;\n#endif'); }; lm.customProgramCacheKey = () => 'bremslicht';   // nur rote Leuchten werden beim Bremsen heller
+    // je Form: genaues Modell (nah), einfaches (weit), Licht und Scheiben. Nur was gerade fährt, wird gezeichnet
+    const mix = low ? MIX_LOW : MIX, sum = mix.reduce((q, [, n]) => q + n, 0), sets = new Map(), inst = (g, m) => { const q = new THREE.InstancedMesh(g, m, count); q.frustumCulled = false; q.count = 0; this.group.add(q); return q; };
+    const setOf = (k) => { if (sets.has(k)) return sets.get(k); const f = geo(k, low || city.quality === 'medium' ? 1 : 2, { licht: true, innen: !low }), w = geo(k, 0, { licht: true }), g = teilen(f.auto), t = { R: TYPEN[k === 't' ? 0 : k].wheelR, n: 0, nb: 0, nl: 0 }; if (!low) g.setAttribute('aRoll', t.roll = new THREE.InstancedBufferAttribute(new Float32Array(count), 1)); t.body = inst(g, matN); t.low = inst(w.auto, mat); t.lights = inst(f.licht, lm); t.glas = f.glas ? inst(f.glas, glas) : null; if (t.glas) t.glas.renderOrder = 2; t.body.castShadow = true; sets.set(k, t); return t; };
     const col = new THREE.Color();
     for (let k = 0; k < count; k++) {
-      const taxi = Math.random() < 0.18, van = !taxi && Math.random() < 0.2;
-      const set = this.sets[van ? 1 : 0], slot = set.n++;
-      const hue = col.set(taxi ? (Math.random() < 0.5 ? '#f2c21b' : '#2f9a5a') : COLORS[Math.floor(Math.random() * COLORS.length)]).clone();
-      set.body.setColorAt(slot, hue); set.low.setColorAt(slot, hue);
-      const c = { hue, set, van, speed: 10 + Math.random() * 5, v: 0, pos: new THREE.Vector3(), yaw: 0, knock: null, sleep: false };
-      this.cars.push(c);
+      let r = Math.random() * sum, typ = mix[0][0]; for (const [q, n] of mix) { if ((r -= n) < 0) { typ = q; break; } }
+      const set = setOf(typ), van = typ === 8, hue = col.set(typ === 't' ? '#f0b81a' : van && Math.random() < 0.6 ? '#eceef0' : ALLTAG_LACK[Math.floor(Math.random() * ALLTAG_LACK.length)]).clone();
+      this.cars.push({ hue, set, van, speed: 10 + Math.random() * 5, v: 0, pos: new THREE.Vector3(), yaw: 0, knock: null, sleep: false, roll: 0, brems: 1 });
     }
-    this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.s = new THREE.Vector3(1, 1, 1); this.up = new THREE.Vector3(0, 1, 0);
+    this.sets = [...sets.values()];
+    this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.s = new THREE.Vector3(1, 1, 1); this.up = new THREE.Vector3(0, 1, 0); this.bl = new THREE.Color();
   }
 
   // auf eine zufällige Straße setzen, mindestens minD vom Punkt p entfernt
@@ -217,14 +199,14 @@ export class Traffic {
       // nah: genaues Modell, weiter weg: einfaches (gleiche Form, viel weniger Dreiecke), sehr weit: gar nicht
       const s = c.set, d2 = (c.pos.x - pp.x) ** 2 + (c.pos.z - pp.z) ** 2;
       if (d2 > 360000) continue;
-      s.lights.setMatrixAt(s.nb + s.nl, this.m);
-      if (d2 < 4200) { s.body.setMatrixAt(s.nb, this.m); s.body.setColorAt(s.nb++, c.hue); } else { s.low.setMatrixAt(s.nl, this.m); s.low.setColorAt(s.nl++, c.hue); }
+      // Räder rollen, Bremslicht geht beim Langsamerwerden an
+      const steht = c.knock ? 0 : c.v, br = c.knock || steht < 0.4 || steht < (c.v0 ?? steht) - dt * 1.2; c.v0 = steht; c.roll = (c.roll + steht / s.R * dt) % 6.2832; c.brems += ((br ? 2.4 : 0.7) - c.brems) * Math.min(1, dt * 10);
+      s.lights.setMatrixAt(s.nb + s.nl, this.m); s.lights.setColorAt(s.nb + s.nl, this.bl.setScalar(c.brems));
+      if (d2 < 4200) { if (s.roll) s.roll.array[s.nb] = c.roll; s.glas?.setMatrixAt(s.nb, this.m); s.body.setMatrixAt(s.nb, this.m); s.body.setColorAt(s.nb++, c.hue); } else { s.low.setMatrixAt(s.nl, this.m); s.low.setColorAt(s.nl++, c.hue); }
     }
     for (const s of this.sets) {
-      s.body.count = s.nb; s.low.count = s.nl; s.lights.count = s.nb + s.nl; s.nb = s.nl = 0;
-      s.body.instanceMatrix.needsUpdate = s.low.instanceMatrix.needsUpdate = s.lights.instanceMatrix.needsUpdate = true;
-      // Autotyp, den der Zufall nie gewählt hat: hat keine Farbliste
-      if (s.body.instanceColor) s.body.instanceColor.needsUpdate = s.low.instanceColor.needsUpdate = true;
+      s.body.count = s.nb; s.low.count = s.nl; s.lights.count = s.nb + s.nl; if (s.glas) s.glas.count = s.nb; if (s.roll) s.roll.needsUpdate = s.nb > 0; s.nb = s.nl = 0;
+      for (const m of [s.body, s.low, s.lights, s.glas]) if (m) { m.visible = m.count > 0; if (!m.count) continue; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }   // Autotyp ohne Auto in der Nähe: gar nicht zeichnen
     }
   }
 

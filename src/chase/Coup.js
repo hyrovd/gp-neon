@@ -1,15 +1,15 @@
-import { Tuer, blatt, zimmerBereit } from './Tuer.js?v=20261228194806';
+import { Tuer, blatt, zimmerBereit } from './Tuer.js?v=20261228220001';
 import * as THREE from 'three';
-import { buildBag, buildFigure } from './Figure.js?v=20261228194806';
-import { Flight } from './Flight.js?v=20261228194806';
-import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261228194806';
-import { halle } from './Halle.js?v=20261228194806';
-import { tresorDeko } from './Tresor.js?v=20261228194806';
-import { Passanten } from './Viertel.js?v=20261228194806';
-import { writeSave } from '../utils/storage.js?v=20261228194806';
-import { fotoAn, fotoLaden } from '../utils/foto.js?v=20261228194806';
-import { innenFertig, innenStoff } from './Raeume.js?v=20261228194806';
-import { Einbruch } from './Einbruch.js?v=20261228194806';
+import { buildBag, buildFigure } from './Figure.js?v=20261228220001';
+import { Flight } from './Flight.js?v=20261228220001';
+import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261228220001';
+import { halle } from './Halle.js?v=20261228220001';
+import { tresorDeko } from './Tresor.js?v=20261228220001';
+import { Passanten } from './Viertel.js?v=20261228220001';
+import { writeSave } from '../utils/storage.js?v=20261228220001';
+import { fotoAn, fotoLaden } from '../utils/foto.js?v=20261228220001';
+import { innenFertig, innenStoff } from './Raeume.js?v=20261228220001';
+import { Einbruch } from './Einbruch.js?v=20261228220001';
 
 // "Der große Coup": hinfahren, hineinlaufen, Kameras + Laser ausweichen, Tresor knacken, Taschen holen, mit dem Hubschrauber fliehen.
 // Die Räume liegen direkt im Gebäude (Außenhülle wird ausgeblendet, solange man drin ist). Keine Waffen, keine Verletzten.
@@ -438,7 +438,7 @@ export class Coup {
     if (g.down > 0) { g.down -= dt; v = 0; pose = g.down > 0.5 ? 'down' : null; tx = g.x; tz = g.z; }
     else if (tk && !this.alarm) { v = 0; tx = tk[0]; tz = tk[1]; pose = Math.floor(this.time / 3) % 2 ? 'talk' : null; g.wait = 0.8; g.look = 0; g.hm = true; }
     else if (this.alarm) {   // Alarm: läuft hinter dir her (nur im Saal)
-      if (mh) { tx = x; tz = z; v = 4.0 + this.diff * 0.25; if (d < 0.95 && hall && !P.cine.locked) this.#grabbed(g); } else { tx = this.gx + 3; tz = this.zA + 1.4; v = 3; }
+      if (mh) { tx = x; tz = z; v = 4.5 + this.diff * 0.3; if (d < 0.95 && hall && !P.cine.locked) this.#grabbed(g); } else { tx = this.gx + 3; tz = this.zA + 1.4; v = 3; }
       pose = null;
     } else if (such && g.see <= 0.25) {   // geht dem Geräusch nach und horcht
       [tx, tz] = such; if (such[2]) { v = 0; tx = g.x + Math.sin(this.time * 1.3) * 0.6; tz = g.z - (this.ein.laut || this.ein.mateLaut || g.z < this.zA + 2 ? 1 : -1); } else v = this.d.guard * 1.25;

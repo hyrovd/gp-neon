@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TOEPFE, fotoKey, fotoNr, fotoStoff } from '../utils/foto.js?v=20261228194806';
+import { TOEPFE, fotoKey, fotoNr, fotoStoff } from '../utils/foto.js?v=20261228220001';
 
 // Figuren (Spieler, Polizisten, Wachleute) und Hubschrauber-Modell für die Verfolgungsjagd.
 // Jeder Körperteil ist EIN Mesh mit Farben in den Ecken -> eine Figur kostet nur 9 Zeichen-Aufträge.
@@ -218,6 +218,8 @@ export function buildFigure(look = {}) {
     cower: (t) => ({ hy: 0.36, hx: 0.55, sp: 0.5 + Math.sin(t * 8) * 0.012, hd: 0.45, al: [-2.35, 0.3, -1.95, -0.3], ar: [-2.35, -0.3, -1.95, 0.3], ll: [-1.75, 2.2, 0.12], lr: [-1.6, 2.25, -0.12] }),
     panic: (t) => ({ hd: -0.05, al: [-2.45 + Math.sin(t * 13) * 0.2, 0.45, -0.7], ar: [-2.45 + Math.cos(t * 12) * 0.2, -0.45, -0.7] }),
     pickup: () => ({ hy: 0.52, hx: 0.75, sp: 0.4, hd: -0.35, al: [-1.25, 0.08, -0.15, -0.1], ar: [-1.25, -0.08, -0.15, 0.1], ll: [-1.5, 1.75, 0.1], lr: [-1.15, 1.7, -0.1] }),
+    handy: (t) => ({ hy: 0.915, sp: 0.05, hd: 0.34 + Math.sin(t * 0.7) * 0.03, sy: 0.04, al: [0, 0.12, -0.2], ar: [-0.72, -0.02, -1.35, 0.3], ll: [0.02, 0.05, 0.05], lr: [-0.03, 0.08, -0.05] }),
+    selfie: (t) => ({ hy: 0.915, sp: -0.03, hd: -0.05 + Math.sin(t * 0.9) * 0.03, sy: -0.12, al: [-0.5, 0.35, -2.1, -0.2], ar: [-1.42, -0.12, -0.1], ll: [0.02, 0.05, 0.05], lr: [-0.03, 0.12, -0.05] }),
     door: () => ({ hy: 0.9, hx: 0.05, sp: 0.06, sy: -0.2, hd: 0.1, al: [0.1, 0.12, -0.35], ar: [-1.05, -0.1, -0.35], ll: [0.05, 0.08, 0.03], lr: [-0.15, 0.2, -0.03] }),
     carIn: () => ({ hy: 0.62, hx: 0.42, sp: 0.35, hd: 0.1, al: [-1.2, 0.3, -0.4], ar: [-0.9, -0.2, -0.7], ll: [-1.45, 1.35, 0.12], lr: [-0.35, 0.7, -0.1] }),
     vault: () => ({ hy: 0.95, hx: 0.45, sp: 0.2, hd: -0.35, al: [-0.75, 0.18, -0.05], ar: [-0.95, -0.35, -0.3], ll: [-1.25, 1.2, 0.35], lr: [-0.9, 1.5, 0.3] }),
@@ -236,15 +238,15 @@ export function buildFigure(look = {}) {
   const cur = { hy: 0.92, hx: 0, hr: 0, sp: 0, sy: 0, hd: 0, al: [0, 0.1, -0.15, 0], ar: [0, -0.1, -0.15, 0], ll: [0, 0.05, 0], lr: [0, 0.05, 0] };
   // speed in m/s; pose: Name aus POSES, 'crouch' = geduckt laufen, 'cuffed' = abgeführt (Hände hinten)
   const animate = (dt, speed, pose = null) => {
-    T0 += dt; const t = T0, run = Math.min(1, speed / 7), duck = pose === 'crouch', cuffed = pose === 'cuffed';
-    ph += dt * (speed > 0.2 ? (duck ? 4.4 : 5.0) + run * 6.6 : 0);
+    T0 += dt; const t = T0, run = Math.min(1, speed / 7), voll = Math.max(0, Math.min(1, (speed - 7.6) / 1.6)), duck = pose === 'crouch', cuffed = pose === 'cuffed';
+    ph += dt * (speed > 0.2 ? (duck ? 4.4 : 5.0) + run * 6.6 + voll * 1.6 : 0);
     amp += ((speed > 0.2 ? (duck ? 0.36 : 0.4) + run * 0.66 : 0) - amp) * Math.min(1, dt * 10);
     cr += ((duck ? 1 : 0) - cr) * Math.min(1, dt * 11);
     const s = Math.sin(ph), c = Math.cos(ph), idle = amp < 0.05 ? 1 : 0, br = Math.sin(t * 1.7) * 0.012;
     // Laufen: Hacke hoch hinten, Knie hoch vorn, Hüfte federt, Schultern drehen gegen die Hüfte
     const lift = (q, r) => Math.max(0, q) * amp * (1.25 + run * 0.6) + 0.06 + r;
     const g = {
-      hy: 0.92 - 0.012 * idle * (1 + Math.sin(t * 1.7)) + Math.abs(c) * amp * 0.075 - amp * 0.045, hx: run * 0.2, hr: 0, sp: br + run * 0.08, sy: s * amp * 0.24, hd: -run * 0.2 + idle * Math.sin(t * 0.43) * 0.05,
+      hy: 0.92 - 0.012 * idle * (1 + Math.sin(t * 1.7)) + Math.abs(c) * amp * 0.075 - amp * 0.045, hx: run * 0.2 + voll * 0.17, hr: 0, sp: br + run * 0.08, sy: s * amp * 0.24, hd: -run * 0.2 - voll * 0.13 + idle * Math.sin(t * 0.43) * 0.05,
       al: [s * amp * 1.0, 0.09 + run * 0.1, -0.18 - run * 1.35 - Math.max(0, -s) * amp * 0.3, 0], ar: [-s * amp * 1.0, -0.09 - run * 0.1, -0.18 - run * 1.35 - Math.max(0, s) * amp * 0.3, 0],
       ll: [-s * amp * (1 + run * 0.15) - run * 0.12, lift(c, 0), 0.02], lr: [s * amp * (1 + run * 0.15) - run * 0.12, lift(-c, 0), -0.02],
     };

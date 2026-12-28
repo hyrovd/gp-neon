@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { moebel, wagen, baum, AUTOS, BAEUME, LACKE, mitFoto, verbinde } from './Varianten.js?v=20261228194806';
-import { fotoAn, fotoStoff } from '../utils/foto.js?v=20261228194806';
+import { moebel, baum, AUTOS, BAEUME, mitFoto, verbinde } from './Varianten.js?v=20261228220001';
+import { parkauto, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261228220001';
+import { fotoAn, fotoStoff } from '../utils/foto.js?v=20261228220001';
 
 // Feine Details für die Stadt: Straße (Pfützen, Gullys, Reifenspuren), Gras aus einzelnen Halmen, Teile an den Häusern.
 // Nur auf "Hoch" und "Ultra"; auf "Niedrig" und "Mittel" bleibt alles wie vorher (Handy).
@@ -193,9 +194,8 @@ export function strassenLeben(tiled, autos, frei, hi = false) {
   else for (const k of K) if (L[k].length) tiled([[verbinde(MOEBEL[k]()), mat, { name: k }]], L[k], pos, k === 'cafe' ? 220 : 130);
   if (hi) {
     // Lack und Rest in einem Netz: nur ganz weiße Eckpunkte (= Lack) bekommen die Wagenfarbe. Halbiert die Zeichenaufrufe.
-    const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.28, envMapIntensity: 1.25 }), platz = (o, P, E) => { P.set(o[0], -0.06, o[1]); E.y = o[2]; };
-    m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <color_vertex>', 'vColor = color;\n#ifdef USE_INSTANCING_COLOR\nif (min(color.r, min(color.g, color.b)) > 0.999) vColor = instanceColor;\n#endif'); }; m.customProgramCacheKey = () => 'wagenLack';
-    for (const [n, l] of gruppen(autos, (o) => o[4])) { const g = wagen(n); tiled([[mergeGeometries([g.lack, g.rest]), m, { color: (o, C) => C.set(LACKE[Math.floor(h2(o[0] * 1.1, o[1] * 1.7) * LACKE.length)]) }]], l, platz, 260); }
+    const m = autoLack(), platz = (o, P, E) => { P.set(o[0], -0.06, o[1]); E.y = o[2]; };
+    for (const [n, l] of gruppen(autos, (o) => o[4])) { const color = (o, C) => C.set(ALLTAG_LACK[Math.floor(h2(o[0] * 1.1, o[1] * 1.7) * ALLTAG_LACK.length)]); tiled([[parkauto(n, 1), m, { color }]], l, platz, 25); tiled([[parkauto(n, 0), m, { color, ab: 25 }]], l, platz, 260); }
   } else LACK.forEach((c, n) => { const l = autos.filter((a) => a[3] === n); if (l.length) tiled([[verbinde(auto(c)), lack]], l, (o, P, E) => { P.set(o[0], -0.06, o[1]); E.y = o[2]; }, 260); });
   // Plakatsäulen mit vier eigenen Plakaten
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const q = cv.getContext('2d'); [['APEX RUSH', 'GRAND PRIX', '#e0263c', '#ffd23a'], ['NEON NIGHTS', 'LIVE AM HAFEN', '#24105a', '#ff5bd0'], ['CAFÉ LUNA', 'FRISCH GEBRÜHT', '#4a2a16', '#ffe0b0'], ['MIDNIGHT DRIFT', 'HEUTE NACHT', '#0b1c2c', '#27e7ff']].forEach(([a, b, bg, fg], k) => { const X = k * 256; q.fillStyle = bg; q.fillRect(X, 0, 256, 512); q.fillStyle = fg; q.globalAlpha = 0.28; for (let i = 0; i < 6; i++) { q.beginPath(); q.moveTo(X, 170 + i * 56); q.lineTo(X + 256, 90 + i * 56); q.lineTo(X + 256, 112 + i * 56); q.lineTo(X, 192 + i * 56); q.fill(); } q.globalAlpha = 1; q.beginPath(); q.arc(X + 128, 285, 62, 0, 7); q.fill(); q.fillStyle = bg; q.beginPath(); q.arc(X + 128, 285, 40, 0, 7); q.fill(); q.fillStyle = fg; q.textAlign = 'center'; q.font = '900 34px system-ui'; q.fillText(a, X + 128, 92, 226); q.font = '700 24px system-ui'; q.fillText(b, X + 128, 446, 226); });

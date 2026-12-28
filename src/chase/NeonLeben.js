@@ -1,9 +1,11 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fein, baeume } from './Details.js?v=20261228194806';
-import { moebel, wagen, AUTOS, AUTO_L, LACKE } from './Varianten.js?v=20261228194806';
-import { fotoNachFarbe } from './Figure.js?v=20261228194806';
-import { fotoAn, fotoStoff } from '../utils/foto.js?v=20261228194806';
+import { fein, baeume } from './Details.js?v=20261228220001';
+import { moebel, AUTOS, AUTO_L } from './Varianten.js?v=20261228220001';
+import { parkauto, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261228220001';
+const autolack = autoLack();
+import { fotoNachFarbe } from './Figure.js?v=20261228220001';
+import { fotoAn, fotoStoff } from '../utils/foto.js?v=20261228220001';
 
 // Farbe -> Foto für Stände, Möbel, Wassertanks und Dachtechnik
 const HOLZ = 'bretterhell', STOFF = { '#6b3f22': HOLZ, '#b98350': HOLZ, '#4a2c18': HOLZ, '#8a5a34': HOLZ, '#8b6b45': HOLZ, '#7d5030': HOLZ, '#8a5a38': HOLZ, '#6b4e35': HOLZ, '#c9a06c': HOLZ, '#5e3b22': HOLZ, '#a5743f': HOLZ,
@@ -67,7 +69,7 @@ export class NeonLeben {
     if (fotoAn('stadt')) fotoStoff(mat, 'stadt', null, { m: 1.5, r: 0.8, lokal: true });
     const [ak, al] = automat(); tiled([[ak, mat, bunt(['#c81e28', '#f2f4f8', '#1f4fb0', '#e9eef5', '#14161c'], 3)], [al, licht, { shadow: false }]], L.automat, steh, low ? 130 : 230);
     const [yk, yl] = yatai(); tiled([[yk, mat], [yl, licht, { shadow: false }]], L.stand, steh, low ? 130 : 230);
-    const gr = new Map(); for (const o of L.autos) { if (!gr.has(o[4])) gr.set(o[4], []); gr.get(o[4]).push(o); } for (const [n, l] of gr) { const g = wagen(n); tiled([[mergeGeometries([g.lack, g.rest]), lack, { color: (o, C) => C.set(LACKE[Math.floor(h2(o[0] * 1.1, o[1] * 1.7) * LACKE.length)]) }]], l, steh, low ? 110 : hi ? 230 : 150); }
+    const gr = new Map(); for (const o of L.autos) { if (!gr.has(o[4])) gr.set(o[4], []); gr.get(o[4]).push(o); } for (const [n, l] of gr) { tiled([[parkauto(n, low ? 0 : 1), autolack, { color: (o, C) => C.set(ALLTAG_LACK[Math.floor(h2(o[0] * 1.1, o[1] * 1.7) * ALLTAG_LACK.length)]) }]], l, steh, low ? 110 : hi ? 230 : 150); }
     // Umfahrbar: Fahrräder, Roller, Müllsäcke, Möbel
     const t0 = this.tiles.length, F = low ? 60 : 110; if (!low) tiled([[mergeGeometries(FORM.rad()), mat, { name: 'rad', ...bunt(['#c81e28', '#2f8bff', '#e9eef5', '#22c37a', '#ffb703', '#15171c'], 3) }]], L.rad, steh, F, { shadow: hi });
     tiled([[mergeGeometries(FORM.roller()), lack, { name: 'roller', ...bunt(['#e9eef5', '#d2372c', '#58c6c0', '#f0c23a', '#2a2d34'], 3) }]], L.roller, steh, F); tiled([[mergeGeometries(FORM.sack()), mat, { name: 'sack' }]], L.sack, steh, F);

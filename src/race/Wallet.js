@@ -1,4 +1,4 @@
-import { writeSave } from '../utils/storage.js?v=20261228194806';
+import { writeSave } from '../utils/storage.js?v=20261228220001';
 
 // Coins verwalten. Jede Änderung wird gespeichert und an die Anzeige gemeldet (onChange).
 export class Wallet {
@@ -19,6 +19,7 @@ export class Wallet {
     const real = this.save.coins - before;  // nie unter 0
     if (real > 0) this.save.stats.coinsEarned += real;
     this.session.push({ amount: real, reason });
+    if (real) { const k = this.save.konto ||= [], v = k[0], t = Date.now(); if (v && v.r === reason && t - v.t < 60000) { v.a += real; v.t = t; } else k.unshift({ a: real, r: String(reason || 'Coins').slice(0, 40), t }); k.length = Math.min(k.length, 30); }   // Bank-App
     writeSave(this.save);
     this.onChange({ amount: real, wanted: amount, reason, total: this.save.coins });
     return real;

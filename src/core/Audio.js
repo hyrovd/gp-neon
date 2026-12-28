@@ -318,6 +318,9 @@ export class Audio {
   discoBeat(b) { this.#burst(0.16, 130, 0.42); if (b % 2) this.#burst(0.05, 5200, 0.07, 'highpass'); this.#tone([110, 110, 131, 98][(b >> 2) % 4] * (b % 2 ? 2 : 1), 0.2, { type: 'sawtooth', vol: 0.035 }); }
   rev() { this.#burst(0.5, 260, 0.3); this.#tone(70, 0.75, { type: 'sawtooth', vol: 0.16, slide: 260 }); this.#tone(105, 0.75, { type: 'sawtooth', vol: 0.09, slide: 390 }); this.#burst(0.3, 900, 0.12, 'bandpass'); }   // Motor heult auf
   airBoost() { this.#burst(0.9, 700, 0.3, 'bandpass'); this.#burst(0.25, 160, 0.35); this.#tone(120, 0.8, { type: 'sawtooth', vol: 0.05, slide: 420 }); }
+  knips() { this.#burst(0.04, 4200, 0.16, 'highpass'); this.#burst(0.05, 2600, 0.14, 'bandpass', null, 0.09); }   // Handy-Kamera
+  atem(ein, k = 1) { this.#burst(ein ? 0.2 : 0.28, ein ? 1500 : 950, 0.035 + 0.05 * k, 'bandpass'); }   // Schnaufen beim Rennen
+  wusch(sek = 3) { this.#burst(sek * 0.55, 420, 0.16); this.#burst(sek * 0.5, 900, 0.1, 'bandpass', null, sek * 0.45); }   // Flug über die Stadt
   alarmBell(hi, k = 1) { this.#tone(hi ? 920 : 690, 0.34, { type: 'square', vol: 0.045 * k }); }
   flatter() { for (let i = 0; i < 7; i++) setTimeout(() => this.#burst(0.05, 1500 + i * 90, 0.05), i * 62); }   // Tauben fliegen auf
   donner(s = 1) { setTimeout(() => { this.#burst(1.6, 160, 0.3); this.#burst(2.6, 90, 0.26); }, s * 1000); }   // fernes Grollen

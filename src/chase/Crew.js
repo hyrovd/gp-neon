@@ -1,12 +1,13 @@
+import { Sprint } from './Sprint.js?v=20261228220001';
 import * as THREE from 'three';
-import { buildFigure, buildHelicopter } from './Figure.js?v=20261228194806';
-import { buildPlane, FlugFX } from './Flieger.js?v=20261228194806';
-import { makeStreetCar } from './StreetCar.js?v=20261228194806';
-import { Car } from '../car/Car.js?v=20261228194806';
-import { Boats } from './Boats.js?v=20261228194806';
-import { makeBike } from './Bike.js?v=20261228194806';
-import { Entry, doorOf } from './Entry.js?v=20261228194806';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261228194806';
+import { buildFigure, buildHelicopter } from './Figure.js?v=20261228220001';
+import { buildPlane, FlugFX } from './Flieger.js?v=20261228220001';
+import { makeStreetCar } from './StreetCar.js?v=20261228220001';
+import { Car } from '../car/Car.js?v=20261228220001';
+import { Boats } from './Boats.js?v=20261228220001';
+import { makeBike } from './Bike.js?v=20261228220001';
+import { Entry, doorOf } from './Entry.js?v=20261228220001';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261228220001';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -211,7 +212,7 @@ export class Crew {
   }
 
   interact() {
-    if (this.P.race) return;
+    if (this.P.race || this.P.karte?.offen || this.P.cine?.locked) return;   // im Flug und bei Filmszenen keine Türen öffnen
     const t = this.target();
     if (t) { this.P.game.audio.click(); t.go(); }
     else if (this.mode === 'ride' || this.mode === 'spec') return;
@@ -372,7 +373,7 @@ export class Crew {
   }
 
   #walk(dt) {
-    const w = this.walker, ph = w.physics, frozen = this.P.over || this.busy || this.entering || this.P.cine.locked || this.P.duo?.cuffed || this.P.game.paused, K = frozen ? { fwd: 0, side: 0 } : this.keys(), inp = this.P.game.input;
+    const w = this.walker, ph = w.physics, frozen = this.P.over || this.busy || this.entering || this.P.cine.locked || this.P.duo?.cuffed || this.P.game.paused || this.P.karte?.offen, K = frozen ? { fwd: 0, side: 0 } : this.keys(), inp = this.P.game.input;
     // Ducken (Shift antippen oder halten), Springen (Leertaste)
     const dk = !frozen && (inp.virtual.has('drs') || (inp.bindings.boost || []).some((c) => inp.keys.has(c))); if (dk && !this.dkWas) { this.duck = !this.duck; this.dkAt = w.t0; } if (!dk && this.dkWas && w.t0 - this.dkAt > 0.35) this.duck = false; this.dkWas = dk; w.t0 = (w.t0 || 0) + dt;
     const jp = !frozen && (inp.keys.has('Space') || inp.virtual.has('jump')), low0 = this.standOn || 0; if (jp && !this.jpWas && this.jy <= low0 + 0.02 && !(this.down > 0) && !this.tired) { this.vy = 5.5 - this.load * 0.12; this.jy = low0 + 0.03; this.duck = false; this.stamina = Math.max(0, this.stamina - 0.07); } this.jpWas = jp;
@@ -382,9 +383,9 @@ export class Crew {
     const l = Math.hypot(mx, mz);
     if (l > 1) { mx /= l; mz /= l; }
     const go = l > 0.1 && !(this.down > 0), sprint = go && K.boost && !this.duck && this.stamina > 0.02 && !this.tired;
-    this.stamina = Math.max(0, Math.min(1, this.stamina + dt * (sprint ? -0.13 : go ? 0.1 : 0.22)));
-    if (this.stamina < 0.03) this.tired = true; else if (this.stamina > 0.3) this.tired = false;
-    const top = (sprint ? 7.8 : this.duck ? 2.5 : 4.6) * (1 - this.load * 0.075);
+    this.stamina = Math.max(0, Math.min(1, this.stamina + dt * (sprint ? -0.054 : go ? 0.13 : 0.3)));
+    if (this.stamina < 0.03) this.tired = true; else if (this.stamina > 0.22) this.tired = false;
+    const top = (sprint ? 9.45 : this.duck ? 2.5 : 4.6) * (1 - this.load * 0.02);
     this.down = Math.max(0, (this.down || 0) - dt);
     const k = 1 - Math.exp(-dt * (this.down > 0 ? 2.5 : inAir ? 2.2 : 11));
     ph.velocity.x += ((go ? mx * top : 0) - ph.velocity.x) * k; ph.velocity.z += ((go ? mz * top : 0) - ph.velocity.z) * k;
@@ -399,10 +400,10 @@ export class Crew {
     ph.speed = Math.hypot(ph.velocity.x, ph.velocity.z);
     if (this.entering && this.P.over) { this.entering.e.cancel(); this.entering = null; }
     if (this.entering) { this.entering.done = this.entering.e.step(dt, ph); this.lastX = ph.position.x; this.lastZ = ph.position.z; }
-    w.ers = this.stamina; w.ersActive = sprint;
+    w.ers = this.stamina; w.ersActive = sprint; (this.renn ||= new Sprint(this.P)).update(dt, ph, sprint && Math.hypot(ph.velocity.x, ph.velocity.z) > 6, this.stamina, inAir);
     ph.position.y += this.jy; ph.hop = this.jy; ph.hopY = ph.position.y; w.object.position.copy(ph.position); w.object.rotation.y = ph.yaw;
     const film = this.P.cine.locked;
-    this.pose = this.down > 0.35 ? 'prone' : this.down > 0 ? 'land' : this.tripT > 0 ? 'land' : inAir ? (low0 > 0.3 || this.standOn > 0.3 ? 'vault' : 'jump') : this.landT > 0 ? 'land' : this.entering ? this.entering.e.pose : this.outT > 0 ? 'carIn' : this.busy ? this.busyPose || 'work' : this.duck ? 'crouch' : this.P.duo?.talk >= 0 && ph.speed < 0.6 ? 'talk' : null; if (this.P.duo?.cuffed) this.pose = 'kneelCuffed';
+    this.pose = this.down > 0.35 ? 'prone' : this.down > 0 ? 'land' : this.tripT > 0 ? 'land' : inAir ? (low0 > 0.3 || this.standOn > 0.3 ? 'vault' : 'jump') : this.landT > 0 ? 'land' : this.entering ? this.entering.e.pose : this.outT > 0 ? 'carIn' : this.busy ? this.busyPose || 'work' : this.duck ? 'crouch' : this.P.duo?.talk >= 0 && ph.speed < 0.6 ? 'talk' : this.handyPose && ph.speed < 0.6 ? 'handy' : null; if (this.P.duo?.cuffed) this.pose = 'kneelCuffed';
     w.fig.animate(dt, this.down > 0 || film && !this.P.over && ph.speed < 0.3 ? 0 : ph.speed, this.pose);
     if (this.entering?.done) { const e = this.entering; this.entering = null; if (!this.P.over) { if (e.ride) { const d = this.P.duo?.d, free = !d || d.m === 'foot'; if (free) { if (e.kind === 'heli') this.enterHeli(); else if (e.kind === 'plane') this.enterPlane(); else this.enterCar(e.car); } else this.enterRide(e.kind, e.car); } else if (e.kind === 'heli') this.enterHeli(); else if (e.kind === 'plane') this.enterPlane(); else this.enterCar(e.car); } }
   }
@@ -570,7 +571,7 @@ export class Crew {
       const r = c.physics.right; let q = null;
       for (const s of [-1.7, 1.7]) { const x = c.physics.position.x + r.x * s, z = c.physics.position.z + r.z * s; if (C.isFree(x, z, 0.4)) { q = [x, z]; break; } }
       if (!q) continue;
-      o.pos.set(q[0], groundAt(C, q[0], q[1]), q[1]); o.vel.set(0, 0, 0); o.yaw = c.physics.yaw; o.state = 'run'; o.car = c; c.out = o; o.t = 0; o.fig.root.visible = true; o.pace = 5.7 + Math.random() * 0.7 + P.stars * 0.12;
+      o.pos.set(q[0], groundAt(C, q[0], q[1]), q[1]); o.vel.set(0, 0, 0); o.yaw = c.physics.yaw; o.state = 'run'; o.car = c; c.out = o; o.t = 0; o.fig.root.visible = true; o.pace = 6.7 + Math.random() * 0.7 + P.stars * 0.12;
     }
     for (const o of this.officers) {
       if (o.state === 'off') continue;
@@ -658,7 +659,7 @@ export class Crew {
     this.camPos.set(this.camLook.x + dx * this.camR, this.camLook.y + sp * this.camR + (fly ? 0 : 0.25), this.camLook.z + dz * this.camR);
     this.camFirst = false;
     cam.position.copy(this.camPos); cam.lookAt(this.camLook.x, this.camLook.y + (fly ? 0 : 0.2), this.camLook.z); if (plane) cam.rotateZ(-(this.plane.bank || 0) * 0.3);   // Horizont neigt sich mit
-    const fov = ski ? 62 + Math.min(22, ph.speed * 0.75) : fly ? 62 + Math.min(14, ph.speed * 0.24) + (this.P.player.ersActive ? 11 : 0) : this.walker.ersActive ? 68 : 62;
+    const fov = ski ? 62 + Math.min(22, ph.speed * 0.75) : fly ? 62 + Math.min(14, ph.speed * 0.24) + (this.P.player.ersActive ? 11 : 0) : this.walker.ersActive ? 75 : 62;
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix(); }
   }
 
@@ -734,7 +735,7 @@ export class Crew {
 
   dispose() {
     this.gone = true; if (this.P.game.touch) this.P.game.touch.onHand = null; this.mode = 'car'; this.#labels(); document.body.classList.remove('pu-ride', 'pu-car', 'pu-foot', 'pu-fly', 'pu-plane', 'pu-bike');
-    this.dragOff.abort(); this.flugFX?.dispose();
+    this.dragOff.abort(); this.renn?.dispose(); this.flugFX?.dispose();
     if (this.snd) { try { this.snd.n.stop(); this.snd.lfo.stop(); this.snd.out.disconnect(); } catch {} }
   }
 }

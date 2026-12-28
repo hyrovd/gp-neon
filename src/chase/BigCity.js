@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261228194806';
-import { buildingMaterial } from './City.js?v=20261228194806';
-import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261228194806';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261228194806';
-import { kranGeo, schiff } from './Hafen.js?v=20261228194806';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261228194806';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F } from '../utils/foto.js?v=20261228194806';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261228194806';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261228194806';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261228220001';
+import { buildingMaterial } from './City.js?v=20261228220001';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261228220001';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261228220001';
+import { kranGeo, schiff } from './Hafen.js?v=20261228220001';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261228220001';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F } from '../utils/foto.js?v=20261228220001';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261228220001';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261228220001';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -191,7 +191,7 @@ export class BigCity extends NetCity {
     const D = plan();
     super(D.map, { quality, size: BIG_SIZE, banners: true });
     this.kind = 'big'; this.big = true;
-    this.roofF = D.roof; this.rc = CELL; this.pads = D.L.pads; this.places = D.L.places; this.station = D.L.station; this.runway = RUNWAY; this.tunnel = D.tunnel; this.inTunnel = D.inTunnel;
+    this.roofF = D.roof; this.rc = CELL; this.pads = D.L.pads; this.places = D.L.places; this.plan = D.L; this.station = D.L.station; this.runway = RUNWAY; this.tunnel = D.tunnel; this.inTunnel = D.inTunnel;
     this.#ground(D); this.#towers(D.L); this.#villas(D.L); this.#harbour(D.L); this.#airfield(D.L); this.#plants(D.L); this.#tunnel(D.tunnel); this.#ramps(); umlandBauen(this, D, (...a) => this.#tiled(...a)); orteBauen(this, D, (...a) => this.#tiled(...a));
     // Reihenfolge: erst Häuser, dann Straße, Boden, Meer – Verdecktes wird so gar nicht erst berechnet
     this.group.traverse((o) => { if (o.isMesh) o.renderOrder = o.name === 'Sea' ? 3 : o.name === 'CityGround' ? (o.material.vertexColors ? 2 : 1) : 0; });

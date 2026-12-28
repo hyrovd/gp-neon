@@ -1,9 +1,11 @@
 import * as T from 'three';
-import { tuerTeile } from './InselHaus.js?v=20261228194806';
+import { tuerTeile } from './InselHaus.js?v=20261228220001';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fein, Gras, baeume } from './Details.js?v=20261228194806';
-import { moebel, wagen, AUTOS, AUTO_L, LACKE, mitFoto, verbinde, fotoFarben } from './Varianten.js?v=20261228194806';
-import { fotoStoff } from '../utils/foto.js?v=20261228194806';
+import { fein, Gras, baeume } from './Details.js?v=20261228220001';
+import { moebel, AUTOS, AUTO_L, mitFoto, verbinde, fotoFarben } from './Varianten.js?v=20261228220001';
+import { parkauto, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261228220001';
+const autolack = autoLack();
+import { fotoStoff } from '../utils/foto.js?v=20261228220001';
 
 // Follower City zum Leben erwecken: parkende Autos, Bänke, Tonnen, Cafés, Bäume, Poller am Kai, Dachtechnik, Liegen am Strand und echtes Gras.
 // Alles steht nach festen Regeln (kein Zufall zur Laufzeit), damit bei Freunden dieselben Autos am selben Platz parken.
@@ -58,7 +60,7 @@ export class InselLeben {
     const mat = fotoStoff(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, side: T.DoubleSide }), 'stadt', null, { m: 1.4, r: 0, lokal: true }), H = (x, z) => (B.art(x, z) ? B.y(x, z) : 0), steh = (o, P, E) => { P.set(o[0], o[2], o[1]); E.y = o[3]; };
     // Autos: nur ganz weiße Eckpunkte (= Lack) bekommen die Wagenfarbe
     const lack = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.28, envMapIntensity: 1.25 }); lack.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <color_vertex>', 'vColor = color;\n#ifdef USE_INSTANCING_COLOR\nif (min(color.r, min(color.g, color.b)) > 0.999) vColor = instanceColor;\n#endif'); }; lack.customProgramCacheKey = () => 'wagenLack';
-    for (const [n, l] of gruppen(L.autos, (o) => o[4])) { const g = wagen(n); tiled([[mergeGeometries([g.lack, g.rest]), lack, { color: (o, C) => C.set(LACKE[Math.floor(h2(o[0] * 1.1, o[1] * 1.7) * LACKE.length)]) }]], l, (o, P, E) => { P.set(o[0], H(o[0], o[1]) + 0.02, o[1]); E.y = o[2]; }, low ? 110 : hi ? 240 : 150); }
+    for (const [n, l] of gruppen(L.autos, (o) => o[4])) { tiled([[parkauto(n, low ? 0 : 1), autolack, { color: (o, C) => C.set(ALLTAG_LACK[Math.floor(h2(o[0] * 1.1, o[1] * 1.7) * ALLTAG_LACK.length)]) }]], l, (o, P, E) => { P.set(o[0], H(o[0], o[1]) + 0.02, o[1]); E.y = o[2]; }, low ? 110 : hi ? 240 : 150); }
     // Bäume
     const by = (o, P, E, Z) => { P.set(o[0], o[3] - 0.15, o[1]); E.y = o[0] * 3; Z.setScalar(o[2]); };
     if (hi) baeume(tiled, L.baum, by, q === 'ultra', this.laubT); else { const ast = new T.IcosahedronGeometry(1, 1), krone = (x, y, z, r, c) => farbe(ast.clone().scale(r, r * 0.85, r).translate(x, y, z), c); tiled([[verbinde([cy(0, 0, 0, 0.18, 0.28, 3, '#6b4e35', 6), krone(0, 4.4, 0, 2, '#4d7f33'), krone(1.1, 3.7, 0.4, 1.3, '#5b8f3b'), krone(-0.9, 3.8, -0.6, 1.4, '#44752e')]), mat]], low ? L.baum.filter((_, i) => i % 2) : L.baum, by, low ? 180 : 330); }
