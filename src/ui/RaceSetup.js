@@ -1,8 +1,9 @@
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261228115527';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261228115527';
-import { formatTime } from '../utils/format.js?v=20261228115527';
-import { trackSvg } from './trackSvg.js?v=20261228115527';
-import { COMPOUNDS, lapMultiplier } from '../config.js?v=20261228115527';
+import { FOLLOWER } from '../flags.js?v=20261228145448';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261228145448';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261228145448';
+import { formatTime } from '../utils/format.js?v=20261228145448';
+import { trackSvg } from './trackSvg.js?v=20261228145448';
+import { COMPOUNDS, lapMultiplier } from '../config.js?v=20261228145448';
 
 // Erklärung zum Flügel-Setup (wie beim echten Renningenieur)
 function wingHint(w, rec, auto) {
@@ -34,8 +35,8 @@ export class RaceSetupView {
     const g = this.game, rs = g.settings.data.race, sel = this.sel;
     const best = g.save.bestLaps;
     const SCENE = { park: 'Park', coast: 'Küste', desert: 'Wüste', mountain: 'Berge', city: 'Stadt', harbor: 'Hafen', polar: 'Winter', follower: 'Follower City' };
-    if (!TRACK_LAYOUTS[this.sel.track]) this.sel.track = 'neonRing';
-    const cards = Object.entries(TRACK_LAYOUTS).map(([id, t], i) => {
+    if (!TRACK_LAYOUTS[this.sel.track] || (!FOLLOWER && this.sel.track === 'followerCity')) this.sel.track = 'neonRing';
+    const cards = Object.entries(TRACK_LAYOUTS).filter(([id]) => FOLLOWER || id !== 'followerCity').map(([id, t], i) => {
       const th = t.theme || {};
       const tags = [t.custom && 'Eigene', SCENE[th.scenery], t.tunnel && 'Tunnel', th.snow && 'Schnee', th.time === 'night' && 'Nacht'].filter(Boolean);
       return `

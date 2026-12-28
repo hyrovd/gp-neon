@@ -1,5 +1,6 @@
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261228115527';
-import { writeSave } from '../utils/storage.js?v=20261228115527';
+import { FOLLOWER } from '../flags.js?v=20261228145448';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261228145448';
+import { writeSave } from '../utils/storage.js?v=20261228145448';
 
 // Tagesaufgaben: jeden Tag 3 neue Aufgaben (für alle gleich, ausgewählt nach Datum).
 // Fortschritt wird über Ereignisse im Rennen gezählt: challenges.add('laps', 1) usw.
@@ -34,7 +35,7 @@ function pickFor(date) {
   while (out.length < 3) {
     const t = pool.splice(Math.floor(r() * pool.length), 1)[0];
     const gi = Math.floor(r() * t.goals.length);
-    const tracks = Object.keys(TRACK_LAYOUTS).filter((k) => !TRACK_LAYOUTS[k].custom);
+    const tracks = Object.keys(TRACK_LAYOUTS).filter((k) => !TRACK_LAYOUTS[k].custom && (FOLLOWER || k !== 'followerCity'));
     const param = t.param ? tracks[Math.floor(r() * tracks.length)] : null;
     out.push({ id: t.id, goal: t.goals[gi], param, progress: 0, done: false, reward: Math.round(t.reward * (1 + gi * 0.5)) });
   }

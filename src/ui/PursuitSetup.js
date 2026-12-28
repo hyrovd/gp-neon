@@ -1,13 +1,14 @@
 // Verfolgungsjagd auswählen: Karte, Modus und Auto nur antippen – los geht es erst mit "Weiter".
-import { icon } from './icons.js?v=20261228115527';
-import { kartenBilder } from './kartenBilder.js?v=20261228115527';
-import { writeSave } from '../utils/storage.js?v=20261228115527';
-import { checkpointsFor, startStarsFor } from '../chase/Mission.js?v=20261228115527';
-import { canUpgradeGt } from './GtShop.js?v=20261228115527';
-import { gtTotal } from '../progress/ChaseTuning.js?v=20261228115527';
-import { COUPS, DIFFS, moneyOf } from '../chase/Coup.js?v=20261228115527';
-import { RIVALS, BOSSES } from '../chase/StreetRace.js?v=20261228115527';
-import { ownSong } from '../audio/OwnSong.js?v=20261228115527';
+import { FOLLOWER } from '../flags.js?v=20261228145448';
+import { icon } from './icons.js?v=20261228145448';
+import { kartenBilder } from './kartenBilder.js?v=20261228145448';
+import { writeSave } from '../utils/storage.js?v=20261228145448';
+import { checkpointsFor, startStarsFor } from '../chase/Mission.js?v=20261228145448';
+import { canUpgradeGt } from './GtShop.js?v=20261228145448';
+import { gtTotal } from '../progress/ChaseTuning.js?v=20261228145448';
+import { COUPS, DIFFS, moneyOf } from '../chase/Coup.js?v=20261228145448';
+import { RIVALS, BOSSES } from '../chase/StreetRace.js?v=20261228145448';
+import { ownSong } from '../audio/OwnSong.js?v=20261228145448';
 
 // Was fürs Straßenrennen gewählt ist (Gegner, Art) + neue Zufalls-Strecke
 export const streetOptions = (save) => { const s = save.pursuit?.street || {}; return { type: s.type === 'drift' ? 'drift' : 'race', place: ['berg', 'hafen'].includes(s.place) ? s.place : 'neon', diff: Math.max(0, Math.min(3, s.diff ?? 0)), boss: s.diff === 4 ? Math.min(BOSSES.length - 1, s.boss || 0) : null, seed: 1 + Math.floor(Math.random() * 1e9) }; };
@@ -32,7 +33,7 @@ export class PursuitSetup {
   get unlocked() { return Math.max(1, this.game.save.pursuit?.level || 1); }
   get state() {
     const s = this.game.save.pursuit || {};
-    return { map: ['follower', 'big'].includes(s.map) ? s.map : 'neon', type: s.street?.type === 'drift' ? 'drift' : 'race', place: ['berg', 'hafen'].includes(s.street?.place) ? s.street.place : 'neon', rival: Math.max(0, Math.min(4, s.street?.diff ?? 0)), mode: s.mode === 'street' ? 'street' : s.mode === 'coup' && s.map === 'big' ? 'coup' : s.mode === 'mission' ? 'mission' : 'free', car: s.car === 'f1' ? 'f1' : 'gt', lvl: Math.min(this.unlocked, s.playLevel || this.unlocked), coup: Math.min(s.coup || 1, s.playCoup || s.coup || 1), diff: Math.max(0, Math.min(3, s.diff ?? 1)) };
+    return { map: (FOLLOWER ? ['follower', 'big'] : ['big']).includes(s.map) ? s.map : 'neon', type: s.street?.type === 'drift' ? 'drift' : 'race', place: ['berg', 'hafen'].includes(s.street?.place) ? s.street.place : 'neon', rival: Math.max(0, Math.min(4, s.street?.diff ?? 0)), mode: s.mode === 'street' ? 'street' : s.mode === 'coup' && s.map === 'big' ? 'coup' : s.mode === 'mission' ? 'mission' : 'free', car: s.car === 'f1' ? 'f1' : 'gt', lvl: Math.min(this.unlocked, s.playLevel || this.unlocked), coup: Math.min(s.coup || 1, s.playCoup || s.coup || 1), diff: Math.max(0, Math.min(3, s.diff ?? 1)) };
   }
 
   set(ch) {
@@ -60,7 +61,7 @@ export class PursuitSetup {
           <section><h3>${street ? '1. Strecke' : '1. Karte'}</h3>
             ${street ? card('place', 'neon', '🌃', 'Neon-Viertel', 'Kreuz und quer, jedes Mal neu') + card('place', 'berg', '⛰️', 'Bergstraße', 'Enge Kurven im Abendrot') + card('place', 'hafen', '🚢', 'Hafen', 'Zwischen Schiffen und Kränen') : `${card('map', 'neon', '🌃', 'Neon-Viertel', 'Nachtstadt mit Gassen')}
             ${card('map', 'big', '🌴', 'Apex City', 'Große Stadt, Strand, Berge')}
-            ${card('map', 'follower', '🏝️', 'Follower City', 'Inseln und Brücken')}`}</section>
+            ${FOLLOWER ? card('map', 'follower', '🏝️', 'Follower City', 'Inseln und Brücken') : ''}`}</section>
           <section><h3>2. Modus</h3>
             ${card('mode', 'free', '🗺️', 'Freie Fahrt', 'Fahr, wohin du willst')}
             ${card('mode', 'mission', '🏁', 'Mission', `${checkpointsFor(s.lvl)} Checkpoints${st ? ` · ${'★'.repeat(st)}` : ''}`)}

@@ -1,16 +1,16 @@
-import { freeOld } from '../utils/free.js?v=20261228115527';
+import { freeOld } from '../utils/free.js?v=20261228145448';
 import * as THREE from 'three';
-import { vorwaermen } from '../utils/vorwaermen.js?v=20261228115527';
-import { lade } from '../ui/Lade.js?v=20261228115527';
-import { makeXmas, isXmas } from './Xmas.js?v=20261228115527';
+import { vorwaermen } from '../utils/vorwaermen.js?v=20261228145448';
+import { lade } from '../ui/Lade.js?v=20261228145448';
+import { makeXmas, isXmas } from './Xmas.js?v=20261228145448';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { createCarModel } from '../car/CarModel.js?v=20261228115527';
-import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261228115527';
-import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261228115527';
-import { HomeStage } from './HomeStage.js?v=20261228115527';
-import { baueWerkstatt } from './Werkstatt.js?v=20261228115527';
-import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228115527';
+import { createCarModel } from '../car/CarModel.js?v=20261228145448';
+import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261228145448';
+import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261228145448';
+import { HomeStage } from './HomeStage.js?v=20261228145448';
+import { baueWerkstatt } from './Werkstatt.js?v=20261228145448';
+import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228145448';
 
 // Weicher Schatten direkt unter dem Auto (Reifen stehen auf dem Boden statt zu schweben)
 let contactTex = null;
@@ -320,6 +320,9 @@ export class Showroom {
     if (!this.stage) { this.stage = new HomeStage(this, gtColors); this.stageKey = key; this.stage.split = mode === 'f1' ? 1 : mode === 'police' ? 0 : 0.5; this.stage.onHover = this.onHover; }
     this.stage.setGt(gtColors); this.stage.setMode(mode);
   }
+
+  // Auto eines anderen Teams (F1-Gelände in der Stadt)
+  teamAuto(colors) { return createCarModel(colors, {}).root; }
 
   // Kopie des eigenen Autos für andere Szenen
   copyCar(group) {

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261228115527';
+import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261228145448';
 
 // Fluchtflugzeug: zweimotoriges Reiseflugzeug. Nase zeigt nach +z, Räder stehen auf y = 0.
 // Der Rumpf hat eine gemalte Haut (Fenster, Tür, Streifen, Nieten), bewegliche Ruder, Klappen und einziehbares Fahrwerk.

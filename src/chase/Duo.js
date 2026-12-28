@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildFigure } from './Figure.js?v=20261228115527';
-import { nameTag } from '../online/Friends.js?v=20261228115527';
-import { validAvatar } from '../utils/avatar.js?v=20261228115527';
+import { buildFigure } from './Figure.js?v=20261228145448';
+import { nameTag } from '../online/Friends.js?v=20261228145448';
+import { validAvatar } from '../utils/avatar.js?v=20261228145448';
 
 // Der große Coup ZU ZWEIT. Läuft über denselben Raum wie die Freunde-Rennen:
 //  d  = mein Zustand (Position, Auto, Haltung …), ev = wichtige Ereignisse (werden wiederholt, bis sie angekommen sind),
@@ -13,7 +13,7 @@ const MODES = ['car', 'foot', 'ride', 'fly', 'plane', 'boat', 'cuffed', 'out'];
 const POSES = [null, 'crouch', 'jump', 'land', 'work', 'pickup', 'prone', 'door', 'carIn', 'sit', 'vault', 'talk', 'free', 'kneelCuffed', 'cheer', 'sit', 'dance', 'ski', 'skiTuck', 'skiAir', 'drink'];
 const FAR = 12000;   // Zimmer und Skipark liegen weit außerhalb der Stadt
 const OFF = ['off', 'run', 'back', 'late', 'watch', 'down'];
-const EVENTS = ['card', 'safe', 'bag', 'lose', 'dia', 'alarm', 'grab', 'talkend', 'reset', 'park', 'heli', 'fleet', 'course', 'win', 'lost', 'free', 'stars', 'esc', 'jam', 'left', 'noise'];
+const EVENTS = ['card', 'safe', 'bag', 'lose', 'dia', 'alarm', 'grab', 'talkend', 'reset', 'park', 'heli', 'fleet', 'course', 'win', 'lost', 'free', 'stars', 'esc', 'jam', 'left', 'noise', 'strom', 'laut', 'innen', 'hinten'];
 const SEND = 1 / 14, FREE_S = 45;
 export const LINES = ['Schöne Uhr haben Sie da!', 'Wie lange geht Ihre Schicht noch?', 'Wissen Sie, wo die Toilette ist?', 'Ist das hier immer so ruhig?', 'Mein Onkel war auch Wachmann!', 'Haben Sie das Spiel gestern gesehen?', 'Ganz schön warm hier drin, oder?', 'Welches Auto fahren Sie so?'];
 const ANSWERS = ['Hm, ja. Danke.', 'Noch drei Stunden …', 'Da hinten links.', 'Meistens schon.', 'Ach, wirklich?', 'Klar, was für ein Tor!', 'Kann man so sagen.', 'Einen alten Kombi.'];
@@ -194,5 +194,5 @@ export class Duo {
   draw(x, H, k) { if (!this.d || this.gone) return; const p = this.body.position; x.fillStyle = '#10131c'; x.beginPath(); x.arc((p.x + H) * k, (p.z + H) * k, 4.6, 0, 7); x.fill(); x.fillStyle = this.d.m === 'cuffed' && this.time % 0.6 < 0.3 ? '#ff4a4a' : '#5bffa0'; x.beginPath(); x.arc((p.x + H) * k, (p.z + H) * k, 3.5, 0, 7); x.fill(); }
   // Schlussbild: Freund jubelt neben mir
   celebrate(root, dt) { if (this.gone) return; this.party = true; const f = this.fig; f.root.visible = root.visible; const a = root.rotation.y; f.root.scale.setScalar(1); f.root.position.set(root.position.x - Math.cos(a) * 1.15, root.position.y, root.position.z + Math.sin(a) * 1.15); f.root.rotation.set(0, a + 0.15, 0); this.tag.visible = true; this.bubble.visible = false; f.animate(dt, 0, 'cheer'); }
-  dispose() { this.el?.remove(); const f = this.f; f.refreshInfo(); f.r?.presence({ state: 'lobby', d: null, ev: null, w: null, duo: null, ready: f.isHost }).catch(() => {}); }
+  dispose() { this.el?.remove(); const f = this.f; f.refreshInfo(); const weiter = f.lastGo > this.go;   /* das Nächste läuft schon an: Zustand nicht zurücksetzen */ f.r?.presence({ ...(weiter ? {} : { state: 'lobby', ready: f.isHost }), d: null, ev: null, w: null, duo: null }).catch(() => {}); }
 }

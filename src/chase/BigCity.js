@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261228115527';
-import { buildingMaterial } from './City.js?v=20261228115527';
-import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261228115527';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261228115527';
-import { kranGeo, schiff } from './Hafen.js?v=20261228115527';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261228115527';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F } from '../utils/foto.js?v=20261228115527';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261228115527';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261228115527';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261228145448';
+import { buildingMaterial } from './City.js?v=20261228145448';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261228145448';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261228145448';
+import { kranGeo, schiff } from './Hafen.js?v=20261228145448';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261228145448';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F } from '../utils/foto.js?v=20261228145448';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261228145448';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261228145448';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -447,6 +447,6 @@ export class BigCity extends NetCity {
   update(dt, time, cam) {
     const cull = cam && this.cullT - dt <= 0;
     super.update(dt, time, cam); if (this.gras) this.gras.uT.value = time % 1000; if (this.laubT) this.laubT.value = time % 1000;
-    if (cull) for (const t of this.tiles) { const d = Math.max(0, Math.hypot(t.x - cam.x, t.z - cam.z) - 177); t.m.visible = d < t.far && !(d < t.ab); t.m.castShadow = t.shadow && d < 90; }
+    if (cull) for (const t of this.tiles) { const d = Math.max(0, Math.hypot(t.x - cam.x, t.z - cam.z) - 177); t.m.visible = d < Math.min(t.far, this.umkreis ?? { low: 250, medium: 400 }[this.quality] ?? 1e9) && !(d < t.ab); t.m.castShadow = t.shadow && d < 90; }
   }
 }

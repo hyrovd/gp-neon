@@ -1,13 +1,13 @@
-import { validAvatar } from '../utils/avatar.js?v=20261228115527';
+import { validAvatar } from '../utils/avatar.js?v=20261228145448';
 import * as THREE from 'three';
-import { createCarModel, bakeStatic } from '../car/CarModel.js?v=20261228115527';
-import { lanRoomService } from './LanRoom.js?v=20261228115527';
-import { p2pRoomService } from './P2PRoom.js?v=20261228115527';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261228115527';
-import { registerSharedTrack } from '../track/CustomTracks.js?v=20261228115527';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261228115527';
-import { gtLook } from '../progress/ChaseTuning.js?v=20261228115527';
-import { resolveCollisions } from '../race/Collisions.js?v=20261228115527';
+import { createCarModel, bakeStatic } from '../car/CarModel.js?v=20261228145448';
+import { lanRoomService } from './LanRoom.js?v=20261228145448';
+import { p2pRoomService } from './P2PRoom.js?v=20261228145448';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261228145448';
+import { registerSharedTrack } from '../track/CustomTracks.js?v=20261228145448';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261228145448';
+import { gtLook } from '../progress/ChaseTuning.js?v=20261228145448';
+import { resolveCollisions } from '../race/Collisions.js?v=20261228145448';
 
 // Zeit vom Startsignal bis "Ampel aus": Kameraflug (~4 s) + Startampel (5,6 s)
 export const LIGHTS_SEQ = 5.6;
@@ -27,7 +27,7 @@ function cleanLobby(l) {
     track: shared ? shared.id : builtIn ? o.track : 'neonRing',
     ...(shared ? { custom: shared.custom } : {}),
     laps: Math.max(1, Math.min(10, Math.round(Number(o.laps) || 3))),
-    fmode: ['race', 'hotlap', 'knockout', 'coup', 'life', 'street'].includes(o.fmode) ? o.fmode : 'race', stype: o.stype === 'drift' ? 'drift' : 'race', splace: ['berg', 'hafen'].includes(o.splace) ? o.splace : 'neon', city: o.city === 'follower' ? 'follower' : 'big',   // Freies Leben zu zweit: welche Stadt
+    fmode: ['race', 'hotlap', 'knockout', 'coup', 'life', 'street'].includes(o.fmode) ? o.fmode : 'race', stype: o.stype === 'drift' ? 'drift' : 'race', splace: ['berg', 'hafen'].includes(o.splace) ? o.splace : 'neon', city: o.city === 'follower' ? 'follower' : 'big', stadt: !!o.stadt,   // Freies Leben zu zweit: welche Stadt
    
     coup: Math.max(1, Math.min(3, Math.round(Number(o.coup) || 1))), diff: Math.max(0, Math.min(3, Math.round(Number(o.diff ?? 1) || 0))),   // Coup zu zweit
     dur: [2, 3, 5].includes(Number(o.dur)) ? Number(o.dur) : 3,
@@ -227,6 +227,7 @@ export class Friends {
   start() {
     if (!this.isHost || !this.r || !this.allReady() || this.starting) return;
     const duo = ['coup', 'life', 'street'].includes(this.lobby.fmode), ps = this.players(); if (duo && ps.length !== 2) return;
+    if (this.lobby.fmode === 'life' && this.lobby.city !== 'follower') this.lobby = { ...this.lobby, stadt: true };   // Treffpunkt Stadt: danach wieder dorthin
     const go = Date.now(), lo = go + START_DELAY;
     this.r.presence({ host: true, lobby: this.lobby, go, lo, clk: Date.now(), state: 'race', ready: true, mate: duo ? ps.find((p) => !p.sameTab).peer : null, fin: null, p: null, lap: 0, prog: 0, best: null, out: 0 }).catch(() => {});
     // Erst das Startsignal rausschicken, dann laden: das Laden blockiert den Browser und damit auch das Senden

@@ -1,4 +1,4 @@
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261228115527';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261228145448';
 
 // Kleine Streckenkarte als SVG (aus den Kontrollpunkten, weich mit Catmull-Rom → Bézier)
 export function trackSvg(id, cls = '') {

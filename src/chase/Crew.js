@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { buildFigure, buildHelicopter } from './Figure.js?v=20261228115527';
-import { buildPlane, FlugFX } from './Flieger.js?v=20261228115527';
-import { makeStreetCar } from './StreetCar.js?v=20261228115527';
-import { Car } from '../car/Car.js?v=20261228115527';
-import { Boats } from './Boats.js?v=20261228115527';
-import { makeBike } from './Bike.js?v=20261228115527';
-import { Entry, doorOf } from './Entry.js?v=20261228115527';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261228115527';
+import { buildFigure, buildHelicopter } from './Figure.js?v=20261228145448';
+import { buildPlane, FlugFX } from './Flieger.js?v=20261228145448';
+import { makeStreetCar } from './StreetCar.js?v=20261228145448';
+import { Car } from '../car/Car.js?v=20261228145448';
+import { Boats } from './Boats.js?v=20261228145448';
+import { makeBike } from './Bike.js?v=20261228145448';
+import { Entry, doorOf } from './Entry.js?v=20261228145448';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261228145448';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -186,7 +186,7 @@ export class Crew {
   // ------------------------------------------------------------ Aus- und Einsteigen
   target() {   // was könnte man gerade tun? -> { text, go }
     const P = this.P; if (P.race) return null;   // im Straßenrennen bleibt man im Auto
-    if (this.mode === 'car') return Math.abs(this.car.physics.speed) < 5 ? { text: 'Aussteigen', go: () => this.exitCar() } : null;
+    if (this.mode === 'car') return Math.abs(this.car.physics.speed) < 5 ? P.life?.welt?.action(this.car.physics.position, 5) || { text: 'Aussteigen', go: () => this.exitCar() } : null;
     if (this.mode === 'fly') return this.air < 0.7 && Math.hypot(this.heli.physics.velocity.x, this.heli.physics.velocity.z) < 4 ? { text: 'Aussteigen', go: () => this.exitHeli() } : null;
     if (this.mode === 'plane') return this.air < 0.5 && this.plane.physics.speed < 4 ? { text: 'Aussteigen', go: () => this.exitPlane() } : null;
     if (this.mode === 'boat') return Math.abs(this.boats.active.physics.speed) < 4 && this.boats.land(this.boats.active.physics.position) ? { text: 'An Land gehen', go: () => this.exitBoat() } : null;

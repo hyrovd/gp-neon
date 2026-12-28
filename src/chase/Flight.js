@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { inselDeko } from './InselDeko.js?v=20261228115527';
+import { inselDeko } from './InselDeko.js?v=20261228145448';
 
 // Flucht durch die Luft: leuchtende Ringe zwischen Hochhäusern, über Berge und knapp übers Wasser, am Ende selbst landen.
 // Verpasste Ringe: Die Polizei-Hubschrauber holen auf. Hubschrauber und Flugzeug haben eigene Strecken.
@@ -14,7 +14,7 @@ export class Flight {
     const P = this.p = coup.p, d = coup.diff, C = P.city; this.coup = coup; this.kind = kind; this.i = 0; this.hit = 0; this.miss = 0; this.combo = 0; this.done = false; this.t = 0; this.tail = 0;
     this.group = new THREE.Group(); this.group.name = 'Flight'; P.game.scene.add(this.group);
     this.R = kind === 'plane' ? [22, 19, 17, 14][d] : [13, 11, 9.5, 8][d]; this.move = [0, 0, 2.5, 4][d];
-    this.passive = !!net; const list = net ? net.map(([x, y, z]) => V(x, y, z)) : kind === 'plane' ? PLANE.filter((_, i) => d >= 3 || ![2, 7].includes(i)).map(([x, z, y]) => V(x, y, z)) : this.#heliCourse([5, 7, 9, 11][d]);
+    this.passive = !!net; const list = net ? net.map(([x, y, z]) => V(x, y, z)) : kind === 'plane' ? PLANE.filter((_, i) => d >= 3 || ![2, 7].includes(i)).map(([x, z, y]) => V(x, y, z)) : this.#heliCourse([4, 5, 7, 8][d]);
     if (kind === 'plane' && !net) for (const q of list) if (q.z < 520) q.y = Math.max(q.y, this.#top(q.x, q.z, this.R + 6) + this.R + 5);
     // Häuser, Kräne oder Berge zwischen zwei Ringen -> beide höher setzen
     if (kind === 'plane' && !net) for (let i = 1; i < list.length - 2; i++) { const a = list[i - 1], b = list[i]; let top = 0; for (let k = 1; k < 12; k++) top = Math.max(top, this.#top(a.x + (b.x - a.x) * k / 12, a.z + (b.z - a.z) * k / 12, 9)); if (top) { a.y = Math.max(a.y, top + 11); b.y = Math.max(b.y, top + 11); } }

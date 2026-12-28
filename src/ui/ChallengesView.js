@@ -1,5 +1,5 @@
-import { icon } from './icons.js?v=20261228115527';
-import { esc } from './Menu.js?v=20261228115527';
+import { icon } from './icons.js?v=20261228145448';
+import { esc } from './Menu.js?v=20261228145448';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 

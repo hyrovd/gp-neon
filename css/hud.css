@@ -709,3 +709,52 @@ body.pu-foot #touch .t-extra .t-jump { width: clamp(74px, 23vh, 104px); height: 
 #lade-zeichen.an { opacity: 1; }
 #lade-zeichen i { width: 16px; height: 16px; border-radius: 50%; border: 3px solid rgba(255,255,255,.2); border-top-color: #19e3ff; animation: lade-dreh .8s linear infinite; will-change: transform; }
 @keyframes lade-dreh { to { transform: rotate(360deg); } }
+
+/* Handy im Spiel: Knopf neben der Karte, dahinter die Orte zum Springen */
+#pursuit .handy { pointer-events: auto; font-family: var(--font); }
+#pursuit .hy-auf { position: absolute; left: 212px; bottom: 22px; width: 54px; height: 62px; display: grid; place-items: center; border-radius: 15px; border: 2px solid rgba(120,140,255,.55); background: rgba(8,11,22,.8); color: #fff; cursor: pointer; }
+#pursuit .hy-auf svg { width: 28px; height: 28px; } #pursuit .hy-auf kbd { position: absolute; right: -7px; top: -8px; padding: 2px 7px; border-radius: 6px; background: #19e3ff; color: #06121c; font: 800 12px var(--font); }
+#pursuit .hy-tel { position: absolute; left: 280px; bottom: 22px; width: 392px; max-height: calc(100vh - 110px); overflow-y: auto; padding: 14px; border-radius: 28px; border: 3px solid #2b3350; background: linear-gradient(170deg, rgba(22,28,54,.97), rgba(9,11,24,.97)); box-shadow: 0 18px 50px rgba(0,0,0,.6); animation: hy-rein .22s ease-out; z-index: 8; }
+@keyframes hy-rein { from { transform: translateY(24px); opacity: 0; } }
+#pursuit .hy-kopf { display: flex; align-items: center; gap: 10px; font: 700 14px var(--font); } #pursuit .hy-kopf button { width: 40px; height: 40px; border: 0; border-radius: 12px; background: rgba(255,255,255,.1); color: #fff; font-size: 16px; cursor: pointer; }
+#pursuit .hy-geld { margin-left: auto; display: flex; align-items: center; gap: 7px; color: #ffd23a; font: 800 18px var(--font); } #pursuit .hy-geld i { width: 17px; height: 17px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff2b0, #ffc21a 55%, #d88a00); }
+#pursuit .hy-tel h3 { margin: 6px 0 10px; font: 800 20px var(--font); }
+#pursuit .hy-apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+#pursuit .hy-apps button { min-height: 86px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 1px solid rgba(255,255,255,.1); border-radius: 16px; background: rgba(255,255,255,.07); color: #fff; cursor: pointer; }
+#pursuit .hy-apps button:hover { background: rgba(25,227,255,.2); } #pursuit .hy-apps button.zu { opacity: .45; }
+#pursuit .hy-apps i { font: normal 26px/1 system-ui; } #pursuit .hy-apps b { font: 700 12px/1.1 var(--font); text-align: center; } #pursuit .hy-apps small { color: #9fb3d9; font: 600 11px var(--font); }
+#pursuit .hy-menue { width: 100%; min-height: 44px; margin-top: 10px; border: 0; border-radius: 14px; background: #2c3764; color: #fff; font: 700 14px var(--font); cursor: pointer; }
+body.touch-mode #pursuit .hy-auf kbd { display: none; } body.touch-mode #pursuit .hy-auf { left: 282px; top: 10px; bottom: auto; width: 52px; height: 56px; }
+body.touch-mode #pursuit .hy-tel { left: 50%; top: 8px; bottom: 8px; width: min(560px, 74vw); max-height: none; margin-left: calc(min(560px, 74vw) / -2); } body.touch-mode #pursuit .hy-apps { grid-template-columns: repeat(5, 1fr); }
+@media (min-height: 600px) and (min-width: 761px) { body.touch-mode #pursuit .hy-auf { left: calc(max(20px, env(safe-area-inset-left)) + clamp(210px, 31vh, 290px) + 12px); top: 104px; width: 62px; height: 70px; } body.touch-mode #pursuit .hy-tel { top: 90px; bottom: auto; max-height: calc(100vh - 110px); } }
+
+#pursuit .hy-bonus { background: linear-gradient(90deg, #ffc21a, #ff8a1a); color: #1a1204; }
+body.touch-mode.handy-auf :is(#top-buttons, #coins, #touch) { visibility: hidden; }   /* sonst liegt das Kreuz vom Handy darunter */
+/* Läden in der Stadt */
+#pursuit .laden { position: absolute; left: 26px; top: 90px; width: 440px; max-height: calc(100vh - 130px); display: flex; flex-direction: column; padding: 14px; border-radius: 22px; border: 2px solid rgba(120,140,255,.5); background: rgba(10,13,26,.94); color: #fff; font-family: var(--font); pointer-events: auto; z-index: 30; animation: hy-rein .18s; }
+#pursuit .laden.hidden { display: none; }
+#pursuit .ld-kopf { display: flex; align-items: center; gap: 12px; font: 800 20px var(--font); } #pursuit .ld-kopf .ld-preis { margin-left: auto; font-size: 18px; } #pursuit .ld-kopf button { width: 42px; height: 42px; border: 0; border-radius: 12px; background: rgba(255,255,255,.12); color: #fff; font-size: 17px; cursor: pointer; }
+#pursuit .ld-liste { overflow-y: auto; } #pursuit .laden h4 { margin: 10px 0 6px; font: 700 14px var(--font); color: #9fb3d9; }
+#pursuit .ld-reihe { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; } #pursuit .laden h4 + .ld-reihe { margin-top: 0; }
+#pursuit .ld-reihe button { position: relative; min-height: 112px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 4px; border: 2px solid rgba(255,255,255,.1); border-radius: 14px; background: rgba(255,255,255,.06); color: #fff; cursor: pointer; } #pursuit .ld-reihe button:hover { background: rgba(25,227,255,.18); } #pursuit .ld-reihe button:disabled { opacity: .4; cursor: default; } #pursuit .ld-reihe button.an { border-color: #3dff9a; }
+#pursuit .ld-reihe em { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 12px; font: normal 25px/1 system-ui; } #pursuit .ld-reihe b { font: 700 12px/1.1 var(--font); text-align: center; } #pursuit .ld-reihe u { position: absolute; left: -3px; top: -5px; padding: 2px 6px; border-radius: 7px; background: #ff2e88; font: 800 10px var(--font); text-decoration: none; }
+#pursuit .ld-preis { display: flex; align-items: center; gap: 5px; color: #ffd23a; font: 800 14px var(--font); } #pursuit .ld-preis i { width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff1a8, #ffb400 70%); } #pursuit .ld-da { color: #3dff9a; font: 700 12px var(--font); }
+body.touch-mode.handy-auf #coin-feed { visibility: hidden; }
+body.touch-mode #pursuit .laden { top: 8px; left: 50%; margin-left: calc(min(560px, 74vw) / -2); width: min(560px, 74vw); max-height: calc(100vh - 16px); }
+/* Freunde in der Stadt */
+#pursuit .hy-fr { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 6px 6px 6px 14px; border-radius: 14px; background: rgba(61,255,154,.12); font: 700 15px var(--font); } #pursuit .hy-fr button { min-height: 42px; padding: 0 14px; border: 0; border-radius: 11px; background: #1fbf74; color: #04150c; font: 800 13px var(--font); cursor: pointer; } #pursuit .hy-fr button:disabled { background: rgba(255,255,255,.16); color: #fff; }
+#pursuit .hy-emo { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 8px; } #pursuit .hy-emo button { min-height: 44px; border: 0; border-radius: 12px; background: rgba(255,255,255,.08); font-size: 22px; cursor: pointer; }
+.treff { position: fixed; left: 50%; top: 74px; z-index: 90; transform: translateX(-50%); width: max-content; max-width: min(460px, 82vw); padding: 12px 18px; border-radius: 18px; border: 2px solid #3dff9a; background: rgba(10,13,26,.95); color: #fff; font: 700 17px/1.3 var(--font); text-align: center; pointer-events: auto; } .treff.hidden { display: none; } .treff p { margin: 0; } .treff div { display: flex; justify-content: center; gap: 12px; margin-top: 10px; } .treff .btn.small { min-width: 120px; min-height: 48px; justify-content: center; } .treff > .btn { margin-top: 10px; }
+/* Einbruch: Plan-Bildschirm */
+#pursuit .eb-plan { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 40; width: min(980px, 94vw); padding: 18px 22px; border-radius: 22px; border: 2px solid rgba(120,170,255,.5); background: rgba(9,14,28,.95); color: #fff; pointer-events: auto; }
+#pursuit .eb-plan.hidden, #pursuit .eb-spaeh.hidden { display: none; }
+#pursuit .eb-kopf { display: flex; align-items: baseline; gap: 14px; margin-bottom: 12px; font: 900 26px var(--font); } #pursuit .eb-kopf small { font: 700 16px var(--font); opacity: .8; }
+#pursuit .eb-mitte { display: grid; grid-template-columns: 1.1fr 1fr; gap: 16px; align-items: center; } #pursuit .eb-mitte canvas { width: 100%; border-radius: 14px; }
+#pursuit .eb-wege { display: flex; flex-direction: column; gap: 10px; }
+#pursuit .eb-wege button { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 14px; border-radius: 14px; border: 2px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: #fff; text-align: left; cursor: pointer; }
+#pursuit .eb-wege button:hover, #pursuit .eb-wege button.an { border-color: #27e7ff; background: rgba(39,231,255,.14); }
+#pursuit .eb-wege em { font: 26px system-ui; } #pursuit .eb-wege span { flex: 1; } #pursuit .eb-wege b { display: block; font: 800 17px var(--font); } #pursuit .eb-wege small { font: 600 13px var(--font); opacity: .78; } #pursuit .eb-wege i { font: 800 15px var(--font); opacity: .6; }
+#pursuit .eb-wege .eb-spaeh { border-style: dashed; }
+body.touch-mode #pursuit .eb-wege i { display: none; } body.eb-an .touch, body.eb-an #touch { visibility: hidden; }
+#pursuit .eb-news { margin: 8px auto; padding: 8px 14px; max-width: 620px; border-radius: 10px; background: rgba(200,30,40,.22); font: 600 14px var(--font); } #pursuit .eb-news b { margin-right: 8px; color: #ff6a6a; }
+@media (max-height: 500px) { #pursuit .eb-plan { padding: 8px 14px; } #pursuit .eb-kopf { font-size: 18px; margin-bottom: 6px; } #pursuit .eb-wege { gap: 6px; } #pursuit .eb-wege button { min-height: 52px; padding: 4px 10px; } #pursuit .eb-wege b { font-size: 14px; } #pursuit .eb-wege small { font-size: 11px; } }

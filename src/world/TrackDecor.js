@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261228115527';
-import { baueTribuenen, rasenLogos } from './Tribuene.js?v=20261228115527';
-import { Boxengasse, boxenPlatz } from './Boxengasse.js?v=20261228115527';
-import { buildUltraCrowd } from './UltraCrowd.js?v=20261228115527';
+import { ultraTreeParts } from './UltraTrees.js?v=20261228145448';
+import { baueTribuenen, rasenLogos } from './Tribuene.js?v=20261228145448';
+import { Boxengasse, boxenPlatz } from './Boxengasse.js?v=20261228145448';
+import { buildUltraCrowd } from './UltraCrowd.js?v=20261228145448';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadModel } from '../utils/models.js?v=20261228115527';
-import { gravelTexture, adTexture } from '../utils/textures.js?v=20261228115527';
-import { an, stoff, prop, gummi, randErde, strasse } from './F1Foto.js?v=20261228115527';
+import { loadModel } from '../utils/models.js?v=20261228145448';
+import { gravelTexture, adTexture } from '../utils/textures.js?v=20261228145448';
+import { an, stoff, prop, gummi, randErde, strasse } from './F1Foto.js?v=20261228145448';
 
 // Streckenbauten aus blender/build_props.py automatisch entlang der Strecke platzieren:
 // Start-Brücke, Boxengebäude, Tribünen mit Publikum, Kiesbetten, Reifenstapel, Werbetafeln, Flutlicht, Bäume.
