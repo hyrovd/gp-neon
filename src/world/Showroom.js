@@ -1,16 +1,16 @@
-import { freeOld } from '../utils/free.js?v=20261228184605';
+import { freeOld } from '../utils/free.js?v=20261228194806';
 import * as THREE from 'three';
-import { vorwaermen } from '../utils/vorwaermen.js?v=20261228184605';
-import { lade } from '../ui/Lade.js?v=20261228184605';
-import { makeXmas, isXmas } from './Xmas.js?v=20261228184605';
+import { vorwaermen } from '../utils/vorwaermen.js?v=20261228194806';
+import { lade } from '../ui/Lade.js?v=20261228194806';
+import { makeXmas, isXmas } from './Xmas.js?v=20261228194806';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { createCarModel } from '../car/CarModel.js?v=20261228184605';
-import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261228184605';
-import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261228184605';
-import { HomeStage } from './HomeStage.js?v=20261228184605';
-import { baueWerkstatt } from './Werkstatt.js?v=20261228184605';
-import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228184605';
+import { createCarModel } from '../car/CarModel.js?v=20261228194806';
+import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261228194806';
+import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261228194806';
+import { HomeStage } from './HomeStage.js?v=20261228194806';
+import { baueWerkstatt } from './Werkstatt.js?v=20261228194806';
+import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228194806';
 
 // Weicher Schatten direkt unter dem Auto (Reifen stehen auf dem Boden statt zu schweben)
 let contactTex = null;

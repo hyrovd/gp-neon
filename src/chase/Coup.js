@@ -1,15 +1,15 @@
-import { Tuer, blatt, zimmerBereit } from './Tuer.js?v=20261228184605';
+import { Tuer, blatt, zimmerBereit } from './Tuer.js?v=20261228194806';
 import * as THREE from 'three';
-import { buildBag, buildFigure } from './Figure.js?v=20261228184605';
-import { Flight } from './Flight.js?v=20261228184605';
-import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261228184605';
-import { halle } from './Halle.js?v=20261228184605';
-import { tresorDeko } from './Tresor.js?v=20261228184605';
-import { Passanten } from './Viertel.js?v=20261228184605';
-import { writeSave } from '../utils/storage.js?v=20261228184605';
-import { fotoAn, fotoLaden } from '../utils/foto.js?v=20261228184605';
-import { innenFertig, innenStoff } from './Raeume.js?v=20261228184605';
-import { Einbruch } from './Einbruch.js?v=20261228184605';
+import { buildBag, buildFigure } from './Figure.js?v=20261228194806';
+import { Flight } from './Flight.js?v=20261228194806';
+import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261228194806';
+import { halle } from './Halle.js?v=20261228194806';
+import { tresorDeko } from './Tresor.js?v=20261228194806';
+import { Passanten } from './Viertel.js?v=20261228194806';
+import { writeSave } from '../utils/storage.js?v=20261228194806';
+import { fotoAn, fotoLaden } from '../utils/foto.js?v=20261228194806';
+import { innenFertig, innenStoff } from './Raeume.js?v=20261228194806';
+import { Einbruch } from './Einbruch.js?v=20261228194806';
 
 // "Der große Coup": hinfahren, hineinlaufen, Kameras + Laser ausweichen, Tresor knacken, Taschen holen, mit dem Hubschrauber fliehen.
 // Die Räume liegen direkt im Gebäude (Außenhülle wird ausgeblendet, solange man drin ist). Keine Waffen, keine Verletzten.
@@ -276,6 +276,10 @@ export class Coup {
   }
   #getCard() { const P = this.p; P.crew.busy = true; this.busyT = 0.5; this.onBusy = () => { P.duo?.send('card'); this.card = true; this.cardM.visible = false; P.game.audio.coin?.(); P.banner('SCHLÜSSELKARTE!', 'Damit geht die Tür zum Laserflur auf', 2.4); }; }
   #getDiamond() { const P = this.p; P.crew.busy = true; this.busyT = 1.3; this.onBusy = () => { if (this.diamond) return; P.duo?.send('dia'); this.mine++; this.diamond = 1; this.myDia = true; this.dia.visible = this.dome.visible = false; P.crew.load = this.load; this.#carry(); P.game.audio.fanfare?.(); this.#alarm('Der Diamant war gesichert!'); }; }
+  rausDach() {
+    const P = this.p, w = P.crew.walker.physics; P.tuer?.ende(); this.#leave(); this.place.group.visible = true; this.room.visible = false; this.#lamps(false);
+    w.reset(this.ein.orte.dach.clone().setY(0), Math.PI); P.crew.camYaw = Math.PI; P.crew.camFirst = true;
+  }
   #leave(back = false) {
     const P = this.p; this.inside = false; P.crew.solids = []; if (back && !this.alarm && !this.ein.offen) this.#alarm('Die Nottür war gesichert!');
     P.duo?.endTalk(); if (P.duo?.mateInside) { this.phase = 'fahren'; P.banner('DRAUSSEN', `${P.duo.name} ist noch drin. Halt das Auto bereit!`, 3); return; }

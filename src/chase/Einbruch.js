@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { Topf, box, cyl, ring } from '../world/Topf.js?v=20261228184605';
-import { writeSave } from '../utils/storage.js?v=20261228184605';
+import { Topf, box, cyl, ring } from '../world/Topf.js?v=20261228194806';
+import { writeSave } from '../utils/storage.js?v=20261228194806';
 
 // Der Einbruch: ein Plan-Bildschirm, drei Wege hinein, Strom, Bohrer, neugierige Wachen und Kunden, die heimlich telefonieren.
 // Räume, Wachen und Flucht stecken in Coup.js, hier ist nur das drumherum. Keine Waffen, niemand wird verletzt.
@@ -94,12 +94,22 @@ export class Einbruch {
     const C = this.C, D = this.P.duo;
     if (this.anruf && near(this.anruf.p.x, this.anruf.p.z, 2.4)) return { text: 'Beruhigen: „Alles gut!“', go: () => { this.anruf = null; this.ruhe = 20; this.P.banner('GUT GEMACHT', 'Er legt wieder auf', 1.8); } };
     if (!C.card && !this.innen && near(C.gx, C.zA - 1.1, 1.7) && this.imGang) return { text: 'Tür von innen öffnen', go: () => { this.innen = true; D?.send('innen'); } };
-    if (this.offen && !C.carries && near(-this.W + 0.9, this.mz, 1.6)) return C.p.tuer?.aktiv ? null : { text: 'Tür aufmachen', go: () => C.tuer('hinten') };
+    const p = this.P.crew.walker.physics.position, sx = this.W - 1.1, zumSeil = Math.hypot(p.x - C.place.x - sx, p.z - C.place.z - this.mz), zumTresor = Math.hypot(p.x - C.place.x - C.vx, p.z - C.place.z - C.zB - 1);
+    if (this.seil.visible && zumSeil < 1.5 && (zumSeil < zumTresor || C.opened)) return { text: C.carries ? `Am Seil hoch und raus! (${C.loot} Coins)` : 'Am Seil hochklettern', go: () => this.#hoch() };
+    if (this.offen && near(-this.W + 0.9, this.mz, 1.6)) return C.p.tuer?.aktiv ? null : { text: C.carries ? `Raus hier! (${C.loot} Coins)` : 'Tür aufmachen', go: () => C.tuer('hinten') };
     if (L === 'schleichen' && !C.card && near(C.vx, C.zB + 1, 2)) return { text: this.bohrK ? 'Weiterbohren' : `${C.vaultN} aufbohren (laut!)`, go: () => this.#bohrer() };
     return null;
   }
   #dauer(t, f) { const C = this.C; this.P.crew.busy = true; C.busyT = t; C.onBusy = f; }
   #strom() { this.stromAus = true; this.stromT = STROM; this.P.game.audio.crash?.(0.12); this.P.banner('STROM AUS!', `Laser und Kameras gehen erst nach ${STROM} s im Haus wieder an`, 3); if (this.C.inside) this.C.licht(true); }
+  // am Seil wieder hinauf, übers Dach und die Leiter hinunter in die Gasse
+  #hoch() {
+    const C = this.C, P = this.P, obj = P.crew.walker.object, o0 = this.orte.dach, q = C.world(this.W - 1.1, this.mz), y = C.room.position.y; let fertig = false;
+    P.cine.play({ lock: true, end: () => { if (fertig) return; fertig = true; obj.visible = true; C.rausDach(); }, shots: [
+      { t: 1.1, start: () => { obj.visible = false; P.banner('HOCH!', 'Zurück aufs Dach', 1.4); }, cam: (u, o) => { o.pos.set(q.x - 3.4, y + 1.5 + u, q.z + 0.5); o.look.set(q.x, y + 1.4 + u * 3, q.z); o.fov = 58; } },
+      { t: 1.2, out: true, start: () => { C.place.group.visible = true; }, cam: (u, o) => { o.pos.set(o0.x - 3.2, 7 - u * 5.2, o0.z - 4); o.look.set(o0.x, 8.4 - u * 6.6, o0.z + 0.9); o.fov = 58; } },
+    ] });
+  }
   #klettern() {
     const C = this.C, P = this.P, W = P.crew.walker, o0 = this.orte.dach, obj = W.object; let fertig = false; const rein = () => { if (fertig) return; fertig = true; obj.visible = true; C.rein('dach'); };
     P.cine.play({ lock: true, end: rein, shots: [

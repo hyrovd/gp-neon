@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure } from './Figure.js?v=20261228184605';
-import { rng } from './NetCity.js?v=20261228184605';
-import { Tricks } from './Tricks.js?v=20261228184605';
-import { skiDeko } from './SkiDeko.js?v=20261228184605';
-import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228184605';
-import { writeSave } from '../utils/storage.js?v=20261228184605';
+import { buildFigure } from './Figure.js?v=20261228194806';
+import { rng } from './NetCity.js?v=20261228194806';
+import { Tricks } from './Tricks.js?v=20261228194806';
+import { skiDeko } from './SkiDeko.js?v=20261228194806';
+import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228194806';
+import { writeSave } from '../utils/storage.js?v=20261228194806';
 
 // Skipark von Follower City: eigene Piste weit außerhalb der Stadt. Unten steht der Sessellift, mit dem man wirklich hochfährt.
 // z läuft talwärts (0 = Start, LEN = Ziel), Höhe kommt aus hill(x, z).
