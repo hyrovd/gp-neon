@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { festeTeile } from './Villa.js?v=20261228145448';
+import { festeTeile } from './Villa.js?v=20261228184605';
 
 // Klare Viertel in Apex City: Namen, Tore, Lichterketten, Fahnen und Wegweiser. Wo welcher Laden steht, sagt LAEDEN.
 const T = THREE;

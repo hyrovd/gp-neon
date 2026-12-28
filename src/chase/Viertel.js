@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person } from './Figure.js?v=20261228145448';
-import { wagen, mitFoto, verbinde } from './Varianten.js?v=20261228145448';
-import { fotoAn, fotoStoff } from '../utils/foto.js?v=20261228145448';
+import { buildFigure, person } from './Figure.js?v=20261228184605';
+import { wagen, mitFoto, verbinde } from './Varianten.js?v=20261228184605';
+import { fotoAn, fotoStoff } from '../utils/foto.js?v=20261228184605';
 
 // Umgebung von Bank, Juwelier und Casino: Läden nebenan, Vorplatz, Gasse mit Hinterausgang, Rollläden – und Passanten beim Coup.
 // Koordinaten wie im Gebäude: Tür bei x = 0, z = 0; +z zeigt zur Straße (Gehweg 8,6 m breit), -z ins Haus.
@@ -98,7 +98,7 @@ export function baueViertel(k, p) {
   // --- parkende Autos, Parkstreifen
   for (const [X, kind] of PARKER[k]) { auto(S, GL, LI, X, 7, kind, AU); for (const s of [-1, 1]) S.box(X + s * (LAENGE[kind] / 2 + 0.7), 0.008, 7, 0.1, 0.012, 2.3, '#f1f1ec'); }
   // --- Gasse hinter dem Haus: Hinterausgang, Container, Kisten, Lampe
-  const bz = -p.d; S.box(-half + 5, 0, bz - 0.06, 1.5, 2.6, 0.14, '#5a3c26').box(-half + 5, 2.6, bz - 0.5, 2.2, 0.1, 1, '#4b525c'); LI.box(-half + 5, 2.75, bz - 0.12, 0.9, 0.28, 0.06, '#58ff9a'); schild('NOTAUSGANG', '#0f5a34', '#e8fff0', -half + 5, 3.25, bz - 0.14, 1.9, 0.36, Math.PI);
+  const bz = -p.d; S.box(-half + 4.27, 0, bz - 0.06, 0.16, 2.5, 0.14, '#4b525c').box(-half + 5.73, 0, bz - 0.06, 0.16, 2.5, 0.14, '#4b525c').box(-half + 5, 2.38, bz - 0.06, 1.62, 0.16, 0.14, '#4b525c').box(-half + 5, 2.6, bz - 0.5, 2.2, 0.1, 1, '#4b525c'); LI.box(-half + 5, 2.75, bz - 0.12, 0.9, 0.28, 0.06, '#58ff9a'); schild('NOTAUSGANG', '#0f5a34', '#e8fff0', -half + 5, 3.25, bz - 0.14, 1.9, 0.36, Math.PI);
   for (const [X, c] of [[-half + 10, '#2f6b4a'], [-half + 13, '#3a5f8a'], [half - 6, '#2f6b4a']]) S.box(X, 0.15, bz - 0.85, 2.1, 1.05, 1.15, c).box(X, 1.2, bz - 0.85, 2.2, 0.09, 1.25, '#23272e'); for (let i = 0; i < 5; i++) S.box(half - 10 - i * 0.95, i % 3 === 2 ? 0.62 : 0, bz - 0.6 - (i % 2) * 0.2, 0.8, 0.6, 0.7, i % 2 ? '#b0804a' : '#9a6a3a', i * 0.2);
   // --- Alarmlampen an der Schauseite
   const lampM = new T.MeshBasicMaterial({ color: '#5a1512', toneMapped: false }), lamps = new Sammler(); for (const s of [-1, 1]) lamps.put(new T.SphereGeometry(0.26, 12, 8), '#ffffff', s * 2.95, 4.75, 0.3);

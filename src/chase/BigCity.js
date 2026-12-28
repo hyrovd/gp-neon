@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261228145448';
-import { buildingMaterial } from './City.js?v=20261228145448';
-import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261228145448';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261228145448';
-import { kranGeo, schiff } from './Hafen.js?v=20261228145448';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261228145448';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F } from '../utils/foto.js?v=20261228145448';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261228145448';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261228145448';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261228184605';
+import { buildingMaterial } from './City.js?v=20261228184605';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261228184605';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261228184605';
+import { kranGeo, schiff } from './Hafen.js?v=20261228184605';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261228184605';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F } from '../utils/foto.js?v=20261228184605';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261228184605';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261228184605';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -334,8 +334,7 @@ export class BigCity extends NetCity {
     const cg = new THREE.CylinderGeometry(0.55, 0.68, colH, 16); for (let i = 0; i < n; i++) { const x = (i / (n - 1) - 0.5) * (p.w - 4); if (Math.abs(x) < 1.8) continue; mk(cg, look[1], { metalness: k === 'bank' ? 0 : 0.7, roughness: 0.35 }).position.set(x, colH / 2, 2.2); }
     mk(new THREE.BoxGeometry(p.w, 1.1, 4), look[1], { metalness: k === 'bank' ? 0 : 0.5 }).position.set(0, colH + 0.5, 1.6);
     if (k === 'bank') { const t = new THREE.Shape([new THREE.Vector2(-p.w / 2, 0), new THREE.Vector2(p.w / 2, 0), new THREE.Vector2(0, 5)]); mk(new THREE.ExtrudeGeometry(t, { depth: 4, bevelEnabled: false }), look[0]).position.set(0, colH + 1, -0.4); }
-    mk(new THREE.BoxGeometry(4.4, 4.2, 0.3), '#16202c', glass).position.set(0, 2.1, 0.1);
-    mk(new THREE.BoxGeometry(5.2, 4.6, 0.2), look[1], { metalness: 0.7, roughness: 0.3 }).position.set(0, 2.3, 0);
+    const ta = mk(new THREE.BoxGeometry(4.4, 4.2, 0.3), '#16202c', glass), tb = mk(new THREE.BoxGeometry(5.2, 4.6, 0.2), look[1], { metalness: 0.7, roughness: 0.3 }); ta.position.set(0, 2.1, 0.1); tb.position.set(0, 2.3, 0); p.tafel = [ta, tb];
     const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const x = c.getContext('2d'); x.fillStyle = look[4]; x.fillRect(0, 0, 1024, 160); x.strokeStyle = look[3]; x.lineWidth = 8; x.strokeRect(8, 8, 1008, 144); x.fillStyle = look[3]; x.font = '900 104px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(look[2], 512, 84, 950);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     const s = new THREE.Mesh(new THREE.PlaneGeometry(p.w * 0.62, p.w * 0.62 * 160 / 1024), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); s.position.set(0, colH + (k === 'bank' ? 2.4 : 2.8), 3.75); G.add(s);

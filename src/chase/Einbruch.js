@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { Topf, box, cyl, ring } from '../world/Topf.js?v=20261228145448';
-import { writeSave } from '../utils/storage.js?v=20261228145448';
+import { Topf, box, cyl, ring } from '../world/Topf.js?v=20261228184605';
+import { writeSave } from '../utils/storage.js?v=20261228184605';
 
 // Der Einbruch: ein Plan-Bildschirm, drei Wege hinein, Strom, Bohrer, neugierige Wachen und Kunden, die heimlich telefonieren.
 // Räume, Wachen und Flucht stecken in Coup.js, hier ist nur das drumherum. Keine Waffen, niemand wird verletzt.
@@ -33,7 +33,7 @@ export class Einbruch {
     const g = this.group = new T.Group(); g.position.set(this.C.place.x, 0, this.C.place.z); g.add(m.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.45 })), l.mesh(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), false)); this.C.group.add(g);
     // drinnen: Tür am linken Ende des Gangs, Schacht mit Seil am rechten Ende
     const { W, HI } = { W: w / 2 - 0.6, HI: 5.2 }, C = this.C, mz = (C.zA + C.zB) / 2, i = new Topf(), k = new Topf(); this.W = W; this.mz = mz;
-    B(i, -W + 0.05, 0, mz, 0.12, 2.5, 1.5, '#4b525c'); B(i, -W + 0.12, 0, mz, 0.06, 2.35, 1.25, '#b3241f'); B(i, -W + 0.18, 1, mz + 0.42, 0.06, 0.06, 0.24, '#d8b25a'); B(k, -W + 0.12, 2.6, mz, 0.06, 0.24, 0.8, '#58ff9a');
+    for (const s of [-1, 1]) B(i, -W + 0.05, 0, mz + s * 0.74, 0.12, 2.5, 0.18, '#4b525c'); B(i, -W + 0.05, 2.36, mz, 0.12, 0.16, 1.66, '#4b525c'); B(k, -W + 0.12, 2.6, mz, 0.06, 0.24, 0.8, '#58ff9a');
     B(i, W - 1.1, HI - 0.1, mz, 1.3, 0.1, 1.3, '#14171c'); for (const s of [-1, 1]) { B(i, W - 1.1 + s * 0.68, HI - 0.16, mz, 0.08, 0.14, 1.44, '#aab2bd'); B(i, W - 1.1, HI - 0.16, mz + s * 0.68, 1.44, 0.14, 0.08, '#aab2bd'); }
     const r = this.innenG = new T.Group(); r.add(i.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.4 })), k.mesh(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), false)); C.room.add(r);
     this.seil = new T.Mesh(new T.CylinderGeometry(0.022, 0.022, HI - 0.7, 8).translate(W - 1.1, HI / 2 + 0.3, mz), new T.MeshStandardMaterial({ color: '#d9c08a', roughness: 1 })); this.seil.visible = false; r.add(this.seil);
@@ -86,7 +86,7 @@ export class Einbruch {
     const C = this.C, D = this.P.duo, darf = (this.P.stars === 0 || D?.mateInside) && (C.phase === 'fahren' || D?.mateInside), nah = (q, r) => Math.hypot(p.x - q.x, p.z - q.z) < r; if (p.y > 3) return null;
     if (!this.stromAus && !C.alarm && nah(this.orte.strom, 1.7)) return { text: 'Strom abschalten', go: () => this.#dauer(1.4, () => { this.#strom(); D?.send('strom'); }) };
     if (!darf) return null;
-    if (nah(this.orte.hinten, 1.9)) return this.offen ? { text: 'Durch die Hintertür rein', go: () => C.rein('hinten') } : { text: 'Türschloss knacken', go: () => C.schloss(2, 'Türschloss', () => { this.offen = true; D?.send('hinten'); C.rein('hinten'); }) };
+    if (nah(this.orte.hinten, 1.9)) return this.offen ? { text: 'Tür aufmachen', go: () => C.rein('hinten') } : { text: 'Türschloss knacken', go: () => C.schloss(2, 'Türschloss', () => { this.offen = true; D?.send('hinten'); C.rein('hinten'); }) };
     if (nah(this.orte.dach, 2)) return { text: 'Leiter hochklettern', go: () => this.#klettern() };
     return null;
   }
@@ -94,7 +94,7 @@ export class Einbruch {
     const C = this.C, D = this.P.duo;
     if (this.anruf && near(this.anruf.p.x, this.anruf.p.z, 2.4)) return { text: 'Beruhigen: „Alles gut!“', go: () => { this.anruf = null; this.ruhe = 20; this.P.banner('GUT GEMACHT', 'Er legt wieder auf', 1.8); } };
     if (!C.card && !this.innen && near(C.gx, C.zA - 1.1, 1.7) && this.imGang) return { text: 'Tür von innen öffnen', go: () => { this.innen = true; D?.send('innen'); } };
-    if (this.offen && !C.carries && near(-this.W + 0.9, this.mz, 1.6)) return { text: 'Zurück in die Gasse', go: () => C.raus(true) };
+    if (this.offen && !C.carries && near(-this.W + 0.9, this.mz, 1.6)) return C.p.tuer?.aktiv ? null : { text: 'Tür aufmachen', go: () => C.tuer('hinten') };
     if (L === 'schleichen' && !C.card && near(C.vx, C.zB + 1, 2)) return { text: this.bohrK ? 'Weiterbohren' : `${C.vaultN} aufbohren (laut!)`, go: () => this.#bohrer() };
     return null;
   }

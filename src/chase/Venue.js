@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person } from './Figure.js?v=20261228145448';
-import { innenStoff } from './Raeume.js?v=20261228145448';
-import { fotoAn } from '../utils/foto.js?v=20261228145448';
+import { buildFigure, person } from './Figure.js?v=20261228184605';
+import { innenStoff } from './Raeume.js?v=20261228184605';
+import { fotoAn } from '../utils/foto.js?v=20261228184605';
 
 // Einrichtung und Leute für Bank und Casino (der Juwelier hat nachts zu und steht in Coup.js).
 // Alle Koordinaten sind Raum-Koordinaten: Tür bei z = 0, nach innen negativ.
@@ -143,10 +143,11 @@ export function buildCasino(C, { box, mat, gold, dark, W, zA }) {
 
 // ------------------------------------------------------------ Tresorraum / Lagerraum hinten
 export function buildStore(C, { box, mat, gold, dark, W, D, zA, zB }) {
+  const hx = -C.place.w / 2 + 5, mz = (zA + zB) / 2;   // Notausgang hinten, Hintertür links im Gang: dort bleibt die Wand frei
   const G = C.room, casino = C.c.id === 'casino', M = [], H = [], fo = fotoAn('innen');
   if (fo) {   // Flur und hinterer Raum: Betonwände (hauchdünn vor der Saalwand), im Flur Riffelblech
-    const bt = innenStoff(mat('#9b9d9a', { roughness: 0.85 }), 'beton'), gx = C.gx; for (const s of [-1, 1]) box(s > 0 ? W - 0.006 : -W, s > 0 ? W : -W + 0.006, -D, zA - 0.2, C.HI, bt, { deco: true });
-    box(-W, W, -D, -D + 0.006, C.HI, bt, { deco: true }); box(-W, gx - 1.5, zA - 0.206, zA - 0.2, C.HI, bt, { deco: true }); box(gx + 1.5, W, zA - 0.206, zA - 0.2, C.HI, bt, { deco: true }); box(gx - 1.5, gx + 1.5, zA - 0.206, zA - 0.2, C.HI - 3.6, bt, { y: 3.6, deco: true });
+    const bt = innenStoff(mat('#9b9d9a', { roughness: 0.85 }), 'beton'), gx = C.gx; box(W - 0.006, W, -D, zA - 0.2, C.HI, bt, { deco: true }); for (const [a, b, y] of [[-D, mz - 0.65, 0], [mz + 0.65, zA - 0.2, 0], [mz - 0.65, mz + 0.65, 2.37]]) box(-W, -W + 0.006, a, b, C.HI - y, bt, { y, deco: true });
+    for (const [a, b, y] of [[-W, hx - 0.7, 0], [hx + 0.7, W, 0], [hx - 0.7, hx + 0.7, 2.37]]) box(a, b, -D, -D + 0.006, C.HI - y, bt, { y, deco: true }); box(-W, gx - 1.5, zA - 0.206, zA - 0.2, C.HI, bt, { deco: true }); box(gx + 1.5, W, zA - 0.206, zA - 0.2, C.HI, bt, { deco: true }); box(gx - 1.5, gx + 1.5, zA - 0.206, zA - 0.2, C.HI - 3.6, bt, { y: 3.6, deco: true });
     const r = new T.Mesh(new T.PlaneGeometry(W * 2, zA - zB).rotateX(-Math.PI / 2), innenStoff(mat('#6a7078', { roughness: 0.5, metalness: 0.35 }), 'riffel')); r.position.set(0, 0.026, (zA + zB) / 2); r.receiveShadow = true; G.add(r);
   }
   // Flur und hinterer Raum: glatter Betonboden statt Teppich/Marmor
@@ -181,18 +182,18 @@ export function buildStore(C, { box, mat, gold, dark, W, D, zA, zB }) {
     const line = mat('#e9b41c', { roughness: 0.8 }); for (const s of [-1, 1]) box(-w, w, mid + s * 1.5 - 0.05, mid + s * 1.5 + 0.05, 0.01, line, { y: 0.03, deco: true });
     if (casino) {
       const rack = innenStoff(mat('#4c535d', { roughness: 0.5, metalness: 0.5 }), 'stahl'), cases = [], cc = [], bottles = [], bc = [];
-      for (const y of [0.5, 1.15, 1.8, 2.45]) box(-w, w, -D + 0.02, -D + 0.42, 0.04, rack, { y, deco: true });
-      for (let x = -w; x <= w; x += 2.2) box(x - 0.03, x + 0.03, -D + 0.02, -D + 0.42, 2.7, rack, { deco: true });
-      let n = 0; for (const y of [0.54, 1.19, 1.84]) for (let x = -w + 0.45; x < w - 0.3; x += 0.62, n++) { const k = (n * 7) % 11; if (k < 6) { cases.push([x, y + 0.18, -D + 0.22, 0, 1]); cc.push(['#c0263c', '#1f7a4d', '#24559c', '#d8a43a', '#6b3fa0', '#b0804a'][k]); } else if (k < 10) for (const d of [-0.16, 0, 0.16]) { bottles.push([x + d, y + 0.17, -D + 0.22]); bc.push(['#2f6b3a', '#8a4a1c', '#c9d6dc', '#7a1f2c'][k - 6]); } }
+      const weg = (x, r) => Math.abs(x - hx) < 0.9 + r; for (const y of [0.5, 1.15, 1.8, 2.45]) for (const [a, b] of [[-w, hx - 0.92], [hx + 0.92, w]]) if (b > a) box(a, b, -D + 0.02, -D + 0.42, 0.04, rack, { y, deco: true });
+      for (let x = -w; x <= w; x += 2.2) if (!weg(x, 0.03)) box(x - 0.03, x + 0.03, -D + 0.02, -D + 0.42, 2.7, rack, { deco: true });
+      let n = 0; for (const y of [0.54, 1.19, 1.84]) for (let x = -w + 0.45; x < w - 0.3; x += 0.62, n++) { if (weg(x, 0.27)) continue; const k = (n * 7) % 11; if (k < 6) { cases.push([x, y + 0.18, -D + 0.22, 0, 1]); cc.push(['#c0263c', '#1f7a4d', '#24559c', '#d8a43a', '#6b3fa0', '#b0804a'][k]); } else if (k < 10) for (const d of [-0.16, 0, 0.16]) { bottles.push([x + d, y + 0.17, -D + 0.22]); bc.push(['#2f6b3a', '#8a4a1c', '#c9d6dc', '#7a1f2c'][k - 6]); } }
       inst(G, new T.BoxGeometry(0.5, 0.34, 0.32), innenStoff(mat('#ffffff', { roughness: 0.55 }), 'leder'), cases, cc); inst(G, new T.BoxGeometry(0.12, 0.05, 0.015), gold, cases.map(([x, y]) => [x, y + 0.05, -D + 0.39]));
       inst(G, new T.CylinderGeometry(0.022, 0.05, 0.34, 10), mat('#ffffff', { roughness: 0.15 }), bottles, bc);
       sign('LAGER · NUR PERSONAL', '#7a1f2c', '#f4d58a', 0, 2.82, 3.4, 0.42);
     } else {
-      const m = new T.Mesh(new T.PlaneGeometry(w * 2, 3), innenStoff(new T.MeshStandardMaterial({ roughness: 0.3, metalness: 0.7, map: canvas(256, 256, (x) => { x.fillStyle = '#7f8791'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 4; i++) for (let j = 0; j < 8; j++) { const g = x.createLinearGradient(0, j * 32, 0, j * 32 + 32); g.addColorStop(0, (i * 3 + j) % 7 ? '#c3c9d1' : '#e2c06a'); g.addColorStop(1, (i * 3 + j) % 7 ? '#8d949e' : '#a9842f'); x.fillStyle = g; x.fillRect(i * 64 + 2, j * 32 + 2, 60, 28); x.fillStyle = '#2a2e35'; x.fillRect(i * 64 + 8, j * 32 + 8, 18, 8); x.fillStyle = '#d8b25a'; x.beginPath(); x.arc(i * 64 + 48, j * 32 + 16, 4, 0, 7); x.fill(); } }, [w * 2 / 1.6, 2]) }), 'stahl', { k: 0.7 }));
-      m.position.set(0, 1.7, back); G.add(m); sign('TRESORRAUM', '#14233d', '#f0cf7a', 0, 2.95, 3, 0.42);
+      const m = innenStoff(new T.MeshStandardMaterial({ roughness: 0.3, metalness: 0.7, map: canvas(256, 256, (x) => { x.fillStyle = '#7f8791'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 4; i++) for (let j = 0; j < 8; j++) { const g = x.createLinearGradient(0, j * 32, 0, j * 32 + 32); g.addColorStop(0, (i * 3 + j) % 7 ? '#c3c9d1' : '#e2c06a'); g.addColorStop(1, (i * 3 + j) % 7 ? '#8d949e' : '#a9842f'); x.fillStyle = g; x.fillRect(i * 64 + 2, j * 32 + 2, 60, 28); x.fillStyle = '#2a2e35'; x.fillRect(i * 64 + 8, j * 32 + 8, 18, 8); x.fillStyle = '#d8b25a'; x.beginPath(); x.arc(i * 64 + 48, j * 32 + 16, 4, 0, 7); x.fill(); } }, [w * 2 / 1.6, 2]) }), 'stahl', { k: 0.7 });
+      for (const [a, b, y0] of [[-w, hx - 0.88, 0.2], [hx + 0.88, w, 0.2], [hx - 0.88, hx + 0.88, 2.56]]) if (b > a) { const g = new T.PlaneGeometry(b - a, 3.2 - y0), U = g.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, (a + U.getX(i) * (b - a) + w) / (2 * w), (y0 + U.getY(i) * (3.2 - y0) - 0.2) / 3); const q = new T.Mesh(g, m); q.position.set((a + b) / 2, (y0 + 3.2) / 2, back); G.add(q); } sign('TRESORRAUM', '#14233d', '#f0cf7a', 0, 2.95, 3, 0.42);
     }
   }
   // Flur: Spinde, Rohre, Warnstreifen
   const hz = canvas(128, 32, (x) => { x.fillStyle = '#e9b41c'; x.fillRect(0, 0, 128, 32); x.fillStyle = '#16171b'; for (let k = -1; k < 5; k++) { x.beginPath(); x.moveTo(k * 32, 32); x.lineTo(k * 32 + 16, 32); x.lineTo(k * 32 + 32, 0); x.lineTo(k * 32 + 16, 0); x.fill(); } }, [W * 0.9, 1]), st = new T.Mesh(new T.PlaneGeometry(W * 1.9, 0.18), new T.MeshStandardMaterial({ map: hz, roughness: 0.7 })); st.position.set(0, 0.9, zB + 0.27); G.add(st);
-  const lk = []; for (let k = 0; k < 7; k++) lk.push([-W + 0.35, 1, zB + 0.6 + k * 0.62]); inst(G, new T.BoxGeometry(0.5, 2, 0.58), innenStoff(mat('#3f5a72', { roughness: 0.45, metalness: 0.4 }), 'stahl'), lk.filter((q) => q[2] < zA - 0.5));
+  const lk = []; for (let k = 0; k < 7; k++) lk.push([-W + 0.35, 1, zB + 0.6 + k * 0.62]); inst(G, new T.BoxGeometry(0.5, 2, 0.58), innenStoff(mat('#3f5a72', { roughness: 0.45, metalness: 0.4 }), 'stahl'), lk.filter((q) => q[2] < zA - 0.5 && Math.abs(q[2] - mz) > 1.15));
 }

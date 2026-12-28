@@ -463,7 +463,7 @@ export default {
   "Schlüsselkarte nehmen": "Take the key card",
   "Gespräch beenden": "End the chat",
   "Mit dem Wachmann reden": "Talk to the guard",
-  "Rausgehen": "Go outside",
+  "Rausgehen": "Go outside", "Tür aufmachen": "Open door",
   "Hinterausgang in die Gasse": "Back exit to the alley",
   "Hinterausgang (löst Alarm aus)": "Back exit (sets off the alarm)",
   "Die Nottür war gesichert!": "The emergency door was alarmed!",

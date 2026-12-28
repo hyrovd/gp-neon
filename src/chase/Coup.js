@@ -1,14 +1,15 @@
+import { Tuer, blatt, zimmerBereit } from './Tuer.js?v=20261228184605';
 import * as THREE from 'three';
-import { buildBag, buildFigure } from './Figure.js?v=20261228145448';
-import { Flight } from './Flight.js?v=20261228145448';
-import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261228145448';
-import { halle } from './Halle.js?v=20261228145448';
-import { tresorDeko } from './Tresor.js?v=20261228145448';
-import { Passanten } from './Viertel.js?v=20261228145448';
-import { writeSave } from '../utils/storage.js?v=20261228145448';
-import { fotoAn, fotoLaden } from '../utils/foto.js?v=20261228145448';
-import { innenFertig, innenStoff } from './Raeume.js?v=20261228145448';
-import { Einbruch } from './Einbruch.js?v=20261228145448';
+import { buildBag, buildFigure } from './Figure.js?v=20261228184605';
+import { Flight } from './Flight.js?v=20261228184605';
+import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261228184605';
+import { halle } from './Halle.js?v=20261228184605';
+import { tresorDeko } from './Tresor.js?v=20261228184605';
+import { Passanten } from './Viertel.js?v=20261228184605';
+import { writeSave } from '../utils/storage.js?v=20261228184605';
+import { fotoAn, fotoLaden } from '../utils/foto.js?v=20261228184605';
+import { innenFertig, innenStoff } from './Raeume.js?v=20261228184605';
+import { Einbruch } from './Einbruch.js?v=20261228184605';
 
 // "Der große Coup": hinfahren, hineinlaufen, Kameras + Laser ausweichen, Tresor knacken, Taschen holen, mit dem Hubschrauber fliehen.
 // Die Räume liegen direkt im Gebäude (Außenhülle wird ausgeblendet, solange man drin ist). Keine Waffen, keine Verletzten.
@@ -39,6 +40,7 @@ export class Coup {
     this.lockS = this.d.lock + [0, 8, 16][level - 1]; this.delayS = this.d.delay + [0, 4, 13][level - 1]; this.phase = 'fahren'; this.inside = false; this.sus = 0; this.taken = 0; this.alarm = false; this.time = 0; this.hold = 0;
     this.group = new THREE.Group(); this.group.name = 'Coup'; p.game.scene.add(this.group);
     this.#room(); this.#marker(); this.#ui(); this.leute = new Passanten(this); this.#ereignis(); this.ein = new Einbruch(this);
+    { const L = [...this.lights, this.hemi], frei = () => !this.inside && !p.tuer && !p.over && !this.gone; zimmerBereit(p, { raum: this.room, lampen: L, weiter: frei, licht: (an) => { if (!frei()) return; if (an) this.#lamps(true); else this.#lamps(false); this.room.visible = an || !!this.spaeht; } }).then(() => { this.raumFertig = true; }); }
     // Auto steht so, dass die Fahrt zum Ziel nach vorn losgeht (auf der richtigen Spur)
     { const n = p.city.net, ph = p.player.physics, a = n.nearest(ph.position.x, ph.position.z), q = n.at(a.e, a.s), s = (this.place.x - q.x) * q.dx + (this.place.z - q.z) * q.dz > 0 ? 1 : -1, o = n.at(a.e, a.s, -2.6 * s); ph.reset(new THREE.Vector3(o.x, 0, o.z), q.yaw + (s > 0 ? 0 : Math.PI)); p.player.syncVisual(0); }
     p.crew.escape = d.plane ? 'plane' : 'heli';
@@ -105,11 +107,20 @@ export class Coup {
     const L = this.lights = [new THREE.PointLight('#ffe9c8', 90, 34, 1.6), new THREE.PointLight('#ffe9c8', 60, 26, 1.6)]; L[0].position.set(this.place.x, 4.4, this.place.z - D * 0.23); L[1].position.set(this.place.x + vx * 0.4, 4.4, this.place.z - D * 0.72);
     this.hemi = new THREE.HemisphereLight('#fff4e4', '#6a5c50', 0); this.group.add(...L, this.hemi); this.#lamps(false);   // Lampen bleiben in der Szene (nur dunkel), sonst ruckelt es beim Betreten
     // Wände
-    box(-W - 0.6, W + 0.6, -0.3, 0.1, HI, wall); box(-W - 0.6, W + 0.6, -d, -D, HI, wall); box(-W - 0.6, -W, -D, 0, HI, wall); box(W, W + 0.6, -D, 0, HI, wall);
+    // vorn, hinten (Notausgang) und links im Gang (Hintertür) mit echten Türöffnungen
+    const loch = (x0, x1, z0, z1, h) => { box(x0, x1, z0, z1, HI - h - 0.02, wall, { y: h + 0.02, deco: true }); box(x0, x1, z0, z1, 0.02, dark, { deco: true }); const s = { x0: x0 + this.place.x, x1: x1 + this.place.x, z0: z0 + this.place.z, z1: z1 + this.place.z }; S.push(s); return s; }, hx = -w / 2 + 5, mz = (zA + zB) / 2, tl = (bw, bh, x, y, z, ry, o) => { const b = blatt(bw, bh, o); b.position.set(x, y, z); b.rotation.y = ry; return b; }, GLAS = { farbe: '#8a6d2f', glas: '#8fc4e8', breit: 2 }, ROT = { farbe: '#b3241f', glas: '#8d99a8' };
+    box(-W - 0.6, -1.5, -0.3, 0.1, HI, wall); box(1.5, W + 0.6, -0.3, 0.1, HI, wall); box(-W - 0.6, hx - 0.7, -d, -D, HI, wall); box(hx + 0.7, W + 0.6, -d, -D, HI, wall); box(-W - 0.6, -W, -D, mz - 0.65, HI, wall); box(-W - 0.6, -W, mz + 0.65, 0, HI, wall); box(W, W + 0.6, -D, 0, HI, wall);
+    const X = this.place.x, Z = this.place.z, gasse = { x: X + hx, y: 0.02, z: Z - d - 0.03, yaw: Math.PI }, hinten = tl(1.3, 2.35, X + hx, 0.02, Z - d - 0.08, Math.PI, ROT), vorne = tl(3, 3.5, X, 0.02, Z + 0.31, 0, GLAS); this.tuerA = [vorne, hinten]; this.group.add(vorne, hinten);
+    const iv = tl(3, 3.5, 0, 0.02, -0.1, 0, GLAS), ih = tl(1.3, 2.35, -W - 0.25, 0.02, mz, -Math.PI / 2, ROT), in_ = tl(1.3, 2.35, hx, 0.02, -D - 0.2, Math.PI, ROT); G.add(iv, ih, in_);
+    this.tueren = {
+      vorn: { a: { x: X, y: 0.02, z: Z + 0.262, yaw: 0 }, i: { x: X, y: 0.12, z: Z + 0.262, yaw: 0 }, w: 2.9, h: 3.45, blattA: vorne, blattI: iv, schloss: loch(-1.5, 1.5, -0.3, 0.1, 3.5) },
+      hinten: { a: gasse, i: { x: X - W - 0.35, y: 0.12, z: Z + mz, yaw: -Math.PI / 2 }, w: 1.25, h: 2.33, blattA: hinten, blattI: ih, schloss: loch(-W - 0.6, -W, mz - 0.65, mz + 0.65, 2.35) },
+      not: { a: gasse, i: { x: X + hx, y: 0.12, z: Z - D - 0.35, yaw: Math.PI }, w: 1.25, h: 2.33, blattA: hinten, blattI: in_, schloss: loch(hx - 0.7, hx + 0.7, -d, -D, 2.35) },
+    };
     box(-W, gx - 1.5, zA - 0.2, zA + 0.2, HI, wall); box(gx + 1.5, W, zA - 0.2, zA + 0.2, HI, wall);
     box(-W, vx - 1.5, zB - 0.25, zB + 0.25, HI, dark); box(vx + 1.5, W, zB - 0.25, zB + 0.25, HI, dark);
     for (const s of [-1, 1]) box(s * (W - 0.05) - 0.05, s * (W - 0.05) + 0.05, -D, 0, 0.3, gold, { deco: true });
-    const dr = box(-1.9, 1.9, -0.36, -0.3, 3.6, mat('#9fc4dc', { roughness: 0.05, metalness: 0.6 }), { deco: true }); dr.name = 'Ausgang';
+    for (const s of [-1, 1]) box(s * 1.6 - 0.1, s * 1.6 + 0.1, -0.36, -0.28, 3.6, gold, { deco: true }); box(-1.7, 1.7, -0.36, -0.28, 0.14, gold, { y: 3.52, deco: true });
     // Einrichtung im Saal
     const mid = zA / 2;
     this.HI = HI; const kit = { box, mat, gold, dark, W, D, zA, zB };
@@ -117,7 +128,7 @@ export class Coup {
     else this.#jeweller(box, mat, gold, dark, W, zA);
     buildStore(this, kit); this.hz = -D + 1.1;
     {   // Hinterausgang im hintersten Raum (rote Nottür, führt in die Gasse)
-      const hx = -w / 2 + 5, grn = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 2.6, 1), toneMapped: false }), red = innenStoff(mat('#b3241f', { roughness: 0.45 }), 'stahl'); box(hx - 0.85, hx + 0.85, -D, -D + 0.5, 2.55, dark, { deco: true }); box(hx - 0.7, hx + 0.7, -D + 0.5, -D + 0.56, 2.4, red, { deco: true }); box(hx - 0.55, hx + 0.55, -D + 0.56, -D + 0.64, 0.08, gold, { y: 1.05, deco: true }); box(hx - 0.5, hx + 0.5, -D + 0.5, -D + 0.56, 0.24, grn, { y: 2.66, deco: true });
+      const grn = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 2.6, 1), toneMapped: false }); for (const s of [-1, 1]) box(hx + s * 0.78 - 0.09, hx + s * 0.78 + 0.09, -D, -D + 0.1, 2.5, dark, { deco: true }); box(hx - 0.87, hx + 0.87, -D, -D + 0.1, 0.16, dark, { y: 2.38, deco: true }); box(hx - 0.5, hx + 0.5, -D, -D + 0.08, 0.24, grn, { y: 2.66, deco: true });
     }
     this.#cardDoor(box, mat, dark, zA); this.#makeGuards(dark);
     // Überwachungskameras mit Sichtkegel auf dem Boden
@@ -202,8 +213,14 @@ export class Coup {
 
   // Zugänge für Einbruch.js
   licht(on) { this.#lamps(on); }
-  rein(art) { this.#enter(art); }
-  raus(back) { this.#leave(back); }
+  rein(art) { if (art === 'dach') this.#enter(art); else this.tuer(art); }
+  // Tür aufmachen (vorn, hinten = Gasse in den Gang, not = Notausgang). Durchlaufen muss man selbst.
+  tuer(art) {
+    const P = this.p, T = this.tueren[art], L = [...this.lights, this.hemi]; if (P.tuer?.aktiv) return; P.crew.busy = true; P.crew.busyPose = 'work'; this.busyT = 0.3; this.onBusy = () => { P.crew.busyPose = null; };
+    if (!this.inside) this.#lamps(true); for (const l of L) l.userData.an = l.intensity; const licht = (an) => { for (const l of L) l.intensity = an ? l.userData.an : 0; this.room.visible = an; }; if (!this.inside) licht(false); this.place.group.visible = true;
+    P.tuer = new Tuer(P, { ...T, tief: 2, tafel: () => this.place.tafel, waende: this.solids, guete: P.game.settings.data.graphics.quality === 'low' ? 0.8 : 1, lampen: L, licht, drin: () => this.inside, dinge: () => [this.room, P.duo?.fig?.root],
+      wechsel: (rein) => { if (rein) this.#hinein(art); else this.#leave(art === 'not'); }, fertig: () => { this.place.group.visible = !this.inside; this.room.visible = this.inside; this.#lamps(this.inside); } });
+  }
   melden(why) { this.#alarm(why); }
   auf() { this.#opened(); }
   schloss(n, name, fertig) { this.#openSafe(); Object.assign(this.safe, { n, name, fertig }); }
@@ -216,7 +233,7 @@ export class Coup {
     const on = this.alarm, k = on ? 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(this.redT = (this.redT || 0) + (this.p.cine.real || 0.016) * 6.5)) : 0; this.redOn = on; this.redC ||= new THREE.Color('#ff1408');
     this.#lamps(true); for (const [l, c, m, b] of [[this.lights[0], '#ffe9c8', 0.8, 1.6], [this.lights[1], '#ffe9c8', 1, 2.6], [this.hemi, '#fff4e4', 0.9, 1.5]]) { l.color.set(c).lerp(this.redC, k * m); l.intensity *= 1 + k * b; }
   }
-  view(shot) { this.#redLight(); const v = !(this.inside || this.spaeht) || !!shot?.out; if (this.p.city.group.visible !== v) { this.p.city.group.visible = v; this.p.traffic.group.visible = v; } }
+  view(shot) { this.#redLight(); const T = this.p.tuer?.aktiv; if (T && this.inside) for (const l of [...this.lights, this.hemi]) l.userData.an = l.intensity; const v = !(this.inside || this.spaeht) || !!shot?.out || !!T; if (this.p.city.group.visible !== v) { this.p.city.group.visible = v; this.p.traffic.group.visible = v; } }
   showAll(on) { this.room.visible = on || this.inside || !!this.spaeht; }
 
   #marker() {
@@ -228,27 +245,27 @@ export class Coup {
   action(p) {
     const near = (x, z, r) => Math.hypot(p.x - this.place.x - x, p.z - this.place.z - z) < r, L = this.phase;
     if (this.safe) return { text: this.safe.bohr ? 'Bohrer an / aus' : 'Stopp!', go: () => this.#stop() };
-    if (this.p.crew.busy) return null;
-    if (!this.inside) return this.ein.aussen(p) || (p.distanceTo(this.door) < 3 && (this.p.stars === 0 || this.p.duo?.mateInside) && (L === 'fahren' || this.p.duo?.mateInside) ? { text: `${this.c.name} betreten`, go: () => this.#enter() } : null);
+    if (this.p.crew.busy) return null; const zu = !this.p.tuer?.aktiv; if (!zu && !this.inside) return null;
+    if (!this.inside) return this.ein.aussen(p) || (p.distanceTo(this.door) < 3 && (this.p.stars === 0 || this.p.duo?.mateInside) && (L === 'fahren' || this.p.duo?.mateInside) ? { text: 'Tür aufmachen', go: () => this.tuer('vorn') } : null);
     const E = this.ein.drin(near, L); if (E) return E;
     if (!this.card && near(this.cardAt[0], this.cardAt[1], 1.9)) return { text: 'Schlüsselkarte nehmen', go: () => this.#getCard() };
     if (this.dia && !this.diamond && near(0, -5.9, 2)) return { text: `Diamant stehlen (+${this.c.value * 2}, löst Alarm aus)`, go: () => this.#getDiamond() };
     if (L === 'schleichen' && this.card && near(this.vx, this.zB + 1, 2)) return { text: `${this.vaultN} knacken`, go: () => this.#openSafe() };
     const b = L === 'beute' && this.bags.find((q) => !q.taken && near(q.x, q.z, 2.1));
     if (b) return { text: `Tasche nehmen (+${this.c.value})`, go: () => this.#take(b) };
-    if (this.carries && near(-this.place.w / 2 + 5, this.hz, 2)) return { text: this.alarm || this.ein.offen ? 'Hinterausgang in die Gasse' : 'Hinterausgang (löst Alarm aus)', go: () => this.#leave(true) };
+    if (zu && this.carries && near(-this.place.w / 2 + 5, this.hz, 2)) return { text: this.alarm || this.ein.offen ? 'Hinterausgang in die Gasse' : 'Hinterausgang (löst Alarm aus)', go: () => this.tuer('not') };
     const D = this.p.duo; if (D && D.talk >= 0) return { text: 'Gespräch beenden', go: () => D.endTalk() };
     if (D && !D.gone && !this.alarm && this.talkCd <= 0 && !(D.d?.tk >= 0)) { const k = this.guards.findIndex((g) => near(g.x, g.z, 3.8) && !(g.down > 0)); if (k >= 0) return { text: 'Mit dem Wachmann reden', go: () => D.startTalk(k) }; }
-    if (near(0, -0.4, 2.4)) return { text: this.carries ? `Raus hier! (${this.loot} Coins)` : 'Rausgehen', go: () => this.#leave() };
+    if (zu && near(0, -0.4, 2.4)) return { text: this.carries ? `Raus hier! (${this.loot} Coins)` : 'Tür aufmachen', go: () => this.tuer('vorn') };
     return { text: '', go() {} };
   }
 
-  #enter(art = 'vorn') {
-    if (art !== 'vorn') return this.#enterGang(art); this.ein.art ||= 'vorn'; const P = this.p, w = P.crew.walker.physics; this.inside = true; this.phase = this.opened ? 'beute' : 'schleichen'; this.place.group.visible = false; this.room.visible = true; this.mark.visible = false; this.#lamps(true);
-    P.crew.solids = this.solids; w.reset(this.world(0, -1.6), Math.PI); P.crew.camYaw = Math.PI; P.crew.camFirst = true;
-    P.banner(this.open ? 'UNAUFFÄLLIG!' : 'LEISE!', this.open ? this.hint : `Schleich am Wachmann vorbei und hol die Schlüsselkarte. ${P.crew.touch ? 'Joystick zweimal antippen = ducken' : 'Shift = ducken'}.`, 5);
-    P.crew.camFirst = true; const q = this.world(0, -1.6);
-    P.cine.play({ lock: true, shots: [{ t: 1.9, k: 1, cam: (u, o) => { const y = this.room.position.y; o.pos.set(q.x + 3.4 - u * 2.2, y + 3.9 - u * 1.4, q.z - 9 + u * 1.5); o.look.set(q.x, y + 1.3, q.z); o.fov = 54; } }] });
+  #enter(art) { return this.#enterGang(art); }
+  // über die Schwelle gegangen
+  #hinein(art) {
+    const P = this.p, hint = art === 'hinten'; if (hint) this.ein.art = art; else this.ein.art ||= 'vorn'; this.inside = true; this.phase = this.opened ? 'beute' : 'schleichen'; this.mark.visible = false; P.crew.solids = this.solids;
+    if (hint) P.banner('LEISE!', this.card ? `Zum ${this.vaultN}!` : `Durch die Laser zum ${this.vaultN}, dann aufbohren`, 4);
+    else P.banner(this.open ? 'UNAUFFÄLLIG!' : 'LEISE!', this.open ? this.hint : `Schleich am Wachmann vorbei und hol die Schlüsselkarte. ${P.crew.touch ? 'Joystick zweimal antippen = ducken' : 'Shift = ducken'}.`, 5);
   }
   // durch Hintertür oder Schacht: gleich in den Technik-Gang
   #enterGang(art) {
@@ -260,8 +277,7 @@ export class Coup {
   #getCard() { const P = this.p; P.crew.busy = true; this.busyT = 0.5; this.onBusy = () => { P.duo?.send('card'); this.card = true; this.cardM.visible = false; P.game.audio.coin?.(); P.banner('SCHLÜSSELKARTE!', 'Damit geht die Tür zum Laserflur auf', 2.4); }; }
   #getDiamond() { const P = this.p; P.crew.busy = true; this.busyT = 1.3; this.onBusy = () => { if (this.diamond) return; P.duo?.send('dia'); this.mine++; this.diamond = 1; this.myDia = true; this.dia.visible = this.dome.visible = false; P.crew.load = this.load; this.#carry(); P.game.audio.fanfare?.(); this.#alarm('Der Diamant war gesichert!'); }; }
   #leave(back = false) {
-    const P = this.p; this.inside = false; this.#lamps(false); this.room.visible = false; this.place.group.visible = true; P.crew.solids = [];
-    P.crew.walker.physics.reset(back ? this.world(-this.place.w / 2 + 5, -this.place.d - 2.4) : this.world(0, 1.8), back ? Math.PI : 0); P.crew.camYaw = back ? Math.PI : 0; P.crew.camFirst = true; if (back && !this.alarm && !this.ein.offen) this.#alarm('Die Nottür war gesichert!');
+    const P = this.p; this.inside = false; P.crew.solids = []; if (back && !this.alarm && !this.ein.offen) this.#alarm('Die Nottür war gesichert!');
     P.duo?.endTalk(); if (P.duo?.mateInside) { this.phase = 'fahren'; P.banner('DRAUSSEN', `${P.duo.name} ist noch drin. Halt das Auto bereit!`, 3); return; }
     if (!this.carries) { this.phase = this.alarm ? 'leer' : 'fahren'; this.mark.visible = !this.alarm; if (this.alarm) P.banner('OHNE BEUTE', 'Häng die Polizei ab und versuch es nochmal', 3); return; }
     this.phase = 'flucht'; if (this.alarm) P.replay.mark(25, 'Flucht aus dem Gebäude', 3);
@@ -375,7 +391,8 @@ export class Coup {
     this.susB.style.width = `${(this.lockT != null ? this.lockT / this.lockS : eta != null ? Math.max(0, 1 - eta / 25) : Math.max(this.sus, this.mateSus || 0)) * 100}%`;
     if (this.safe?.bohr) this.ein.bohrTick(film ? 0 : dt); else if (this.safe) { const s = this.safe; if (s.flash > 0) { s.flash -= dt; if (s.flash <= 0) this.#zone(); } else s.a += s.v * dt; this.#dial(); }
     if (this.busyT > 0 && (this.busyT -= dt) <= 0) { P.crew.busy = false; const f = this.onBusy; this.onBusy = null; f?.(); }
-    if (!this.inside) { if (D?.mateInside) for (const g of this.guards) this.#guardTick(g, dt, 0, 99, false, false, false); return; }
+    if (!this.inside && this.p.tuer?.aktiv) this.people?.tick(dt, 0, 99, true, 0, false);
+    if (!this.inside) { if (D?.mateInside || this.p.tuer?.aktiv) for (const g of this.guards) this.#guardTick(g, dt, 0, 99, false, false, false); return; }
     const [x, z] = this.local(W), duck = P.crew.duck, run = P.crew.walker.physics.speed > 5.4;
     let seen = 0, camSeen = false; const sp = P.crew.walker.physics.speed, zone = z < this.zA + 0.2 || this.staff(x, z), hall = z > this.zA + 0.2;   // zone = hier darf man nicht sein
     this.noise = Math.max(0, (this.noise || 0) - dt * 0.45);

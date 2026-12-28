@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { COUPS } from './Coup.js?v=20261228145448';
-import { writeSave } from '../utils/storage.js?v=20261228145448';
-import { EMOTES } from '../online/Friends.js?v=20261228145448';
-import { F1Gelaende, f1Platz } from './F1Gelaende.js?v=20261228145448';
+import { COUPS } from './Coup.js?v=20261228184605';
+import { writeSave } from '../utils/storage.js?v=20261228184605';
+import { EMOTES } from '../online/Friends.js?v=20261228184605';
+import { F1Gelaende, f1Platz } from './F1Gelaende.js?v=20261228184605';
 
 // Eine Welt: Orte in Apex City, an denen Rennen und Coups starten, und das Handy zum Springen (Taste T).
 const T = THREE, HANDY = '<svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.4 18.6h3.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
@@ -85,7 +85,7 @@ export class Welt {
   // An einen Ort springen. Das Auto kommt mit, wenn man gerade fährt.
   spring(id) {
     const o = this.ziele.find((q) => q.id === id), L = this.L, C = this.P.crew; if (!o || L.fading) return; this.zeige(false);
-    if (L.ski?.on || !['foot', 'car'].includes(C.mode) || C.entering) { this.P.banner('ERST AUSSTEIGEN', 'Zum Springen musst du zu Fuß sein oder Auto fahren', 2); return; }
+    if (this.P.tuer?.aktiv && !L.inside) this.P.tuer.ende(); if (L.ski?.on || !['foot', 'car'].includes(C.mode) || C.entering) { this.P.banner('ERST AUSSTEIGEN', 'Zum Springen musst du zu Fuß sein oder Auto fahren', 2); return; }
     if (L.holdT > 0) return;
     L.fade(() => { if (L.seat) L.stand(); if (L.inside) L.raus(); const auto = C.mode === 'car'; if (auto) C.exitCar(); this.hin(o, auto); });
   }
@@ -104,8 +104,8 @@ export class Welt {
   ankommen(id) { const o = this.ziele.find((q) => q.id === id) || this.ziele[0]; if (o) this.hin(o, id && id !== 'home'); }
 
   update(dt) {
-    this.f1?.update(dt, this.g.camera.position);
-    const c = this.g.camera.position, k = 1 + Math.sin(this.L.time * 3) * 0.07; this.group.visible = !this.L.away;
+    this.f1?.update(dt, this.P.auge);
+    const c = this.P.auge, k = 1 + Math.sin(this.L.time * 3) * 0.07; this.group.visible = !this.L.away;
     for (const o of this.orte) if (o.G) { const d = Math.hypot(o.x - c.x, o.z - c.z); o.G.visible = d < 260; o.ring.scale.set(k, 1, k); const q = Math.min(2.4, Math.max(1, d / 16)); o.schild.scale.set(2.8 * q, 0.7 * q, 1); o.schild.position.y = 3.2 + q * 0.4; o.schild.visible = d > 7; }
   }
   draw(x, H, k) { for (const o of this.orte) { if (!o.los) continue; x.save(); x.translate((o.x + H) * k, (o.z + H) * k); x.rotate(-(Math.PI + this.P.mapYaw)); x.font = '10px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.icon, 0, 0); x.restore(); } }

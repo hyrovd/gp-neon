@@ -396,6 +396,7 @@ export class Audio {
     this.#burst(0.06, 2400, 0.12, 'bandpass');
     this.#tone(1650, 0.07, { vol: 0.06, type: 'square', delay: 0.04 });
   }
+  tuer(auf) { this.#burst(0.05, 2600, 0.12, 'bandpass'); if (auf) { this.#tone(210, 0.32, { type: 'triangle', vol: 0.035, slide: 330, delay: 0.08 }); this.#burst(0.3, 500, 0.07); } else { this.#burst(0.14, 170, 0.4); } }   // Klinke und Tür
   click() { this.#tone(1800, 0.05, { vol: 0.08, type: 'square' }); }
   // Einladung von einem Freund: freundlicher Drei-Ton-Gong
   // Startseite: kurzer Gasstoß bzw. leise Sirene beim Drüberfahren

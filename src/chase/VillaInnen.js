@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261228145448';
+import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261228184605';
 
 // Einrichtung der eigenen Villa. Räume: Wohnen links vorn, Auto rechts vorn, Schlafzimmer links hinten, Whirlpool Mitte, Küche rechts hinten.
 const PI = Math.PI, BUNT = ['#c22a4a', '#2f6db0', '#ffd23a', '#2f8a4a', '#7a3cff', '#ff7a1a', '#f6f4ef', '#22252c'], h2 = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -20,7 +20,7 @@ export function villaInnen(L, R, { G, W, D, H, px, act, chair }) {
   for (const [z, w] of [[-4.9, 1.1], [-8.3, 1.1]]) for (const s of [-1, 1]) rahmen(s * (W - 0.02), 0.35, z, w, 3.6, true); for (const x of [-11, -9.4, -7.8, -6.7]) rahmen(x, 0.35, -11.98, x === -9.4 ? 0.1 : 0.9, 0.2, false);
   for (const z of [-3.2, -6.6, -10, -15]) vorhang(z, -1); for (const z of [-3, -6.4, -9.8]) vorhang(z, 1);
   // Eingang: goldener Türrahmen, Konsole mit Spiegel, Schuhe, Schirmständer
-  for (const s of [-1, 1]) { B(s * 0.9, 0, -0.18, 0.22, 2.6, 0.14, hell); E(s * 1.03, 0, -0.18, 0.04, 2.6, 0.16, gold); } B(0, 2.6, -0.18, 2.1, 0.24, 0.16, hell); E(0, 2.84, -0.18, 2.3, 0.05, 0.22, gold);
+  { const tw = (R.tw || 1.56) / 2, th = R.th || 2.6; for (const s of [-1, 1]) { B(s * (tw + 0.11), 0, -0.18, 0.22, th, 0.14, hell); E(s * (tw + 0.24), 0, -0.18, 0.04, th, 0.16, gold); } B(0, th, -0.18, tw * 2 + 0.54, 0.24, 0.16, hell); E(0, th + 0.24, -0.18, tw * 2 + 0.74, 0.05, 0.22, gold); }
   B(-4.6, 0.78, -0.34, 1.5, 0.05, 0.4, '#1d2026'); for (const q of [-0.68, 0.68]) E(-4.6 + q, 0, -0.34, 0.04, 0.78, 0.34, gold); blume(-5.05, 0.83, -0.34, ['#ff7ab8', '#ffffff', '#ffd23a'], 9); Z(-4.3, 0.83, -0.34, 0.13, 0.08, 0.06, '#d9dde4'); E(-4.3, 0.87, -0.34, 0.1, 0.02, 0.03, gold); fest(-5.4, -3.85, -0.6, -0.1, 0.85); Z(-3.9, 0, -0.95, 0.14, 0.12, 0.5, '#3b3f47'); for (let k = 0; k < 3; k++) B(-3.9 + (k - 1) * 0.06, 0.1, -0.95, 0.03, 0.85, 0.03, BUNT[k], 0.08 * (k - 1), 0, 0.1 * (k - 1));
   // Helm-Sammlung und Lenkrad auf der Holzwand hinter dem Auto
   for (const y of [1.45, 2.55]) { E(8.6, y, -0.36, 5.6, 0.05, 0.42, '#c9ced6'); Li(8.6, y - 0.02, -0.55, 5.5, 0.02, 0.03, '#ffe2b0'); } for (let k = 0; k < 9; k++) { const x = 6.3 + (k % 5) * 1.15 + (k > 4 ? 0.55 : 0), y = k > 4 ? 2.6 : 1.5, c = BUNT[(k * 3) % 8]; Z(x, y, -0.38, 0.13, 0.15, 0.05, '#14161b'); K(x, y + 0.22, -0.38, 0.17, c, 0.95, 1, 1.15); K(x, y + 0.24, -0.48, 0.125, '#10141b', 1.05, 0.62, 1); B(x, y + 0.37, -0.36, 0.06, 0.03, 0.3, BUNT[(k * 3 + 2) % 8]); B(x, y + 0.08, -0.53, 0.2, 0.07, 0.1, c); }

@@ -1,7 +1,7 @@
 import * as T from 'three';
-import { Topf, box, cyl, kugel } from '../world/Topf.js?v=20261228145448';
-import { fest } from '../world/Leute.js?v=20261228145448';
-import { TOEPFE, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoLaden } from '../utils/foto.js?v=20261228145448';
+import { Topf, box, cyl, kugel } from '../world/Topf.js?v=20261228184605';
+import { fest } from '../world/Leute.js?v=20261228184605';
+import { TOEPFE, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoLaden } from '../utils/foto.js?v=20261228184605';
 
 // Einrichtung für die Zimmer im Freien Leben. Alles Kleine wird je Raum zu einem Mesh zusammengefasst (schnell).
 const PI = Math.PI, BUNT = ['#c22a4a', '#2f6db0', '#ffd23a', '#2f8a4a', '#7a3cff', '#ff7a1a', '#f6f4ef', '#22252c'];
@@ -104,7 +104,7 @@ export function einrichten(kind, { G, W, D, H, px, R, glow, act, sofa, table, ch
   const kissen = (x, y, z, c, ry = 0, rx = -0.35) => als(kind === 'disco' ? 'samt' : 'wolle', () => B(x, y, z, 0.42, 0.38, 0.13, c, rx, ry, 0));
   const topf = (x, y, z, s = 1, c = '#c9603a') => { Z(x, y, z, 0.1 * s, 0.075 * s, 0.16 * s, c); for (let k = 0; k < 9; k++) m.add(box(0.05 * s, 0.24 * s, 0.015 * s), k % 2 ? '#3f8f4a' : '#2f7a3c', x + Math.sin(k * 0.7) * 0.05 * s, y + 0.25 * s, z + Math.cos(k * 0.7) * 0.05 * s, Math.cos(k * 0.7) * 0.6, k, -Math.sin(k * 0.7) * 0.6); };
   // für alle: Sockelleisten, Deckenleiste, Türrahmen, Lichtschalter
-  const leiste = kind === 'disco' ? '#0f0c1c' : '#f4efe6'; for (const z of [-D + 0.03, -0.13]) { if (z < -1) B(0, 0, z, W * 2, 0.14, 0.05, leiste); B(0, H - 0.12, z, W * 2, 0.12, 0.08, leiste); } for (const s of [-1, 1]) { B(s * (W - 0.04), H - 0.12, -D / 2, 0.08, 0.12, D, leiste); B(s * 0.82, 0, -0.16, 0.12, 2.46, 0.12, leiste); } B(0, 2.4, -0.16, 1.76, 0.12, 0.12, leiste); B(1.15, 1.1, -0.12, 0.09, 0.14, 0.02, '#ffffff');
+  const leiste = kind === 'disco' ? '#0f0c1c' : '#f4efe6'; for (const z of [-D + 0.03, -0.13]) { if (z < -1) B(0, 0, z, W * 2, 0.14, 0.05, leiste); B(0, H - 0.12, z, W * 2, 0.12, 0.08, leiste); } for (const s of [-1, 1]) { B(s * (W - 0.04), H - 0.12, -D / 2, 0.08, 0.12, D, leiste); B(s * 0.85, 0, -0.16, 0.12, 2.6, 0.12, leiste); } B(0, 2.6, -0.16, 1.82, 0.12, 0.12, leiste); B(1.15, 1.1, -0.12, 0.09, 0.14, 0.02, '#ffffff');
 
   if (kind === 'flat') {
     // Bücherregal, Schreibtisch mit Computer, Kleiderstange an der Rückwand
