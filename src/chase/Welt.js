@@ -1,14 +1,15 @@
 import * as THREE from 'three';
-import { COUPS } from './Coup.js?v=20261228220001';
-import { writeSave } from '../utils/storage.js?v=20261228220001';
-import { Smartphone } from './Smartphone.js?v=20261228220001';
-import { F1Gelaende, f1Platz } from './F1Gelaende.js?v=20261228220001';
+import { COUPS } from './Coup.js?v=20261228222103';
+import { writeSave } from '../utils/storage.js?v=20261228222103';
+import { Smartphone } from './Smartphone.js?v=20261228222103';
+import { Auswahl } from './Auswahl.js?v=20261228222103';
+import { F1Gelaende, f1Platz } from './F1Gelaende.js?v=20261228222103';
 
 // Eine Welt: Orte in Apex City, an denen Rennen und Coups starten, und das Handy zum Springen (Taste T).
 const T = THREE;
 const ORTE = [
   { id: 'f1', icon: '🏎️', name: 'F1-Rennen', col: '#ff2e55', weg: [-600, 60], text: 'F1-Rennen fahren', los: (g) => g.menueVonStadt('play') },
-  { id: 'drift', icon: '🌙', name: 'Midnight Drift', col: '#b45bff', weg: [720, 200], text: 'Midnight Drift fahren', los: (g) => { merke(g, { map: 'neon', mode: 'street' }); g.menueVonStadt('pursuit'); } },
+  { id: 'drift', icon: '🌙', name: 'Midnight Drift', col: '#b45bff', weg: [720, 200], text: 'Midnight Drift fahren', los: (g) => g.pursuit.wahl.zeige('drift') },
   ...COUPS.map((c, i) => ({ id: c.id, icon: c.icon, name: c.name, col: '#ffd23a', coup: i + 1, text: 'Überfall starten', los: (g) => { merke(g, { map: 'big', mode: 'coup', playCoup: i + 1 }); g.startPursuit(true, null); } })),
   { id: 'strand', icon: '🏖️', name: 'Strand', weg: [90, 510] },
 ];
@@ -20,7 +21,7 @@ export class Welt {
     const fp = f1Platz(this.P.city, -600, 60); if (fp) this.f1 = new F1Gelaende(L, fp);   // Boxengarage zum Reingehen
     this.orte = ORTE.map((o) => ({ ...o, ...this.#stelle(o) })).filter((o) => o.x != null);
     for (const o of this.orte) if (o.los && !o.haus) this.#marke(o);
-    this.tel = new Smartphone(this);
+    this.tel = new Smartphone(this); this.wahl = this.P.wahl = new Auswahl(this);
   }
   // freie Stelle: vor dem Gebäude oder am Straßenrand
   #stelle(o) {
@@ -76,7 +77,7 @@ export class Welt {
     this.P.banner(o.haus ? 'F1 PADDOCK' : o.name.toUpperCase(), o.haus ? 'Dein Auto steht in der Garage. Lauf hin und steig ein' : o.los && this.frei(o) ? (document.body.classList.contains('touch-mode') ? 'Tipp auf den Knopf, dann geht es los' : 'Drück F, dann geht es los') : '', 2.4);
   }
   autoHin(x, z) { this.#auto(x, z); const D = this.P.duo, c = this.P.crew.car, p = c.physics; D?.send('park', D.cars.indexOf(c), +p.position.x.toFixed(1), +p.position.z.toFixed(1), +p.yaw.toFixed(2)); }
-  angekommen(t) { const o = t.o; this.P.banner((t.name || '').toUpperCase(), o?.los && !o.haus && this.frei(o) ? (document.body.classList.contains('touch-mode') ? 'Tipp auf den Knopf, dann geht es los' : 'Drück F, dann geht es los') : '', 2); }
+  angekommen(t) { if (t.dann) { t.dann(); return; } const o = t.o; this.P.banner((t.name || '').toUpperCase(), o?.los && !o.haus && this.frei(o) ? (document.body.classList.contains('touch-mode') ? 'Tipp auf den Knopf, dann geht es los' : 'Drück F, dann geht es los') : '', 2); }
   #auto(x, z) {   // Auto an den Straßenrand neben dem Ziel
     const P = this.P, C = P.city, q = C.nearest(x, z), c = P.crew.car; if (!q?.e) return;
     for (let k = 0; k < 30; k++) for (const sd of [1, -1]) { const s = q.s + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 5; if (s < 8 || s > q.e.len - 8) continue; const a = C.net.at(q.e, s, sd * (q.e.w / 2 - 1.3)); if (Math.hypot(a.x - x, a.z - z) < 4 || !C.isFree(a.x, a.z, 1.3) || (P.crew.fleet || []).some((f) => f !== c && Math.hypot(f.physics.position.x - a.x, f.physics.position.z - a.z) < 6)) continue; P.crew.netPark(c, a.x, a.z, a.yaw + (sd > 0 ? Math.PI : 0)); return; }
@@ -90,6 +91,6 @@ export class Welt {
     for (const o of this.orte) if (o.G) { const d = Math.hypot(o.x - c.x, o.z - c.z); o.G.visible = d < 260; o.ring.scale.set(k, 1, k); const q = Math.min(2.4, Math.max(1, d / 16)); o.schild.scale.set(2.8 * q, 0.7 * q, 1); o.schild.position.y = 3.2 + q * 0.4; o.schild.visible = d > 7; }
   }
   draw(x, H, k) { for (const o of this.orte) { if (!o.los) continue; x.save(); x.translate((o.x + H) * k, (o.z + H) * k); x.rotate(-(Math.PI + this.P.mapYaw)); x.font = '10px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.icon, 0, 0); x.restore(); } }
-  dispose() { this.tel.dispose(); this.f1?.dispose(); }
+  dispose() { this.wahl.dispose(); this.P.wahl = null; this.tel.dispose(); this.f1?.dispose(); }
 }
 const L_enter = (L, d) => L.enter(d);

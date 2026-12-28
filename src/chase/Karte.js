@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { t as i18n } from '../i18n/i18n.js?v=20261228220001';
+import { t as i18n } from '../i18n/i18n.js?v=20261228222103';
 
 // Große Karte (Taste M oder Tipp auf die kleine Karte): Fadenkreuz in der Mitte, die Karte schiebt man darunter.
 // Im Freien Leben fliegt man von dort, wo man steht, zum gewählten Punkt. Beim Überfall und mit Sternen nur zum Ansehen.
@@ -46,7 +46,7 @@ export class Karte {
 
   // ------------------------------------------------------------ Auf und zu
   zeige(an) {
-    const P = this.P, g = this.g; if (an === this.offen) return; if (an && (P.over || g.inMenu || g.replay || P.replay?.playing || P.cine.locked || P.duoWait != null || P.choosing || P.life?.fading || P.coup?.ein?.auf || P.life?.ski?.on)) return;
+    const P = this.P, g = this.g; if (an === this.offen) return; if (an && (P.wahl?.offen || P.over || g.inMenu || g.replay || P.replay?.playing || P.cine.locked || P.duoWait != null || P.choosing || P.life?.fading || P.coup?.ein?.auf || P.life?.ski?.on)) return;
     this.offen = an; this.halt.clear(); g.input.keys.clear(); g.input.virtual.clear(); this.el.classList.toggle('hidden', !an); document.body.classList.toggle('karte-auf', an);
     if (!P.online) { if (an) { this.warPause = g.paused; g.paused = true; } else g.paused = !!this.warPause; }
     cancelAnimationFrame(this.raf); if (!an) return; P.life?.welt?.zeige(false);
@@ -126,13 +126,13 @@ export class Karte {
   }
   fliegt(t) {
     const P = this.P, C = P.crew, L = P.life, w = C.walker.physics, cam = this.g.camera, drin = L.inside, start = this.ort, auto = C.mode === 'car', wagen = C.car; if (L.seat) L.stand(); P.tuer?.ende(); if (drin) L.raus();
-    const A = new THREE.Vector3(start.x, 0, start.z), B = new THREE.Vector3(t.x, 0, t.z), d = A.distanceTo(B), T = Math.max(2.2, Math.min(4, 2.1 + d / 560)), hoch = Math.max(26, Math.min(300, 40 + d * 0.32)), ya = drin ? start.yaw : C.mode === 'car' ? P.player.physics.yaw : C.camYaw, dy = wrap(t.yaw - ya), p0 = cam.position.clone(), l0 = cam.getWorldDirection(new THREE.Vector3()).multiplyScalar(8).add(p0), f0 = cam.fov, stadt = P.city, alt = stadt.umkreis, weit = { low: 520, medium: 800 }[stadt.quality];
+    const A = new THREE.Vector3(start.x, 0, start.z), B = new THREE.Vector3(t.x, 0, t.z), d = A.distanceTo(B), T = Math.max(2.2, Math.min(4, 2.1 + d / 560)), hoch = Math.max(26, Math.min(300, 40 + d * 0.32)), ya = drin ? start.yaw : C.mode === 'car' ? P.player.physics.yaw : C.camYaw, dy = wrap(t.yaw - ya), p0 = t.von || cam.position.clone(), l0 = cam.getWorldDirection(new THREE.Vector3()).multiplyScalar(8).add(p0), f0 = cam.fov, stadt = P.city, alt = stadt.umkreis, weit = { low: 520, medium: 800 }[stadt.quality];
     let da = false; const platz = () => { if (da) return; da = true; if (auto) { C.exitCar(); L.welt.autoHin(t.x, t.z); } w.reset(new THREE.Vector3(t.x, 0, t.z), t.yaw); C.lastX = t.x; C.lastZ = t.z; C.camYaw = t.yaw; C.camPitch = 0.16; C.duck = false; };
     if (auto) { wagen.frozen = true; P.player.physics.velocity.set(0, 0, 0); P.player.physics.speed = 0; } if (weit) stadt.umkreis = weit; this.g.audio.wusch?.(T);
     P.cine.play({ lock: true, duo: true, end: () => { platz(); wagen.frozen = false; stadt.umkreis = alt; P.cine.black.style.opacity = 0; C.camFirst = true; L.welt.angekommen(t); }, shots: [{ t: T, cam: (u, o) => {
       const h = sm((u - 0.14) / 0.68), up = sm(u / 0.36) * (1 - sm((u - 0.6) / 0.4)), a = ya + dy * h, r = 4.3 + up * hoch * 0.42, cx = A.x + (B.x - A.x) * h, cz = A.z + (B.z - A.z) * h; if (u > 0.5) platz();
       o.look.set(cx, 1.75, cz); o.pos.set(cx - Math.sin(a) * r, 2.5 + up * hoch, cz - Math.cos(a) * r); o.fov = 62 + up * 9 + (f0 - 62) * Math.max(0, 1 - u * 6); o.roll = Math.sin(Math.PI * h) * -dy * 0.06;
-      if (drin) P.cine.black.style.opacity = Math.max(0, 1 - u * 7); else if (u < 0.16) { const k = 1 - sm(u / 0.16); o.pos.lerp(p0, k); o.look.lerp(l0, k); }
+      if (drin) P.cine.black.style.opacity = Math.max(0, 1 - u * 7); else if (u < (t.von ? 0.4 : 0.16)) { const k = 1 - sm(u / (t.von ? 0.4 : 0.16)); o.pos.lerp(p0, k); o.look.lerp(l0, k); }
     } }] });
   }
   dispose() { this.offen = false; cancelAnimationFrame(this.raf); this.ab.abort(); document.body.classList.remove('karte-auf'); this.el.remove(); }

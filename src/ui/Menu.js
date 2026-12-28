@@ -1,19 +1,19 @@
-import { kartenBilder } from './kartenBilder.js?v=20261228220001';
-import { rankOf, rankedState } from '../race/Ranked.js?v=20261228220001';
-import { getCounts } from '../online/Counter.js?v=20261228220001';
-import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261228220001';
-import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261228220001';
-import { icon } from './icons.js?v=20261228220001';
-import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261228220001';
-import { PUBLIC } from '../brand.js?v=20261228220001';
-import { levelInfo, writeSave } from '../utils/storage.js?v=20261228220001';
-import { formatTime } from '../utils/format.js?v=20261228220001';
-import { CALENDAR } from '../progress/Championship.js?v=20261228220001';
-import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261228220001';
-import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261228220001';
-import { COUPS } from '../chase/Coup.js?v=20261228220001';
-import { gtLook } from '../progress/ChaseTuning.js?v=20261228220001';
-import { findTrack } from '../audio/MusicTracks.js?v=20261228220001';
+import { kartenBilder } from './kartenBilder.js?v=20261228222103';
+import { rankOf, rankedState } from '../race/Ranked.js?v=20261228222103';
+import { getCounts } from '../online/Counter.js?v=20261228222103';
+import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261228222103';
+import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261228222103';
+import { icon } from './icons.js?v=20261228222103';
+import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261228222103';
+import { PUBLIC } from '../brand.js?v=20261228222103';
+import { levelInfo, writeSave } from '../utils/storage.js?v=20261228222103';
+import { formatTime } from '../utils/format.js?v=20261228222103';
+import { CALENDAR } from '../progress/Championship.js?v=20261228222103';
+import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261228222103';
+import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261228222103';
+import { COUPS } from '../chase/Coup.js?v=20261228222103';
+import { gtLook } from '../progress/ChaseTuning.js?v=20261228222103';
+import { findTrack } from '../audio/MusicTracks.js?v=20261228222103';
 
 // Menüs: Hauptmenü, Autohaus (Autos kaufen/wählen), Profil, Online.
 // Weitere Bildschirme (Garage, Baukasten, Meisterschaft) melden sich über `registerView` an.
@@ -37,6 +37,9 @@ export class Menu {
   get save() {
     return this.game.save;
   }
+
+  // Zurück aus Garage, Shop oder Rennauswahl führt in die Stadt, nicht auf die alte Startseite
+  heim() { const g = this.game; if (g.altesMenue || g.friends?.inRoom || g.loadingNow || !this.save.profile.onboarded) return false; if (g.heimat) g.stadt(g.heimOrt); else g.menue(); return true; }
 
   registerView(name, view) {
     this.views[name] = view;
@@ -397,7 +400,7 @@ export class Menu {
     g.audio.click();
     if ('hmmore' in d) { this.more = !this.more; return this.render(); }
     if (d.go) {
-      this.more = false;
+      this.more = false; if (d.go === 'main' && this.heim()) return;
       if (d.go === 'settings') return g.openSettings();
       if (d.go === 'cars') {
         this.teamPick = false;
@@ -460,7 +463,7 @@ export class Menu {
     if ('daily' in d) return g.daily.show();
     if ('drivercard' in d) {
       b.disabled = true;
-      import('./DriverCard.js?v=20261228220001').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
+      import('./DriverCard.js?v=20261228222103').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
       return;
     }
     if (d.helmet || d.helmet2) {
