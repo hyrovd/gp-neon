@@ -1,4 +1,4 @@
-import { SCALES, findTrack } from './MusicTracks.js?v=20261228104715';
+import { SCALES, findTrack } from './MusicTracks.js?v=20261228113030';
 
 // Spielt die Lobby-Musik live (Web Audio): Schlagzeug, Bass, Flächen, Arpeggio und Melodie
 // werden aus dem Rezept in MusicTracks.js Schritt für Schritt erzeugt.

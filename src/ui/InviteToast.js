@@ -1,6 +1,6 @@
 // Einladung von einem Freund: kleine Meldung oben (auch mitten im Rennen) mit "Beitreten" / "Später"
-import { esc } from './Menu.js?v=20261228104715';
-import { fmtFriendCode } from '../online/FriendList.js?v=20261228104715';
+import { esc } from './Menu.js?v=20261228113030';
+import { fmtFriendCode } from '../online/FriendList.js?v=20261228113030';
 
 export class InviteToast {
   constructor(game) {
@@ -19,6 +19,8 @@ export class InviteToast {
       if (b.dataset.inv === 'join' && inv) this.#join(inv.room);
     });
     game.friendList.onChange(() => this.render());
+    // Wer mich eingeladen hat, ist inzwischen schon bei mir -> Einladung wegnehmen
+    game.friends.onChange(() => { const inv = game.friendList.invite; if (inv && game.friends.players().some((p) => !p.sameTab && p.presence.fc === inv.from)) game.friendList.dismissInvite(); });
     // kleine Meldung: Freund ist online gekommen
     this.on = document.createElement('div'); this.on.id = 'friend-on'; this.on.className = 'hidden'; document.body.appendChild(this.on);
     this.on.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); game.audio?.click?.(); this.on.className = 'hidden'; if (game.inMenu) { game.openMenu('friends'); game.menu.views.friends.click({ dataset: { flinv: b.dataset.code } }, game.menu); } });
@@ -61,8 +63,10 @@ export class InviteToast {
   async #join(room) {
     const g = this.game;
     if (g.friends.inRoom) await g.friends.leave();
+    // solange verbunden wird (oder es nicht klappt), die Freunde-Seite zeigen: dort sieht man es
+    if (!g.inMenu) g.openMenu('friends'); else if (g.menu.view !== 'friends') g.menu.show('friends');
+    const ok = await g.menu.views.friends?.joinCode?.(room, g.menu);
     // wie in Fortnite: auf der Startseite neben dem Freund stehen
-    if (!g.inMenu || !['main', 'friends'].includes(g.menu.view)) g.openMenu('main');
-    g.menu.views.friends?.joinCode?.(room, g.menu);
+    if (ok && g.inMenu && !g.loadingNow && g.menu.view === 'friends') g.menu.show('main');
   }
 }

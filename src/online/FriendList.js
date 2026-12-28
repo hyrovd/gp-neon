@@ -7,10 +7,10 @@
 //   <mein Thema>/r/<Absender> und wird zusätzlich wiederholt, bis ich antworte ("Annehmen"/"Ablehnen").
 //   Bekommene und gesendete Anfragen stehen im Spielstand (save.friendReq), damit nichts verloren geht.
 // - Der Status enthält ein kleines Profil (Name, Bild, Level, Rang, Auto-Farben, Statistik) für die Profil-Ansicht.
-import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261228104715';
-import { writeSave, levelInfo } from '../utils/storage.js?v=20261228104715';
-import { validAvatar } from '../utils/avatar.js?v=20261228104715';
-import { rankOf } from '../race/Ranked.js?v=20261228104715';
+import { BROKERS, mqttConnect, codeCrypto } from './Relay.js?v=20261228113030';
+import { writeSave, levelInfo } from '../utils/storage.js?v=20261228113030';
+import { validAvatar } from '../utils/avatar.js?v=20261228113030';
+import { rankOf } from '../race/Ranked.js?v=20261228113030';
 
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const BEAT_MS = 25000;        // "bin online" alle 25 s
@@ -90,7 +90,7 @@ export class FriendList {
     if (!this.started) this.#start(); else this.#watch(code).then(() => setTimeout(() => this.#ping([code]), 400));
     const q = this.game.save.friendReq;
     q.in = q.in.filter((r) => r.code !== code);
-    delete q.no[code];
+    delete q.no[code]; if (q.noAt) delete q.noAt[code];
     if (this.req?.code === code) this.req = null;
     if (silent) this.#answer(code, true);
     else {
@@ -133,9 +133,19 @@ export class FriendList {
     if (n < 3) { this.tries.set(code, n + 1); setTimeout(() => this.#sendReq(code), [4000, 6000, 15000][n]); }
     if (!(await this.#slot(code, { t: 'req', at: o.at }))) this.sentAt.delete(code);   // keine Verbindung -> beim Verbinden nochmal
   }
+  // Kennung (= Sendezeit beim Absender) der letzten Anfrage je Freund: unabhängig davon, ob die Uhren gleich gehen
+  get #lastReq() { return (this.game.save.friendReq.last ||= {}); }
+  #setNo(code) { const q = this.game.save.friendReq; q.no[code] = Date.now(); (q.noAt ||= {})[code] = this.#lastReq[code] ?? null; }
+  #saidNo(code, raw, at) {
+    const q = this.game.save.friendReq, no = q.no[code], id = q.noAt?.[code];
+    if (!no) return false;
+    // liegt die Kennung in der Zukunft, ging seine Uhr falsch: dann ist eine kleinere Zeit eine neue Anfrage
+    return id != null ? raw === id || (raw < id && id < Date.now() + 60000) : at <= no || Date.now() - no < 30000;
+  }
+
   async #answer(code, yes) {
     await this.#clearSlot(code);
-    await this.#slot(code, { t: 'ans', yes: !!yes, at: Date.now() });
+    await this.#slot(code, { t: 'ans', yes: !!yes, at: Date.now(), re: this.#lastReq[code] });   // re = auf welche Anfrage
     if (yes) this.#publish();
   }
 
@@ -158,7 +168,7 @@ export class FriendList {
     const q = this.game.save.friendReq, o = q.out.find((r) => r.code === code);
     if (!o) return;
     q.out = q.out.filter((r) => r !== o);
-    if (o.state === 'wait') { this.#slot(code, { t: 'wd', at: Date.now() }); this.remove(code); }
+    if (o.state === 'wait') { this.#slot(code, { t: 'wd', at: Date.now(), re: o.at }); this.remove(code); }
     writeSave(this.game.save);
     this.#changed();
   }
@@ -171,7 +181,7 @@ export class FriendList {
     q.in = q.in.filter((x) => x.code !== code);
     if (this.req?.code === code) this.req = null;
     if (yes) { if (!this.isFriend(code)) this.add(code, r.name, true); else this.#answer(code, true); }
-    else { q.no[code] = Date.now(); this.#answer(code, false); }
+    else { this.#setNo(code); this.#answer(code, false); }
     writeSave(this.game.save);
     this.#changed();
   }
@@ -181,17 +191,19 @@ export class FriendList {
     if (i < 0) return;
     this.friends.splice(i, 1);
     const q = this.game.save.friendReq;
-    if (q.out.some((o) => o.code === code && o.state === 'wait')) this.#slot(code, { t: 'wd', at: Date.now() });
+    const open = q.out.find((o) => o.code === code && o.state === 'wait');
+    if (open) this.#slot(code, { t: 'wd', at: Date.now(), re: open.at });
     q.out = q.out.filter((o) => o.code !== code);
-    q.no[code] = Date.now();   // alte Anfragen von ihm nicht mehr zeigen (eine neue schon)
+    this.#setNo(code);   // alte Anfragen von ihm nicht mehr zeigen (eine neue schon)
     writeSave(this.game.save);
-    this.crypt.get(code) && this.links.forEach((l) => l.unsubscribe(this.crypt.get(code).topic + '/s'));
+    this.crypt.get(code)?.then((c) => { if (!this.isFriend(code)) for (const l of this.links) l.unsubscribe(c.topic + '/s'); }).catch(() => {});
     this.status.delete(code);
     this.#changed();
   }
 
   // Einladung in den Briefkasten eines Freundes legen
   async sendInvite(code, room, mode = 'race') {
+    if (!this.connected) return false;
     const c = await this.#crypt(code);
     const bytes = await c.seal({ t: 'inv', from: this.myCode, name: this.#myName(), room, mode, at: Date.now() });
     for (const l of this.links) if (l.open) l.publish(c.topic + '/i', bytes);
@@ -236,12 +248,13 @@ export class FriendList {
   #myName() { return String(this.game.save.profile?.name || 'Rookie').slice(0, 16); }
 
   // kleines Profil für Freunde (nur Spiel-Sachen, nichts Persönliches)
-  #profile() {
+  // Das Profilbild kommt nur mit, wenn es gebraucht wird (Antwort auf einen Freund oder neu gewählt)
+  #profile(withAv = false) {
     const g = this.game, sv = g.save, st = sv.stats || {};
     let car = {};
     try { const i = g.playerCarInfo(), c = i.livery || i.colors || {}; car = { car: String(i.name || '').slice(0, 24), c: [c.primary, c.secondary, c.accent].map((x) => (/^#[0-9a-f]{6}$/i.test(x || '') ? x : '#888888')) }; } catch {}
     return {
-      lv: levelInfo(sv.profile?.xp || 0).level, num: sv.profile?.number || 1, av: validAvatar(sv.profile?.avatar) || null, ...car,
+      lv: levelInfo(sv.profile?.xp || 0).level, num: sv.profile?.number || 1, ...(withAv ? { av: validAvatar(sv.profile?.avatar) || null } : {}), ...car,
       s: { races: st.races | 0, wins: st.wins | 0, pod: st.podiums | 0, km: Math.round(st.km || 0), top: Math.round(st.topSpeed || 0) },
       pl: sv.pursuit?.level || 0, fr: this.friends.length,
     };
@@ -260,36 +273,51 @@ export class FriendList {
     return { state: g.raceOptions?.ranked ? 'ranked' : g.mode === 'friends' ? 'friendsRace' : 'race', track: String(track).slice(0, 24) };
   }
 
-  async #publish(offline = false) {
+  // Zwei Nachrichten: Auf dem Server gemerkt (retain) wird nur eine kleine Fassung OHNE Bild, Race-Code und Strecke.
+  // Der volle Status geht nur an Freunde, die gerade verbunden sind, und wird nirgends gespeichert.
+  // keep = Verbindungen, auf denen die gemerkte Fassung (neu) abgelegt wird – überschreibt auch alte Einträge mit Bild
+  async #publish(offline = false, { av = false, keep = offline ? this.links : [] } = {}) {
     if (!this.started) return;
     const me = await this.#crypt(this.myCode);
     const rk = this.game.save.ranked?.played ? rankOf(this.game.save.ranked.rp) : null;
-    const bytes = await me.seal({ t: 'st', name: this.#myName(), ...(rk ? { rank: rk.step } : {}), pf: this.#profile(), ...(offline ? { state: 'offline' } : this.#myState()), at: Date.now() });
-    for (const l of this.links) if (l.open) l.publish(me.topic + '/s', bytes, true);
+    const at = Date.now(), base = { t: 'st', name: this.#myName(), ...(rk ? { rank: rk.step } : {}) };
+    if (keep.length) {
+      const bytes = await me.seal({ ...base, pf: this.#profile(), state: offline ? 'offline' : 'menu', min: 1, at });
+      for (const l of keep) if (l.open) l.publish(me.topic + '/s', bytes, true);
+    }
+    if (offline) return;
+    const pic = this.game.save.profile?.avatar || null, withAv = av || pic !== this.sentAv;
+    this.sentAv = pic;
+    // at + 1: gilt auch bei älteren Versionen als neuer als die kleine Fassung
+    const bytes = await me.seal({ ...base, pf: this.#profile(withAv), ...this.#myState(), at: at + 1 });
+    for (const l of this.links) if (l.open) l.publish(me.topic + '/s', bytes);
   }
 
   async #watch(code) {
     const c = await this.#crypt(code);
-    for (const l of this.links) if (l.open) l.subscribe(c.topic + '/s', (b) => this.#onStatus(code, c, b));
+    for (const l of this.links) if (l.open) l.subscribe(c.topic + '/s', (b, t, kept) => this.#onStatus(code, c, b, kept));
   }
 
-  async #onStatus(code, c, bytes) {
-    const m = await c.open(bytes);
-    if (!m || m.t !== 'st') return;
-    const seen = Math.min(Date.now(), Number(m.at) || 0);   // alte (gemerkte) Nachricht = lange her
-    const old = this.status.get(code);
-    if (old && old.seen > seen) return;                      // zwei Server: neuere gewinnt
+  async #onStatus(code, c, bytes, kept = false) {
+    const got = Date.now(), m = await c.open(bytes);
+    if (!m || m.t !== 'st' || !this.isFriend(code)) return;
+    // Die Uhr des Freundes kann falsch gehen: "online" zählt ab der Ankunft bei mir. Gemerkte Nachrichten sagen nur,
+    // wie er zuletzt war – ist er wirklich da, antwortet er sofort auf mein "Bist du da?".
+    const at = Number(m.at) || 0, live = !kept, old = this.status.get(code);
+    const seen = live ? got : Math.min(at, got - ONLINE_MS);
+    // zwei Server: neuere gewinnt (verglichen wird nur die Uhr des Freundes mit sich selbst)
+    if (old && (live ? old.live && old.at > at && old.at - at < 60000 : old.live || old.at > at)) return;
     const name = String(m.name || '').slice(0, 16), was = this.isOnline(code);
     this.status.set(code, {
-      name, seen,
+      name, seen, at, live,
       state: ['menu', 'room', 'race', 'ranked', 'friendsRace', 'offline'].includes(m.state) ? m.state : 'menu',
       track: String(m.track || '').slice(0, 24),
       room: /^[A-Z0-9]{5}$/.test(m.room || '') ? m.room : null,
       rank: Number.isInteger(m.rank) && m.rank >= 0 && m.rank < 16 ? m.rank : null,
-      pf: cleanProfile(m.pf),
+      pf: cleanProfile(m.pf, old?.pf),
     });
     // er ist gerade online und hat noch nicht geantwortet -> Anfrage jetzt nochmal schicken
-    if (m.state !== 'offline' && Date.now() - seen < ONLINE_MS && Date.now() - (this.sentAt.get(code) || 0) > 2000) this.#sendReq(code);
+    if (m.state !== 'offline' && live && Date.now() - (this.sentAt.get(code) || 0) > 2000) this.#sendReq(code);
     const f = this.friends.find((x) => x.code === code);
     // gerade online gekommen (nicht gleich beim eigenen Start melden)
     this.bornAt ??= Date.now(); if (f && !was && this.isOnline(code) && Date.now() - this.bornAt > 12000 && Date.now() - (this.hello?.[code] || 0) > 5 * 60000) { (this.hello ||= {})[code] = Date.now(); this.cameOn = { code, name: name || f.name || 'Ein Freund', at: Date.now() }; }
@@ -315,24 +343,33 @@ export class FriendList {
       // wer mich anpingt, hat mich als Freund -> meine Anfrage an ihn ist damit beantwortet
       this.#answered(normFriendCode(m.from), true);
       // nur Freunden antworten, und höchstens alle 4 s
-      if (this.friends.some((f) => f.code === normFriendCode(m.from)) && Date.now() - (this.lastPong || 0) > 4000) { this.lastPong = Date.now(); this.#publish(); }
+      if (this.isFriend(normFriendCode(m.from)) && !this.pongT) {
+        this.pongT = setTimeout(() => { this.pongT = null; this.lastPong = Date.now(); this.#publish(false, { av: true }); }, Math.max(0, 4000 - (Date.now() - (this.lastPong || 0))));
+      }
       return;
     }
     if (!m || m.t !== 'inv' || !/^[A-Z0-9]{5}$/.test(m.room || '')) return;
-    if (Date.now() - (Number(m.at) || 0) > 5 * 60000) return;   // alte Einladung
     const from = normFriendCode(m.from);
     // nur Einladungen von Leuten, die ich selbst als Freund eingetragen habe (kein Spam von Fremden)
     if (!this.friends.some((f) => f.code === from)) return;
+    // dieselbe Einladung kommt über mehrere Server an -> nur einmal zeigen (Einladungen werden nie auf dem Server gemerkt)
+    const key = `${from}|${m.room}|${m.at}`, had = (this.invSeen ||= new Set());
+    if (had.has(key)) return;
+    if (had.size > 100) had.clear();
+    had.add(key);
     this.invite = { from, name: String(m.name || 'Ein Freund').slice(0, 16), room: m.room, mode: ['race', 'hotlap', 'knockout', 'coup', 'life', 'street'].includes(m.mode) ? m.mode : 'race', at: Date.now() };
     this.#changed();
   }
 
   #onReq(m) {
-    const from = normFriendCode(m.from), at = Math.min(Date.now(), Number(m.at) || 0);
+    const from = normFriendCode(m.from), raw = Number(m.at) || 0, at = Math.min(Date.now(), raw);
     if (from.length !== 6 || from === this.myCode || Date.now() - at > 60 * 24 * 3600e3) return;
     const said = (this.saidAt ||= new Map());
-    const no = this.game.save.friendReq.no[from];
-    if (this.isFriend(from) || (no && at <= no)) {   // schon Freunde oder schon abgelehnt -> nochmal antworten (höchstens alle 5 s)
+    // spät ankommende ältere Anfrage nicht über eine neuere schreiben
+    const last = this.#lastReq;
+    if (Object.keys(last).length > 200) for (const k of Object.keys(last)) delete last[k];
+    if (last[from] == null || raw > last[from] || last[from] > Date.now() + 60000) { last[from] = raw; writeSave(this.game.save); }
+    if (this.isFriend(from) || this.#saidNo(from, raw, at)) {   // schon Freunde oder schon abgelehnt -> nochmal antworten (höchstens alle 5 s)
       if (Date.now() - (said.get(from) || 0) > 5000) { said.set(from, Date.now()); this.#answer(from, this.isFriend(from)); }
       return;
     }
@@ -348,12 +385,12 @@ export class FriendList {
     if (m.t === 'req') return this.#onReq(m);
     if (m.t === 'ans') {
       const o = this.requestsOut.find((r) => r.code === from);
-      if (o && Number(m.at) >= o.at - 60000) this.#answered(from, !!m.yes, m.name);
+      if (o && (m.re != null ? m.re === o.at : Number(m.at) >= o.at - 60000)) this.#answered(from, !!m.yes, m.name);
       this.#clearSlot(from);
     }
     if (m.t === 'wd') {
       const q = this.game.save.friendReq, r = q.in.find((x) => x.code === from);
-      if (r && Number(m.at) >= r.at) {
+      if (r && (m.re != null && this.#lastReq[from] != null ? m.re >= this.#lastReq[from] : Number(m.at) >= r.at)) {
         q.in = q.in.filter((x) => x !== r);
         if (this.req?.code === from) this.req = null;
         writeSave(this.game.save);
@@ -384,8 +421,8 @@ export class FriendList {
     l.onClose = () => { this.links = this.links.filter((x) => x !== l); setTimeout(() => this.#reconnect(url), 1000); };
     l.subscribe(me.topic + '/i', (b) => this.#onInvite(b, me));
     l.subscribe(me.topic + '/r/+', (b) => this.#onSlot(b, me));
-    for (const f of this.friends) { const c = await this.#crypt(f.code); l.subscribe(c.topic + '/s', (b) => this.#onStatus(f.code, c, b)); }
-    this.#publish();
+    for (const f of this.friends) { const c = await this.#crypt(f.code); l.subscribe(c.topic + '/s', (b, t, kept) => this.#onStatus(f.code, c, b, kept)); }
+    this.#publish(false, { av: true, keep: [l] });
     setTimeout(() => this.#ping(this.friends.map((f) => f.code)), 600);
     setTimeout(() => this.#sendWaiting(0), 1500);   // jeder Server bekommt die offenen Anfragen
     this.#changed();
@@ -409,12 +446,13 @@ export function friendRank(s) {
 }
 
 // Profil eines Freundes prüfen (kommt von außen)
-function cleanProfile(p) {
+// alt = was ich schon habe: fehlt das Bild in der Nachricht, bleibt das bisherige
+function cleanProfile(p, alt = null) {
   if (!p || typeof p !== 'object') return null;
   const n = (v, max) => Math.max(0, Math.min(max, Math.round(Number(v) || 0)));
   const s = p.s || {};
   return {
-    lv: n(p.lv, 999), num: Math.max(1, n(p.num, 99)), av: validAvatar(p.av), car: String(p.car || '').slice(0, 24),
+    lv: n(p.lv, 999), num: Math.max(1, n(p.num, 99)), av: 'av' in p ? validAvatar(p.av) : alt?.av || null, car: String(p.car || '').slice(0, 24),
     c: Array.isArray(p.c) ? p.c.slice(0, 3).map((x) => (/^#[0-9a-f]{6}$/i.test(x || '') ? x : '#888888')) : null,
     s: { races: n(s.races, 1e6), wins: n(s.wins, 1e6), pod: n(s.pod, 1e6), km: n(s.km, 1e8), top: n(s.top, 999) },
     pl: n(p.pl, 999), fr: n(p.fr, 99),

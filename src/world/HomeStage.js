@@ -1,11 +1,11 @@
-import { freeOld } from '../utils/free.js?v=20261228104715';
+import { freeOld } from '../utils/free.js?v=20261228113030';
 import * as THREE from 'three';
-import { buildStreetCar } from '../chase/StreetCar.js?v=20261228104715';
-import { buildHelicopter } from '../chase/Figure.js?v=20261228104715';
-import { buildingMaterial } from '../chase/City.js?v=20261228104715';
-import { createCarModel } from '../car/CarModel.js?v=20261228104715';
-import { isXmas, makeXmas } from './Xmas.js?v=20261228104715';
-import { fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228104715';
+import { buildStreetCar } from '../chase/StreetCar.js?v=20261228113030';
+import { buildHelicopter } from '../chase/Figure.js?v=20261228113030';
+import { buildingMaterial } from '../chase/City.js?v=20261228113030';
+import { createCarModel } from '../car/CarModel.js?v=20261228113030';
+import { isXmas, makeXmas } from './Xmas.js?v=20261228113030';
+import { fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228113030';
 
 // Startseite: zwei laufende Filmszenen nebeneinander, getrennt durch eine schräge Kante.
 // Links F1 im Sonnenuntergang, rechts die Flucht vor der Polizei bei Nacht.
@@ -48,13 +48,31 @@ export class HomeStage {
     this.show = show; this.gtColors = gtColors; this.r = show.renderer; this.t = 0; this.split = 0.5; this.to = 0.5; this.hover = null; this.mode = 'home';
     this.glow = glowTex(); this.shadow = shadowTex(); this.low = show.quality === 'low'; this.fine = show.quality === 'high' || show.quality === 'ultra';
     fotoLaden('innen', show.quality);   // wartet nicht, die Fotos erscheinen später von selbst
-    const pm = new THREE.PMREMGenerator(this.r);
+    const pm = new THREE.PMREMGenerator(this.r); this.rts = []; this.ac = new AbortController();
     this.left = this.#track(pm); this.right = this.#street(pm); pm.dispose();
     addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse' || this.mode !== 'home') return;
       const h = e.target.closest?.('.hm-half'); this.#over(h ? (h.classList.contains('f1') ? 'f1' : 'police') : null);
-    });
+    }, { signal: this.ac.signal });
   }
+  #spiegelung(pm, e, blur, far) { const t = pm.fromScene(e, blur, 0.1, far); this.rts.push(t); freeOld(e); return t.texture; }
+  // Alles freigeben (nur wenn die Grafikstufe wechselt); keep = Auto in der Garage
+  dispose(keep) {
+    this.ac.abort(); clearTimeout(this.gtT);
+    for (const S of [this.left, this.right]) { freeOld(S.scene, keep); S.scene.traverse((o) => { if (o.isLight || o.isInstancedMesh) o.dispose?.(); }); }
+    for (const t of this.rts) t.dispose();
+  }
+  // Neue Farben für den Neon GT: Lack sofort umfärben. Neon und Felgen brauchen ein neues Auto-Modell, das kommt gleich danach
+  setGt(col = {}) {
+    const a = this.gtColors || {}; if (a.primary === col.primary && a.glow === col.glow && a.rim === col.rim) return;
+    this.gtColors = col; this.drawn = ''; const g = this.right.gt, u = g.userData; u.m.root.traverse((o) => { if (o.name === 'paint') o.material.color.set(col.primary); });
+    if (a.glow === col.glow && a.rim === col.rim) return;
+    clearTimeout(this.gtT); this.gtT = setTimeout(() => {
+      const old = new THREE.Group(); old.add(u.m.root); if (u.unten) old.add(u.unten);
+      u.m = buildStreetCar('gt', this.gtColors); g.add(u.m.root); u.unten = this.#unten(g, u.m.root); this.drawn = ''; freeOld(old, this.right.scene);
+    }, 30);
+  }
+  #unten(g, root) { if (this.low) return null; const c = root.clone(); c.scale.y = -1; g.add(c); return c; }   // Spiegelbild in der nassen Straße
   #over(h) {
     if (h === this.hover) return; this.hover = h; document.documentElement.dataset.hm = h || '';
     if (h) this.onHover?.(h);
@@ -71,7 +89,7 @@ export class HomeStage {
     const dome = sky(stops, sun); sc.add(dome);
     // Umgebung für Spiegelungen im Lack: Abendhimmel + heller Streifen + dunkle Straße
     { const e = new THREE.Scene(); e.add(sky(stops, sun)); const q = new THREE.Mesh(new THREE.CircleGeometry(60, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#2a2628' })); q.position.y = -2; e.add(q);
-      const s = new THREE.Mesh(new THREE.SphereGeometry(7, 16, 12), lit(16, 10, 5)); s.position.copy(sun).multiplyScalar(70); e.add(s); const bx = new THREE.Mesh(new THREE.PlaneGeometry(50, 5), lit(2.4, 2, 1.8, { side: THREE.DoubleSide })); bx.position.set(0, 26, -6); bx.rotation.x = Math.PI / 2; e.add(bx); sc.environment = pm.fromScene(e, 0.015, 0.1, 900).texture; }
+      const s = new THREE.Mesh(new THREE.SphereGeometry(7, 16, 12), lit(16, 10, 5)); s.position.copy(sun).multiplyScalar(70); e.add(s); const bx = new THREE.Mesh(new THREE.PlaneGeometry(50, 5), lit(2.4, 2, 1.8, { side: THREE.DoubleSide })); bx.position.set(0, 26, -6); bx.rotation.x = Math.PI / 2; e.add(bx); sc.environment = this.#spiegelung(pm, e, 0.015, 900); }
     sc.fog = new THREE.Fog('#f59a78', 60, 420);
     sc.add(new THREE.HemisphereLight('#d9b8e4', '#6a4638', 1.5));
     const key = new THREE.DirectionalLight('#ffb478', 4.2); key.position.copy(sun).multiplyScalar(30).setY(9); key.castShadow = this.fine; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -7, right: 7, top: 9, bottom: -9, near: 5, far: 60 }); key.shadow.bias = -0.0006; sc.add(key, key.target);
@@ -130,7 +148,7 @@ export class HomeStage {
   #street(pm) {
     const sc = new THREE.Scene(), R = { scene: sc, cam: new THREE.PerspectiveCamera(38, 1, 0.1, 700), speed: 25, d: 0, shot: 0, st: 0 }, night = [[-1, '#05060c'], [0, '#3b1d52'], [0.12, '#241a4e'], [0.4, '#0d1230'], [1, '#050818']];
     sc.add(R.dome = sky(night)); sc.fog = new THREE.Fog('#24153f', 45, 330);
-    { const e = new THREE.Scene(); e.add(sky(night)); for (const [x, y, z, w, h, c] of [[-14, 7, 0, 60, 4, [5, 0.7, 2.6]], [14, 9, 0, 60, 3, [0.4, 3.6, 5]], [-14, 3, 10, 30, 1.2, [4, 2.2, 0.8]], [14, 3.4, -12, 30, 1.4, [3, 0.5, 4]]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lit(...c, { side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.y = Math.PI / 2; e.add(m); } const t = new THREE.Mesh(new THREE.PlaneGeometry(5, 60), lit(1.6, 1.7, 2.2, { side: THREE.DoubleSide })); t.position.y = 13; t.rotation.x = Math.PI / 2; e.add(t); sc.environment = pm.fromScene(e, 0.02, 0.1, 700).texture; }
+    { const e = new THREE.Scene(); e.add(sky(night)); for (const [x, y, z, w, h, c] of [[-14, 7, 0, 60, 4, [5, 0.7, 2.6]], [14, 9, 0, 60, 3, [0.4, 3.6, 5]], [-14, 3, 10, 30, 1.2, [4, 2.2, 0.8]], [14, 3.4, -12, 30, 1.4, [3, 0.5, 4]]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lit(...c, { side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.y = Math.PI / 2; e.add(m); } const t = new THREE.Mesh(new THREE.PlaneGeometry(5, 60), lit(1.6, 1.7, 2.2, { side: THREE.DoubleSide })); t.position.y = 13; t.rotation.x = Math.PI / 2; e.add(t); sc.environment = this.#spiegelung(pm, e, 0.02, 700); }
     sc.add(new THREE.HemisphereLight('#7f8cff', '#40183a', 1.1));
     const LEN = 620, w = 7.5, Z0 = -110;
     // nasser Asphalt: halb durchsichtig über gespiegelten Lichtern und Autos
@@ -161,7 +179,7 @@ export class HomeStage {
     const roll = R.roll = new THREE.Group(); sc.add(roll); R.cars = [];
     const put = (kind, colors, x, z) => {
       const m = buildStreetCar(kind, colors), g = new THREE.Group(); g.add(m.root, this.#drop(2.9, 5.8)); g.position.set(x, 0, z); g.userData = { x, z, m }; roll.add(g); R.cars.push(g);
-      if (!this.low) { const c = m.root.clone(); c.scale.y = -1; g.add(c); }
+      g.userData.unten = this.#unten(g, m.root);
       for (const s of [-1, 1]) { const h = this.#sprite(kind === 'gt' ? '#cfe6ff' : '#fff2d8', 1.5, 0.75); h.position.set(s * 0.68, 0.62, 2.35); g.add(h); }
       const beam = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 13).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.glow, color: '#9fc4ff', opacity: 0.34, toneMapped: false, ...add })); beam.position.set(0, 0.03, 8); g.add(beam); return g;
     };

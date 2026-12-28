@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildCuffs } from './Figure.js?v=20261228104715';
+import { buildCuffs } from './Figure.js?v=20261228113030';
 
 // Filmszenen, Zeitlupe und Wiederholung für die Verfolgungsjagd. Jede Szene kann man überspringen (Tippen, F, Leertaste, Enter).
 // Eine Szene = Liste von Einstellungen: { t: Sekunden, k: Tempo der Spielwelt (1 = normal), cam(u, o), tick(dt, u), start() }
@@ -21,7 +21,7 @@ export class Cine {
   get puppet() { return !!this.scene?.puppet; }
 
   // Zeitlupe ohne Kamerawechsel
-  slow(k, secs) { if (this.P.duo) return; this.slowK = k; this.slowT = secs; }
+  slow(k, secs) { if (this.P.online) return; this.slowK = k; this.slowT = secs; }
   play(sc) {
     if (this.P.duo && !this.P.over && !sc.duo) { sc.end?.(false); return; }   // zu zweit läuft die Welt immer weiter
     this.scene?.end?.(true);
@@ -135,7 +135,8 @@ export class Cine {
 
   // ------------------------------------------------------------ Sprung: Kamera von der Seite, bis das Auto landet
   jump(c) {
-    if (this.scene) return; const p = c.physics.position, f = c.physics.forward.clone(), s = Math.random() < 0.5 ? 1 : -1, r = c.physics.right.clone().multiplyScalar(s), from = p.clone();
+    if (this.scene || this.P.online) return;   // zu zweit keine Zeitlupe
+    const p = c.physics.position, f = c.physics.forward.clone(), s = Math.random() < 0.5 ? 1 : -1, r = c.physics.right.clone().multiplyScalar(s), from = p.clone();
     this.play({ lock: false, shots: [{ t: 2.6, k: 0.3, until: () => this.t > 0.35 && (!c.hop || !c.hop.air), cam: (u, o) => { o.pos.set(from.x + f.x * 15 + r.x * 8.5, 1.1, from.z + f.z * 15 + r.z * 8.5); this.clear(o.pos, p); o.look.set(p.x, p.y + 0.7, p.z); o.fov = 48 - u * 8; o.roll = 0.05 * s; } }] });
   }
 }

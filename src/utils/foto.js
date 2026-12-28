@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MITTEL } from './fotoListe.js?v=20261228104715';
+import { MITTEL } from './fotoListe.js?v=20261228113030';
 
 // Foto-Topf: echte Fotos (Poly Haven, CC0) für Boden, Wände, Dächer … Ein Topf = ein Stapel Bilder in EINER Textur (Farbe) + EINER (Relief + Glanz).
 // Die Shader holen sich ihr Foto über die Weltposition. Bis der Topf geladen ist (uFA = 0), sieht alles aus wie ohne Fotos.
@@ -14,8 +14,8 @@ const GROSS = { figur: 512 };   // größte Bildgröße je Topf (sonst 1024)
 export const fotoStufe = (q) => ({ low: 0, medium: 1, high: 2, ultra: 3 }[q] ?? 2);
 
 const leer = (r, g, b) => { const t = new THREE.DataArrayTexture(new Uint8Array([r, g, b, 255]), 1, 1, 1); t.needsUpdate = true; return t; };
-const topf = {};   // name -> { uFC, uFN, uFA, stufe, laden }
-const holTopf = (name) => (topf[name] ||= { uFC: { value: leer(128, 128, 128) }, uFN: { value: leer(128, 128, 200) }, uFA: { value: 0 }, stufe: 0, laden: null });
+const topf = {};   // name -> { uFC, uFN, uFA, stufe, laden, nr = Nummer des letzten Ladens, S/N = Bildgröße Farbe/Relief }
+const holTopf = (name) => (topf[name] ||= { uFC: { value: leer(128, 128, 128) }, uFN: { value: leer(128, 128, 200) }, uFA: { value: 0 }, stufe: 0, laden: null, nr: 0, S: 0, N: 0 });
 
 // Bild auspacken: läuft in Neben-Arbeitern, damit das Spiel dabei nicht stockt; geht das nicht, hier auf dem Hauptfaden
 const AUSPACKEN = `async (b64, typ, s) => {
@@ -44,29 +44,43 @@ async function bild(b64, typ, s) {
 const KLEIN = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 2 : 1;   // Handy und iPad: halbe Bildgröße, sonst reicht der Speicher nicht
 const stapel = (n, s, farbe) => {
   const t = new THREE.DataArrayTexture(new Uint8Array(s * s * 4 * n), s, s, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8;
+  if (KLEIN > 1) t.onUpdate = () => { t.image.data = null; t.onUpdate = null; };   // Handy und iPad: liegt auf der Grafikkarte -> Kopie im Arbeitsspeicher weg. Danach nie nur dispose(), sondern leeren()
   if (farbe) t.colorSpace = THREE.SRGBColorSpace; return t;
 };
 
 // Topf laden (einmal je Stufe). Vor dem Bau der Materialien aufrufen, damit die Stufe feststeht.
 export function fotoLaden(name, quality) {
-  const T = holTopf(name), st = fotoStufe(quality); if (!st) { T.stufe = 0; return Promise.resolve(); }
-  if (T.stufe === st && T.laden) return T.laden;
-  const alt = T.gross, S = st === 1 ? 256 : (GROSS[name] || 1024) / KLEIN, N = st === 1 ? 0 : 512 / KLEIN; T.stufe = st;
-  if (T.laden && alt === S) return T.laden;
-  T.gross = S;
+  const T = holTopf(name), st = fotoStufe(quality); if (!st) { leeren(...Object.keys(topf)); return Promise.resolve(); }
+  const S = st === 1 ? 256 : (GROSS[name] || 1024) / KLEIN, N = st === 1 ? 0 : 512 / KLEIN; T.stufe = st;
+  if (T.laden && T.S === S && T.N === N) return T.laden;   // Farbe UND Relief müssen passen
+  const nr = ++T.nr; T.S = S; T.N = N;   // nur das neueste Laden darf seine Bilder einsetzen
   const L = TOEPFE[name];
   return (T.laden = (async () => {
     const C = stapel(L.length, S, true), R = N ? stapel(L.length, N, false) : null;
     await Promise.all(L.map(async (n, i) => {
-      const m = await import(`../../assets/tex/foto/${n}.js`);
+      const m = await import(`../../assets/tex/foto/${n}.js`); if (T.nr !== nr) return;
       const [a, b] = await Promise.all([bild(m.c, 'webp', S), N ? bild(m.n, 'jpeg', N) : null]); C.image.data.set(a, i * S * S * 4); if (b) R.image.data.set(b, i * N * N * 4);
     }));
-    if (T.gross !== S) return;
-    C.needsUpdate = true; T.uFC.value.dispose(); T.uFC.value = C; if (R) { R.needsUpdate = true; T.uFN.value.dispose(); T.uFN.value = R; } T.uFA.value = 1;
-  })().catch((e) => { console.warn('Fotos nicht geladen', name, e); T.laden = null; T.gross = 0; }));
+    if (T.nr !== nr) return;
+    C.needsUpdate = true; T.uFC.value.dispose(); T.uFC.value = C; T.uFN.value.dispose(); if (R) R.needsUpdate = true; T.uFN.value = R || leer(128, 128, 200); T.uFA.value = 1;
+  })().catch((e) => { console.warn('Fotos nicht geladen', name, e); if (T.nr === nr) { T.laden = null; T.S = T.N = 0; } }));
 }
-// Grafikspeicher eines Topfs freigeben (z. B. Stadt beim F1-Rennen); wird er wieder gebraucht, lädt ihn die Grafikkarte von selbst nach
-export const fotoFrei = (...namen) => { for (const n of namen) { const T = topf[n]; if (T && T.uFA.value > 0) { T.uFC.value.dispose(); T.uFN.value.dispose(); } } };
+// Topf ganz leeren (Speicher frei); alles sieht dann aus wie ohne Fotos, bis fotoLaden ihn wieder füllt
+function leeren(...namen) {
+  for (const n of namen) {
+    const T = topf[n]; if (!T) continue; T.stufe = 0; if (!T.laden) continue;
+    T.nr++; T.laden = null; T.S = T.N = 0; T.uFA.value = 0; T.uFC.value.dispose(); T.uFN.value.dispose(); T.uFC.value = leer(128, 128, 128); T.uFN.value = leer(128, 128, 200);
+  }
+}
+// Grafikspeicher eines Topfs freigeben (z. B. Stadt beim F1-Rennen).
+// PC: die Kopie im Arbeitsspeicher bleibt, die Grafikkarte holt sie sich bei Bedarf wieder. Handy und iPad: Stadt ganz leeren und später neu laden;
+// 'f1' bleibt dort, weil Berge und Boden der Stadt (Environment) dieselben Fotos benutzen.
+export function fotoFrei(...namen) {
+  for (const n of namen) {
+    const T = topf[n]; if (!T) continue;
+    if (KLEIN > 1) { if (n !== 'f1') leeren(n); } else if (T.uFA.value > 0) { T.uFC.value.dispose(); T.uFN.value.dispose(); }
+  }
+}
 // fürs Ladebild: wartet auf die Töpfe, aber höchstens s Sekunden
 export const fotoWarten = (namen, quality, s = 6) => Promise.race([Promise.all(namen.map((n) => fotoLaden(n, quality))), new Promise((ok) => setTimeout(ok, s * 1000))]);
 export const fotoAn = (name) => holTopf(name).stufe > 0;
@@ -101,7 +115,7 @@ vec3 fotoNatur(vec3 c, int l, float m, float k, float r) {
 }
 // nach dem Umbau des Shaders: Uniforms anhängen, Relief und Glanz einsetzen. an: GLSL-Faktor (z. B. "1.0 - winGlass")
 export function fotoEinbau(sh, name, { an = '1.0', glanz = true, lokal = false } = {}) {
-  const T = holTopf(name); sh.uniforms.uFC = T.uFC; sh.uniforms.uFA = T.uFA; sh.uniforms.fMW = { value: TOEPFE[name].map((n) => new THREE.Vector3(...MITTEL[n])) }; if (T.stufe < 2) return; sh.uniforms.uFN = T.uFN;
+  const T = holTopf(name); sh.uniforms.uFC = T.uFC; sh.uniforms.uFA = T.uFA; sh.uniforms.fMW = { value: TOEPFE[name].map((n) => new THREE.Vector3(...MITTEL[n])) }; sh.uniforms.uFN = T.uFN; if (T.stufe < 2) return;   // uFN immer mitgeben: beim Hin- und Herschalten der Grafik nimmt three das alte Programm mit Relief wieder
   if (lokal) {   // Relief dreht sich mit dem Ding mit
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nflat varying mat3 vFoM;').replace('#include <project_vertex>', '#include <project_vertex>\n  vFoM = normalMatrix;\n  #ifdef USE_INSTANCING\n  vFoM = normalMatrix * mat3(instanceMatrix);\n  #endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nflat varying mat3 vFoM;');

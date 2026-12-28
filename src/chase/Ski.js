@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure } from './Figure.js?v=20261228104715';
-import { rng } from './NetCity.js?v=20261228104715';
-import { Tricks } from './Tricks.js?v=20261228104715';
-import { skiDeko } from './SkiDeko.js?v=20261228104715';
-import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228104715';
-import { writeSave } from '../utils/storage.js?v=20261228104715';
+import { buildFigure } from './Figure.js?v=20261228113030';
+import { rng } from './NetCity.js?v=20261228113030';
+import { Tricks } from './Tricks.js?v=20261228113030';
+import { skiDeko } from './SkiDeko.js?v=20261228113030';
+import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228113030';
+import { writeSave } from '../utils/storage.js?v=20261228113030';
 
 // Skipark von Follower City: eigene Piste weit außerhalb der Stadt. Unten steht der Sessellift, mit dem man wirklich hochfährt.
 // z läuft talwärts (0 = Start, LEN = Ziel), Höhe kommt aus hill(x, z).
@@ -193,5 +193,6 @@ export class Ski {
     const c = this.P.game.camera.position, a = this.flakes.geometry.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i) - dt * 2.2; if (y < 0) y += 26; a.setY(i, y); } a.needsUpdate = true; this.flakes.position.set(c.x - this.at.x, c.y - 13, c.z - this.at.z);
     this.dust.forEach((d, i) => { d.t = Math.max(0, d.t - dt); d.v.y -= 7 * dt; d.p.addScaledVector(d.v, dt); const s = d.t > 0 ? 0.5 + (0.5 - d.t) * 3 : 0; this.dustM.setMatrixAt(i, this.M.makeScale(s, s, s).setPosition(d.p)); }); this.dustM.instanceMatrix.needsUpdate = true;
   }
-  dispose() { this.stop(); this.group.removeFromParent(); this.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.name !== 'Figure' && o.geometry && !o.parent?.name?.includes('Figure')) o.geometry.dispose(); }); }
+  // die Gruppe bleibt bei Life hängen: Life.dispose gibt danach Farben und Schilder frei
+  dispose() { this.stop(); this.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.name !== 'Figure' && o.geometry && !o.parent?.name?.includes('Figure')) o.geometry.dispose(); }); }
 }

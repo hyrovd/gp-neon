@@ -2,7 +2,7 @@
 // Weg 1: direkt per Code (Browser zu Browser, wie der Freunde-Modus).
 // Weg 2: als Datei sichern und auf dem anderen Gerät laden.
 // Übertragen werden Spielstand und Geister-Runden, NICHT die Einstellungen (Handy und PC brauchen andere).
-import { loadPeerJS } from './peerjs.js?v=20261228104715';
+import { loadPeerJS } from './peerjs.js?v=20261228113030';
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ALLOWED = /^f1spiel\.(save\.v1|ghost\.[A-Za-z0-9_-]{1,40})$/;
 const MAX_BYTES = 2_000_000;
@@ -61,7 +61,10 @@ export async function startSending(onStatus) {
   peer.on('connection', (conn) => {
     conn.on('open', () => {
       onStatus?.('sending');
-      conn.send(collectSave());
+      const pkg = collectSave();
+      // ältere Version am anderen Gerät ('json'): große Pakete gehen dort nicht -> dann ohne Geister-Runden
+      if (conn.serialization === 'json' && JSON.stringify(pkg).length > 15000) for (const k of Object.keys(pkg.data)) if (k.startsWith('f1spiel.ghost.')) delete pkg.data[k];
+      conn.send(pkg);
     });
     conn.on('data', (msg) => { if (msg?.t === 'ok') onStatus?.('done'); });
   });
@@ -76,7 +79,7 @@ export async function receive(code) {
   const peer = new Peer({ debug: 0 });
   try {
     await new Promise((res, rej) => { peer.on('open', res); peer.on('error', () => rej(new Error('Keine Verbindung zum Vermittlungsdienst.'))); });
-    const conn = peer.connect('gpneon-save-' + code.toLowerCase(), { reliable: true, serialization: 'json' });
+    const conn = peer.connect('gpneon-save-' + code.toLowerCase(), { reliable: true });
     const pkg = await new Promise((res, rej) => {
       const t = setTimeout(() => rej(new Error('Kein Gerät mit diesem Code gefunden. Ist der Code am anderen Gerät noch offen?')), 15000);
       peer.on('error', (e) => { clearTimeout(t); rej(new Error(e?.type === 'peer-unavailable' ? 'Kein Gerät mit diesem Code gefunden.' : 'Verbindung fehlgeschlagen.')); });

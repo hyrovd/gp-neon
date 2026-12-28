@@ -17,10 +17,11 @@ export const ownSong = {
   },
   async remove() { this.clear(); await tx('readwrite', (s) => s.delete('song')).catch(() => {}); },
   // Beim Antippen einmal stumm anspielen, sonst sperren Handys den Ton später
-  unlock() { const a = this.el; if (!a || this.on) return; a.muted = true; a.play().then(() => { if (!this.on) { a.pause(); a.currentTime = 0; } a.muted = false; }).catch(() => { a.muted = false; }); },
-  play(audio) {
+  unlock() { const a = this.el; if (!a || this.on || this.frei === a) return; a.muted = true; a.play().then(() => { this.frei = a; if (!this.on) { a.pause(); a.currentTime = 0; } a.muted = false; }).catch(() => { a.muted = false; }); },
+  // kaputt() läuft, wenn das Gerät das Lied trotzdem sperrt
+  play(audio, kaputt) {
     const a = this.el, c = audio.ctx; if (!a || !c) return false; if (!this.node) { this.node = c.createMediaElementSource(a); this.gain = c.createGain(); this.node.connect(this.gain).connect(audio.musicBus); }
-    this.gain.gain.cancelScheduledValues(c.currentTime); this.gain.gain.setValueAtTime(0.9, c.currentTime); a.muted = false; a.currentTime = 0; a.playbackRate = 1; this.on = true; a.play().catch(() => { this.on = false; }); return true;
+    this.gain.gain.cancelScheduledValues(c.currentTime); this.gain.gain.setValueAtTime(0.9, c.currentTime); a.muted = false; a.currentTime = 0; a.playbackRate = 1; this.on = true; a.play().catch(() => { if (!this.on || this.el !== a) return; this.on = false; kaputt?.(); }); return true;
   },
   rate(v) { if (this.on && this.el) this.el.playbackRate = v; },
   stop() { const a = this.el; if (!a || !this.on) return; this.on = false; a.pause(); },

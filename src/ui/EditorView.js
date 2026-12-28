@@ -1,8 +1,8 @@
-import { esc } from './Menu.js?v=20261228104715';
-import { icon } from './icons.js?v=20261228104715';
-import { analyze, randomTrack, registerCustomTracks, SCENERIES, MAX_CUSTOM } from '../track/CustomTracks.js?v=20261228104715';
-import { writeSave } from '../utils/storage.js?v=20261228104715';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261228104715';
+import { esc } from './Menu.js?v=20261228113030';
+import { icon } from './icons.js?v=20261228113030';
+import { analyze, randomTrack, registerCustomTracks, SCENERIES, MAX_CUSTOM } from '../track/CustomTracks.js?v=20261228113030';
+import { writeSave } from '../utils/storage.js?v=20261228113030';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261228113030';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 // Sichtbarer Bereich passt sich der Strecke an (mindestens dieser Bereich in Metern)
@@ -262,10 +262,14 @@ export class EditorView {
     } else {
       const t = list.find((x) => x.id === e.id);
       if (!t) return null;
-      Object.assign(t, { name: e.name, scenery: e.scenery, points: this.#snapshot() });
-      // Geänderte Strecke = alte Bestzeit/Geist gilt nicht mehr
-      delete this.save.bestLaps[e.id];
-      try { localStorage.removeItem(`f1spiel.ghost.${e.id}`); localStorage.removeItem(`f1spiel.delta.${e.id}`); } catch { /* egal */ }
+      const neu = this.#snapshot(), anders = t.scenery !== e.scenery || JSON.stringify(t.points) !== JSON.stringify(neu);
+      Object.assign(t, { name: e.name, scenery: e.scenery, points: neu });
+      if (anders) {
+        // Geänderte Strecke = neu bauen, alte Bestzeit/Geist gilt nicht mehr
+        this.game.worldKey = null;
+        delete this.save.bestLaps[e.id];
+        try { localStorage.removeItem(`f1spiel.ghost.${e.id}`); localStorage.removeItem(`f1spiel.delta.${e.id}`); } catch { /* egal */ }
+      }
     }
     writeSave(this.save);
     registerCustomTracks(this.save);

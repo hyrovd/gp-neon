@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { fotoNachFarbe } from '../chase/Figure.js?v=20261228104715';
-import { fotoStoff } from '../utils/foto.js?v=20261228104715';
+import { fotoNachFarbe } from '../chase/Figure.js?v=20261228113030';
+import { fotoStoff } from '../utils/foto.js?v=20261228113030';
 
 // Werkstatt rund um den Drehteller der Garage. Alles feste ist zu wenigen Teilen verschmolzen, damit es kaum Leistung kostet.
 const C = new THREE.Color(), M = new THREE.Matrix4(), E = new THREE.Euler(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3();

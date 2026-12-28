@@ -1,4 +1,4 @@
-import { validAvatar } from '../utils/avatar.js?v=20261228104715';
+import { validAvatar } from '../utils/avatar.js?v=20261228113030';
 
 // Midnight Drift gegen einen Freund: jeder rechnet sein eigenes Auto und schickt nur Ort, Tempo, Tor und Punkte.
 const r2 = (v) => Math.round(v * 100) / 100, num = (v, a = -1e4, b = 1e4) => (Number.isFinite(+v) ? Math.max(a, Math.min(b, +v)) : 0), hex = (v, q) => (/^#[0-9a-f]{6}$/i.test(v) ? v : q), RATE = 1 / 12;
@@ -18,8 +18,8 @@ export class StreetNet {
     const R = this.R, p = this.peer(), s = p?.presence?.st; this.age += dt;
     if (s && s.g === this.go && s.n !== this.last) { this.last = s.n; this.d = s; this.age = 0; if (R.state !== 'film') { R.rs.i = Math.round(num(s.i, 0, R.way.n - 1)); R.rs.gate = Math.round(num(s.k, 0, 60)); R.rs.pts = num(s.q, 0, 1e6); if (s.f != null) R.rs.fin = num(s.f, 0, 3600); } }
     // Freund weg? (Lobby verlassen, Verbindung lange weg)
-    const gone = !p || (p.presence?.state === 'lobby' && this.d?.r > 0 && R.rs.fin == null); this.lostT = gone || (this.peerReady >= 3 && this.age > 12 && R.rs.fin == null) ? this.lostT + dt : 0;
-    if (!this.left && (this.lostT > 5 || (R.state === 'wait' && this.waitT > 75))) { this.left = true; if (R.ms.fin == null && !R.ended) R.P.banner(`${this.name} ist weg`, '', 2.5); R.friendGone(); }
+    const gone = !p || ((p.presence?.state === 'lobby' || !s || s.g !== this.go) && this.d?.r > 0 && R.rs.fin == null); this.lostT = gone || (this.peerReady >= 3 && this.age > 12 && R.rs.fin == null) ? this.lostT + dt : 0;
+    if (!this.left && (this.lostT > 5 || (R.state === 'wait' && this.waitT > 75) || (R.state === 'line' && this.waitT > 45))) { this.left = true; if (R.ms.fin == null && !R.ended) R.P.banner(`${this.name} ist weg`, '', 2.5); R.friendGone(); }
     if (this.left) return;
     if (R.state === 'wait' || R.state === 'line') {
       const need = R.state === 'wait' ? 1 : 2; this.waitT += dt; if (this.rdy < need) { this.rdy = need; this.sendT = 0; }
@@ -38,5 +38,6 @@ export class StreetNet {
     const R = this.R, ph = R.me.physics, v = Math.hypot(ph.velocity.x, ph.velocity.z), dir = v > 1 ? Math.atan2(ph.velocity.x, ph.velocity.z) : ph.yaw; this.n = (this.n || 0) + 1;
     this.f.r?.presence({ st: { g: this.go, n: this.n, r: this.rdy, p: [r2(ph.position.x), r2(ph.position.z), r2(wrap(ph.yaw)), r2(v), ph.drifting ? 0.25 * Math.sign(ph.driftAngle || 0) : 0, r2(dir)], i: R.ms.i, k: R.ms.gate, q: Math.round(R.ms.pts + R.chain), f: R.ms.fin != null ? r2(R.ms.fin) : null } }).catch(() => {});
   }
-  dispose() { this.f.r?.presence({ st: null }).catch(() => {}); }
+  // Zurück in die Lobby melden (außer es läuft schon das nächste Rennen)
+  dispose() { const f = this.f; f.r?.presence({ st: null, ...(f.lastGo === this.go ? { state: 'lobby', ready: f.isHost } : {}) }).catch(() => {}); }
 }

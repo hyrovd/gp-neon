@@ -42,6 +42,12 @@ export class ReplayPlayer {
     this.camTimer = 0;
     this.camIndex = 0;
     this.focus = game.player;
+    // Stand merken: nach der Wiederholung stehen alle Autos wieder genau dort
+    this.stand = rec.cars.map((c) => { const p = c.physics; return { pos: p.position.clone(), vel: p.velocity.clone(), yaw: p.yaw, steer: p.steer, speed: p.speed }; });
+    // Knockout: ausgeschiedene Autos sind schon weg, für die Wiederholung kurz zurückholen
+    this.raus = new Map((game.race?.out || []).filter((o) => !o.car.isPlayer).map((o) => [o.car, o.time + 1.2]));
+    this.geholt = rec.cars.filter((c) => !c.object.parent);
+    for (const c of this.geholt) game.scene.add(c.object);
     this.#buildTvCams();
     this.#ui();
     this.#nextCam(true);
@@ -84,7 +90,7 @@ export class ReplayPlayer {
       if (a === 'fwd') this.t = Math.min(this.rec.duration, this.t + 10);
       if (a === 'focus') {
         const cars = this.rec.cars;
-        this.focus = cars[(cars.indexOf(this.focus) + 1) % cars.length];
+        do this.focus = cars[(cars.indexOf(this.focus) + 1) % cars.length]; while (this.#weg(this.focus));
         b.textContent = `Auto: ${this.focus === this.game.player ? 'Du' : this.focus.team.short}`;
         this.#nextCam(true);
       }
@@ -98,6 +104,12 @@ export class ReplayPlayer {
 
   dispose() {
     this.el.remove();
+    this.rec.cars.forEach((c, i) => {
+      const s = this.stand[i], p = c.physics;
+      p.position.copy(s.pos); p.velocity.copy(s.vel); p.yaw = s.yaw; p.steer = s.steer; p.speed = s.speed;
+      c.syncVisual(0); c.object.visible = true;
+    });
+    for (const c of this.geholt) c.object.removeFromParent();
   }
 
   // Kamera wechseln: TV-Mast, Verfolger, Hubschrauber, Onboard, Boden-Kamera
@@ -107,6 +119,11 @@ export class ReplayPlayer {
     this.camTimer = this.camKind === 'tv' ? 0 : 3.5 + Math.random() * 2.5;
     this.camLabel.textContent = { tv: 'TV', chase: 'VERFOLGER', heli: 'HELIKOPTER', onboard: 'ONBOARD', low: 'STRECKENRAND' }[this.camKind];
     this.lowPos = null;
+  }
+
+  // Ist das Auto zu diesem Zeitpunkt schon ausgeschieden?
+  #weg(car) {
+    return this.t > (this.raus.get(car) ?? Infinity);
   }
 
   // Auto i zum Zeitpunkt t (weich zwischen zwei Aufnahmen)
@@ -134,7 +151,9 @@ export class ReplayPlayer {
       ph.speed = s.speed;
       ph.velocity.set(Math.sin(s.yaw) * s.speed, 0, Math.cos(s.yaw) * s.speed);
       c.syncVisual(this.paused ? 0 : dt * this.speed);
+      c.object.visible = !this.#weg(c);
     });
+    if (this.#weg(this.focus)) { this.focus = g.player; this.el.querySelector('[data-rp="focus"]').textContent = 'Auto: Du'; this.#nextCam(true); }
     this.#camera(dt);
   }
 

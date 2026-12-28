@@ -139,8 +139,12 @@ export class TouchControls {
     sl.addEventListener('pointercancel', end);
   }
 
+  // Erster Tipp im Spiel: jetzt darf der Kipp-Sensor gefragt werden (iPhone und iPad wollen dafür einen Tipp)
+  start() { this.started = true; this.apply(); }
+
   // Kippen: Gerät wie ein Lenkrad halten
   async enableTilt() {
+    this.tiltOn = true;
     try {
       if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
         const r = await DeviceOrientationEvent.requestPermission();
@@ -194,8 +198,9 @@ export class TouchControls {
     this.root.querySelectorAll('.t-steer').forEach((b) => b.classList.toggle('hidden', mode !== 'buttons'));
     this.root.querySelector('.t-slider').classList.toggle('hidden', mode !== 'slider');
     this.root.querySelector('.t-tilt').classList.toggle('hidden', mode !== 'tilt');
-    if (mode !== 'tilt') removeEventListener('deviceorientation', this.tiltHandler);
     this.input.analogSteer = mode === 'slider' ? 0 : null;
+    if (!on || mode !== 'tilt') { this.tiltOn = false; removeEventListener('deviceorientation', this.tiltHandler); }
+    else if (this.started && !this.tiltOn) this.enableTilt();
     if (!on) {
       this.freeStick?.(); this.freePedals?.();
       this.input.virtual.clear();

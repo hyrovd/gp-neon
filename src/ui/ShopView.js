@@ -1,8 +1,8 @@
 // Item-Shop: tägliche Angebote, Spind (gekaufte Sachen ausrüsten) und Glücksrad.
-import { COS_TYPES, RARITY, RARITY_ODDS, COSMETICS, cosById, cosState, equipped, shopToday, shopResetIn, WHEEL, EXTRA_SPIN_COST, canSpin, spin } from '../progress/Cosmetics.js?v=20261228104715';
-import { writeSave } from '../utils/storage.js?v=20261228104715';
-import { esc } from './Menu.js?v=20261228104715';
-import { icon } from './icons.js?v=20261228104715';
+import { COS_TYPES, RARITY, RARITY_ODDS, COSMETICS, cosById, cosState, equipped, shopToday, shopResetIn, WHEEL, EXTRA_SPIN_COST, canSpin, spin } from '../progress/Cosmetics.js?v=20261228113030';
+import { writeSave } from '../utils/storage.js?v=20261228113030';
+import { esc } from './Menu.js?v=20261228113030';
+import { icon } from './icons.js?v=20261228113030';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -127,6 +127,8 @@ export class ShopView {
       if (paid) g.wallet.add(-EXTRA_SPIN_COST, 'Glücksrad-Drehung');
       const res = spin(save, paid);
       if (!res) return;
+      const showCoins = res.item ? null : g.bookCoins(res.coins, 'Glücksrad');   // Gewinn gehört sofort dir, gezeigt wird er nach dem Drehen
+      if (res.item) { cs.eq[res.item.type] ||= res.item.id; writeSave(save); }
       this.spinning = true;
       this.lastWin = null;
       const seg = 360 / WHEEL.length;
@@ -146,12 +148,10 @@ export class ShopView {
       setTimeout(() => {
         this.spinning = false;
         if (res.item) {
-          cs.eq[res.item.type] ||= res.item.id;
-          writeSave(save);
           this.lastWin = `Gewonnen: <b style="color:${RARITY[res.item.rarity].color}">${esc(res.item.name)}</b> (${RARITY[res.item.rarity].name} · ${COS_TYPES[res.item.type].name})`;
           g.celebrate(res.item.name, 'aus dem Glücksrad');
         } else {
-          g.wallet.add(res.coins, 'Glücksrad');
+          showCoins();
           this.lastWin = `Gewonnen: <b>${res.coins.toLocaleString('de-DE')} Coins</b>`;
           g.audio.fanfare?.();
         }

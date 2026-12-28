@@ -26,7 +26,7 @@ export class NightLights {
     this.#buildPoles(poles);
     this.uniforms = this.#lightMap(poles);
     scene.add(this.group);
-    this.patched = new Set();
+    this.patched = new Map();   // Material -> wie es vorher war
     this.#patchScene();
     this.t = 0;
   }
@@ -120,9 +120,9 @@ export class NightLights {
     if (!m || !m.isMeshStandardMaterial || m.userData.noPool) return;
     // schon angehängt und nicht von jemand anderem (z. B. Ultra-Asphalt) überschrieben?
     if (this.patched.has(m) && m.onBeforeCompile === m.userData.poolHook) return;
-    this.patched.add(m);
     const U = this.uniforms;
     const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
+    this.patched.set(m, { prev, prevKey });
     m.onBeforeCompile = m.userData.poolHook = (sh, r) => {
       prev?.call(m, sh, r);
       Object.assign(sh.uniforms, U);
@@ -162,8 +162,14 @@ export class NightLights {
   dispose() {
     this.scene.remove(this.group);
     this.group.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
-    // Materialien behalten den Shader-Zusatz (Neubau wäre teuer) – das Licht wird einfach abgeschaltet
+    // Fertige Shader laufen weiter (Neubau wäre teuer) – das Licht wird einfach abgeschaltet und die Lichtkarte freigegeben
     this.uniforms.uPoolK.value = 0;
+    this.uniforms.uPoolMap.value.dispose(); this.uniforms.uPoolMap.value = null;
+    // Materialien, die es mehrmals gibt (Autos, Bauteile), bekommen ihren alten Umbau zurück – sonst stapelt sich bei jeder Nachtstrecke einer mehr
+    for (const [m, { prev, prevKey }] of this.patched) {
+      if (m.onBeforeCompile !== m.userData.poolHook) continue;
+      m.onBeforeCompile = prev; m.customProgramCacheKey = prevKey; delete m.userData.poolHook;
+    }
     if (this.env?.flood && this.saved.flood != null) this.env.flood.intensity = this.saved.flood;
     if (this.env?.hemi && this.saved.hemi != null) this.env.hemi.intensity = this.saved.hemi;
     this.patched.clear();

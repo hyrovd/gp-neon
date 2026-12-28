@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, F } from '../utils/foto.js?v=20261228104715';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, F } from '../utils/foto.js?v=20261228113030';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { planeNeon, NeonLeben } from './NeonLeben.js?v=20261228104715';
-import { FC_SCALE, FC_OFFSET, FC_BOUNDS, G_MAX, fcSampler, groundTexture } from './FollowerChase.js?v=20261228104715';
+import { planeNeon, NeonLeben } from './NeonLeben.js?v=20261228113030';
+import { FC_SCALE, FC_OFFSET, FC_BOUNDS, G_MAX, fcSampler, groundTexture } from './FollowerChase.js?v=20261228113030';
 
 // Neon-Viertel: eine erfundene Großstadt bei Nacht (Tokio-Stimmung) für die Verfolgungsjagd.
 // Alles wird beim Start aus Zufallszahlen (fester Startwert) gebaut – wenige Zeichen-Aufträge:
@@ -156,7 +156,7 @@ vec3 room(vec2 p, vec2 size, float depth, vec3 v, float seed, float shop) {
     float st = bH(vec3(vOrg.xz * 0.37, 4.0)), pa = fwidth(a), py = fwidth(y), far = smoothstep(0.12, 0.5, max(pa, py)), key = ${FKEY('(fx ? vWp.x : vWp.z)')};
     // Wand: Ziegel, Betonplatten oder Glasfassade (je Haus)
     float n = bN(vec2(a, y) * 0.35), n2 = bN(vec2(a, y) * 3.0); vec3 wall = diffuseColor.rgb;
-    ${fo ? `if (uFA > 0.5) { float bk = fract(st * 31.0); float lw = dot(wall, vec3(0.333)); vec3 hue = mix(vec3(1.0), wall / max(lw, 0.05), 0.2) * mix(1.0, 0.5, uNight); wall = mix(vec3(lw) * vec3(1.06, 1.0, 0.9), wall, mix(0.42, 1.0, uNight));   // tags: Putz in echten Farben
+    ${fo ? `if (uFA > 0.5) { float bk = fract(st * 31.0); float lw = dot(wall, vec3(0.333)); vec3 hue = mix(vec3(1.0), wall / max(lw, 0.05), 0.2) * mix(1.0, 0.5, uNight); wall = mix(vec3(lw) * vec3(1.06, 1.0, 0.9), wall, mix(0.3, 1.0, uNight));   // tags: Putz in echten Farben
       bool zi = st < 0.38 || fract(st * 67.0) > 0.62 && st < 0.74; int nr = zi ? (bk < 0.3 ? ${F('stadt', 'ziegelrot')} : bk < 0.55 ? ${F('stadt', 'ziegelhell')} : bk < 0.75 ? ${F('stadt', 'naturstein')} : ${F('stadt', 'ziegelalt')}) : (bk < 0.6 ? ${F('stadt', 'putz')} : ${F('stadt', 'beton')});
       wall = zi ? foto((bk < 0.3 ? vec3(0.33, 0.17, 0.125) : bk < 0.55 ? vec3(0.6, 0.47, 0.31) : bk < 0.75 ? vec3(0.42, 0.32, 0.23) : vec3(0.3, 0.15, 0.115)) * hue, nr, 2.6, 1.0, 1.25) : foto(wall * 1.25, nr, 4.5, 1.0, 1.1);
       if (!zi) wall *= 1.0 - 0.45 * (1.0 - bandAA(fract(a / 3.4), 0.008, 0.992, pa / 3.4)) * (1.0 - far);
@@ -179,7 +179,7 @@ vec3 room(vec2 p, vec2 size, float depth, vec3 v, float seed, float shop) {
       wall = mix(wall, vec3(0.03), sign);
       if (day > 0.5) {   // gestreifte Markise mit Wellenrand, darunter Schatten
         float hc = bH(vec3(cell, key, 3.0)), lowE = 2.48 - 0.07 * abs(sin(a * 8.976)), awn = bandAA(sx, 0.45, 6.55, aw) * bandAA(y, lowE, 3.1, py + 0.01) * step(0.22, hc), str = mix(smoothstep(-0.12, 0.12, sin(a * 8.976)), 0.5, far);
-        wall *= 1.0 - 0.45 * bandAA(y, 1.9, lowE, 0.12) * step(0.22, hc); wall = mix(wall, mix(hueC(hc * 3.7) * 0.72 + 0.04, vec3(0.86, 0.84, 0.8), str) * (0.72 + 0.5 * (y - 2.48)), awn); winGlass *= 1.0 - awn; winLight *= 1.0 - awn;
+        wall *= 1.0 - 0.45 * bandAA(y, 1.9, lowE, 0.12) * step(0.22, hc); wall = mix(wall, mix(mix(vec3(0.2), hueC(hc * 3.7), 0.6) * 0.62 + 0.03, vec3(0.74, 0.71, 0.65), str) * (0.72 + 0.5 * (y - 2.48)), awn); winGlass *= 1.0 - awn; winLight *= 1.0 - awn;
         wall = mix(wall, hueC(hc * 3.7) * 0.4, sign * 0.85);
       }
       wall *= mix(1.0, 0.45, bandAA(y, -1.0, 0.35, 0.03));

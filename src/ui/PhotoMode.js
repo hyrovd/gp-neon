@@ -43,7 +43,9 @@ export class PhotoMode {
   toggle(force) {
     const g = this.game;
     const want = force ?? !this.active;
-    if (want && (!g.race || g.inMenu || g.paused)) return;
+    if (want && ((!g.race && !g.pursuit) || g.inMenu || g.paused || g.replay)) return;
+    const pu = g.pursuit;
+    if (want && pu && (pu.online || pu.over || pu.indoor || pu.cine?.locked)) return g.toast('Fotomodus', 'Geht hier gerade nicht');   // zu zweit läuft das Spiel weiter, im Haus ist kein Platz
     this.active = want;
     document.body.classList.toggle('photo-mode', want);
     this.el.classList.toggle('hidden', !want);

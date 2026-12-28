@@ -1,14 +1,14 @@
-import { freeOld } from '../utils/free.js?v=20261228104715';
+import { freeOld } from '../utils/free.js?v=20261228113030';
 import * as THREE from 'three';
-import { makeXmas, isXmas } from './Xmas.js?v=20261228104715';
+import { makeXmas, isXmas } from './Xmas.js?v=20261228113030';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { createCarModel } from '../car/CarModel.js?v=20261228104715';
-import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261228104715';
-import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261228104715';
-import { HomeStage } from './HomeStage.js?v=20261228104715';
-import { baueWerkstatt } from './Werkstatt.js?v=20261228104715';
-import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228104715';
+import { createCarModel } from '../car/CarModel.js?v=20261228113030';
+import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261228113030';
+import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261228113030';
+import { HomeStage } from './HomeStage.js?v=20261228113030';
+import { baueWerkstatt } from './Werkstatt.js?v=20261228113030';
+import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228113030';
 
 // Weicher Schatten direkt unter dem Auto (Reifen stehen auf dem Boden statt zu schweben)
 let contactTex = null;
@@ -313,10 +313,10 @@ export class Showroom {
   setStage(mode, gtColors) {
     this.stageMode = mode;
     if (!mode) return;
-    const key = `${this.quality}|${gtColors?.primary}|${gtColors?.glow}|${gtColors?.rim}`;
-    if (this.stage && this.stageKey !== key) { const o = this.stage; this.stage = null; for (const S of [o.left, o.right]) freeOld(S.scene, this.car?.root); }
+    const key = this.quality;
+    if (this.stage && this.stageKey !== key) { this.stage.dispose(this.car?.root); this.stage = null; }
     if (!this.stage) { this.stage = new HomeStage(this, gtColors); this.stageKey = key; this.stage.split = mode === 'f1' ? 1 : mode === 'police' ? 0 : 0.5; this.stage.onHover = this.onHover; }
-    this.stage.setMode(mode);
+    this.stage.setGt(gtColors); this.stage.setMode(mode);
   }
 
   // Kopie des eigenen Autos für andere Szenen
@@ -331,7 +331,7 @@ export class Showroom {
   // slots = [{ key, livery, num, text, me } | null] oder null = normale Garage
   setLineup(slots) {
     if (!slots) {
-      if (this.lineup) { this.lineup.group.removeFromParent(); this.lineup = null; }
+      if (this.lineup) { const g = this.lineup.group; this.lineup = null; this.#weg(g); }
       this.turntable.visible = this.edge.visible = this.pool.visible = true;
       if (this.car) this.car.root.visible = true;
       return;
@@ -352,7 +352,7 @@ export class Showroom {
       const x = (i - (n - 1) / 2) * gap;
       return new THREE.Vector3(x, 0, -Math.abs(x) * 0.28);
     });
-    for (const r of L.rings) r.removeFromParent();
+    for (const r of L.rings) this.#weg(r);
     L.rings = [];
     const keep = new Set();
     slots.forEach((sl, i) => {
@@ -381,8 +381,11 @@ export class Showroom {
       m.root.position.set(p.x, 0.02, p.z);
       m.root.rotation.y = 0.35 * Math.sign(-p.x) * Math.min(1, Math.abs(p.x) / 6);
     });
-    for (const [id, m] of L.cars) if (!keep.has(id)) { m.root.removeFromParent(); L.cars.delete(id); }
+    for (const [id, m] of L.cars) if (!keep.has(id)) { L.cars.delete(id); this.#weg(m.root); }
   }
+
+  // Teil entfernen und Grafikspeicher freigeben (was Garage oder Startseite noch brauchen, bleibt)
+  #weg(o) { o.removeFromParent(); freeOld(o, this.scene, this.stage?.left.scene); }
 
   // Namensschilder über den Lobby-Autos: HTML-Elemente mit data-slot an die richtige Stelle schieben
   #placeTags() {

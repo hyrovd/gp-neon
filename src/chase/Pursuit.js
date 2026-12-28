@@ -1,32 +1,32 @@
 import * as THREE from 'three';
-import { JagdFX, Lichtbalken } from './JagdFX.js?v=20261228104715';
-import { City, N, roadLine, PITCH, ROAD, SIZE, carBeam } from './City.js?v=20261228104715';
-import { IslandCity } from './IslandCity.js?v=20261228104715';
-import { BigCity, BIG_SIZE } from './BigCity.js?v=20261228104715';
-import { Traffic } from './Traffic.js?v=20261228104715';
-import { PursuitExtras } from './Extras.js?v=20261228104715';
-import { makeStreetCar } from './StreetCar.js?v=20261228104715';
-import { GtCockpit } from './GtCockpit.js?v=20261228104715';
-import { gtApply, gtLook } from '../progress/ChaseTuning.js?v=20261228104715';
-import { Life } from './Life.js?v=20261228104715';
-import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261228104715';
-import { Environment } from '../world/Environment.js?v=20261228104715';
-import { Car } from '../car/Car.js?v=20261228104715';
-import { Umwerfen } from './Umwerfen.js?v=20261228104715';
-import { Wetter } from './Wetter.js?v=20261228104715';
-import { Luft } from './Luft.js?v=20261228104715';
-import { resolveCollisions } from '../race/Collisions.js?v=20261228104715';
-import { Sparks } from '../world/Sparks.js?v=20261228104715';
-import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261228104715';
-import { writeSave } from '../utils/storage.js?v=20261228104715';
-import { LiveReflections } from '../world/LiveReflections.js?v=20261228104715';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261228104715';
-import { Duo } from './Duo.js?v=20261228104715';
-import { Crew, roofAt } from './Crew.js?v=20261228104715';
-import { Cine, Replay } from './Cine.js?v=20261228104715';
-import { Coup, COUPS } from './Coup.js?v=20261228104715';
-import { buildHelicopter } from './Figure.js?v=20261228104715';
-import { StreetRace } from './StreetRace.js?v=20261228104715';
+import { JagdFX, Lichtbalken } from './JagdFX.js?v=20261228113030';
+import { City, N, roadLine, PITCH, ROAD, SIZE, carBeam } from './City.js?v=20261228113030';
+import { IslandCity } from './IslandCity.js?v=20261228113030';
+import { BigCity, BIG_SIZE } from './BigCity.js?v=20261228113030';
+import { Traffic } from './Traffic.js?v=20261228113030';
+import { PursuitExtras } from './Extras.js?v=20261228113030';
+import { makeStreetCar } from './StreetCar.js?v=20261228113030';
+import { GtCockpit } from './GtCockpit.js?v=20261228113030';
+import { gtApply, gtLook } from '../progress/ChaseTuning.js?v=20261228113030';
+import { Life } from './Life.js?v=20261228113030';
+import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20261228113030';
+import { Environment } from '../world/Environment.js?v=20261228113030';
+import { Car } from '../car/Car.js?v=20261228113030';
+import { Umwerfen } from './Umwerfen.js?v=20261228113030';
+import { Wetter } from './Wetter.js?v=20261228113030';
+import { Luft } from './Luft.js?v=20261228113030';
+import { resolveCollisions } from '../race/Collisions.js?v=20261228113030';
+import { Sparks } from '../world/Sparks.js?v=20261228113030';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20261228113030';
+import { writeSave } from '../utils/storage.js?v=20261228113030';
+import { LiveReflections } from '../world/LiveReflections.js?v=20261228113030';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261228113030';
+import { Duo } from './Duo.js?v=20261228113030';
+import { Crew, roofAt } from './Crew.js?v=20261228113030';
+import { Cine, Replay } from './Cine.js?v=20261228113030';
+import { Coup, COUPS } from './Coup.js?v=20261228113030';
+import { buildHelicopter } from './Figure.js?v=20261228113030';
+import { StreetRace } from './StreetRace.js?v=20261228113030';
 
 // 🚨 Verfolgungsjagd: frei durch das Neon-Viertel fahren, die Polizei abhängen.
 // Kein Rennen – keine Runden, kein Ziel. Fahndungs-Sterne 1–6:
@@ -695,7 +695,7 @@ export class Pursuit {
     this.#cockpit(dt);
     if (this.driving) { if (this.camHome) { g.camera.position.copy(this.camHome); this.camHome = null; } g.chase.update(dt, this.player); this.#camWall(); } else if (!this.cine.puppet && this.coup?.phase !== 'fertig') this.crew.camera(dt);
     this.cine.update(); if (!this.over || this.cine.scene) this.replay.rec();
-    g.audio.update(this.player, Infinity, !this.over && this.driving);
+    g.audio.update(this.player, Infinity, !this.over && this.driving, this.race ? g.cars : null);
     this.#siren();
     this.#drawHud(dt); this.duo?.post(dt);
   }
@@ -756,22 +756,7 @@ export class Pursuit {
         if (d < 4.2 && d > 2.4 && this.time - this.rammedAt > 1) { this.nearAt = this.time; this.#earn(9, 'Knapp vorbei!'); this.replay.mark(20 + pl.kmh / 20, 'Knapp vorbei', 1); this.player.ers = Math.min(1, (this.player.ers || 0) + 0.12); break; }
       }
     }
-    // Drift-Bonus: Auto rutscht seitlich (Winkel zwischen Fahrtrichtung und Nase), je länger desto mehr Coins
-    {
-      if (this.race) this.driftT = 0;
-      else if (pl.drifting && pl.kmh > 40) { this.driftT = (this.driftT || 0) + dt; this.driftOff = 0; }
-      else if (this.driftT) {
-        this.driftOff = (this.driftOff || 0) + dt;
-        if (this.driftOff > 0.35) {
-          const t = this.driftT; this.driftT = 0;
-          if (t > 1.0) {
-            this.#earn(Math.round(t * 7), `Drift ${t.toFixed(1)} s`);
-            this.player.ers = Math.min(1, (this.player.ers || 0) + t * 0.08);   // Drift lädt Nitro
-            if (t > 3.5) this.#banner('MEGA-DRIFT!', `${t.toFixed(1)} Sekunden quer`, 1.4);
-          }
-        }
-      }
-    }
+    this.#drift(dt);
     if (this.stars > 0) {
       this.chaseT += dt;
       if (this.anySees) { this.hiddenT = 0; if (!this.duo) this.lastSeen.copy(pp); this.lastSeenAt = this.time; this.starT += dt; }
@@ -801,8 +786,22 @@ export class Pursuit {
     for (const rb of this.roadblocks) if (this.time > rb.until || rb.cars.every((c) => c.physics.position.distanceTo(pp) > 300)) { rb.cars.forEach((c) => this.#sleepCop(c)); rb.done = true; }
     this.roadblocks = this.roadblocks.filter((r) => !r.done);
   }
+  // Drift-Bonus: Auto rutscht seitlich (Winkel zwischen Fahrtrichtung und Nase), je länger desto mehr Coins. Rechnet jeder für sich, auch zu zweit.
+  #drift(dt) {
+    const pl = this.player.physics; if (this.race) { this.driftT = 0; return; }
+    if (pl.drifting && pl.kmh > 40) { this.driftT = (this.driftT || 0) + dt; this.driftOff = 0; return; }
+    if (!this.driftT || (this.driftOff = (this.driftOff || 0) + dt) <= 0.35) return;
+    const t = this.driftT; this.driftT = 0; if (t <= 1) return;
+    let co = Math.min(20, Math.round(t * 7));   // höchstens 20 je Drift
+    if (this.lifeMap) {   // Freies Leben: höchstens 60 Drift-Coins pro Minute
+      const L = this.driftGeld = (this.driftGeld || []).filter((q) => this.time - q[0] < 60); co = Math.min(co, 60 - L.reduce((a, q) => a + q[1], 0)); if (co > 0) L.push([this.time, co]);
+    }
+    if (co > 0) this.#earn(co, `Drift ${t.toFixed(1)} s`);
+    this.player.ers = Math.min(1, (this.player.ers || 0) + t * 0.08);   // Drift lädt Nitro
+    if (t > 3.5) this.#banner('MEGA-DRIFT!', `${t.toFixed(1)} Sekunden quer`, 1.4);
+  }
   // zu zweit, nicht Host: die Polizei kommt übers Netz, nur "erwischt" rechnet jeder für sich
-  #logicNet(dt) { const pl = this.player.physics; if (this.stars > 0) { this.chaseT += dt; this.#bustTick(dt, pl, pl.position); if (this.anySees) this.lastSeen.copy(pl.position); } else this.bustT = 0; }
+  #logicNet(dt) { const pl = this.player.physics; this.#drift(dt); if (this.stars > 0) { this.chaseT += dt; this.#bustTick(dt, pl, pl.position); if (this.anySees) this.lastSeen.copy(pl.position); } else this.bustT = 0; }
 
   // Erwischt: Polizei ganz nah und du stehst
   #bustTick(dt, pl, pp) {

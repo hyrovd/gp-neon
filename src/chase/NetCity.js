@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, F } from '../utils/foto.js?v=20261228104715';
-import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261228104715';
-import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261228104715';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, F } from '../utils/foto.js?v=20261228113030';
+import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261228113030';
+import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261228113030';
 
 // Stadt mit freiem Straßen-Netz (Kreuzungen + Kanten statt Gitter): Grundlage für Follower City und die große Stadt.
 // map (alles in Metern): { w, h, cell, ox, oz, grid (0 frei, 1 niedrig, 2 hoch, 3 Wasser), nodes [[x, z]], edges [[a, b, breite, art, name, [x, z, …]]], roads [[breite, _, [x, z, …]]] }
@@ -371,7 +371,7 @@ float rdAt(vec2 q) { return texture2D(uMap, ${this.uvGlsl.replace('vWp.xz', 'q')
         float far = clamp(length(vViewPosition) / 90.0, 0.0, 1.0);
         float n1 = iN(p * 0.16), n2 = iN(p * 1.3), n3 = mix(iN(p * 19.0), 0.5, far), n4 = mix(iN(p * 47.0), 0.5, far);
         vec3 c = vec3(0.052, 0.054, 0.06) * (0.72 + n1 * 0.4 + n2 * 0.22) * (0.75 + n3 * 0.3 + n4 * 0.25);
-        ${fo ? `fotoWelt(vWp, vec3(0.0, 1.0, 0.0)); if (uFA > 0.5) c = fotoNatur(vec3(0.05, 0.051, 0.055) * (0.8 + n1 * 0.32 + n2 * 0.1), ${F('stadt', 'asphalt')}, 4.2, 1.0, 0.75);` : ''}
+        ${fo ? `fotoWelt(vWp, vec3(0.0, 1.0, 0.0)); if (uFA > 0.5) c = max(fotoNatur(vec3(0.066, 0.065, 0.066) * (0.62 + n1 * 0.6 + n2 * 0.18), ${F('stadt', 'asphalt')}, 3.2, 1.55, 1.5), vec3(0.008));` : ''}
         float patchy = smoothstep(0.66, 0.68, iN(floor(p / vec2(5.0, 3.5)) * 3.7)); c *= 1.0 - patchy * 0.28;       // geflickte Stellen
         float cr = abs(iN(p * 0.42 + 9.0) - 0.5) + 0.03 * n2; c *= 1.0 - (1.0 - smoothstep(0.0, 0.012, cr)) * 0.5 * (1.0 - far);   // Risse
         float wear = 0.62 + 0.38 * smoothstep(0.25, 0.6, iN(p * 2.3) * 0.7 + n3 * 0.3);
@@ -404,7 +404,14 @@ float rdAt(vec2 q) { return texture2D(uMap, ${this.uvGlsl.replace('vWp.xz', 'q')
       if (e.kind === 'road' && e.len > 45) for (const s of [11, e.len - 11]) for (let k = -e.w / 2 + 1.1; k < e.w / 2 - 0.8; k += 1.05) { const p = this.at(e, s, k); quad(p.x, p.z, p.yaw, 0.26, 1.5); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const d = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#c9c9c4', roughness: 0.65, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+    const dm = new THREE.MeshStandardMaterial({ color: '#c9c9c4', roughness: 0.65, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    if (fo) {   // Farbe ist abgefahren: Löcher bis auf den Asphalt, grauer Schmutz
+      dm.customProgramCacheKey = () => 'netStreifen';
+      dm.onBeforeCompile = (sh) => { worldPos(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; ${NOISE}`).replace('#include <color_fragment>', `#include <color_fragment>
+        { vec2 p = vWp.xz; float weit = smoothstep(25.0, 80.0, length(vViewPosition)), ab = iN(p * 1.1 + 13.0) * 0.5 + iN(p * 7.0) * 0.28 + iN(p * 31.0) * 0.22;
+          if (ab > mix(0.64, 2.0, weit)) discard; diffuseColor.rgb *= mix(0.55 + 0.45 * smoothstep(0.64, 0.42, ab), 0.85, weit) * (0.82 + 0.25 * iN(p * 0.6)); }`); };
+    }
+    const d = new THREE.Mesh(g, dm);
     d.receiveShadow = true; this.group.add(d);
   }
 

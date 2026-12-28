@@ -1,19 +1,43 @@
-import { villaInnen } from './VillaInnen.js?v=20261228104715';
-import { flaeche, laubwerk } from './Details.js?v=20261228104715';
+import { villaInnen } from './VillaInnen.js?v=20261228113030';
+import { flaeche, laubwerk } from './Details.js?v=20261228113030';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildStreetCar } from './StreetCar.js?v=20261228104715';
-import { gtLook } from '../progress/ChaseTuning.js?v=20261228104715';
-import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228104715';
-import { einkleiden, innenFertig, innenNr, innenStoff, nachFarbe } from './Raeume.js?v=20261228104715';
+import { buildStreetCar } from './StreetCar.js?v=20261228113030';
+import { gtLook } from '../progress/ChaseTuning.js?v=20261228113030';
+import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228113030';
+import { einkleiden, innenFertig, innenNr, innenStoff, nachFarbe } from './Raeume.js?v=20261228113030';
 
 // Deine Villa im Freien Leben: drei Stockwerke mit Säulen, Garage, Pool und Garten. Sie steht auf einem freien Platz an der Straße.
 const T = THREE, W = 26, D = 24, FRONT = 9.5;   // Grundstück und Abstand der Hauswand zur Straße
 const RECTS = [[-2, -6, 9.2, 6.2, 11.6], [10.2, -6.4, 2, 4.6, 0.4], [-5.4, 2.7, 0.3, 0.3, 4], [5.4, 2.7, 0.3, 0.3, 4]];   // feste Teile: Mitte x/z, halbe Breite/Tiefe, Höhe
 
-// freier Platz: nah am Start, nicht auf dem Flugplatz und nicht vor Bank, Wache oder Hubschrauber
+// Garten: dünne Hecken, Säulen, Blumentöpfe, Bäume und Laternen (Mitte x/z, halbe Breite/Tiefe). Einfahrt, Weg zur Tür und Weg zum Pool bleiben frei.
+const GARTEN = [[-12.45, -2.5, 0.45, 11.1], [12.55, -2.5, 0.45, 11.1], [0.05, -13.55, 12.95, 0.45], [-3.35, 8.25, 1.05, 0.35], [7.35, 8.25, 5.05, 0.35], ...[-5.4, -2.6, 2.6, 5.4].map((x) => [x, 2.7, 0.26, 0.26]), ...[-3.2, 3.2].map((x) => [x, 1, 0.38, 0.38]), ...[-11.2, 7.4, 9.4, 11.3].map((x) => [x, 5.4, 0.12, 0.12]), ...[-2.2, 2.2].flatMap((x) => [4.4, 7.4].map((z) => [x, z, 0.07, 0.07]))];
+
+// Kleine feste Teile genau eintragen (das Raster der Stadt ist für Hecken und Pfosten zu grob). L: [Mitte x, Mitte z, halbe Breite, halbe Tiefe], gedreht um yaw.
+// Liefert eine Funktion, die sie wieder herausnimmt (in umgekehrter Reihenfolge aufrufen).
+export function festeTeile(C, x0, z0, yaw, L) {
+  const eigen = Object.hasOwn(C, 'push'), alt = C.push, c = Math.cos(yaw), s = Math.sin(yaw), weit = Math.max(...L.map(([a, b, w, l]) => Math.hypot(Math.abs(a) + w, Math.abs(b) + l)));
+  C.push = function (x, z, r) {
+    const h = alt.call(this, x, z, r), dx = x - x0, dz = z - z0; if (Math.hypot(dx, dz) > weit + r) return h;
+    const lx = dx * c - dz * s, lz = dx * s + dz * c; let best = h, tief = h ? h.depth : 0;
+    for (const [a, b, w, l] of L) {
+      const px = lx - a, pz = lz - b, qx = Math.abs(px) - w, qz = Math.abs(pz) - l; if (qx >= r || qz >= r) continue;
+      const sx = px < 0 ? -1 : 1, sz = pz < 0 ? -1 : 1; let d, nx, nz;
+      if (qx > 0 || qz > 0) { const ex = Math.max(qx, 0), ez = Math.max(qz, 0); d = Math.hypot(ex, ez); nx = sx * ex / d; nz = sz * ez / d; } else if (qx > qz) { d = qx; nx = sx; nz = 0; } else { d = qz; nx = 0; nz = sz; }
+      if (r - d > tief) { tief = Math.min(1.5, r - d); best = { nx: nx * c + nz * s, nz: nz * c - nx * s, depth: tief }; }
+    }
+    return best;
+  };
+  return () => { if (eigen) C.push = alt; else delete C.push; };
+}
+
+// Startpunkt der Karte (wie in Pursuit.js). Fester Punkt statt Spieler-Ort: so rechnen zu zweit beide dasselbe aus.
+export function startPunkt(C) { const n = C.net, e = n.edges.find((q) => q.name === 'nord') || n.edges[0]; return n.at(e, e.len * 0.25, -2.6); }
+
+// freier Platz: nah am Start, nicht auf dem Flugplatz und nicht vor Bank, Wache oder Hubschrauber (geparkte Autos macht Life.js danach weg)
 export function villaSite(P) {
-  const C = P.city, n = C.net, pp = P.player.physics.position, bad = [...Object.values(C.places || {}).map((q) => [q.x, q.z]), ...(C.pads || []).map((q) => [q.x ?? q[0], q.z ?? q[1]]), ...(P.crew.fleet || []).map((c) => [c.physics.position.x, c.physics.position.z])];
+  const C = P.city, n = C.net, pp = startPunkt(C), bad = [...Object.values(C.places || {}).map((q) => [q.x, q.z]), ...(C.pads || []).map((q) => [q.x ?? q[0], q.z ?? q[1]])];
   const free = (x, z) => (C.bauFrei ? C.bauFrei(x, z, 1) : C.isFree(x, z, 1)) && !C.waterAt(x, z) && C.sample(C.roadF, x, z) < -0.3; let best = null;
   for (const e of n.edges) for (let s = 24; s < e.len - 24; s += 4) for (const sd of [-1, 1]) {
     const o = n.at(e, s, sd * (e.w / 2 + 1)), q = n.at(e, s, sd * (e.w / 2 + 1 + D / 2)), d0 = Math.hypot(q.x - pp.x, q.z - pp.z); if (best && d0 >= best.d) continue;
@@ -27,7 +51,7 @@ export function villaSite(P) {
 }
 
 // Wände in die Stadt eintragen (und beim Verlassen wieder herausnehmen)
-export function villaWalls(C, v) {
+export function villaWalls(C, v, xmas) {
   const zu = C.moebelWeg?.(v.x, v.z, 27);   // zuerst räumen, dann die Villa-Wände eintragen
   const F = C.sdf, c = Math.cos(v.yaw), s = Math.sin(v.yaw), cell = C.cell, undo = []; C.roofAt(v.x, v.z); const R = C.roofF, n = Math.round(Math.sqrt(R.length)), half = C.rc ? n * C.rc / 2 : null;
   const loc = (x, z) => { const dx = x - v.x, dz = z - v.z; return [dx * c - dz * s, dx * s + dz * c]; };
@@ -39,7 +63,8 @@ export function villaWalls(C, v) {
   }
   if (half) for (let x = -24; x <= 24; x++) for (let z = -24; z <= 24; z++) { const wx = v.x + x, wz = v.z + z, [a, b] = loc(wx, wz), i = Math.floor((wx + half) / C.rc), j = Math.floor((wz + half) / C.rc); if (i < 0 || j < 0 || i >= n || j >= n) continue; for (const q of RECTS) if (Math.abs(a - q[0]) <= q[2] && Math.abs(b - q[1]) <= q[3] && R[j * n + i] < q[4]) { undo.push([R, j * n + i, R[j * n + i]]); R[j * n + i] = q[4]; } }
   const gras = C.gras?.weg(v.x, v.z, 25);
-  return () => { gras?.(); for (let k = undo.length - 1; k >= 0; k--) undo[k][0][undo[k][1]] = undo[k][2]; zu?.(); };
+  const garten = festeTeile(C, v.x, v.z, v.yaw, xmas ? [...GARTEN, [10.2, 2.4, 0.9, 0.9]] : GARTEN);
+  return () => { garten(); gras?.(); for (let k = undo.length - 1; k >= 0; k--) undo[k][0][undo[k][1]] = undo[k][2]; zu?.(); };
 }
 
 export function buildVilla(xmas, hi = false) {
@@ -133,11 +158,11 @@ export function furnishVilla(L, R, { G, W, D, H, px, box, mat, glow, act, sofa, 
 
 // Heliplatz: freie Wiese gleich neben dem Grundstück
 export function padSite(P, v) {
-  const C = P.city, c = Math.cos(v.yaw), s = Math.sin(v.yaw), cars = (P.crew.fleet || []).map((q) => q.physics.position), R = 7.5;
+  const C = P.city, c = Math.cos(v.yaw), s = Math.sin(v.yaw), R = 7.5;
   for (let r = 18; r < 75; r += 1.5) for (let k = 0; k < 40; k++) {   // zuerst vor und neben der Villa suchen
     const a = v.yaw + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.157, x = v.x + Math.sin(a) * r, z = v.z + Math.cos(a) * r, dx = x - v.x, dz = z - v.z, lx = dx * c - dz * s, lz = dx * s + dz * c;
-    if (Math.hypot(Math.max(Math.abs(lx) - 13, 0), Math.max(Math.abs(lz + 2.5) - 11.5, 0)) < R || cars.some((q) => Math.hypot(q.x - x, q.z - z) < R + 3)) continue;
-    let ok = true; for (let b = 0; b < 6.28 && ok; b += 0.52) for (const q of [0, 3.5, R]) { const X = x + Math.sin(b) * q, Z = z + Math.cos(b) * q; if (!(C.bauFrei ? C.bauFrei(X, Z, 0.8) : C.isFree(X, Z, 0.8)) || C.waterAt(X, Z) || C.sample(C.roadF, X, Z) > -0.6) { ok = false; break; } }
+    if (Math.hypot(Math.max(Math.abs(lx) - 13, 0), Math.max(Math.abs(lz + 2.5) - 11.5, 0)) < R) continue;
+    let ok = true; for (let b = 0; b < 6.28 && ok; b += 0.26) for (const q of [0, 2, 4, 6, R]) { const X = x + Math.sin(b) * q, Z = z + Math.cos(b) * q; if (!(C.bauFrei ? C.bauFrei(X, Z, 0.8) : C.isFree(X, Z, 0.8)) || C.waterAt(X, Z) || C.sample(C.roadF, X, Z) > -0.6) { ok = false; break; } }
     if (ok) return { x, z, r };
   }
   return null;

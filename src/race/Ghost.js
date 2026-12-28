@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createCarModel } from '../car/CarModel.js?v=20261228104715';
+import { createCarModel } from '../car/CarModel.js?v=20261228113030';
 
 // Geister-Auto fürs Zeitfahren: zeichnet die Runde auf (20× pro Sekunde) und spielt die beste Runde halb-durchsichtig ab.
 const RATE = 20;
@@ -69,8 +69,14 @@ export class Ghost {
 
   // Abstand zum Geist in Sekunden (positiv = langsamer als der Geist)
   dispose() {
-    if (this.model) this.scene.remove(this.model);
+    if (this.model) weg(this.scene, this.model);
   }
+}
+
+// Geist entfernen und seine eigenen Farben freigeben (die Formen teilt er sich mit den echten Autos)
+function weg(scene, model) {
+  scene.remove(model);
+  model.traverse((o) => { if (o.isMesh) o.material.dispose(); });
 }
 
 function load(trackId) {
@@ -114,6 +120,6 @@ export class MedalGhost {
   }
 
   dispose() {
-    this.scene.remove(this.model);
+    weg(this.scene, this.model);
   }
 }

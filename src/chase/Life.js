@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { buildFigure, person, stillFigure } from './Figure.js?v=20261228104715';
-import { People } from './Venue.js?v=20261228104715';
-import { rng } from './NetCity.js?v=20261228104715';
-import { Ski } from './Ski.js?v=20261228104715';
-import { fein } from './Details.js?v=20261228104715';
-import { einrichten, wandBild } from './Raeume.js?v=20261228104715';
-import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad } from './Villa.js?v=20261228104715';
-import { writeSave } from '../utils/storage.js?v=20261228104715';
+import { buildFigure, person, stillFigure } from './Figure.js?v=20261228113030';
+import { People } from './Venue.js?v=20261228113030';
+import { rng } from './NetCity.js?v=20261228113030';
+import { Ski } from './Ski.js?v=20261228113030';
+import { fein } from './Details.js?v=20261228113030';
+import { einrichten, wandBild } from './Raeume.js?v=20261228113030';
+import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad, festeTeile, startPunkt } from './Villa.js?v=20261228113030';
+import { writeSave } from '../utils/storage.js?v=20261228113030';
 
 // Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
 const T = THREE, ROOM_H = 3.4;
@@ -30,20 +30,44 @@ export class Life {
     this.black = document.createElement('div'); this.black.className = 'life-fade'; P.el.appendChild(this.black);
     this.lamps = [new T.PointLight('#ffe2b8', 0, 26, 1.5), new T.PointLight('#ffe2b8', 0, 26, 1.5)]; this.hemi = new T.HemisphereLight('#fff4e4', '#6a5c50', 0); for (const l of [...this.lamps, this.hemi]) l.visible = false; this.group.add(...this.lamps, this.hemi);   // nur im Zimmer an, sonst rechnen sie in der ganzen Stadt mit
     this.rooms = {}; Object.keys(KINDS).forEach((k, i) => { this.rooms[k] = this.#build(k, 6000 + i * 60); });
-    this.#villa(); this.doors = this.#findDoors(); this.#doorMesh(); if (P.fc?.island) this.ski = new Ski(this); if (this.ski) this.group.add(this.ski.group);
+    this.#villa(); this.doors = this.#findDoors(); this.#doorMesh(); if (this.lift) this.unlift = festeTeile(P.city, this.lift.x, this.lift.z, this.lift.yaw, [[-1.9, 0, 0.13, 0.13], [1.9, 0, 0.13, 0.13], [0, 0, 0.95, 0.85]]); if (P.fc?.island) this.ski = new Ski(this); if (this.ski) this.group.add(this.ski.group);
     if (this.look) this.#dress();
     // Fußgänger auf den Gehwegen
     const low = P.game.settings.data.graphics.quality === 'low'; this.folk = Array.from({ length: low ? 4 : 10 }, (_, k) => { const f = buildFigure(person(k * 3 + 2, 'guest', k % 3 === 0)); this.group.add(f.root); return { f, k, v: 1.1 + (k % 4) * 0.13, t: 0, off: 0 }; }); for (const q of this.folk) this.#place(q, 12, 90);
-    this.#spots(low ? 8 : 20);
+    this.#spots(low ? 8 : 20); this.#vorab();
+  }
+  // Grafik-Programme für das Licht in den Zimmern vorher übersetzen, sonst ruckelt es beim ersten Betreten. Zu zweit entsteht das alles erst nach dem Laden, deshalb dann auch den Rest.
+  #vorab() {
+    const g = this.P.game, r = g.renderer, L = [...this.lamps, this.hemi], alt = r?.getRenderTarget?.(); if (!r?.compile) return;
+    try {
+      r.setRenderTarget(g.postfx?.renderPass?.rt || null); if (this.P.duo) r.compile(this.group, g.camera, g.scene);
+      for (const l of L) l.visible = true; for (const R of Object.values(this.rooms)) r.compile(R.room, g.camera, g.scene);
+    } catch { /* nicht schlimm, dann übersetzt die Grafikkarte erst beim Betreten */ }
+    for (const l of L) l.visible = false; r.setRenderTarget(alt || null);
   }
   // Deine Villa auf einem freien Platz; du startest zu Fuß davor
   #villa() {
-    const P = this.P, v = this.site = villaSite(P); if (!v) return; const d = new Date(), m = d.getMonth(); this.unwall = villaWalls(P.city, v); const g = this.villa = buildVilla(m === 11 || (m === 0 && d.getDate() < 7), fein(P.game.settings.data.graphics.quality)); g.position.set(v.x, 0, v.z); g.rotation.y = v.yaw; this.group.add(g);
+    const P = this.P, v = this.site = villaSite(P); if (!v) return; const d = new Date(), m = d.getMonth(); const xmas = m === 11 || (m === 0 && d.getDate() < 7); this.unwall = villaWalls(P.city, v, xmas); const g = this.villa = buildVilla(xmas, fein(P.game.settings.data.graphics.quality)); g.position.set(v.x, 0, v.z); g.rotation.y = v.yaw; this.group.add(g);
     // Heliplatz neben der Villa, dein Hubschrauber steht dort
     const pad = this.pad = padSite(P, v); if (pad) { if (P.city.moebelWeg) { const a = P.city.moebelWeg(pad.x, pad.z, 10), b = P.city.gras?.weg?.(pad.x, pad.z, 8.5); this.unpad = () => { b?.(); a(); }; } const h = buildPad(); h.position.set(pad.x, 0, pad.z); h.rotation.y = v.yaw; this.group.add(h); this.padMesh = h; P.crew.netHeli(pad.x, 0, pad.z, v.yaw); P.duo?.helidrop(); }
+    this.#platzMachen();
     // Auto in die Einfahrt, du stehst zu Fuß auf dem Weg vor der Haustür (zu zweit nebeneinander)
     const C = P.crew, sn = Math.sin(v.yaw), cs = Math.cos(v.yaw), at = (x, z) => new T.Vector3(v.x + x * cs + z * sn, 0, v.z - x * sn + z * cs), riding = C.mode === 'ride', c = C.ride?.car || P.player; c.physics.reset(at(-7.7, 5.2), v.yaw); c.syncVisual?.(0); const told = C.told; C.told = true;
     if (riding) { C.rideTick(0); C.exitRide(); } else C.exitCar(); C.told = told; C.walker.physics.reset(at(riding ? 1 : P.duo ? -0.7 : 0, 7.4), v.yaw + Math.PI); C.camYaw = v.yaw + Math.PI; C.camFirst = true; const w = C.walker.physics.position; C.lastX = w.x; C.lastZ = w.z;
+  }
+  // Geparkte Autos vor der Einfahrt oder am Heliplatz woanders hinstellen (zu zweit macht das nur der Host und sagt es dem Freund)
+  #platzMachen() {
+    const P = this.P, C = P.city, n = C.net, v = this.site, pad = this.pad, F = P.crew.fleet || []; if (P.duo && !P.duo.host) return; let neu = false;
+    const im = (x, z) => Math.hypot(x - v.x, z - v.z) < 30 || (pad && Math.hypot(x - pad.x, z - pad.z) < 12);
+    for (const c of F) {
+      const p = c.physics.position; if (!im(p.x, p.z)) continue;
+      for (let t = 0; t < 300; t++) {
+        const s = n.randomSpot(14), k = Math.random() < 0.5 ? 1 : -1, a = n.at(s.e, s.s, k * (s.e.w / 2 - 1.15)), d = Math.hypot(a.x - v.x, a.z - v.z);
+        if (d > 330 || im(a.x, a.z) || !C.isFree(a.x, a.z, 1.3) || F.some((o) => o !== c && Math.hypot(o.physics.position.x - a.x, o.physics.position.z - a.z) < 30)) continue;
+        P.crew.netPark(c, a.x, a.z, a.yaw + (k > 0 ? Math.PI : 0)); neu = true; break;
+      }
+    }
+    if (neu && P.duo) P.duo.send('fleet', P.duo.cars.slice(1).map((c) => { const q = c.physics; return [+q.position.x.toFixed(1), +q.position.z.toFixed(1), +q.yaw.toFixed(2)]; }));
   }
   say(a, b) { this.#hold('talk', 1.2); this.P.banner(a, b, 2.4); }
   eat(a, b) { this.#eat(a, b); }
@@ -134,7 +158,7 @@ export class Life {
 
   // ------------------------------------------------------------ Haustüren: an echten Hauswänden neben der Straße
   #findDoors() {
-    const C = this.P.city, n = C.net, r = rng(4242), out = [], pp = this.P.player.physics.position, avoid = [...Object.values(C.places || {}).map((q) => [q.x, q.z]), ...(C.pads || []).map((q) => [q.x ?? q[0], q.z ?? q[1]])], hoch = (x, z) => C.roofAt(x, z);
+    const C = this.P.city, n = C.net, r = rng(4242), out = [], pp = this.site || startPunkt(C), avoid = [...Object.values(C.places || {}).map((q) => [q.x, q.z]), ...(C.pads || []).map((q) => [q.x ?? q[0], q.z ?? q[1]])], hoch = (x, z) => C.roofAt(x, z);
     // Follower City: nur an echten Haustüren im Modell, gut verteilt und nah an der Straße
     if (C.extra) { const L = C.extra.doors.filter((d) => d.r < 24 && [2.4, 3.2].every((k) => C.isFree(d.x + d.nx * k, d.z + d.nz * k, 0.4) && !C.waterAt(d.x + d.nx * k, d.z + d.nz * k))).sort((a, b) => Math.hypot(a.x - pp.x, a.z - pp.z) - Math.hypot(b.x - pp.x, b.z - pp.z)); for (const gap of [70, 34]) for (const d of L) if (out.length < 15 && !out.some((o) => Math.hypot(o.x - d.x, o.z - d.z) < gap)) out.push({ x: d.x, z: d.z, nx: d.nx, nz: d.nz, yaw: Math.atan2(d.nx, d.nz), k: 1.6 }); }
     for (let t = 0; t < 2600 && out.length < 15 && !C.extra; t++) {
@@ -277,7 +301,7 @@ export class Life {
   draw(x, H, k) { for (const d of this.doors) { x.save(); x.translate((d.x + H) * k, (d.z + H) * k); x.rotate(-(Math.PI + this.P.mapYaw)); x.font = `${d.kind === 'home' || d.kind === 'ski' ? 10 : 7}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(d.kind === 'ski' ? '🎿' : KINDS[d.kind].icon, 0, 0); x.restore(); } }
   showAll(on) { for (const R of Object.values(this.rooms)) R.room.visible = on; if (this.ski) this.ski.group.visible = on || this.ski.on; }
   dispose() {   // alles freigeben, damit der Speicher beim Wechseln nicht voll läuft
-    this.gone = true; this.unpad?.(); this.unwall?.(); this.ski?.dispose(); this.group.removeFromParent();
+    this.gone = true; this.unlift?.(); this.unpad?.(); this.unwall?.(); this.ski?.dispose(); this.group.removeFromParent();
     this.group.traverse((o) => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.dispose(); } });
   }
 }

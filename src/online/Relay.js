@@ -20,7 +20,8 @@ const enc = new TextEncoder(), dec = new TextDecoder();
 export async function codeCrypto(code, kind = 'relay') {
   const raw = await crypto.subtle.digest('SHA-256', enc.encode('apexrush-' + kind + '|' + code.toUpperCase()));
   const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
-  // Thema = andere Prüfsumme (aus dem Thema kann man den Code nicht zurückrechnen)
+  // Thema = andere Prüfsumme. Achtung: Die Codes sind kurz, mit viel Rechenzeit kann man sie durchprobieren.
+  // Darum nie Fotos oder offene Race-Codes als gemerkte (retain) Nachricht ablegen.
   const th = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode('apexrush-' + (kind === 'relay' ? 'topic' : kind + '-topic') + '|' + code.toUpperCase())));
   const topic = PREFIX + (kind === 'relay' ? '' : kind + '/') + [...th.slice(0, 10)].map((b) => b.toString(16).padStart(2, '0')).join('');
   return {
@@ -62,7 +63,7 @@ export function mqttConnect(url, timeoutMs = 20000) {   // Mosquitto braucht man
     const echo = PREFIX + 'echo/' + Math.random().toString(36).slice(2, 14);
     // Tote Leitung erkennen: kleine Nachricht an mich selbst. Kommt sie zweimal nicht zurück -> trennen, dann wird neu verbunden.
     const beat = () => {
-      const now = Date.now(), wait = miss || !echoAt ? 4000 : 10000;
+      const now = Date.now(), wait = miss || !echoAt || now - sentAt >= 15000 ? 4000 : 10000;   // nach dem Aufwachen schneller prüfen
       if (sentAt && now - sentAt < 15000) {   // sonst schlief die Seite (Handy gesperrt) -> nicht werten
         if (echoAt >= sentAt) miss = 0; else if (++miss >= 2) { drop(); return; }
       } else miss = 0;
@@ -107,7 +108,7 @@ export function mqttConnect(url, timeoutMs = 20000) {   // Mosquitto braucht man
         let mul = 1, len = 0, i = 1, d;
         do { if (i >= buf.length) return; d = buf[i++]; len += (d & 127) * mul; mul *= 128; } while (d & 128);
         if (buf.length < i + len) break;
-        const type = buf[0] & 0xf0, body = buf.slice(i, i + len);
+        const type = buf[0] & 0xf0, kept = !!(buf[0] & 1), body = buf.slice(i, i + len);
         buf = buf.slice(i + len);
         if (type === 0x20) {   // CONNACK
           clearTimeout(fail);
@@ -121,7 +122,7 @@ export function mqttConnect(url, timeoutMs = 20000) {   // Mosquitto braucht man
           const tl = (body[0] << 8) | body[1];
           const topic = dec.decode(body.slice(2, 2 + tl));
           const h = handlers.get(topic) || handlers.get(topic.slice(0, topic.lastIndexOf('/') + 1) + '+');   // '…/+' = alle darunter
-          h?.(body.slice(2 + tl), topic);
+          h?.(body.slice(2 + tl), topic, kept);   // kept = lag schon auf dem Server (nicht gerade eben geschickt)
         }
       }
     };
@@ -217,7 +218,7 @@ export async function relayClient(code, onMsg) {
   let onClose = null;
   const pool = brokerPool((m) => {
     m.subscribe(c.topic + '/down', async (bytes) => { const msg = fresh(await c.open(bytes)); if (msg) onMsg(msg); });
-  }, { onAllDown: () => onClose?.() });
+  }, { onAllDown: () => onClose?.(), graceMs: 30000 });
   if (!(await pool.first)) { pool.close(); return null; }
   return {
     get open() { return pool.open; },

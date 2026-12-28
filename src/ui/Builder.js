@@ -1,7 +1,7 @@
-import { icon } from './icons.js?v=20261228104715';
-import { PART_SLOTS, RIMS, FINISHES, PATTERNS, COLOR_PRESETS, DEFAULT_CUSTOM, newCustom, ownsPart, customBonus, missingSlots, slotUnlocked, findOption } from '../progress/Parts.js?v=20261228104715';
-import { writeSave } from '../utils/storage.js?v=20261228104715';
-import { esc } from './Menu.js?v=20261228104715';
+import { icon } from './icons.js?v=20261228113030';
+import { PART_SLOTS, RIMS, FINISHES, PATTERNS, COLOR_PRESETS, DEFAULT_CUSTOM, newCustom, ownsPart, customBonus, missingSlots, slotUnlocked, findOption } from '../progress/Parts.js?v=20261228113030';
+import { writeSave } from '../utils/storage.js?v=20261228113030';
+import { esc } from './Menu.js?v=20261228113030';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const FX_NAMES = { speed: 'Tempo', accel: 'Beschl.', grip: 'Kurven', aero: 'Abtrieb', brake: 'Bremse', ers: 'ERS', surface: 'Offroad' };
@@ -145,7 +145,9 @@ export class BuilderView {
     }
     if (d.buypart) {
       const { price, name } = this.#lookup(d.buypart);
-      if (save.coins < price) return;
+      // Doppeltipp: nach einem Kauf springt die Liste zum nächsten Teil, der zweite Tipp darf das nicht mitkaufen
+      if (save.coins < price || save.parts[d.buypart] || performance.now() - (this.boughtAt ?? -1e9) < 600) return;
+      this.boughtAt = performance.now();
       const slotName = PART_SLOTS.find((x) => x.id === d.buypart.split(':')[0])?.name;
       g.wallet.add(-price, slotName ? `${slotName}: ${name}` : `${name} gekauft`);
       save.parts[d.buypart] = true;

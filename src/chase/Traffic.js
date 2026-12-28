@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { N, roadLine, PITCH } from './City.js?v=20261228104715';
-import { SHAPES, buildShell, buildWheel, colored, section, lerpT } from './CarLoft.js?v=20261228104715';
+import { N, roadLine, PITCH } from './City.js?v=20261228113030';
+import { SHAPES, buildShell, buildWheel, colored, section, lerpT } from './CarLoft.js?v=20261228113030';
 
 // Stadtverkehr: einfache Autos (Kleinwagen, Taxis, Lieferwagen) fahren auf der LINKEN Spur (wie in Japan),
 // biegen an Kreuzungen zufällig ab und bremsen vor Hindernissen. Zwei Zeichen-Aufträge für alle
@@ -94,7 +94,9 @@ export class Traffic {
   // others: Autos mit Physik (Spieler, Polizei) -> Rückgabe: stärkster Aufprall pro Auto
   update(dt, others, player) {
     const hits = new Map();
-    const pp = player.physics.position;
+    const pp = player.physics.position, C = this.city;
+    // Spieler im Zimmer, im Skipark oder weit draußen: keine Straße in Reichweite, der Verkehr wartet einfach (sonst sucht jedes Auto in jedem Bild vergeblich einen Platz)
+    if (C.net && C.w && Math.max(C.ox - pp.x, pp.x - C.ox - C.w * C.cell, C.oz - pp.z, pp.z - C.oz - C.h * C.cell) > 420) return hits;
     const walk = player.isWalker ? player.physics.position : null;   // Autos halten für Fußgänger
     for (const c of this.cars) {
       if (c.knock) {

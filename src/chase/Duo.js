@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildFigure } from './Figure.js?v=20261228104715';
-import { nameTag } from '../online/Friends.js?v=20261228104715';
-import { validAvatar } from '../utils/avatar.js?v=20261228104715';
+import { buildFigure } from './Figure.js?v=20261228113030';
+import { nameTag } from '../online/Friends.js?v=20261228113030';
+import { validAvatar } from '../utils/avatar.js?v=20261228113030';
 
 // Der große Coup ZU ZWEIT. Läuft über denselben Raum wie die Freunde-Rennen:
 //  d  = mein Zustand (Position, Auto, Haltung …), ev = wichtige Ereignisse (werden wiederholt, bis sie angekommen sind),
@@ -10,7 +10,7 @@ import { validAvatar } from '../utils/avatar.js?v=20261228104715';
 const P0 = (d) => d.P.lifeMap, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
 const num = (v, lo = -3000, hi = 3000, d = 0) => (Number.isFinite(+v) && v !== null ? Math.max(lo, Math.min(hi, +v)) : d);
 const MODES = ['car', 'foot', 'ride', 'fly', 'plane', 'boat', 'cuffed', 'out'];
-const POSES = [null, 'crouch', 'jump', 'land', 'work', 'pickup', 'prone', 'door', 'carIn', 'sit', 'vault', 'talk', 'free', 'kneelCuffed', 'cheer', 'sit', 'dance', 'ski', 'skiTuck', 'skiAir'];
+const POSES = [null, 'crouch', 'jump', 'land', 'work', 'pickup', 'prone', 'door', 'carIn', 'sit', 'vault', 'talk', 'free', 'kneelCuffed', 'cheer', 'sit', 'dance', 'ski', 'skiTuck', 'skiAir', 'drink'];
 const FAR = 12000;   // Zimmer und Skipark liegen weit außerhalb der Stadt
 const OFF = ['off', 'run', 'back', 'late', 'watch', 'down'];
 const EVENTS = ['card', 'safe', 'bag', 'lose', 'dia', 'alarm', 'grab', 'talkend', 'reset', 'park', 'heli', 'fleet', 'course', 'win', 'lost', 'free', 'stars', 'esc', 'jam', 'left', 'noise'];
@@ -94,7 +94,7 @@ export class Duo {
   }
   // wer/was wird vom Freund bewegt?
   #moveMate(dt) {
-    const d = this.d, C = this.P.crew, b = this.body, P = this.P; if (!d) return;
+    const d = this.d, C = this.P.crew, b = this.body, P = this.P; if (!d) return; if (this.left) { this.air = false; return; }
     // Beide gleichzeitig ans Steuer gesprungen: der Host fliegt/fährt, der andere rutscht auf den Beifahrersitz
     if (!this.host && !this.left && d.m === C.mode && (d.m === 'fly' || d.m === 'plane' || (d.m === 'car' && this.cars[d.c] === C.car))) C.enterRide(d.m === 'car' ? 'car' : d.m === 'fly' ? 'heli' : 'plane', d.m === 'car' ? C.car : d.m === 'fly' ? C.heli : C.plane);
     const lead = Math.min(this.age, 0.3), k = this.snap ? 1 : 1 - Math.exp(-dt * 11), gx = d.x + d.vx * lead, gz = d.z + d.vz * lead, gy = d.y + d.vy * lead;
@@ -186,7 +186,7 @@ export class Duo {
   // Sprechblasen: bei mir und beim Wachmann
   speech(root, on, answer = false) { const key = answer ? 'gb' : 'mb'; if (!on && !this[key]) return; const s = this[key] ||= this.#bubble(); if (s.parent !== root) root.add(s); s.visible = on && (Math.floor(this.time / 3) % 2 === (answer ? 1 : 0)); if (s.visible) this.#say(s, Math.floor(this.time / 3), answer); }
 
-  #mateLeft() { this.left = true; if (this.d?.m === 'car') { const c = this.cars[this.d.c]; if (c) c.remote = false; } this.fig.root.visible = false; const P = this.P; P.banner(`${this.name.toUpperCase()} IST WEG`, 'Du spielst allein weiter', 3); if (this.cuffed) { this.cuffed = false; P.lose('Erwischt!'); } if (P.crew.mode === 'ride') P.crew.exitRide(); if (P.coup && this.host === false) P.lose('Die Verbindung zum Host ist weg.'); }
+  #mateLeft() { this.left = true; if (this.d?.m === 'car') { const c = this.cars[this.d.c]; if (c) c.remote = false; } this.fig.root.visible = false; const P = this.P; this.air = false; if (this.d?.m === 'fly' && P.crew.pads?.length) { const p = P.player.physics.position, q = P.crew.pads.reduce((a, c) => (c.distanceTo(p) < a.distanceTo(p) ? c : a)); P.crew.netHeli(q.x, q.y + 0.18, q.z, 0); } P.banner(`${this.name.toUpperCase()} IST WEG`, 'Du spielst allein weiter', 3); if (this.cuffed) { this.cuffed = false; P.lose('Erwischt!'); } if (P.crew.mode === 'ride') P.crew.exitRide(); if (P.coup && this.host === false) P.lose('Die Verbindung zum Host ist weg.'); }
   #hud() {
     const d = this.d, P = this.P; if (!d) { this.sub.textContent = 'lädt noch …'; return; } const p = P.player.physics.position, D = Math.round(Math.hypot(this.body.position.x - p.x, this.body.position.z - p.z));
     const t = this.left ? 'nicht mehr da' : this.cuffed ? `Du bist gefesselt · ${Math.ceil(this.caughtT)} s` : { car: 'fährt', foot: d.tk >= 0 ? 'lenkt den Wachmann ab' : d.k?.[3] ? 'fährt Ski' : d.in ? 'im Gebäude' : 'zu Fuß', ride: 'fährt mit', fly: 'fliegt', plane: 'fliegt', boat: 'im Boot', cuffed: 'GEFESSELT, hilf!', out: 'ist raus' }[d.m] + (D > 4 && d.m !== 'out' ? ` · ${D} m` : ''); if (t !== this.subT) this.sub.textContent = this.subT = t; this.el.classList.toggle('alarm', d.m === 'cuffed' || !!this.cuffed);

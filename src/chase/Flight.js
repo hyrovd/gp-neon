@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { inselDeko } from './InselDeko.js?v=20261228104715';
+import { inselDeko } from './InselDeko.js?v=20261228113030';
 
 // Flucht durch die Luft: leuchtende Ringe zwischen Hochhäusern, über Berge und knapp übers Wasser, am Ende selbst landen.
 // Verpasste Ringe: Die Polizei-Hubschrauber holen auf. Hubschrauber und Flugzeug haben eigene Strecken.
@@ -18,7 +18,7 @@ export class Flight {
     if (kind === 'plane' && !net) for (const q of list) if (q.z < 520) q.y = Math.max(q.y, this.#top(q.x, q.z, this.R + 6) + this.R + 5);
     // Häuser, Kräne oder Berge zwischen zwei Ringen -> beide höher setzen
     if (kind === 'plane' && !net) for (let i = 1; i < list.length - 2; i++) { const a = list[i - 1], b = list[i]; let top = 0; for (let k = 1; k < 12; k++) top = Math.max(top, this.#top(a.x + (b.x - a.x) * k / 12, a.z + (b.z - a.z) * k / 12, 9)); if (top) { a.y = Math.max(a.y, top + 11); b.y = Math.max(b.y, top + 11); } }
-    const from = P.crew.vehicle.physics.position; this.rings = list.map((pos, i) => { const a = i ? list[i - 1] : from, b = list[i + 1] || pos.clone().add(pos.clone().sub(a)), dir = b.clone().sub(a).setY(0).normalize(); return { pos, y0: pos.y, dir, near: false, state: '' }; });
+    const from = (kind === 'plane' ? P.crew.plane : P.crew.heli).physics.position; this.rings = list.map((pos, i) => { const a = i ? list[i - 1] : from, b = list[i + 1] || pos.clone().add(pos.clone().sub(a)), dir = b.clone().sub(a).setY(0).normalize(); return { pos, y0: pos.y, dir, near: false, state: '' }; });
     this.end = kind === 'plane' ? V(STRIP.x, 0.35, STRIP.z) : V(HIDEOUT[0], C.roofAt(...HIDEOUT), HIDEOUT[1]);
     this.#meshes(); if (kind === 'plane') { this.#island(); C.strip = STRIP; }
   }
@@ -71,11 +71,13 @@ export class Flight {
   get sub() { const t = this.target, p = this.p.player.physics.position, d = Math.round(Math.hypot(t.x - p.x, t.z - p.z)), h = Math.round(t.y - p.y); return `${d} m${this.landing ? '' : h > 5 ? ` · ⬆ ${h} m` : h < -5 ? ` · ⬇ ${-h} m` : ' · Höhe passt'}`; }
 
   update(dt) {
-    this.deko?.tick(dt); if (this.done) return; const P = this.p, crew = P.crew, ph = crew.vehicle.physics, p = ph.position; this.t += dt; this.tail = Math.max(0, this.tail - dt);
+    this.deko?.tick(dt); if (this.done) return; const P = this.p, crew = P.crew, ph = (this.kind === 'plane' ? crew.plane : crew.heli).physics,   // das Fluggerät, mit dem wirklich geflogen wird
+      p = ph.position; this.t += dt; this.tail = Math.max(0, this.tail - dt);
     for (const [k, r] of this.rings.entries()) if (this.move) r.pos.y = r.y0 + Math.sin(this.t * 0.9 + k * 1.7) * this.move * (r.y0 > this.R + 6 ? 1 : 0.2);
     this.vis.forEach((o, k) => { const r = this.rings[this.i + k]; o.visible = !!r; if (!r) return; o.position.copy(r.pos); o.rotation.y = Math.atan2(r.dir.x, r.dir.z); o.scale.setScalar(k ? 1 : 1 + Math.sin(this.t * 5) * 0.025); });
     if (this.pop.visible) { this.popT += dt * 2.2; this.pop.scale.setScalar(1 + this.popT * 0.7); this.pop.material.opacity = Math.max(0, 1 - this.popT); if (this.popT > 1) this.pop.visible = false; }
     this.beam.visible = this.landing;
+    if (this.passive && (crew.mode === 'fly' || crew.mode === 'plane') && (!P.duo || P.duo.left || ['foot', 'cuffed', 'out', 'car'].includes(P.duo.d?.m))) this.passive = false;   // Freund fliegt nicht mehr: ab jetzt zählen meine Ringe
     if (this.passive) { const f = P.duo?.d?.fl; if (f) { if (f[1] > this.hit) { const r = this.rings[f[0] - 1]; if (r) { this.pop.visible = true; this.popT = 0; this.pop.position.copy(r.pos); this.pop.rotation.y = Math.atan2(r.dir.x, r.dir.z); } P.game.audio.coin?.(); P.earn(8 + this.coup.diff * 5, `Ring ${f[0]}/${this.rings.length}`); } else if (f[2] > this.miss) { this.tail = 6; P.banner('RING VERPASST!', 'Die Polizei holt auf!', 1.6); } [this.i, this.hit, this.miss, this.combo] = f; } return; }
     if (this.landing && this.kind === 'plane' && crew.aloft) this.#assist(dt, ph, p);
     if (!crew.aloft) return;
@@ -102,7 +104,7 @@ export class Flight {
     } else {
       this.miss++; this.combo = 0; this.tail = 6; P.banner('RING VERPASST!', 'Die Polizei holt auf!', 1.6); g.audio.coinLoss?.(); const p = P.player.physics.position; for (const h of P.helis) if (h.group.visible && h.on) { const d = Math.hypot(h.pos.x - p.x, h.pos.z - p.z); if (d > 60) { h.pos.x += (p.x - h.pos.x) * 0.5; h.pos.z += (p.z - h.pos.z) * 0.5; } }
     }
-    if (this.landing) { const all = !this.miss; if (P.stars > 0 && this.miss <= this.rings.length / 2) P.escaped(); if (all) P.earn(35 + this.coup.diff * 25, 'Alle Ringe geschafft!'); P.banner(all ? 'PERFEKT GEFLOGEN!' : 'LETZTER RING!', this.kind === 'plane' ? `Runter auf die Insel: ${P.crew.touch ? 'Joystick nach vorn' : 'W halten'}` : `Lande im grünen Licht am Versteck (${P.crew.touch ? 'Runter' : 'S'} halten)`, 3.6); }
+    if (this.landing) { const all = !this.miss; if (P.stars > 0 && this.miss <= this.rings.length / 2) P.escaped(); if (all) P.earn(35 + this.coup.diff * 25, 'Alle Ringe geschafft!'); P.banner(all ? 'PERFEKT GEFLOGEN!' : 'LETZTER RING!', this.kind === 'plane' ? `Runter auf die Insel: ${P.crew.touch ? 'Joystick nach vorn' : 'W halten'}` : `Lande im grünen Licht am Versteck (${P.crew.touch ? 'Runter' : 'Shift'} halten)`, 3.6); }
   }
   draw(x, H, k) { x.lineWidth = 2; for (let i = this.i; i < Math.min(this.rings.length, this.i + 4); i++) { const q = this.rings[i].pos; x.strokeStyle = i === this.i ? '#ffd23a' : '#57b8ff'; x.beginPath(); x.arc((q.x + H) * k, (q.z + H) * k, i === this.i ? 4.5 : 3, 0, 7); x.stroke(); } if (this.landing) { x.fillStyle = '#5bffa0'; x.beginPath(); x.arc((this.end.x + H) * k, (this.end.z + H) * k, 5, 0, 7); x.fill(); } }
   dispose() { this.p.city.strip = null; this.group.removeFromParent(); this.group.traverse((o) => o.geometry?.dispose?.()); }

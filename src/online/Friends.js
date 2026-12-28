@@ -1,13 +1,13 @@
-import { validAvatar } from '../utils/avatar.js?v=20261228104715';
+import { validAvatar } from '../utils/avatar.js?v=20261228113030';
 import * as THREE from 'three';
-import { createCarModel, bakeStatic } from '../car/CarModel.js?v=20261228104715';
-import { lanRoomService } from './LanRoom.js?v=20261228104715';
-import { p2pRoomService } from './P2PRoom.js?v=20261228104715';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261228104715';
-import { registerSharedTrack } from '../track/CustomTracks.js?v=20261228104715';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261228104715';
-import { gtLook } from '../progress/ChaseTuning.js?v=20261228104715';
-import { resolveCollisions } from '../race/Collisions.js?v=20261228104715';
+import { createCarModel, bakeStatic } from '../car/CarModel.js?v=20261228113030';
+import { lanRoomService } from './LanRoom.js?v=20261228113030';
+import { p2pRoomService } from './P2PRoom.js?v=20261228113030';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261228113030';
+import { registerSharedTrack } from '../track/CustomTracks.js?v=20261228113030';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261228113030';
+import { gtLook } from '../progress/ChaseTuning.js?v=20261228113030';
+import { resolveCollisions } from '../race/Collisions.js?v=20261228113030';
 
 // Zeit vom Startsignal bis "Ampel aus": Kameraflug (~4 s) + Startampel (5,6 s)
 export const LIGHTS_SEQ = 5.6;
@@ -55,6 +55,8 @@ export class Friends {
     this.code = null;
     this.peers = [];
     this.lastGo = 0;
+    this.joinN = 0;          // laufende Nummer: nur der neueste Beitritt gilt
+    this.results = new Map(); // peer -> letzter Stand in diesem Rennen (bleibt, wenn er schon in der Lobby ist)
     this.remote = new Map(); // peer -> { model, pos, yaw, target }
     this.sendT = 0;
     this.listeners = new Set();
@@ -143,12 +145,18 @@ export class Friends {
 
   async #join(code, host, lobby = null) {
     if (!this.room) throw new Error('Freunde-Modus ist hier nicht verfügbar.');
-    await this.leave();
-    this.r = await this.room.join('gp-' + code.toLowerCase(), { host });
+    const n = ++this.joinN, late = () => Object.assign(new Error('abgebrochen'), { cancelled: true });
+    await this.#leave();
+    if (n !== this.joinN) throw late();
+    const r = await this.room.join('gp-' + code.toLowerCase(), { host });
+    // inzwischen woanders beigetreten oder abgebrochen -> diesen Raum gleich wieder schließen (sonst liefen zwei Räume)
+    if (n !== this.joinN) { r.leave().catch(() => {}); throw late(); }
+    this.r = r;
+    this.first = !host;      // läuft beim Beitreten schon ein Rennen, bleibe ich in der Lobby
     this.code = code;
     this.endMsg = '';
     // Öffentliche Version: verlässt der Host (= Server), ist der Raum zu Ende
-    if ('onEnd' in this.r) this.r.onEnd = () => { this.endMsg = 'Der Host hat den Raum verlassen.'; this.leave(); if (this.game.mode === 'friends' && !this.game.inMenu && !this.game.pursuit) this.game.openMenu('friends'); };
+    if ('onEnd' in this.r) this.r.onEnd = (left) => { if (this.r !== r) return; this.endMsg = left ? 'Der Host hat den Raum verlassen.' : 'Die Verbindung zum Host ist weg.'; this.leave(); if (this.game.mode === 'friends' && !this.game.inMenu && !this.game.pursuit) this.game.openMenu('friends'); };
     this.lastGo = 0;
     this.lobby = { track: 'neonRing', laps: 3, time: 'day', weather: 'clear', fmode: 'race', dur: 3 };
     this.hosting = !!host; if (host && lobby) this.lobby = cleanLobby({ ...this.lobby, ...lobby });   // gewählter Modus gilt ab der ersten Sekunde
@@ -157,12 +165,17 @@ export class Friends {
     this.#changed();
   }
 
-  async leave() {
+  // Raum verlassen (bricht auch einen Beitritt ab, der noch läuft)
+  leave() { this.joinN++; return this.#leave(); }
+
+  async #leave() {
     this.#clearRemote();
-    if (this.r) {
-      try { this.unsub?.(); await this.r.leave(); } catch {}
-    }
+    const r = this.r;
     this.r = null;
+    if (r) {
+      this.unsub?.();
+      Promise.resolve(r.leave()).catch(() => {});
+    }
     this.code = null;
     this.peers = [];
     this.#changed();
@@ -212,11 +225,14 @@ export class Friends {
 
   // Host: Rennen für alle starten. lo = Uhrzeit "Ampel aus" -> alle starten auf die Zehntel gleichzeitig.
   start() {
-    if (!this.isHost || !this.r || !this.allReady()) return;
+    if (!this.isHost || !this.r || !this.allReady() || this.starting) return;
     const duo = ['coup', 'life', 'street'].includes(this.lobby.fmode), ps = this.players(); if (duo && ps.length !== 2) return;
     const go = Date.now(), lo = go + START_DELAY;
-    this.r.presence({ host: true, lobby: this.lobby, go, lo, clk: Date.now(), state: 'race', ready: true, mate: duo ? ps.find((p) => !p.sameTab).peer : null }).catch(() => {});
-    this.#begin(go, this.lobby, lo);
+    this.r.presence({ host: true, lobby: this.lobby, go, lo, clk: Date.now(), state: 'race', ready: true, mate: duo ? ps.find((p) => !p.sameTab).peer : null, fin: null, p: null, lap: 0, prog: 0, best: null, out: 0 }).catch(() => {});
+    // Erst das Startsignal rausschicken, dann laden: das Laden blockiert den Browser und damit auch das Senden
+    const r = this.r, lobby = this.lobby;
+    this.starting = true; this.lastGo = go;
+    setTimeout(() => { this.starting = false; if (this.r === r) this.#begin(go, lobby, lo); }, r.viaRelay ? 700 : 250);
   }
 
   // Zurück in die Lobby (nach dem Rennen)
@@ -232,21 +248,26 @@ export class Friends {
     for (const p of ch.left) this.#removeRemote(p.peer);
     // Nicht-Host: startet, sobald der Host ein neues Rennen ausruft
     const h = this.host();
+    if (this.first && h && !h.sameTab) { this.first = false; if (h.presence.state === 'race') this.lastGo = h.presence.go || 0; }   // Rennen läuft schon -> auf das nächste warten
     if (h && !h.sameTab && h.presence.state === 'race' && h.presence.go && h.presence.go !== this.lastGo) {
-      // Uhren abgleichen: clk = Uhr des Hosts beim Senden, updatedAt = meine Uhr beim Empfang
+      // Uhren abgleichen: am besten über den gemessenen Unterschied, sonst clk = Uhr des Hosts beim Senden, updatedAt = meine Uhr beim Empfang
+      const off = this.r?.clockOff?.() ?? null;
       const clk = Number(h.presence.clk), lo = Number(h.presence.lo), at = Number(h.updatedAt) || Date.now();
-      const local = Number.isFinite(clk) && Number.isFinite(lo) ? lo - (clk - at) : Date.now() + START_DELAY;
-      this.#begin(h.presence.go, cleanLobby(h.presence.lobby), Math.min(local, Date.now() + START_DELAY + 2000));
+      const local = off != null && Number.isFinite(lo) ? lo - off : Number.isFinite(clk) && Number.isFinite(lo) ? lo - (clk - at) : Date.now() + START_DELAY;
+      // Signal kam viel zu spät an (Handy war aus): nicht allein hinterherfahren, sondern in der Lobby bleiben
+      if (local < Date.now() - 30000 && !['coup', 'life', 'street'].includes(h.presence.lobby?.fmode)) this.lastGo = h.presence.go;
+      else this.#begin(h.presence.go, cleanLobby(h.presence.lobby), Math.min(local, Date.now() + START_DELAY + 2000));
     }
     if (h?.presence.lobby && !h.sameTab) this.lobby = cleanLobby(h.presence.lobby);
+    if (this.racing) this.#remember();
     // Hupen der anderen abspielen (je Spieler nur einmal pro Hupen-Druck)
     this.honkSeen ??= new Map();
     for (const p of this.peers) {
       const pr = p.presence || {};
-      if (p.sameTab || !HORNS.includes(pr.honk)) continue;
-      const key = String(pr.honkT), old = this.honkSeen.get(p.peer);
+      if (p.sameTab) continue;
+      const key = String(pr.honkT ?? ''), old = this.honkSeen.get(p.peer);
       this.honkSeen.set(p.peer, key);
-      if (old !== undefined && old !== key && Date.now() - Number(p.updatedAt || 0) < 3000) this.game.honk(pr.honk);
+      if (HORNS.includes(pr.honk) && old !== undefined && old !== key && Date.now() - Number(p.updatedAt || 0) < 3000) this.game.honk(pr.honk);
     }
     // Freundschafts-Anfragen an mich (je Druck nur einmal)
     this.freqSeen ??= new Map();
@@ -273,6 +294,7 @@ export class Friends {
     }
     const slot = Math.max(0, ps.findIndex((p) => p.sameTab));
     this.racing = true;
+    this.results.clear();
     this.fmode = lobby.fmode || 'race';
     this.out = 0;
     this.koSeen = new Set();
@@ -303,7 +325,9 @@ export class Friends {
     if (this.fmode === 'knockout') this.#knockout();
     // Autos der Freunde bewegen (weich hinterher, mit Vorausschau nach Tempo)
     for (const p of this.players()) {
-      if (p.sameTab || p.presence.state !== 'race' || !Array.isArray(p.presence.p)) continue;
+      if (p.sameTab) continue;
+      if (p.presence.state !== 'race') { this.#removeRemote(p.peer); continue; }   // schon wieder in der Lobby -> Auto von der Strecke
+      if (!Array.isArray(p.presence.p)) continue;
       if (this.fmode === 'knockout' && Number(p.presence.out)) { this.#removeRemote(p.peer); continue; }   // ausgeschieden
       let rc = this.remote.get(p.peer);
       if (!rc) rc = this.#addRemote(p);
@@ -366,6 +390,15 @@ export class Friends {
     }
   }
 
+  // Stand der anderen merken, damit ihr Ergebnis bleibt, wenn sie schon zurück in der Lobby sind
+  #remember() {
+    for (const p of this.players()) {
+      const pr = p.presence;
+      if (p.sameTab || pr.state !== 'race') continue;
+      this.results.set(p.peer, { peer: p.peer, me: false, name: String(pr.name || 'Spieler').slice(0, 16), color: pr.colors?.primary, fin: Number.isFinite(pr.fin) ? pr.fin : null, prog: Number(pr.prog) || 0, best: Number.isFinite(pr.best) ? pr.best : null, out: Number(pr.out) || 0 });
+    }
+  }
+
   // Platz unter allen Freunden (nach Fortschritt bzw. Zielzeit)
   standings() {
     const g = this.game;
@@ -377,6 +410,9 @@ export class Friends {
       const out = mine ? this.out || 0 : Number(p.presence.out) || 0;
       return { peer: p.peer, me: mine, name: String(p.presence.name || 'Spieler'), color: p.presence.colors?.primary, fin, prog, best, out };
     });
+    if (!list.some((r) => r.me)) list.push({ peer: 'me', me: true, name: String(g.save.profile.name || 'Rookie').slice(0, 16), color: g.playerCarInfo().colors?.primary, fin: this.finishTime ?? null, prog: g.race?.progress(g.player) ?? 0, best: null, out: this.out || 0 });
+    // wer fertig ist und das Rennen schon verlassen hat, zählt weiter mit
+    for (const r of this.results.values()) if ((r.fin != null || r.out) && !list.some((x) => x.peer === r.peer)) list.push({ ...r });
     if (this.fmode === 'hotlap') list.sort((a, b) => (a.best ?? Infinity) - (b.best ?? Infinity) || b.prog - a.prog);
     else if (this.fmode === 'knockout') list.sort((a, b) => (a.out && b.out ? b.out - a.out : a.out ? 1 : b.out ? -1 : a.fin != null && b.fin != null ? a.fin - b.fin : a.fin != null ? -1 : b.fin != null ? 1 : b.prog - a.prog));
     else list.sort((a, b) => (a.fin != null && b.fin != null ? a.fin - b.fin : a.fin != null ? -1 : b.fin != null ? 1 : b.prog - a.prog));

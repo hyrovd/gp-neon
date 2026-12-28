@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { Feuerwerk, Konfetti } from './Feuerwerk.js?v=20261228104715';
-import { Topf, box, cyl, ring } from '../world/Topf.js?v=20261228104715';
-import { belebt, neuUhr } from '../world/Leute.js?v=20261228104715';
-import { buildFigure, person } from '../chase/Figure.js?v=20261228104715';
+import { Feuerwerk, Konfetti } from './Feuerwerk.js?v=20261228113030';
+import { Topf, box, cyl, ring } from '../world/Topf.js?v=20261228113030';
+import { belebt, neuUhr } from '../world/Leute.js?v=20261228113030';
+import { buildFigure, person } from '../chase/Figure.js?v=20261228113030';
 
 // Siegerehrung nach dem Rennen (wenn der Spieler auf Platz 1–3 landet):
 // Treppchen neben Start/Ziel, die drei besten Autos darauf, Konfetti, Champagner-Spritzer,
@@ -75,6 +75,7 @@ export class Podium {
     this.group.add(wall);
 
     // Autos (Kopien) auf die Stufen
+    this.geteilt = new Set();   // Autos und Fahrer: Formen gehören auch anderen, beim Aufräumen stehen lassen
     top3.forEach((car, i) => {
       if (!car) return;
       const o = car.object.clone(true);
@@ -82,7 +83,7 @@ export class Podium {
       o.position.copy(spot);
       o.rotation.set(0, Math.PI + (i - 1) * -0.25, 0);
       o.scale.setScalar(0.92);
-      this.group.add(o);
+      this.group.add(o); this.geteilt.add(o);
     });
     game.scene.add(this.group);
     this.weg = game.cars.map((c) => c.object).filter((o) => o.visible); for (const o of this.weg) o.visible = false;   // die Strecke gehört jetzt den Fans
@@ -121,7 +122,7 @@ export class Podium {
     // Fahrer auf den Stufen vor ihren Autos, jeder mit Pokal
     top3.forEach((car, i) => {
       if (!car) return; const sp = this.spots[i + 1], c = car.team?.colors || {}, f = buildFigure({ ...person(i * 7 + 3), kind: 'driver', shirt: stoff(c.primary || car.color), trim: stoff(c.accent || '#ffffff'), pants: stoff(c.primary || car.color), shoes: '#15171c', tall: 1 });
-      f.root.position.set(sp.x + (i === 1 ? 1.9 : -1.9), sp.y, 2.35); f.root.rotation.y = i === 1 ? -0.15 : 0.15; this.group.add(f.root);
+      f.root.position.set(sp.x + (i === 1 ? 1.9 : -1.9), sp.y, 2.35); f.root.rotation.y = i === 1 ? -0.15 : 0.15; this.group.add(f.root); this.geteilt.add(f.root);
       const gold = ['#ffc83d', '#dfe4ee', '#d08a4a'][i], pk = new Topf(); pk.add(cyl(0.1, 0.13, 0.08, 14), '#1a1410', 0, 0, 0); pk.add(cyl(0.025, 0.05, 0.14, 10), gold, 0, 0.11, 0); pk.add(cyl(0.13, 0.05, 0.24, 16), gold, 0, 0.29, 0); pk.add(cyl(0.135, 0.135, 0.02, 16), gold, 0, 0.41, 0); for (const s of [-1, 1]) pk.add(ring(0.07, 0.014, 12), gold, s * 0.15, 0.3, 0); const po = pk.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.95, roughness: 0.18 }), true); po.scale.setScalar(i ? 1.1 : 1.45); this.group.add(po);
       this.fahrer.push({ f, po, i });
     });
@@ -196,5 +197,13 @@ export class Podium {
     for (const o of this.weg) o.visible = true;
     this.el.remove();
     this.game.scene.remove(this.group); this.leute?.removeFromParent(); this.leute?.geometry.dispose(); this.fw.dispose(); this.ko.dispose();
+    // Bühne, Pokale und Schilder aus dem Grafikspeicher räumen
+    const frei = (o) => {
+      if (this.geteilt.has(o)) return;
+      o.geometry?.dispose();
+      for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); }
+      o.children.forEach(frei);
+    };
+    frei(this.group);
   }
 }

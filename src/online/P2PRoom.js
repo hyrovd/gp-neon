@@ -2,8 +2,8 @@
 // Die Browser verbinden sich direkt miteinander (WebRTC). Nur zum ersten "Finden" wird ein
 // kostenloser Vermittlungsdienst benutzt (PeerJS) – die Rennen-Daten laufen direkt zwischen den Spielern.
 // Bietet dieselben Funktionen wie die anderen Raum-Dienste (join -> presence / onPeers / peers / leave).
-import { loadPeerJS } from './peerjs.js?v=20261228104715';
-import { relayHost, relayClient } from './Relay.js?v=20261228104715';
+import { loadPeerJS } from './peerjs.js?v=20261228113030';
+import { relayHost, relayClient } from './Relay.js?v=20261228113030';
 const SEND_MS = 60;      // Client -> Host: höchstens ~16x pro Sekunde
 const BROADCAST_MS = 66; // Host -> alle: ~15x pro Sekunde
 const RELAY_MS = 135;    // Ersatz-Weg: ~7x pro Sekunde. Gemessen: broker.emqx.io verwirft alles über ~9 pro Sekunde und Verbindung
@@ -48,6 +48,9 @@ function makeState(myId) {
   const handlers = new Set();
   const known = new Map(); // peer -> { rev, obj }
   let snapshot = Object.freeze([]);
+  // Unterschied Uhr Host − meine Uhr. Der größte der letzten Werte stimmt am besten (kürzeste Laufzeit).
+  const offs = [];
+  const clock = (hostNow) => { if (!Number.isFinite(hostNow)) return; offs.push(hostNow - Date.now()); if (offs.length > 60) offs.shift(); };
   const apply = (list) => {
     const now = Date.now(), seen = new Set(), joined = [], updated = [], left = [];
     const out = list.map((p) => {
@@ -67,6 +70,8 @@ function makeState(myId) {
   };
   return {
     apply,
+    clock,
+    clockOff: () => (offs.length ? Math.max(...offs) : null),
     peers: () => snapshot,
     onPeers: (fn) => {
       handlers.add(fn);
@@ -76,6 +81,10 @@ function makeState(myId) {
     clear: () => handlers.clear(),
   };
 }
+
+// Alte Versionen verbinden noch mit 'json': dort gehen höchstens ~16 KB pro Nachricht -> dann ohne Profilbilder
+const JSON_MAX = 15000;
+const small = (msg) => (new TextEncoder().encode(JSON.stringify(msg)).length < JSON_MAX ? msg : { ...msg, list: msg.list.map((p) => ({ ...p, presence: { ...p.presence, av: null } })) });
 
 const safePresence = (p) => (p && typeof p === 'object' && JSON.stringify(p).length <= 8192 ? p : null);
 
@@ -111,7 +120,7 @@ async function hostRoom(name) {
     });
     const drop = () => { conns.delete(conn.peer); players.delete(conn.peer); changed = true; };
     conn.on('close', drop);
-    conn.on('error', drop);
+    conn.on('error', () => { if (!conn.open) drop(); });   // eine zu große Nachricht wirft niemanden raus
   });
 
   // Ersatz-Weg: Mitspieler, die nicht direkt durchkommen, schicken über den öffentlichen Nachrichten-Server
@@ -131,7 +140,7 @@ async function hostRoom(name) {
     players.set(msg.from, pl);
     changed = true;
   }).catch(() => null);
-  let lastRelay = 0, relayDirty = false, relaySure = 0;
+  let lastRelay = 0, relayDirty = false, relaySure = 0, lastTick = Date.now(), wokeAt = 0;
 
   peer.on('disconnected', () => { if (alive && !peer.destroyed) setTimeout(() => alive && !peer.destroyed && peer.reconnect(), 500); });
   document.addEventListener('visibilitychange', () => {
@@ -141,8 +150,11 @@ async function hostRoom(name) {
   const tick = setInterval(() => {
     if (!alive) return;
     const now = Date.now();
+    // Handy hat geschlafen: die Pause zählt nicht als "Mitspieler antwortet nicht"
+    const gap = now - lastTick; lastTick = now;
+    if (gap > 2000) { wokeAt = now; for (const [id, t] of relaySeen) relaySeen.set(id, Math.min(now, t + gap)); }
     // Relay-Spieler ohne Lebenszeichen (12 s) entfernen
-    for (const [id, t] of relaySeen) if (now - t > 12000) { relaySeen.delete(id); players.delete(id); changed = true; }
+    for (const [id, t] of relaySeen) if (now - t > (now - wokeAt < 30000 ? 30000 : 12000)) { relaySeen.delete(id); players.delete(id); changed = true; }
     const beat = relaySeen.size > 0 && now - lastRelay > 3000;   // Relay-Spielern regelmäßig zeigen: Host ist noch da
     if (changed) relayDirty = true;
     const sure = relaySure && now >= relaySure;   // letzter Stand nochmal, falls er verloren ging
@@ -152,8 +164,10 @@ async function hostRoom(name) {
     changed = false;
     const list = [...players].map(([p, v]) => ({ peer: p, presence: v.presence, rev: v.rev }));
     st.apply(list);
-    const msg = { t: 'peers', list };
-    if (direct) for (const c of conns.values()) if (c.open) c.send(msg);
+    // now = Uhr des Hosts genau beim Senden (für den gemeinsamen Start); clk dasselbe für ältere Versionen
+    const out = list.map((p) => (p.peer === myId && p.presence.clk ? { ...p, presence: { ...p.presence, clk: now } } : p));
+    const msg = { t: 'peers', list: out, now };
+    if (direct) for (const c of conns.values()) if (c.open) c.send(c.serialization === 'json' ? small(msg) : msg);
     if (viaRelay) { lastRelay = now; relaySure = relayDirty ? now + 500 : 0; relayDirty = false; relay.send(msg); }
   }, BROADCAST_MS);
 
@@ -169,14 +183,15 @@ async function hostRoom(name) {
     onPeers: st.onPeers,
     peers: st.peers,
     connected: () => alive,
+    get viaRelay() { return relaySeen.size > 0; },
     leave: async () => {
       alive = false;
       clearInterval(tick);
       st.clear();
-      for (const c of conns.values()) try { c.close(); } catch {}
+      for (const c of conns.values()) try { c.send({ t: 'end' }); } catch {}   // Bescheid sagen, erst danach trennen
       if (relay) { await relay.send({ t: 'end' }).catch(() => {}); relay.close(); }
       document.removeEventListener('visibilitychange', wake);
-      peer.destroy();
+      setTimeout(() => { for (const c of conns.values()) try { c.close(); } catch {} peer.destroy(); }, 300);
     },
   };
 }
@@ -197,7 +212,7 @@ async function clientRoom(name) {
   let relayTry = null, relayGot = null;
   const tryRelay = () => { relayTry ||= relayRoom(name, myId + 'r', makeState(myId + 'r')).catch(() => null).then((r) => { relayGot = r; if (!r) relayTry = null; return r; }); };
   while (!conn && !blocked && !relayGot && Date.now() < deadline) {
-    const c = peer.connect(peerId(name), { reliable: true, serialization: 'json' });
+    const c = peer.connect(peerId(name), { reliable: true });   // Standard-Format: teilt große Nachrichten selbst auf
     const ok = await new Promise((resolve) => {
       const t = setTimeout(() => { blocked = true; resolve(false); }, 10000);
       c.on('open', () => { clearTimeout(t); resolve(true); });
@@ -236,6 +251,7 @@ async function clientRoom(name) {
     },
     onPeers: st.onPeers,
     peers: st.peers,
+    clockOff: st.clockOff,
     connected: () => alive && conn.open,
     leave: async () => {
       alive = false;
@@ -246,12 +262,14 @@ async function clientRoom(name) {
     },
   };
   conn.on('data', (msg) => {
+    if (msg?.t === 'end') { end(true); return; }
     if (msg?.t !== 'peers' || !Array.isArray(msg.list)) return;
+    st.clock(msg.now);
     st.apply(msg.list.filter((p) => p && typeof p.peer === 'string').map((p) => ({ peer: p.peer, presence: p.peer === myId ? mine : p.presence, rev: p.rev })));
   });
-  const end = () => { if (alive) { alive = false; clearInterval(tick); room.onEnd?.(); } };
-  conn.on('close', end);
-  conn.on('error', end);
+  const end = (left = false) => { if (!alive) return; alive = false; clearInterval(tick); room.onEnd?.(left); setTimeout(() => { try { peer.destroy(); } catch {} }, 0); };
+  conn.on('close', () => end());
+  conn.on('error', () => { if (!conn.open) end(); });
   const tick = setInterval(() => {
     if (!alive || !dirty || !conn.open) return;
     dirty = false;
@@ -262,14 +280,15 @@ async function clientRoom(name) {
 
 // ------------------------------------------------------------ Mitspieler über den Ersatz-Weg (Relay)
 async function relayRoom(name, myId, st, info = {}) {
-  let mine = {}, dirty = true, alive = true, gotList = false, lastDown = Date.now(), lastUp = 0, sure = 0;
+  let mine = {}, dirty = true, alive = true, gotList = false, lastDown = Date.now(), lastUp = 0, sure = 0, lastTick = Date.now(), wokeAt = 0;
   let room = null, resolveFirst, end = () => {};
   const first = new Promise((r) => (resolveFirst = r));
   const link = await relayClient(name, (msg) => {
     if (!alive) return;
-    if (msg.t === 'end') { end(); return; }
+    if (msg.t === 'end') { end(true); return; }
     if (msg.t !== 'peers' || !Array.isArray(msg.list)) return;
     info.heard = true;
+    st.clock(msg.now);
     lastDown = Date.now();
     // erst "drin", wenn der Host uns in seiner Liste hat
     if (!gotList && msg.list.some((p) => p?.peer === myId)) { gotList = true; resolveFirst(true); }
@@ -278,12 +297,16 @@ async function relayRoom(name, myId, st, info = {}) {
   });
   if (!link) return null;
   info.link = true;
-  end = () => { if (alive) { alive = false; clearInterval(tick); link.close(); room?.onEnd?.(); } };
-  link.onClose = end;
+  end = (left = false) => { if (alive) { alive = false; clearInterval(tick); link.close(); room?.onEnd?.(left); } };
+  link.onClose = () => end();
   const tick = setInterval(() => {
     if (!alive) return;
     const now = Date.now();
-    if (gotList && now - lastDown > 15000) { end(); return; }   // Host antwortet nicht mehr
+    // Handy hat geschlafen -> erst wieder verbinden lassen, nicht sofort rauswerfen
+    const gap = now - lastTick; lastTick = now;
+    if (gap > 2000) { wokeAt = now; lastDown = Math.min(now, lastDown + gap); }
+    // Host antwortet nicht mehr. In der Lobby länger warten: er verschickt vielleicht gerade den Code
+    if (gotList && now - lastDown > (mine.state === 'race' && now - wokeAt > 30000 ? 15000 : 45000)) { end(); return; }
     if (now - lastUp < RELAY_MS) return;
     if (dirty || (sure && now >= sure)) { sure = dirty ? now + 500 : 0; dirty = false; lastUp = now; link.send({ t: 'p', from: myId, presence: mine }); }
     else if (now - lastUp > 3000) { lastUp = now; link.send({ t: 'p', from: myId, presence: mine, ping: 1 }); }
@@ -302,6 +325,7 @@ async function relayRoom(name, myId, st, info = {}) {
     },
     onPeers: st.onPeers,
     peers: st.peers,
+    clockOff: st.clockOff,
     connected: () => alive && link.open,
     leave: async () => {
       if (!alive) return;

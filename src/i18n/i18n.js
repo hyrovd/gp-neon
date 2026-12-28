@@ -1,8 +1,8 @@
 // Sprache umschalten ohne jede Datei umzubauen: Bei "English" werden alle Texte auf der Seite
 // beim Anzeigen automatisch übersetzt (Wörterbuch in en.js). Deutsch = Original.
-import EN from './en.js?v=20261228104715';
+import EN from './en.js?v=20261228113030';
 
-const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'CANVAS', 'svg']);
+const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'CANVAS', 'svg']);   // hier nur title, Platzhalter usw. übersetzen, nie den Inhalt
 const ATTRS = ['title', 'placeholder', 'aria-label'];
 let re = null, map = null, observer = null, lang = 'de';
 const done = new WeakMap();   // schon übersetzte Texte nicht nochmal übersetzen ("An" -> "On")
@@ -32,7 +32,7 @@ function translateNode(node) {
     if (n !== v) node.nodeValue = n;
     return;
   }
-  if (node.nodeType !== 1 || SKIP.has(node.nodeName)) return;
+  if (node.nodeType !== 1) return;
   for (const a of ATTRS) {
     const v = node.getAttribute?.(a);
     if (!v) continue;
@@ -42,6 +42,7 @@ function translateNode(node) {
     node[key] = n;
     if (n !== v) node.setAttribute(a, n);
   }
+  if (SKIP.has(node.nodeName)) return;
   for (let c = node.firstChild; c; c = c.nextSibling) translateNode(c);
 }
 

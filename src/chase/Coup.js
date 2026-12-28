@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { buildBag, buildFigure } from './Figure.js?v=20261228104715';
-import { Flight } from './Flight.js?v=20261228104715';
-import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261228104715';
-import { halle } from './Halle.js?v=20261228104715';
-import { tresorDeko } from './Tresor.js?v=20261228104715';
-import { Passanten } from './Viertel.js?v=20261228104715';
-import { writeSave } from '../utils/storage.js?v=20261228104715';
-import { fotoAn, fotoLaden } from '../utils/foto.js?v=20261228104715';
-import { innenFertig, innenStoff } from './Raeume.js?v=20261228104715';
+import { buildBag, buildFigure } from './Figure.js?v=20261228113030';
+import { Flight } from './Flight.js?v=20261228113030';
+import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261228113030';
+import { halle } from './Halle.js?v=20261228113030';
+import { tresorDeko } from './Tresor.js?v=20261228113030';
+import { Passanten } from './Viertel.js?v=20261228113030';
+import { writeSave } from '../utils/storage.js?v=20261228113030';
+import { fotoAn, fotoLaden } from '../utils/foto.js?v=20261228113030';
+import { innenFertig, innenStoff } from './Raeume.js?v=20261228113030';
 
 // "Der große Coup": hinfahren, hineinlaufen, Kameras + Laser ausweichen, Tresor knacken, Taschen holen, mit dem Hubschrauber fliehen.
 // Die Räume liegen direkt im Gebäude (Außenhülle wird ausgeblendet, solange man drin ist). Keine Waffen, keine Verletzten.
@@ -241,7 +241,7 @@ export class Coup {
     P.cine.play({ lock: true, shots: [{ t: 1.9, k: 1, cam: (u, o) => { const y = this.room.position.y; o.pos.set(q.x + 3.4 - u * 2.2, y + 3.9 - u * 1.4, q.z - 9 + u * 1.5); o.look.set(q.x, y + 1.3, q.z); o.fov = 54; } }] });
   }
   #getCard() { const P = this.p; P.crew.busy = true; this.busyT = 0.5; this.onBusy = () => { P.duo?.send('card'); this.card = true; this.cardM.visible = false; P.game.audio.coin?.(); P.banner('SCHLÜSSELKARTE!', 'Damit geht die Tür zum Laserflur auf', 2.4); }; }
-  #getDiamond() { const P = this.p; P.crew.busy = true; this.busyT = 1.3; this.onBusy = () => { if (this.diamond) return; P.duo?.send('dia'); this.mine++; this.diamond = 1; this.dia.visible = this.dome.visible = false; P.crew.load = this.load; this.#carry(); P.game.audio.fanfare?.(); this.#alarm('Der Diamant war gesichert!'); }; }
+  #getDiamond() { const P = this.p; P.crew.busy = true; this.busyT = 1.3; this.onBusy = () => { if (this.diamond) return; P.duo?.send('dia'); this.mine++; this.diamond = 1; this.myDia = true; this.dia.visible = this.dome.visible = false; P.crew.load = this.load; this.#carry(); P.game.audio.fanfare?.(); this.#alarm('Der Diamant war gesichert!'); }; }
   #leave(back = false) {
     const P = this.p; this.inside = false; this.#lamps(false); this.room.visible = false; this.place.group.visible = true; P.crew.solids = [];
     P.crew.walker.physics.reset(back ? this.world(-this.place.w / 2 + 5, -this.place.d - 2.4) : this.world(0, 1.8), back ? Math.PI : 0); P.crew.camYaw = back ? Math.PI : 0; P.crew.camFirst = true; if (back && !this.alarm) this.#alarm('Die Nottür war gesichert!');
@@ -258,18 +258,18 @@ export class Coup {
     const P = this.p, D = P.duo, n = D.name;
     if (t === 'card' && !this.card) { this.card = true; this.cardM.visible = false; P.game.audio.coin?.(); P.banner('KARTE!', `${n} hat die Schlüsselkarte`, 2); }
     else if (t === 'safe' && !this.opened) { this.opened = true; this.vsolid.off = true; this.cancelSafe(); if (this.inside) this.phase = 'beute'; if (D.host && !this.alarm) this.lockT = this.lockS; P.game.audio.fanfare?.(); P.banner(`${this.vaultN.toUpperCase()} OFFEN!`, `${n} hat das Schloss geknackt`, 2.4); }
-    else if (t === 'bag') { const b = this.bags[Math.round(+a[0])]; if (!b) return; if (!b.taken) { b.taken = true; b.g.children.forEach((o) => { o.visible = false; }); } this.taken = Math.min(this.c.bags, this.taken + 1); }
+    else if (t === 'bag') { const b = this.bags[Math.round(+a[0])]; if (!b) return; if (!b.taken) { b.taken = true; b.g.children.forEach((o) => { o.visible = false; }); } if (!b.zahl) { b.zahl = true; this.taken = Math.min(this.c.bags, this.taken + 1); } }
     else if (t === 'lose') this.taken = Math.max(0, this.taken - 1);
     else if (t === 'dia' && !this.diamond && this.dia) { this.diamond = 1; this.dia.visible = this.dome.visible = false; P.banner('DIAMANT!', `${n} hat ihn!`, 2); }
     else if (t === 'alarm') this.#alarm(String(a[0] || 'Alarm!').slice(0, 80), true);
     else if (t === 'grab') { const g = this.guards[a[0] ? 1 : 0]; if (g && D.host) { g.down = (g.grabs = (g.grabs || 0) + 1) > 1 ? 1e9 : 5; } }
     else if (t === 'reset') this.#reset();
-    else if (t === 'course' && Array.isArray(a[1]) && !this.flight) { const L = a[1].slice(0, 14).filter((q) => Array.isArray(q) && q.length === 3 && q.every((v) => Number.isFinite(v) && Math.abs(v) < 2000)); if (L.length > 1) this.flight = new Flight(this, a[0] === 'plane' ? 'plane' : 'heli', L); }
+    else if (t === 'course' && Array.isArray(a[1]) && (!this.flight || this.flight.kind !== (a[0] === 'plane' ? 'plane' : 'heli'))) { this.flight?.dispose(); this.flight = null; const L = a[1].slice(0, 14).filter((q) => Array.isArray(q) && q.length === 3 && q.every((v) => Number.isFinite(v) && Math.abs(v) < 2000)); if (L.length > 1) this.flight = new Flight(this, a[0] === 'plane' ? 'plane' : 'heli', L); }
     else if (t === 'win' && this.phase !== 'fertig' && !P.over) this.#win(true);
   }
   netDoor(k) { if (this.station && Math.abs((this.doorK || 0) - k) > 0.004) this.station.open(this.doorK = k); }
   get load() { return this.p.duo ? this.mine : this.carries; }
-  #reset() { this.leute.ruhe(); this.phase = this.inside ? this.phase : 'fahren'; this.alarm = false; this.sus = 0; this.launched = 0; this.wait = null; this.freeT = 0; this.nextT = 0; this.mark.visible = !this.inside; }
+  #reset() { this.leute.ruhe(); for (const g of this.guards) g.down = g.grabs = 0; this.phase = this.inside ? this.phase : 'fahren'; this.alarm = false; this.sus = 0; this.launched = 0; this.wait = null; this.freeT = 0; this.nextT = 0; this.mark.visible = !this.inside; }
 
   #alarm(why, net = false) {
     if (this.alarm) return; this.alarm = true; const duo = this.p.duo; if (duo) { if (!net) duo.send('alarm', why); duo.endTalk(); } this.alarmT = 0; this.lockT = null; this.dispT = this.delayS; const P = this.p; this.cancelSafe();
@@ -311,7 +311,7 @@ export class Coup {
   cancelSafe() { if (!this.safe) return; this.safe = null; this.p.crew.busy = false; this.el.classList.add('hidden'); }
 
   #take(b) {
-    const P = this.p; b.taken = true; P.crew.busy = true; P.crew.busyPose = 'pickup'; this.busyT = 0.7; this.onBusy = () => { P.crew.busyPose = null; this.taken++; this.mine++; P.duo?.send('bag', this.bags.indexOf(b)); P.crew.load = this.load; b.g.children.forEach((o) => { o.visible = false; }); P.game.audio.click(); this.#carry(); };
+    const P = this.p; b.taken = true; P.crew.busy = true; P.crew.busyPose = 'pickup'; this.busyT = 0.7; this.onBusy = () => { P.crew.busyPose = null; if (b.zahl) return; b.zahl = true; this.taken++; this.mine++; P.duo?.send('bag', this.bags.indexOf(b)); P.crew.load = this.load; b.g.children.forEach((o) => { o.visible = false; }); P.game.audio.click(); this.#carry(); };
   }
 
   #ui() {
@@ -348,7 +348,8 @@ export class Coup {
     if (this.tipp && !film && !this.inside && P.player.physics.position.distanceTo(this.door) < 48) { P.banner('GUT ZU WISSEN', this.tipp, 4); this.tipp = null; }
     if (D) this.#duoTick(dt);
     if (this.lockT != null && !film && (!D || D.host) && (this.lockT -= dt) <= 0) this.#alarm('Das Zeitschloss hat den Einbruch gemeldet!');
-    if (!D && this.phase === 'leer' && P.stars === 0) this.#reset();
+    if (!D && (this.phase === 'leer' || this.phase === 'fahren' && this.alarm) && P.stars === 0) this.#reset();
+    if (this.flight && (P.crew.mode === 'fly' || P.crew.mode === 'plane') && !this.flight.done && this.flight.kind !== (P.crew.mode === 'plane' ? 'plane' : 'heli')) { this.flight.dispose(); this.flight = null; }   // umgestiegen: neue Ringe fürs andere Fluggerät
     if (this.phase === 'flucht' && (P.crew.mode === 'fly' || P.crew.mode === 'plane') && !this.flight) { this.flight = new Flight(this, P.crew.mode === 'plane' ? 'plane' : 'heli'); D?.send('course', this.flight.kind, this.flight.rings.map((r) => [Math.round(r.y0 ? r.pos.x : r.pos.x), Math.round(r.y0), Math.round(r.pos.z)])); }
     if (this.flight) { this.flight.update(film ? 0 : dt); if (this.flight.done && !film) return this.#win(); }
     // Balken: Verdacht / Zeitschloss / Ankunft der Polizei
@@ -404,7 +405,7 @@ export class Coup {
       v = 0; tx = x; tz = z; if (!g.hm) { g.hm = true; P.banner('?', 'Wachmann: „Ist da jemand?“', 1.4); }
     } else { g.hm = false; if (g.visit?.on && (g.visit.t -= dt) > 0) { v = 0; [tx, tz] = g.visit.at; pose = Math.floor(this.time / 3) % 2 ? 'talk' : pose; } else if (g.wait > 0) { g.wait -= dt; v = 0; tx = g.x + Math.sin(g.yaw + Math.cos(g.wait * 2) * 0.05); tz = g.z + Math.cos(g.yaw + Math.cos(g.wait * 2) * 0.05); g.look = Math.sin(g.wait * 2.6) * 0.7; } else [tx, tz] = g.path[g.i]; }
     const ex = tx - g.x, ez = tz - g.z, e = Math.hypot(ex, ez);
-    if (v && e < 0.25 && !this.alarm) { if (g.visit && g.i === g.visit.i && this.inside) g.visit.on = true; g.i = (g.i + 1) % g.path.length; g.wait = 1.2 + (g.i % 2) * 1.2; }
+    if (v && e < 0.25 && !this.alarm) { if (g.visit && g.i === g.visit.i && (this.inside || this.p.duo?.mateInside)) g.visit.on = true; g.i = (g.i + 1) % g.path.length; g.wait = 1.2 + (g.i % 2) * 1.2; }
     let a = Math.atan2(ex, ez); if (this.alarm && v && e > 1) for (const w of [0, 0.6, -0.6, 1.2, -1.2, 1.7, -1.7]) { const q = [g.x + Math.sin(a + w) * 0.9 + this.place.x, g.z + Math.cos(a + w) * 0.9 + this.place.z]; if (!this.solids.some((b) => !b.off && q[0] > b.x0 - 0.35 && q[0] < b.x1 + 0.35 && q[1] > b.z0 - 0.35 && q[1] < b.z1 + 0.35)) { a += w; break; } }
     g.v += (v - g.v) * Math.min(1, dt * 6); if (e > 0.05) g.yaw += wrap(a - g.yaw) * Math.min(1, dt * (this.alarm ? 7 : 3.2)); g.x += Math.sin(a) * g.v * dt * (v ? 1 : 0); g.z += Math.cos(a) * g.v * dt * (v ? 1 : 0);
     void md; g.tkNow = !!tk; const y = g.yaw + (g.wait > 0 ? g.look || 0 : 0); g.f.root.position.set(g.x, 0.02, g.z); g.f.root.rotation.y = y; g.f.animate(dt || 0.016, v ? g.v : 0, pose);
@@ -446,7 +447,7 @@ export class Coup {
   // Wachmann erwischt dich: eine Tasche ist weg, er stolpert, du kannst weiter
   #grabbed(g, net = false) {   // beim zweiten Mal ist er außer Puste
     const P = this.p, w = P.crew.walker.physics; if (!net) g.down = (g.grabs = (g.grabs || 0) + 1) > 1 ? 1e9 : 5; P.cine.slow(0.3, 0.7); P.cine.shake = 0.8; P.game.audio.crash?.(0.2); P.crew.stumble(0.5); w.velocity.set(Math.sin(g.yaw) * 5, 0, Math.cos(g.yaw) * 5);
-    if (P.duo ? this.mine > (this.diamond ? 1 : 0) && this.taken : this.taken) { this.taken--; this.mine--; P.duo?.send('lose'); P.crew.load = this.load; P.banner('GERADE NOCH WEG!', `Eine Tasche verloren (-${this.c.value}). Lauf!`, 2); } else P.banner('GERADE NOCH WEG!', g.grabs > 1 ? 'Der Wachmann ist außer Puste. Lauf!' : 'Lauf!', 1.6);
+    if (P.duo ? this.mine > (this.myDia ? 1 : 0) && this.taken : this.taken) { this.taken--; this.mine--; P.duo?.send('lose'); P.crew.load = this.load; P.banner('GERADE NOCH WEG!', `Eine Tasche verloren (-${this.c.value}). Lauf!`, 2); } else P.banner('GERADE NOCH WEG!', g.grabs > 1 ? 'Der Wachmann ist außer Puste. Lauf!' : 'Lauf!', 1.6);
   }
   #carry() { if (this.back) return; const b = this.back = this.p.crew.coupBag = buildBag(); b.scale.setScalar(1.15); b.position.set(0, 0.2, -0.24); this.p.crew.walker.fig.chest.add(b); }
 

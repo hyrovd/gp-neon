@@ -1,4 +1,4 @@
-import { LapTracker } from './LapTracker.js?v=20261228104715';
+import { LapTracker } from './LapTracker.js?v=20261228113030';
 
 // Ablauf eines Rennens: Startampel -> Rennen -> Ziel. Kennt Positionen, Abstände und DRS-Freigaben.
 export class RaceManager {
@@ -22,6 +22,7 @@ export class RaceManager {
 
   // Ampel aus genau zur Uhrzeit epochMs (alle Geräte gleichzeitig)
   syncTo(epochMs) {
+    if (this.mode !== 'friends') return;   // sonst gälte die Uhrzeit vom letzten Freunde-Rennen
     this.wall = epochMs;
     this.lightsOutAt = 5.6;
   }
@@ -56,7 +57,10 @@ export class RaceManager {
   }
 
   positionOf(car) {
-    return this.order.indexOf(car) + 1;
+    const i = this.order.indexOf(car);
+    if (i >= 0) return i + 1;
+    const k = this.out.findIndex((o) => o.car === car);   // ausgeschieden: hinter allen, die noch fahren
+    return k < 0 ? 0 : this.order.length + this.out.length - k;
   }
 
   // Fortschritt für die Reihenfolge (abgeschlossene Runden + Strecke)
@@ -89,7 +93,8 @@ export class RaceManager {
       }
       return;
     }
-    this.time += dt;
+    // Freunde-Rennen: echte Uhr ab "Ampel aus" – wer spät lädt, ruckelt oder Pause drückt, bekommt keine bessere Zeit
+    this.time = this.wall ? Math.max(this.time, (Date.now() - this.wall) / 1000) : this.time + dt;
     for (const car of [...this.cars]) {
       if (!this.cars.includes(car)) continue;
       const t = this.tracker(car);

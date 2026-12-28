@@ -1,18 +1,19 @@
-import { COUPS, DIFFS } from '../chase/Coup.js?v=20261228104715';
-import { validAvatar } from '../utils/avatar.js?v=20261228104715';
-import { icon } from './icons.js?v=20261228104715';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261228104715';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261228104715';
-import { trackSvg } from './trackSvg.js?v=20261228104715';
-import { normalizeCode, EMOTES } from '../online/Friends.js?v=20261228104715';
-import { esc } from './Menu.js?v=20261228104715';
-import { normFriendCode, fmtFriendCode, friendStateText, friendRank } from '../online/FriendList.js?v=20261228104715';
-import { friendQrSvg, openQrScanner } from './QrScan.js?v=20261228104715';
+import { COUPS, DIFFS } from '../chase/Coup.js?v=20261228113030';
+import { validAvatar } from '../utils/avatar.js?v=20261228113030';
+import { icon } from './icons.js?v=20261228113030';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261228113030';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261228113030';
+import { trackSvg } from './trackSvg.js?v=20261228113030';
+import { normalizeCode, EMOTES } from '../online/Friends.js?v=20261228113030';
+import { esc } from './Menu.js?v=20261228113030';
+import { normFriendCode, fmtFriendCode, friendStateText, friendRank } from '../online/FriendList.js?v=20261228113030';
+import { friendQrSvg, openQrScanner } from './QrScan.js?v=20261228113030';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const QR_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm8-2h3v3h-3zm3 3h2v2h-2zm2-3h3v3h-3zm-5 5h3v3h-3zm5 0h3v3h-3z"/><path d="M6 6h2v2H6zm10 0h2v2h-2zM6 16h2v2H6z"/></svg>';
 const SCAN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M3 12h18"/></svg>';
 const SPIN = '<i class="spin"></i> ';   // kleiner Lade-Kreis im Knopf
+const NO_INV = 'Einladung nicht verschickt: gerade keine Verbindung. Versuch es gleich nochmal.';
 const safeColor = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#888');
 
 // Freunde-Modus im Menü: Race erstellen (Code bekommen) oder mit Code beitreten, dann Lobby.
@@ -133,7 +134,7 @@ export class FriendsView {
         ${this.#settings(f)}
       </div>` : this.partyOpen === 'invite' ? `<div class="party-pop panel">
         <div class="pp-head"><b>Freunde einladen</b><button class="icon-btn" data-partyclose aria-label="Schließen">×</button></div>
-        ${this.partyBusy ? '<p class="pp-busy">${SPIN}Lobby wird erstellt … (bis 40 s)</p>'
+        ${this.partyBusy ? `<p class="pp-busy">${SPIN}Lobby wird erstellt … (bis 40 s)</p>`
           : f.inRoom ? `<button class="pp-code" data-frcopy title="Code kopieren"><small>Race-Code für deine Freunde</small><b>${esc(f.code)}</b><small>${this.copied ? '✓ Kopiert' : 'Tippen zum Kopieren'}</small></button>`
           : `<button class="btn cyan pp-create" data-partycreate>🏁 Code erstellen <small>ohne jemanden einzuladen</small></button>`}
         ${this.error ? `<div class="fr-error">${esc(this.error)}</div>` : ''}
@@ -345,8 +346,9 @@ export class FriendsView {
 
   // von der Einladungs-Meldung: direkt mit Code beitreten
   joinCode(code, menu) {
-    this.codeInput = normalizeCode(code);
-    return this.#run(menu, () => this.game.friends.join(this.codeInput));
+    this.codeInput = code = normalizeCode(code);
+    // force: eine Einladung gilt auch, wenn gerade noch etwas anderes verbindet (das wird dann abgebrochen)
+    return this.#run(menu, async () => { await this.game.friends.ready; await this.game.friends.join(code); }, 'join', true);
   }
 
   click(b, menu) {
@@ -377,7 +379,7 @@ export class FriendsView {
       if (this.partyBusy || f.inRoom) return;
       if (!f.available) { this.error = 'Freunde-Dienst noch nicht bereit – kurz warten und nochmal versuchen.'; return menu.render(); }
       this.partyBusy = true; this.error = ''; menu.render();
-      f.create().catch(() => { this.error = 'Lobby konnte nicht erstellt werden. Versuch es nochmal.'; })
+      f.create().catch((e) => { if (!e?.cancelled) this.error = 'Lobby konnte nicht erstellt werden. Versuch es nochmal.'; })
         .finally(() => { this.partyBusy = false; if (this.game.inMenu) menu.render(); });
       return;
     }
@@ -408,7 +410,11 @@ export class FriendsView {
       const code = d.flinv;
       const send = () => {
         this.sentInv.set(code, Date.now());
-        fl.sendInvite(code, f.code, f.lobby?.fmode);
+        fl.sendInvite(code, f.code, f.lobby?.fmode).catch(() => false).then((ok) => {
+          if (ok) { if (this.flMsg === NO_INV) this.flMsg = ''; return; }
+          this.sentInv.delete(code); this.flMsg = NO_INV; this.flOk = false;
+          if (this.game.inMenu) menu.render();
+        });
         menu.render();
         setTimeout(() => this.game.inMenu && menu.render(), 20500);
       };
@@ -417,7 +423,7 @@ export class FriendsView {
       if (this.partyBusy) return;
       if (!f.available) { this.error = 'Freunde-Dienst noch nicht bereit – kurz warten und nochmal versuchen.'; return menu.render(); }
       this.partyBusy = true; this.error = ''; menu.render();
-      f.create().then(send, () => { this.error = 'Lobby konnte nicht erstellt werden. Versuch es nochmal.'; })
+      f.create().then(send, (e) => { if (!e?.cancelled) this.error = 'Lobby konnte nicht erstellt werden. Versuch es nochmal.'; })
         .finally(() => { this.partyBusy = false; if (this.game.inMenu) menu.render(); });
       return;
     }
@@ -463,15 +469,19 @@ export class FriendsView {
     this.#run(menu, async () => { await f.create(lobby); }, 'create');
   }
 
-  async #run(menu, fn, what = 'join') {
-    if (this.busy) return;
+  async #run(menu, fn, what = 'join', force = false) {
+    if (this.busy && !force) return false;
+    const n = this.runN = (this.runN || 0) + 1;
+    let ok = false;
     this.busy = what;
     this.error = '';
     menu.render();
     this.game.friends.endMsg = '';
-    try { await fn(); } catch (e) { this.error = /Code|Verbindung|Vermittlung/.test(e?.message || '') ? e.message : 'Hat nicht geklappt. Prüf den Code und versuch es nochmal.'; }
+    try { await fn(); ok = true; } catch (e) { if (n === this.runN && !e?.cancelled) this.error = /Code|Verbindung|Vermittlung/.test(e?.message || '') ? e.message : 'Hat nicht geklappt. Prüf den Code und versuch es nochmal.'; }
+    if (n !== this.runN) return false;   // inzwischen läuft ein neuerer Versuch
     this.busy = false;
     menu.render();
+    return ok;
   }
 
   input(e, menu) {

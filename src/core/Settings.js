@@ -1,4 +1,4 @@
-import { CONTROLS } from '../config.js?v=20261228104715';
+import { CONTROLS } from '../config.js?v=20261228113030';
 
 // Alle Einstellungen des Spielers. Werden im Browser gespeichert.
 // settings.get('camera.distance'), settings.set('camera.distance', 1.2), settings.onChange(fn)
@@ -62,6 +62,7 @@ export class Settings {
   reset(section) {
     if (section) this.data[section] = structuredClone(DEFAULT_SETTINGS[section]);
     else this.data = structuredClone(DEFAULT_SETTINGS);
+    if (!section || section === 'graphics') this.data.graphics.quality = guessQuality();   // passend zum Gerät, nicht immer "Hoch"
     this.save();
     this.listeners.forEach((fn) => fn(section || '*', null));
   }
@@ -88,7 +89,7 @@ export class Settings {
 export const ACTION_NAMES = {
   throttle: 'Gas', brake: 'Bremse', left: 'Links', right: 'Rechts', drs: 'DRS', boost: 'ERS-Boost',
   reset: 'Zurück auf Strecke', camera: 'Kamera wechseln', pause: 'Pause', mute: 'Ton an/aus',
-  photo: 'Fotomodus', map: 'Karte an/aus', line: 'Ideallinie an/aus',
+  photo: 'Fotomodus', map: 'Karte an/aus', line: 'Ideallinie an/aus', enter: 'Benutzen / Einsteigen', horn: 'Hupe',
 };
 
 export function keyName(code) {
