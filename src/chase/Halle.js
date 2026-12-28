@@ -1,9 +1,15 @@
 import * as T from 'three';
-import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261227205159';
-import { buildStreetCar } from './StreetCar.js?v=20261227205159';
+import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261228103429';
+import { buildStreetCar } from './StreetCar.js?v=20261228103429';
+import { nachFarbe } from './Raeume.js?v=20261228103429';
 
 // Große Hingucker in den Hallen von Juwelier, Bank und Casino. Koordinaten wie in Venue.js (Tür bei z = 0, innen negativ).
 // Alles Feste steht abseits der Wege von Wachleuten und Gästen.
+// Farbe -> Foto (auf "Niedrig" ohne Wirkung)
+const MATT = {
+  edelholz: '#33200f #6d4427 #7b4f2f #4a2f1d #3a1f14 #23160c #3a2415', marmor: '#ece7dc #cfc6b4 #f1ece1 #efe9df #1d2a3d #7a1a30', teppich: '#1d3558 #7a2230 #8d3440 #1d1030 #3a1c5c',
+  leder: '#6b2d1c #5a1020', samt: '#4b2380 #8d1229 #a3172f #b51d38 #7a1026 #8d1730 #24355f #10182c #1b2748 #15203f #a3142f', stahl: '#16171c #2a2d34 #59606c', eiche: '#b98540',
+};
 const PI = Math.PI, GOLD = '#d8b25a', h2 = (a, b = 0) => { const s = Math.sin(a * 91.7 + b * 217.3) * 43758.5453; return s - Math.floor(s); };
 
 export function halle(C, { W, zA, HI }) {
@@ -92,7 +98,7 @@ export function halle(C, { W, zA, HI }) {
     B(m, 9.6, 1.12, -10.15, 0.34, 0.03, 0.26, '#15203f'); for (let k = 0; k < 3; k++) e.add(ring(0.03, 0.007, 12), GOLD, 9.5 + k * 0.1, 1.16, -10.15, 1.2); Z(e, 13.7, 1.12, -10.1, 0.09, 0.11, 0.03, GOLD); Z(e, 13.7, 1.15, -10.1, 0.013, 0.013, 0.32, GOLD, 8); m.add(cyl(0.07, 0.12, 0.13, 16, true), '#1f7a4d', 13.7, 1.52, -10.1); l.add(kugel(0.04, 8, 6), '#ffe6a8', 13.7, 1.47, -10.1);
   }
 
-  const add = (t, mat) => { if (!t.leer) { const q = t.mesh(mat); q.name = 'Halle'; G.add(q); } };
-  add(m, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: T.DoubleSide })); add(e, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.26, metalness: 0.75 })); add(l, new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new T.Color(1.7, 1.7, 1.7) }));
+  const add = (t, mat, karte) => { if (!t.leer) { const q = t.mesh(mat); if (karte) nachFarbe(q, karte); q.name = 'Halle'; G.add(q); } };
+  add(m, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: T.DoubleSide }), MATT); add(e, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.26, metalness: 0.75 })); add(l, new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new T.Color(1.7, 1.7, 1.7) }));
   let t = 0; return { tick(dt) { t += dt; for (const [o, v] of dreh) o.rotation.y += v * dt; takt.forEach((q, k) => { const an = (Math.floor(t * 3) + k) % 2; q.color.setRGB(an ? 3.4 : 0.6, an ? 2.5 : 0.35, an ? 0.9 : 0.12); }); } };
 }

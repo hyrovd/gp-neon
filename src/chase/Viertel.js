@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person } from './Figure.js?v=20261227205159';
-import { wagen } from './Varianten.js?v=20261227205159';
+import { buildFigure, person } from './Figure.js?v=20261228103429';
+import { wagen, mitFoto, verbinde } from './Varianten.js?v=20261228103429';
+import { fotoAn, fotoStoff } from '../utils/foto.js?v=20261228103429';
 
 // Umgebung von Bank, Juwelier und Casino: Läden nebenan, Vorplatz, Gasse mit Hinterausgang, Rollläden – und Passanten beim Coup.
 // Koordinaten wie im Gebäude: Tür bei x = 0, z = 0; +z zeigt zur Straße (Gehweg 8,6 m breit), -z ins Haus.
@@ -23,18 +24,26 @@ export const HAEUSER = {
 export const PARKER = { bank: [[-29, 'taxi'], [-20, 'limo'], [17.5, 'geld'], [28, 'auto']], juwelier: [[-26, 'auto'], [-17, 'limo'], [20, 'taxi']], casino: [[-25, 'limo'], [-16, 'limo'], [18, 'taxi'], [27, 'auto']] };
 export const LAENGE = { taxi: 4.6, auto: 4.4, limo: 5.4, geld: 6.4 };
 
+// Farbe -> Foto (Topf 'stadt'); Glas, Lampen, Tuch, Lack und dünne Stangen bleiben ohne
+const STOFF = {
+  '#b9b1a2': 'beton', '#cbb98f': 'beton', '#8d857a': 'beton', '#3a2a1d': 'erde', '#a5673a': 'bretterhell', '#a5743f': 'bretterhell', '#b0804a': 'bretterhell', '#9a6a3a': 'bretterhell', '#5a3c26': 'bretter',
+  '#8a6f4e': 'palme', '#6e7681': 'wellblech', '#4b525c': 'wellblech', '#2f6b4a': 'fabrikblech', '#3a5f8a': 'fabrikblech',
+};
+// Ladenwände: jedes Haus aus einem anderen Stein, Farbe passend dazu
+const LADEN = [['ziegelalt', '#9a5f49'], ['putz', '#e6d3b0'], ['ziegelhell', '#dccba6'], ['naturstein', '#bda686'], ['ziegelrot', '#a8705a']];
+
 // sammelt viele Kleinteile in ein einziges Netz (Farbe steckt in den Eckpunkten)
 class Sammler {
   constructor() { this.l = []; }
-  put(g, c, x = 0, y = 0, z = 0, ry = 0) {
+  put(g, c, x = 0, y = 0, z = 0, ry = 0, foto = STOFF[c]) {
     g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); if (ry) g.rotateY(ry); g.translate(x, y, z);
     const k = new T.Color(c), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = k.r; a[i + 1] = k.g; a[i + 2] = k.b; }
-    g.setAttribute('color', new T.BufferAttribute(a, 3)); this.l.push(g); return this;
+    g.setAttribute('color', new T.BufferAttribute(a, 3)); this.l.push(mitFoto(g, foto)); return this;
   }
-  box(x, y, z, w, h, d, c, ry = 0) { return this.put(new T.BoxGeometry(w, h, d).translate(0, h / 2, 0), c, x, y, z, ry); }
+  box(x, y, z, w, h, d, c, ry = 0, foto) { return this.put(new T.BoxGeometry(w, h, d).translate(0, h / 2, 0), c, x, y, z, ry, foto); }
   cyl(x, y, z, r0, r1, h, c, n = 10) { return this.put(new T.CylinderGeometry(r1, r0, h, n).translate(0, h / 2, 0), c, x, y, z); }
   ball(x, y, z, r, c, sy = 1) { return this.put(new T.IcosahedronGeometry(r, 1).scale(1, sy, 1), c, x, y, z); }
-  mesh(mat, shadow = true) { if (!this.l.length) return new T.Group(); const m = new T.Mesh(mergeGeometries(this.l), mat); this.l.forEach((g) => g.dispose()); m.castShadow = shadow; m.receiveShadow = true; return m; }
+  mesh(mat, shadow = true) { if (!this.l.length) return new T.Group(); const m = new T.Mesh(verbinde(this.l), mat); this.l.forEach((g) => g.dispose()); m.castShadow = shadow; m.receiveShadow = true; return m; }
 }
 
 function auto(S, GL, LI, x, z, kind, AU) {
@@ -61,7 +70,7 @@ export function baueViertel(k, p) {
   const schild = (txt, bg, fg, X, Y, Z, w, h, ry = 0) => { const y = row++ * 85; x.fillStyle = bg; x.fillRect(0, y, 1024, 84); x.strokeStyle = fg; x.lineWidth = 5; x.strokeRect(6, y + 6, 1012, 72); x.fillStyle = fg; x.font = '900 60px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.save(); x.translate(512, y + 45); x.scale(Math.min(1, w / h / 8), 1); x.fillText(txt, 0, 0, 1600); x.restore(); const g = new T.PlaneGeometry(w, h), u = g.attributes.uv; for (let i = 0; i < 4; i++) u.setY(i, 1 - (y + 1 + (1 - u.getY(i)) * 82) / 1024); if (ry) g.rotateY(ry); quads.push(g.translate(X, Y, Z)); };
   // --- Läden nebenan: Schaufenster, Tür, gestreifte Markise, Schild, Auslage
   for (const [a, b, name, mk, bg, fg] of shops) {
-    const w = b - a, m = (a + b) / 2; S.box(m, 0, 0.12, w, 4.5, 0.36, '#d9d2c6'); S.box(m, 4.4, 0.2, w + 0.1, 0.28, 0.6, '#b9b1a2'); S.box(m, 0, 0.32, w, 0.55, 0.12, bg);
+    const w = b - a, m = (a + b) / 2, [stein, ton] = fotoAn('stadt') ? LADEN[(shops.findIndex((o) => o[2] === name) * 2 + k.length) % LADEN.length] : [null, '#d9d2c6']; S.box(m, 0, 0.12, w, 4.5, 0.36, ton, 0, stein); S.box(m, 4.4, 0.2, w + 0.1, 0.28, 0.6, '#b9b1a2'); S.box(m, 0, 0.32, w, 0.55, 0.12, bg, 0, 'bretter');
     const door = m + w * 0.3; GL.box(m - w * 0.14, 0.62, 0.33, w * 0.6, 2.35, 0.08, '#27465c'); GL.box(door, 0.06, 0.33, 1.3, 2.75, 0.08, '#1c3344'); for (const q of [-0.72, 0.72]) S.box(door + q, 0, 0.36, 0.12, 2.95, 0.14, bg); for (let i = 0; i <= 3; i++) S.box(m - w * 0.44 + i * w * 0.2, 0.6, 0.37, 0.08, 2.4, 0.08, bg);
     LI.box(m - w * 0.14, 2.75, 0.4, w * 0.58, 0.06, 0.05, '#ffe2a8');
     const n = Math.round(w / 0.7); for (let i = 0; i < n; i++) S.put(new T.BoxGeometry(w / n, 0.05, 1.75).rotateX(0.36), i % 2 ? '#f4efe4' : mk, a + (i + 0.5) * w / n, 3.32, 1.15); for (let i = 0; i < n; i++) S.box(a + (i + 0.5) * w / n, 2.78, 1.96, w / n, 0.26, 0.03, i % 2 ? '#f4efe4' : mk);
@@ -93,7 +102,7 @@ export function baueViertel(k, p) {
   for (const [X, c] of [[-half + 10, '#2f6b4a'], [-half + 13, '#3a5f8a'], [half - 6, '#2f6b4a']]) S.box(X, 0.15, bz - 0.85, 2.1, 1.05, 1.15, c).box(X, 1.2, bz - 0.85, 2.2, 0.09, 1.25, '#23272e'); for (let i = 0; i < 5; i++) S.box(half - 10 - i * 0.95, i % 3 === 2 ? 0.62 : 0, bz - 0.6 - (i % 2) * 0.2, 0.8, 0.6, 0.7, i % 2 ? '#b0804a' : '#9a6a3a', i * 0.2);
   // --- Alarmlampen an der Schauseite
   const lampM = new T.MeshBasicMaterial({ color: '#5a1512', toneMapped: false }), lamps = new Sammler(); for (const s of [-1, 1]) lamps.put(new T.SphereGeometry(0.26, 12, 8), '#ffffff', s * 2.95, 4.75, 0.3);
-  G.add(S.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 })), GL.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.55, envMapIntensity: 1.4 }), false), AU.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.3, envMapIntensity: 1.2 })), LI.mesh(new T.MeshBasicMaterial({ vertexColors: true }), false), lamps.mesh(lampM, false));
+  G.add(S.mesh(fotoStoff(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 }), 'stadt', null, { m: 2.2, r: 1.2 })), GL.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.55, envMapIntensity: 1.4 }), false), AU.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.3, envMapIntensity: 1.2 })), LI.mesh(new T.MeshBasicMaterial({ vertexColors: true }), false), lamps.mesh(lampM, false));
   const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; G.add(new T.Mesh(mergeGeometries(quads), new T.MeshStandardMaterial({ map: t, roughness: 0.6, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.35 })));
   const sh = SH.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.4 }), false); sh.position.y = 4.4; sh.scale.y = 0.02; G.add(sh);
   // zu: 0 = offen, 1 = Rollläden ganz unten; an = Alarmlampe

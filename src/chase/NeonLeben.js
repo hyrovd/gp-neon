@@ -1,7 +1,13 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fein, baeume } from './Details.js?v=20261227205159';
-import { moebel, wagen, AUTOS, AUTO_L, LACKE } from './Varianten.js?v=20261227205159';
+import { fein, baeume } from './Details.js?v=20261228103429';
+import { moebel, wagen, AUTOS, AUTO_L, LACKE } from './Varianten.js?v=20261228103429';
+import { fotoNachFarbe } from './Figure.js?v=20261228103429';
+import { fotoAn, fotoStoff } from '../utils/foto.js?v=20261228103429';
+
+// Farbe -> Foto für Stände, Möbel, Wassertanks und Dachtechnik
+const HOLZ = 'bretterhell', STOFF = { '#6b3f22': HOLZ, '#b98350': HOLZ, '#4a2c18': HOLZ, '#8a5a34': HOLZ, '#8b6b45': HOLZ, '#7d5030': HOLZ, '#8a5a38': HOLZ, '#6b4e35': HOLZ, '#c9a06c': HOLZ, '#5e3b22': HOLZ, '#a5743f': HOLZ,
+  '#7a5a40': 'bretter', '#4a3a30': 'bretter', '#7a1c1c': 'wellblech', '#5d1515': 'wellblech', '#7e838c': 'wellblech', '#666b75': 'wellblech', '#b8b1a4': 'beton', '#a39c8f': 'beton', '#8d857a': 'bruchstein', '#a9a59c': 'beton', '#c9c2b4': 'beton', '#d9d4c8': 'putz' };
 
 // Neon-Viertel zum Leben erwecken: Getränkeautomaten, Fahrräder und Roller, Essensstände, Müllsäcke, parkende Autos auf dem Gehweg,
 // Lampion-Ketten über der Straße, Kabel, Klimageräte an den Wänden, Dachtechnik mit roten Warnlichtern und Dampf aus den Gullys.
@@ -53,11 +59,12 @@ export function planeNeon(city, H) {
 export class NeonLeben {
   constructor(city, L, q, ROAD, PITCH, N, linie) {
     this.city = city; this.tiles = []; this.G = new T.Group(); this.G.name = 'NeonLeben'; city.group.add(this.G); const hi = fein(q), low = q === 'low', K = 150, G = this.G; this.uT = { value: 0 };
-    const inst = (geo, mat, list, f, { shadow = true, color } = {}) => { const m = new T.InstancedMesh(geo, mat, list.length), M = new T.Matrix4(), P = new T.Vector3(), Q = new T.Quaternion(), E = new T.Euler(), Z = new T.Vector3(), C = new T.Color(); list.forEach((o, i) => { P.set(0, 0, 0); E.set(0, 0, 0); Z.set(1, 1, 1); f(o, P, E, Z); m.setMatrixAt(i, M.compose(P, Q.setFromEuler(E), Z)); if (color) m.setColorAt(i, color(o, C, i)); }); m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); G.add(m); return m; };
+    const inst = (geo, mat, list, f, { shadow = true, color } = {}) => { if (mat.userData.foto && !geo.attributes.aFo) fotoNachFarbe(geo, 'stadt', STOFF); const m = new T.InstancedMesh(geo, mat, list.length), M = new T.Matrix4(), P = new T.Vector3(), Q = new T.Quaternion(), E = new T.Euler(), Z = new T.Vector3(), C = new T.Color(); list.forEach((o, i) => { P.set(0, 0, 0); E.set(0, 0, 0); Z.set(1, 1, 1); f(o, P, E, Z); m.setMatrixAt(i, M.compose(P, Q.setFromEuler(E), Z)); if (color) m.setColorAt(i, color(o, C, i)); }); m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); G.add(m); return m; };
     const tiled = (parts, list, f, far, opt) => { const Tt = new Map(); for (const o of list) { const k = `${Math.floor(o[0] / K)},${Math.floor(o[1] / K)}`; if (!Tt.has(k)) Tt.set(k, []); Tt.get(k).push(o); } for (const [k, l] of Tt) { const [a, b] = k.split(',').map(Number); for (const [geo, mat, o] of parts) { const m = inst(geo, mat, l, f, { ...opt, ...o }); if (o?.name) { m.name = o.name; m.userData.hydrant = o.name === 'hydrant'; } this.tiles.push({ m, x: (a + 0.5) * K, z: (b + 0.5) * K, far, ab: o?.ab ?? -1, shadow: m.castShadow }); } } };
     // Nachts fällt warmes Laternenlicht von unten her auf alles. Weiße Eckpunkte = Lack, bekommen die Farbe des Teils
     const stoff = (o, key) => { const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, ...o }); m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHo;').replace('#include <color_vertex>', 'vColor = color;\n#ifdef USE_INSTANCING_COLOR\nif (min(color.r, min(color.g, color.b)) > 0.999) vColor = instanceColor;\n#endif').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHo = (instanceMatrix * vec4(position, 1.0)).y;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHo;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.74, 0.55) * (0.3 * exp(-vHo / 6.0) + 0.03);'); }; m.customProgramCacheKey = () => 'neonStoff' + key; return m; };
     const mat = stoff({ roughness: 0.6 }, 'a'), lack = stoff({ roughness: 0.28, metalness: 0.3, envMapIntensity: 1.3 }, 'a'), licht = new T.MeshBasicMaterial({ vertexColors: true, color: new T.Color(1.35, 1.35, 1.35), toneMapped: false }), Y = 0.12, steh = (o, P, E) => { P.set(o[0], Y, o[1]); E.y = o[2]; }, bunt = (P, k) => ({ color: (o, C) => C.set(P[Math.floor(o[k] * 997) % P.length]) });
+    if (fotoAn('stadt')) fotoStoff(mat, 'stadt', null, { m: 1.5, r: 0.8, lokal: true });
     const [ak, al] = automat(); tiled([[ak, mat, bunt(['#c81e28', '#f2f4f8', '#1f4fb0', '#e9eef5', '#14161c'], 3)], [al, licht, { shadow: false }]], L.automat, steh, low ? 130 : 230);
     const [yk, yl] = yatai(); tiled([[yk, mat], [yl, licht, { shadow: false }]], L.stand, steh, low ? 130 : 230);
     const gr = new Map(); for (const o of L.autos) { if (!gr.has(o[4])) gr.set(o[4], []); gr.get(o[4]).push(o); } for (const [n, l] of gr) { const g = wagen(n); tiled([[mergeGeometries([g.lack, g.rest]), lack, { color: (o, C) => C.set(LACKE[Math.floor(h2(o[0] * 1.1, o[1] * 1.7) * LACKE.length)]) }]], l, steh, low ? 110 : hi ? 230 : 150); }

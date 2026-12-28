@@ -1,6 +1,11 @@
 import * as T from 'three';
-import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261227205159';
-import { belebt, neuUhr } from '../world/Leute.js?v=20261227205159';
+import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261228103429';
+import { belebt, neuUhr } from '../world/Leute.js?v=20261228103429';
+import { fotoNachFarbe } from './Figure.js?v=20261228103429';
+import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoStoff } from '../utils/foto.js?v=20261228103429';
+
+// Farbe -> Foto für Hütten, Terrasse, Zäune und Felsen
+const BRETT = 'bretterhell', ALT = 'bretter', SKI_FOTO = { '#8a5a34': BRETT, '#9a6a40': BRETT, '#80502c': BRETT, '#a27245': BRETT, '#94623a': BRETT, '#b07a45': BRETT, '#8a5830': ALT, '#7a4a28': ALT, '#4c2d19': ALT, '#a5713f': 'rinde', '#8a5a30': 'rinde', '#8b8780': 'bruchstein', '#6d747f': 'fels', '#7b828d': 'fels', '#5e656f': 'fels', '#a8322f': ALT };
 
 // Skipark: Skidorf unten, Zuschauer am Ziel, Fangzäune, Pistenrand, Schneekanonen, Pistenraupe, Felsen, Schneemänner.
 // x = quer, z = talwärts, Höhe aus hill(x, z). Gibt feste Hindernisse [x, z, r] und tick(dt) zurück.
@@ -52,7 +57,7 @@ export function skiDeko({ G, hill, middle, LEN, LX, r, low, snow, gipfel }) {
   // Laternen mit Lichterketten über dem Dorfplatz
   const las = [[-22, E + 44], [22, E + 48], [-20, E + 78], [30, E + 80], [4, E + 100]]; for (const [x, z] of las) { ort(x, z); Z(0, 0, 0, 0.07, 0.1, 5, dunkel, 8); B(0, 4.9, 0, 0.5, 0.1, 0.5, '#22252c'); l.add(kugel(0.2, 10, 8), '#ffdf9a', 0, 4.68, 0); m.add(new T.ConeGeometry(0.42, 0.3, 4), schnee, 0, 5.15, 0, 0, PI / 4); fest.push([x, z, 0.3]); }
   for (const [a, b] of [[0, 1], [1, 3], [3, 4], [4, 2], [2, 0], [2, 3]]) { const [x0, z0] = las[a], [x1, z1] = las[b], y0 = hill(x0, z0) + 4.9, y1 = hill(x1, z1) + 4.9, n = Math.round(Math.hypot(x1 - x0, z1 - z0) / 1.3); m.ort(); l.ort(); let v = null; for (let k = 0; k <= n; k++) { const t = k / n, p = new T.Vector3(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - Math.sin(t * PI) * 1.1, z0 + (z1 - z0) * t); l.add(kugel(0.075, 6, 5), BUNT[(k * 2 + a) % 8], p.x, p.y - 0.08, p.z); if (v) { const d = v.distanceTo(p), h = Math.atan2(p.x - v.x, p.z - v.z), e = -Math.asin((p.y - v.y) / d); m.add(new T.BoxGeometry(0.025, 0.025, d).rotateX(e).rotateY(h), '#15161a', (v.x + p.x) / 2, (v.y + p.y) / 2, (v.z + p.z) / 2); } v = p; } }
-  G.add(m.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: T.DoubleSide }), !low)); G.add(l.mesh(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new T.Color(1.3, 1.3, 1.3) })));
+  const dorf = m.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: T.DoubleSide }), !low); if (fotoAn('stadt')) { fotoNachFarbe(dorf.geometry, 'stadt', SKI_FOTO); fotoStoff(dorf.material, 'stadt', null, { m: 2.2, r: 1.1 }); } G.add(dorf); G.add(l.mesh(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new T.Color(1.3, 1.3, 1.3) })));
   for (const [t, x, y, z, ry, w] of schilder) { const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const q = c.getContext('2d'); q.fillStyle = '#3a2313'; q.fillRect(0, 0, 1024, 160); q.strokeStyle = '#e0b552'; q.lineWidth = 8; q.strokeRect(10, 10, 1004, 140); q.fillStyle = '#ffe7b0'; q.font = '900 92px system-ui'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(t, 512, 86, 940); const k = new T.CanvasTexture(c); k.colorSpace = T.SRGBColorSpace; k.anisotropy = 8; const o = new T.Mesh(new T.PlaneGeometry(w, w * 0.156), new T.MeshStandardMaterial({ map: k, emissive: '#ffffff', emissiveMap: k, emissiveIntensity: 0.45, roughness: 0.7, side: T.DoubleSide })); o.position.set(x, y, z); o.rotation.y = ry; G.add(o); }
   // Winterjacken und Mützen
   const uhr = neuUhr(); uhr.uCheer.value = 0.45; for (const p of leute) { p.y ??= hill(p.x, p.z); p.shirt = BUNT[(r() * 8) | 0]; p.hose = ['#1f2530', '#2b3550', '#3a3d44', '#5b2a3a'][(r() * 4) | 0]; p.kappe = BUNT[(r() * 8) | 0]; p.art = r() < 0.65 ? 2 : (r() * 2) | 0; p.lang = true; p.kurz = false; } const volk = belebt(leute, uhr, r); if (volk) G.add(volk);
@@ -71,17 +76,19 @@ float mitte(float z){ return (sin(z / 118.) * 30. + sin(z / 51.) * 7.) * smooths
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.6, .72, .92), min(1., sp) * pis * .7 * (1. - smoothstep(.1, .5, w)));
   float hug = sn(vS.xz * .16) * .6 + sn(vS.xz * .55) * .4; diffuseColor.rgb *= mix(vec3(.7, .8, .97), vec3(.95, .97, 1.), smoothstep(.2, .75, hug) * (1. - pis * .5) + pis * .5);
   vec2 g = floor(vS.xz * 34.); diffuseColor.rgb += step(.9965, sh(g + floor(cameraPosition.xz * 1.5))) * nah * .8; }`);
-  }; snow.material.customProgramCacheKey = () => 'skiSchnee2'; snow.material.needsUpdate = true; }
-  if (gipfel) { const t = gipfel.material; t.onBeforeCompile = (s) => {
+  }; snow.material.customProgramCacheKey = () => 'skiSchnee2'; fotoStoff(snow.material, 'stadt', 'schnee', { m: 5, k: 0.4, r: 0.7, natur: true, glanz: false }); snow.material.needsUpdate = true; }
+  if (gipfel) { const t = gipfel.material, fo = fotoAn('stadt'), fk = fotoKey('stadt'); t.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vS; varying float vH;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = (instanceMatrix * vec4(position, 1.)).xyz; vH = position.y + .5;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vS; varying float vH;
+varying vec3 vS; varying float vH;${fo ? fotoGlsl('stadt') : ''}
 float bh(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float bn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(bh(i), bh(i + vec3(1, 0, 0)), f.x), mix(bh(i + vec3(0, 1, 0)), bh(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(bh(i + vec3(0, 0, 1)), bh(i + vec3(1, 0, 1)), f.x), mix(bh(i + vec3(0, 1, 1)), bh(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`).replace('#include <color_fragment>', `#include <color_fragment>
 { float a = bn(vS * .021), b = bn(vS * vec3(.07, .028, .07)), c = bn(vS * vec3(.23, .07, .23)), d = bn(vS * vec3(.8, .3, .8)), n = a * .4 + b * .32 + c * .2 + d * .08;
   float rinne = abs(bn(vS * vec3(.045, .012, .045)) - .5) * 2., fels = smoothstep(.47, .56, n + (.42 - vH) * .16 - smoothstep(.0, .22, .22 - rinne) * .12);
   vec3 F = mix(vec3(.17, .19, .24), vec3(.36, .37, .42), c * .6 + d * .4) * (.82 + .3 * smoothstep(.3, .7, bn(vec3(vS.x * .03, vS.y * .3 + b * 3., vS.z * .03)))), S = mix(vec3(.66, .76, .93), vec3(.95, .97, 1.), smoothstep(.3, .65, b * .6 + c * .4));
+  ${fo ? `fotoWelt(vS, cross(dFdx(vS), dFdy(vS))); F = fotoNatur(F, ${F('stadt', 'fels')}, 46., 1., 1.); fWN *= fels;` : ''}   // echtes Gestein auf den Felsflächen
   float w = smoothstep(.09, .0, vH) * smoothstep(.35, .6, c + d * .3); diffuseColor.rgb = mix(mix(S, F, fels), vec3(.1, .19, .17), w * .7); }`);
-  }; t.customProgramCacheKey = () => 'skiBerg2'; t.needsUpdate = true; }
+    if (fo) fotoEinbau(s, 'stadt', { glanz: false });
+  }; t.customProgramCacheKey = () => 'skiBerg2' + (fo ? fk : ''); t.needsUpdate = true; }
   return { fest, tick: (dt) => { uhr.uTime.value += dt; if (neb) neb.material.uniforms.uT.value += dt; } };
 }

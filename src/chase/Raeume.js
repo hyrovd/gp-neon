@@ -1,10 +1,88 @@
 import * as T from 'three';
-import { Topf, box, cyl, kugel } from '../world/Topf.js?v=20261227205159';
-import { fest } from '../world/Leute.js?v=20261227205159';
+import { Topf, box, cyl, kugel } from '../world/Topf.js?v=20261228103429';
+import { fest } from '../world/Leute.js?v=20261228103429';
+import { TOEPFE, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoLaden } from '../utils/foto.js?v=20261228103429';
 
 // Einrichtung für die Zimmer im Freien Leben. Alles Kleine wird je Raum zu einem Mesh zusammengefasst (schnell).
 const PI = Math.PI, BUNT = ['#c22a4a', '#2f6db0', '#ffd23a', '#2f8a4a', '#7a3cff', '#ff7a1a', '#f6f4ef', '#22252c'];
 const h2 = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+
+// ------------------------------------------------------------ Foto-Oberflächen für alle Innenräume (Bank, Casino, Juwelier, Villa, Zimmer)
+// Ein einziger Shader für alles: welches Foto gilt, steht je Ecke in aFo (-1 = ohne Foto, +0.25 = Maserung quer). Auf "Niedrig" passiert nichts.
+//   m = Meter je Bild, k = Kraft des Musters, r = Relief, e = Anteil der Fotofarbe, g = Glanz aus dem Foto, b = wie bunt das Muster ist (0 = nur hell/dunkel)
+const SORTE = {   //  m     k     r    e     g    b
+  marmor: [2.4, 1.7, 2.5, 0.12, 0.45, 0.8], fliesen: [2, 0.75, 2.5, 0, 0.4, 0.5], schach: [2.4, 0.9, 2, 0, 0.35, 0.8], parkett: [2.2, 1.3, 2.5, 0.35, 0.5, 0.8],
+  edelholz: [1.3, 0.75, 3, 0.3, 0.5, 0.35], eiche: [1.2, 1.15, 2.5, 0.3, 0.5, 0.6], teppich: [0.9, 0.55, 1.4, 0, 0.6, 0], samt: [0.7, 1.8, 3, 0, 0.6, 0],
+  leder: [0.8, 1.1, 1.4, 0, 0.6, 0], wandputz: [1.6, 2.4, 2.4, 0, 0.5, 0.5], beton: [2.6, 1.9, 2.5, 0.15, 0.5, 0.6], betonboden: [2.2, 0.7, 1.8, 0, 0.5, 0.4],
+  riffel: [0.9, 0.8, 1.6, 0, 0.5, 0], stahl: [2.2, 1, 2.5, 0, 0.4, 0], ziegelrot: [1.1, 0.9, 1.2, 0.3, 0.6, 0.8], naturstein: [1.9, 0.95, 1, 0.35, 0.6, 0.9],
+  bretterhell: [1.3, 1, 1.3, 0.3, 0.6, 0.7], wolle: [0.55, 1.1, 2, 0, 0.6, 0.4],
+};
+const FASER = { edelholz: 1, bretterhell: 1, parkett: 2, eiche: 2 };   // Maserung im Foto: 1 = waagrecht, 2 = senkrecht
+const INNEN = TOEPFE.innen, nr = (foto) => INNEN.indexOf(foto);
+
+// Material für Fotos vorbereiten. foto = Name (die Geometrie bekommt ihre Nummer später von innenFertig) oder null (Nummern stehen schon in der Geometrie).
+//   m, k, r, g: Faktoren auf die Werte oben · ver: fester Versatz in Metern · still: false für Türen und alles, was sich bewegt
+export function innenStoff(mat, foto = null, { m = 1, k = 1, r = 1, g = 1, ver = null, still = true } = {}) {
+  if (!fotoAn('innen') || mat.userData.foto) return mat; mat.userData.foto = true; mat.userData.innen = foto;
+  const vor = mat.onBeforeCompile, key = mat.customProgramCacheKey, orig = key === T.Material.prototype.customProgramCacheKey ? vor.toString() : null, stufe = fotoKey('innen'), rel = stufe.endsWith('R');
+  mat.onBeforeCompile = (sh, ren) => {
+    vor.call(mat, sh, ren);
+    sh.uniforms.iTa = { value: INNEN.map((n) => new T.Vector4(...SORTE[n].slice(0, 4))) }; sh.uniforms.iTb = { value: INNEN.map((n) => new T.Vector2(SORTE[n][4], SORTE[n][5])) }; sh.uniforms.iMa = { value: new T.Vector4(m, k, r, g) };
+    sh.uniforms.iVer = { value: new T.Vector3(...(ver || [0, 0, 0])) }; sh.uniforms.iStill = { value: ver || !still ? 0 : 1 };
+    // Lage im Bauteil statt in der Welt (die Zimmer liegen 6 km weit draußen, dort flimmert es sonst); der Ort verschiebt das Bild, damit nicht jedes Teil gleich aussieht
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFo; flat varying float vFo; varying vec3 vFoP, vFoN; uniform vec3 iVer; uniform float iStill;').replace('#include <project_vertex>', `#include <project_vertex>
+  { vec3 io = modelMatrix[3].xyz;
+    #ifdef USE_INSTANCING
+    io += instanceMatrix[3].xyz;
+    #endif
+    vFo = aFo; vFoN = objectNormal; vFoP = transformed + iVer + mod(io * 1.37, 8.0) * iStill; }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vFoP, vFoN; flat varying float vFo; ${fotoGlsl('innen')}
+uniform vec4 iTa[${INNEN.length}], iMa; uniform vec2 iTb[${INNEN.length}]; float iGl = 0.0;
+vec3 innenFoto(vec3 c, float num) {
+  if (uFA < 0.5) return c; int l = int(num + 0.5); vec4 a = iTa[l]; vec2 b = iTb[l]; const vec3 Y = vec3(0.2126, 0.7152, 0.0722);
+  if (fract(num) > 0.1) { fQ = fQ.yx; fDx = fDx.yx; fDy = fDy.yx; vec3 h = fT; fT = fB; fB = h; }
+  float s = 1.0 / (a.x * iMa.x), yc = dot(c, Y); vec3 u = vec3(fQ * s, float(l)), d = fMW[l], t = textureGrad(uFC, u, fDx * s, fDy * s).rgb; float ym = dot(d, Y);
+  ${rel ? 'vec3 n = textureGrad(uFN, u, fDx * s, fDy * s).rgb; fWN = (fT * (n.x * 2.0 - 1.0) + fB * (n.y * 2.0 - 1.0)) * (a.z * iMa.z); fR = n.z; iGl = b.x * iMa.w;' : ''}
+  return mix(c, d * (yc / ym), a.w) * clamp(1.0 + (mix(vec3(dot(t, Y) / ym), t / d, b.y) - 1.0) * (a.y * iMa.y), 0.0, 2.6); }`).replace('#include <color_fragment>', `#include <color_fragment>
+  fotoWelt(vFoP, vFoN); if (vFo > -0.5) diffuseColor.rgb = innenFoto(diffuseColor.rgb, vFo);`);
+    fotoEinbau(sh, 'innen', { glanz: false, lokal: true });
+    if (rel) sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  if (uFA > 0.5 && fR >= 0.0) roughnessFactor = mix(roughnessFactor, clamp(fR, 0.12, 1.0), iGl);');
+  };
+  mat.customProgramCacheKey = () => 'innen' + stufe + (orig ?? key.call(mat));
+  return mat;
+}
+// Foto-Nummer je Dreieck eintragen; welche = Name oder (Ecke) => Name/null. Holz läuft immer der Länge nach.
+export function innenNr(geo, welche) {
+  const p = geo.attributes.position, n = geo.attributes.normal, N = p.count, a = new Float32Array(N).fill(-1), fest1 = typeof welche === 'function' ? null : welche, quer = (foto, i, x, y, z) => {
+    const f = FASER[foto]; if (!f) return 0; const nx = Math.abs(n.getX(i)), ny = Math.abs(n.getY(i)), nz = Math.abs(n.getZ(i)), u = ny > Math.max(nx, nz) ? x : nx > nz ? z : x, v = ny > Math.max(nx, nz) ? z : y; return (f === 1 ? v > u : u > v) ? 0.25 : 0;
+  };
+  if (geo.index) { geo.computeBoundingBox(); const s = geo.boundingBox.getSize(new T.Vector3()); if (Math.max(s.x, s.y, s.z) > 0.25) for (let i = 0; i < N; i++) { const f = fest1 || (fest1 === null && welche(i)); if (f) a[i] = nr(f) + quer(f, i, s.x, s.y, s.z); } }
+  else for (let i = 0; i + 2 < N; i += 3) {
+    const f = fest1 || (fest1 === null && welche(i)); if (!f) continue; const w = (g) => Math.max(g(i), g(i + 1), g(i + 2)) - Math.min(g(i), g(i + 1), g(i + 2));
+    a[i] = a[i + 1] = a[i + 2] = nr(f) + (FASER[f] ? quer(f, i, w((k) => p.getX(k)), w((k) => p.getY(k)), w((k) => p.getZ(k))) : 0);
+  }
+  geo.setAttribute('aFo', new T.BufferAttribute(a, 1)); return geo;
+}
+// Verschmolzenes Mesh mit Eckenfarben: Farbe -> Foto. bereiche = [von, bis, Foto] für Teile, deren Farbe nicht eindeutig ist
+const farbNr = (r, g, b) => (Math.round(Math.fround(r) * 8192) * 16384 + Math.round(Math.fround(g) * 8192)) * 16384 + Math.round(Math.fround(b) * 8192);
+export function nachFarbe(mesh, karte, bereiche = []) {
+  if (!fotoAn('innen')) return mesh; const M = new Map(), C = new T.Color(), c = mesh.geometry.attributes.color; for (const [foto, farben] of Object.entries(karte)) for (const q of farben.split(' ')) { C.set(q); M.set(farbNr(C.r, C.g, C.b), foto); }
+  let b = 0; innenNr(mesh.geometry, (i) => { while (b < bereiche.length && i >= bereiche[b][1]) b++; return b < bereiche.length && i >= bereiche[b][0] ? bereiche[b][2] : M.get(farbNr(c.getX(i), c.getY(i), c.getZ(i))); }); innenStoff(mesh.material); return mesh;
+}
+// Einzelne Möbel, die schon im Zimmer stehen: Materialfarbe -> Foto (Menschen sind Gruppen und bleiben außen vor)
+export function einkleiden(G, karte) {
+  if (!fotoAn('innen')) return; const M = {}; for (const [foto, farben] of Object.entries(karte)) for (const q of farben.split(' ')) M[q.slice(1)] = foto;
+  for (const o of G.children) { const m = o.material; if (o.isMesh && m.isMeshStandardMaterial && !m.map && !m.transparent && !m.userData.foto) { const f = M[m.color.getHexString()]; if (f) innenStoff(m, f); } }
+}
+// ganz am Ende: alle Geometrien mit Foto-Material bekommen ihre Nummer
+export function innenFertig(G) { if (fotoAn('innen')) G.traverse((o) => { const f = o.isMesh && o.material.userData?.innen; if (f && !o.geometry.attributes.aFo) innenNr(o.geometry, f); }); }
+
+// Farben der Möbel und Zimmer im Freien Leben
+const KARTE = {
+  eiche: '#7a5232 #8a5e3a #8a5a34 #7a4c2a #6b4a2f #8d6640 #c79f6c', edelholz: '#5a3a22 #2a1a10 #4a2c1c #3a2a1e #6b3f22 #2a1e16', wolle: '#d86a5a #c65a4c #f1e7d0 #5a6f9a #2b3a55', samt: '#b81a38 #8f1129 #5b2a78', leder: '#8a3f4a #3f6b5a', marmor: '#d9c7ab', wandputz: '#ece7de',
+};
+const BODEN = { flat: ['parkett', '#7d5637'], cafe: ['schach', '#d3c5b0'], shop: ['fliesen', '#d2d7dc'] };
 
 // Wandmuster: Ziegel (Café), Tapete (Wohnung), Paneele (Laden), dunkle Platten (Disco)
 export function wandBild(kind) {
@@ -17,12 +95,13 @@ export function wandBild(kind) {
 }
 
 export function einrichten(kind, { G, W, D, H, px, R, glow, act, sofa, table, chair, plant, eat }) {
+  R.fotos = fotoLaden('innen', R.p.game.settings.data.graphics.quality); const fo = fotoAn('innen'), stoffe = [], als = (foto, bau) => { const a = m.p.length / 3; bau(); stoffe.push([a, m.p.length / 3, foto]); };
   const m = new Topf(), l = new Topf(), people = R.people; m.ort(); l.ort();
   const B = (x, y, z, w, h, d, c, rx = 0, ry = 0, rz = 0) => m.add(box(w, h, d), c, x, y + h / 2, z, rx, ry, rz), Z = (x, y, z, a, b, h, c, n = 12) => m.add(cyl(a, b, h, n), c, x, y + h / 2, z), K = (x, y, z, r, c) => m.add(kugel(r, 9, 7), c, x, y, z);
   const fest_ = (x0, x1, z0, z1, h) => R.solids.push({ x0: x0 + px, x1: x1 + px, z0, z1, low: h < 2, h: h < 1.3 ? h : undefined });
   const bild = (w, h, x, y, z, ry, mal, px2 = 512, leucht = 0.35) => { const c = document.createElement('canvas'); c.width = px2; c.height = Math.round(px2 * h / w); mal(c.getContext('2d'), c.width, c.height); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; const q = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: t, roughness: 0.8, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: leucht })); q.position.set(x, y, z); q.rotation.y = ry; G.add(q); return q; };
   const buecher = (x0, x1, y, z, s = 0) => { let x = x0; for (let k = 0; x < x1 - 0.05; k++) { const w = 0.035 + h2(k, y * 7 + s) * 0.035, h = 0.2 + h2(k + 3, y + s) * 0.1; if (h2(k, s + 9) > 0.08) B(x + w / 2, y, z, w * 0.9, h, 0.17, BUNT[(h2(k, y + s) * 8) | 0]); x += w; } };
-  const kissen = (x, y, z, c, ry = 0, rx = -0.35) => B(x, y, z, 0.42, 0.38, 0.13, c, rx, ry, 0);
+  const kissen = (x, y, z, c, ry = 0, rx = -0.35) => als(kind === 'disco' ? 'samt' : 'wolle', () => B(x, y, z, 0.42, 0.38, 0.13, c, rx, ry, 0));
   const topf = (x, y, z, s = 1, c = '#c9603a') => { Z(x, y, z, 0.1 * s, 0.075 * s, 0.16 * s, c); for (let k = 0; k < 9; k++) m.add(box(0.05 * s, 0.24 * s, 0.015 * s), k % 2 ? '#3f8f4a' : '#2f7a3c', x + Math.sin(k * 0.7) * 0.05 * s, y + 0.25 * s, z + Math.cos(k * 0.7) * 0.05 * s, Math.cos(k * 0.7) * 0.6, k, -Math.sin(k * 0.7) * 0.6); };
   // für alle: Sockelleisten, Deckenleiste, Türrahmen, Lichtschalter
   const leiste = kind === 'disco' ? '#0f0c1c' : '#f4efe6'; for (const z of [-D + 0.03, -0.13]) { if (z < -1) B(0, 0, z, W * 2, 0.14, 0.05, leiste); B(0, H - 0.12, z, W * 2, 0.12, 0.08, leiste); } for (const s of [-1, 1]) { B(s * (W - 0.04), H - 0.12, -D / 2, 0.08, 0.12, D, leiste); B(s * 0.82, 0, -0.16, 0.12, 2.46, 0.12, leiste); } B(0, 2.4, -0.16, 1.76, 0.12, 0.12, leiste); B(1.15, 1.1, -0.12, 0.09, 0.14, 0.02, '#ffffff');
@@ -32,7 +111,7 @@ export function einrichten(kind, { G, W, D, H, px, R, glow, act, sofa, table, ch
     const z = -D + 0.2; for (const x of [-5.1, -3.1]) B(x, 0, z, 0.05, 2.2, 0.32, '#7a5232'); for (let k = 0; k < 6; k++) B(-4.1, k * 0.43, z, 2.0, 0.04, 0.32, '#8a5e3a'); for (let k = 0; k < 5; k++) buecher(-5.05, k % 2 ? -3.8 : -3.2, k * 0.43 + 0.04, z, k); topf(-3.45, 0.47, z, 1); K(-3.5, 1.45, z, 0.1, '#e8c34a'); B(-3.45, 1.76, z, 0.3, 0.22, 0.04, '#22252c'); fest_(-5.2, -3, -D, -D + 0.4, 2.2);
     B(-1.4, 0.72, -D + 0.42, 1.9, 0.05, 0.75, '#c79f6c'); for (const x of [-2.25, -0.55]) for (const q of [0.1, 0.72]) B(x, 0, -D + q, 0.06, 0.72, 0.06, '#22252c'); B(-1.4, 0.95, -D + 0.25, 0.9, 0.5, 0.04, '#121318'); B(-1.4, 0.77, -D + 0.25, 0.08, 0.2, 0.06, '#59606c'); l.add(box(0.84, 0.44, 0.01), '#4aa3ff', -1.4, 1.2, -D + 0.28); l.add(box(0.5, 0.06, 0.012), '#ffffff', -1.5, 1.3, -D + 0.285); l.add(box(0.3, 0.05, 0.012), '#ffd23a', -1.6, 1.18, -D + 0.285); B(-1.4, 0.77, -D + 0.58, 0.46, 0.025, 0.15, '#22252c'); B(-1.05, 0.77, -D + 0.6, 0.06, 0.03, 0.1, '#22252c'); Z(-2.1, 0.77, -D + 0.3, 0.1, 0.13, 0.03, '#22252c'); B(-2.1, 0.8, -D + 0.3, 0.02, 0.42, 0.02, '#22252c', 0.2); m.add(new T.ConeGeometry(0.1, 0.14, 12, 1, true), '#c22a4a', -2.1, 1.22, -D + 0.42, 0.5); fest_(-2.4, -0.4, -D, -D + 0.85, 0.78);
     Z(-1.4, 0.42, -D + 1.25, 0.24, 0.24, 0.07, '#c22a4a', 16); Z(-1.4, 0.06, -D + 1.25, 0.035, 0.035, 0.38, '#22252c', 8); for (let k = 0; k < 5; k++) B(-1.4 + Math.cos(k * 1.257) * 0.13, 0.05, -D + 1.25 + Math.sin(k * 1.257) * 0.13, 0.26, 0.03, 0.05, '#22252c', 0, -k * 1.257); B(-1.4, 0.55, -D + 1.47, 0.42, 0.55, 0.06, '#c22a4a', 0.12);
-    B(1.6, 1.85, -D + 0.3, 2.2, 0.04, 0.04, '#c9ced6'); for (const x of [0.55, 2.65]) B(x, 0, -D + 0.3, 0.05, 1.86, 0.05, '#c9ced6'); for (let k = 0; k < 11; k++) { B(0.75 + k * 0.18, 0.95 - (k % 3) * 0.12, -D + 0.3, 0.07, 0.82 + (k % 3) * 0.12, 0.42, BUNT[(k * 3) % 8]); } B(1.6, 0.12, -D + 0.3, 2.1, 0.03, 0.4, '#c79f6c'); for (let k = 0; k < 5; k++) for (const s of [0, 0.13]) { B(0.85 + k * 0.4 + s, 0.15, -D + 0.32, 0.1, 0.09, 0.27, BUNT[(k * 2 + 1) % 8]); B(0.85 + k * 0.4 + s, 0.15, -D + 0.32, 0.105, 0.03, 0.28, '#ffffff'); } fest_(0.45, 2.75, -D, -D + 0.55, 1.9);
+    B(1.6, 1.85, -D + 0.3, 2.2, 0.04, 0.04, '#c9ced6'); for (const x of [0.55, 2.65]) B(x, 0, -D + 0.3, 0.05, 1.86, 0.05, '#c9ced6'); als('wolle', () => { for (let k = 0; k < 11; k++) { B(0.75 + k * 0.18, 0.95 - (k % 3) * 0.12, -D + 0.3, 0.07, 0.82 + (k % 3) * 0.12, 0.42, BUNT[(k * 3) % 8]); } }); B(1.6, 0.12, -D + 0.3, 2.1, 0.03, 0.4, '#c79f6c'); for (let k = 0; k < 5; k++) for (const s of [0, 0.13]) { B(0.85 + k * 0.4 + s, 0.15, -D + 0.32, 0.1, 0.09, 0.27, BUNT[(k * 2 + 1) % 8]); B(0.85 + k * 0.4 + s, 0.15, -D + 0.32, 0.105, 0.03, 0.28, '#ffffff'); } fest_(0.45, 2.75, -D, -D + 0.55, 1.9);
     // Küche: Fliesen, Spüle, Herd, Haube, Geräte
     const kx = W - 0.36; for (let j = 0; j < 4; j++) for (let k = 0; k < 14; k++) B(W - 0.02, 1.0 + j * 0.17, -D + 0.25 + k * 0.25, 0.02, 0.155, 0.235, (j + k) % 5 === 0 ? '#7fb3c9' : '#f1f4f6'); for (let k = 0; k < 6; k++) { B(W - 0.715, 0.1, -D + 0.4 + k * 0.58, 0.02, 0.74, 0.54, '#f7f4ee'); B(W - 0.735, 0.72, -D + 0.4 + k * 0.58, 0.02, 0.02, 0.24, '#8b929e'); } B(kx, 0.965, -D + 2.7, 0.42, 0.015, 0.5, '#8b929e'); Z(W - 0.12, 0.97, -D + 2.7, 0.018, 0.018, 0.3, '#d9dde4', 8); B(W - 0.21, 1.25, -D + 2.7, 0.2, 0.025, 0.03, '#d9dde4');
     B(kx, 0.97, -D + 1.2, 0.56, 0.015, 0.6, '#14161b'); for (const a of [-0.14, 0.14]) for (const b of [-0.15, 0.15]) m.add(new T.TorusGeometry(0.075, 0.008, 5, 18), '#c8432e', kx + a, 0.99, -D + 1.2 + b, PI / 2); Z(kx + 0.12, 0.99, -D + 1.05, 0.1, 0.09, 0.14, '#d9dde4', 16); Z(kx + 0.12, 1.13, -D + 1.05, 0.105, 0.105, 0.015, '#b9bfca', 16); Z(kx - 0.12, 0.99, -D + 1.36, 0.12, 0.09, 0.04, '#22252c', 16); B(kx - 0.36, 1.0, -D + 1.36, 0.22, 0.02, 0.03, '#22252c'); Z(kx, 0.97, -D + 3.2, 0.08, 0.1, 0.2, '#c22a4a', 12); B(kx + 0.05, 0.97, -D + 0.45, 0.2, 0.18, 0.3, '#d9dde4'); for (let k = 0; k < 3; k++) Z(W - 0.2, 0.97, -D + 1.8 + k * 0.13, 0.05, 0.05, 0.16 + k * 0.03, ['#e8c34a', '#c8673f', '#7fb3c9'][k], 10); K(kx - 0.1, 1.06, -D + 2.15, 0.06, '#e2182c'); K(kx - 0.02, 1.06, -D + 2.24, 0.06, '#ffd23a'); Z(kx - 0.05, 0.975, -D + 2.2, 0.17, 0.1, 0.05, '#ffffff', 16);
@@ -44,7 +123,7 @@ export function einrichten(kind, { G, W, D, H, px, R, glow, act, sofa, table, ch
     Z(-W + 0.5, 0, -D * 0.5 + 1.75, 0.16, 0.18, 0.03, '#22252c'); Z(-W + 0.5, 0, -D * 0.5 + 1.75, 0.015, 0.015, 1.6, '#22252c', 6); l.add(new T.CylinderGeometry(0.15, 0.24, 0.3, 16, 1, true), '#ffe2ac', -W + 0.5, 1.7, -D * 0.5 + 1.75); for (let k = 0; k < 22; k++) for (const s of [0, 1]) B(-W + 1.2 + s * 3.4, 0.025, -D * 0.5 - 1.27 + k * 0.121, 0.09, 0.01, 0.03, '#f1e7d0'); for (let k = 1; k < 4; k++) B(-W + 2.9, 0.045, -D * 0.5 - 1.3 + k * 0.65, 3.3, 0.004, 0.08, k % 2 ? '#f1e7d0' : '#c22a4a');
     B(-W + 5.1, 0.46, -D * 0.5 - 0.75, 0.26, 0.06, 0.34, '#22252c'); l.add(box(0.01, 0.015, 0.12), '#4aa3ff', -W + 4.96, 0.49, -D * 0.5 - 0.75); for (let k = 0; k < 4; k++) B(-W + 5.0 + (k % 2) * 0.02, 0.1 + k * 0.05, -D * 0.5 + 0.7, 0.2, 0.045, 0.28, BUNT[k]);
     const tx = W * 0.45, tz = -D * 0.4; for (const s of [-1, 1]) { Z(tx + s * 0.42, 0.775, tz, 0.15, 0.12, 0.015, '#ffffff', 18); B(tx + s * 0.42, 0.79, tz, 0.09, 0.03, 0.09, '#c8673f'); Z(tx + s * 0.3, 0.775, tz + 0.27, 0.035, 0.03, 0.12, '#bfe4ff', 10); } Z(tx, 0.775, tz, 0.055, 0.04, 0.2, '#7fb3c9', 12); for (let k = 0; k < 7; k++) { const a = k * 0.9, r = 0.05 + (k % 3) * 0.03; B(tx + Math.cos(a) * r * 0.6, 0.95, tz + Math.sin(a) * r * 0.6, 0.01, 0.22, 0.01, '#3f8f4a', Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25); K(tx + Math.cos(a) * r * 1.4, 1.18 + (k % 2) * 0.05, tz + Math.sin(a) * r * 1.4, 0.04, BUNT[k % 6]); }
-    B(W - 0.05, 1.6, -2.1, 0.05, 0.1, 1.5, '#8a5e3a'); for (let k = 0; k < 4; k++) { B(W - 0.12, 1.62, -2.7 + k * 0.4, 0.12, 0.03, 0.03, '#d9dde4'); B(W - 0.16, 0.85, -2.7 + k * 0.4, 0.14, 0.78, 0.34, ['#2b3a55', '#a3142f', '#e0a12c', '#3b3f47'][k]); } B(W - 0.25, 0.3, -2.1, 0.36, 0.05, 1.5, '#8a5e3a'); for (let k = 0; k < 4; k++) for (const s of [0, 0.12]) B(W - 0.25, 0.02, -2.65 + k * 0.36 + s, 0.27, 0.1, 0.09, BUNT[k * 2 + 1 > 7 ? 0 : k * 2 + 1]); fest_(W - 0.45, W, -2.9, -1.3, 1.7);
+    B(W - 0.05, 1.6, -2.1, 0.05, 0.1, 1.5, '#8a5e3a'); for (let k = 0; k < 4; k++) { B(W - 0.12, 1.62, -2.7 + k * 0.4, 0.12, 0.03, 0.03, '#d9dde4'); als('wolle', () => B(W - 0.16, 0.85, -2.7 + k * 0.4, 0.14, 0.78, 0.34, ['#2b3a55', '#a3142f', '#e0a12c', '#3b3f47'][k])); } B(W - 0.25, 0.3, -2.1, 0.36, 0.05, 1.5, '#8a5e3a'); for (let k = 0; k < 4; k++) for (const s of [0, 0.12]) B(W - 0.25, 0.02, -2.65 + k * 0.36 + s, 0.27, 0.1, 0.09, BUNT[k * 2 + 1 > 7 ? 0 : k * 2 + 1]); fest_(W - 0.45, W, -2.9, -1.3, 1.7);
     Z(3.9, 2.35, -D + 0.05, 0.2, 0.2, 0.03, '#ffffff', 8); m.add(cyl(0.22, 0.22, 0.04, 22), '#ffffff', 3.9, 2.3, -D + 0.04, PI / 2); m.add(cyl(0.24, 0.24, 0.03, 22), '#22252c', 3.9, 2.3, -D + 0.03, PI / 2); B(3.9, 2.3, -D + 0.07, 0.015, 0.15, 0.01, '#22252c'); B(3.95, 2.29, -D + 0.07, 0.11, 0.015, 0.01, '#22252c');
     bild(1.1, 1.4, -1.4, 2.2, -D + 0.02, 0, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#ff5a7a'); g.addColorStop(1, '#ffd23a'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.fillStyle = '#fff4d0'; x.beginPath(); x.arc(w / 2, h * 0.42, w * 0.25, 0, 7); x.fill(); x.fillStyle = '#231a3c'; x.beginPath(); x.moveTo(0, h); x.lineTo(w * 0.42, h * 0.5); x.lineTo(w * 0.58, h * 0.5); x.lineTo(w, h); x.fill(); x.fillStyle = '#fff'; x.font = `italic 900 ${w * 0.17}px system-ui`; x.textAlign = 'center'; x.fillText('APEX RUSH', w / 2, h * 0.14); }, 384);
   } else if (kind === 'cafe') {
@@ -89,5 +168,11 @@ export function einrichten(kind, { G, W, D, H, px, R, glow, act, sofa, table, ch
     for (const [x, zz] of [[-W + 0.5, -3], [-W + 0.5, -6.2], [W - 0.5, -3], [W - 0.5, -6.2]]) for (const q of [-1.1, 1.1]) B(x, 0, zz + q, 0.05, 1.74, 0.05, '#c9ced6'); for (let k = 0; k < 6; k++) { const x = -1.25 + k * 0.5; Z(x, 0.92, -4.35 + (k % 2) * 0.5, 0.05, 0.05, 0.03, '#22252c', 8); }
     bild(3.6, 0.8, W - 0.03, 2.55, -4.6, -PI / 2, (x, w, h) => { x.fillStyle = '#ff2e88'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `italic 900 ${h * 0.6}px system-ui`; x.fillText('NEUE KOLLEKTION', w / 2, h / 2, w * 0.92); }, 768, 0.5); bild(3.6, 0.8, -W + 0.03, 2.55, -4.6, PI / 2, (x, w, h) => { x.fillStyle = '#27c7ff'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `italic 900 ${h * 0.6}px system-ui`; x.fillText('APEX STYLE', w / 2, h / 2, w * 0.92); }, 768, 0.5); plant(W - 0.6, -0.7);
   }
-  const a = m.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, envMapIntensity: 0.3, side: T.DoubleSide })); a.name = 'Einrichtung'; G.add(a); if (!l.leer) G.add(l.mesh(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new T.Color(1.25, 1.25, 1.25), side: T.DoubleSide })));
+  if (fo) {   // Boden, Wände, Möbel aus Life.js: echte Dielen, Fliesen und Ziegel statt gemalter
+    const boden = G.children.find((o) => o.geometry?.type === 'PlaneGeometry' && o.material.map).material, wand = new Set(G.children.filter((o) => o.geometry?.type === 'BoxGeometry' && o.material.map).map((o) => o.material)), [bf, bc] = BODEN[kind] || [];
+    if (bf) { boden.map.dispose(); boden.map = null; boden.color.set(bc); innenStoff(boden, bf, { g: 0.7 }); } else innenStoff(boden, 'fliesen', { k: 0.8, g: 0.4 });
+    for (const w of wand) if (kind === 'cafe') { w.map.dispose(); w.map = null; w.color.set('#7d4a37'); innenStoff(w, 'ziegelrot'); } else innenStoff(w, kind === 'disco' ? 'stahl' : 'wandputz', kind === 'disco' ? { k: 0.7 } : {});
+    einkleiden(G, kind === 'shop' ? { ...KARTE, samt: '#a3142f', eiche: '#e3d9c8', wolle: BUNT.join(' ') } : KARTE);
+  }
+  const a = nachFarbe(m.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, envMapIntensity: 0.3, side: T.DoubleSide })), kind === 'shop' ? { ...KARTE, wolle: '#e3d9c8' } : KARTE, stoffe); a.name = 'Einrichtung'; G.add(a); innenFertig(G); if (!l.leer) G.add(l.mesh(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new T.Color(1.25, 1.25, 1.25), side: T.DoubleSide })));
 }

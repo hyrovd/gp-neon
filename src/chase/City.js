@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, F } from '../utils/foto.js?v=20261228103429';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { planeNeon, NeonLeben } from './NeonLeben.js?v=20261227205159';
-import { FC_SCALE, FC_OFFSET, FC_BOUNDS, G_MAX, fcSampler, groundTexture } from './FollowerChase.js?v=20261227205159';
+import { planeNeon, NeonLeben } from './NeonLeben.js?v=20261228103429';
+import { FC_SCALE, FC_OFFSET, FC_BOUNDS, G_MAX, fcSampler, groundTexture } from './FollowerChase.js?v=20261228103429';
 
 // Neon-Viertel: eine erfundene Großstadt bei Nacht (Tokio-Stimmung) für die Verfolgungsjagd.
 // Alles wird beim Start aus Zufallszahlen (fester Startwert) gebaut – wenige Zeichen-Aufträge:
@@ -96,7 +97,7 @@ float shopOn(float cell, float key) { return 0.35 + 0.65 * step(0.22, bH(vec3(ce
 const FKEY = (v) => `floor((${v} + ${(HALF - ROAD / 2).toFixed(1)}) / ${(PITCH / 2).toFixed(1)})`;
 
 export function buildingMaterial(night) {
-  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8, metalness: 0.05 });
+  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8, metalness: 0.05 }), fo = fotoAn('stadt'), fk = fotoKey('stadt');
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uNight = { value: night ? 1 : 0 };
     sh.vertexShader = sh.vertexShader
@@ -105,7 +106,7 @@ export function buildingMaterial(night) {
   { mat4 im = modelMatrix * instanceMatrix; vWp = (im * vec4(transformed, 1.0)).xyz; vWn = normalize(mat3(im) * objectNormal); vOrg = (im * vec4(0.0, 0.0, 0.0, 1.0)).xyz; }`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec3 vWp; varying vec3 vWn; flat varying vec3 vOrg; uniform float uNight; ${FACADE}
+varying vec3 vWp; varying vec3 vWn; flat varying vec3 vOrg; uniform float uNight; ${FACADE}${fo ? fotoGlsl('stadt') : ''}
 vec3 winLight; float winGlass;
 vec3 hueC(float t) { return 0.5 + 0.5 * cos(6.2832 * (t + vec3(0.0, 0.33, 0.67))); }
 float bN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(bH(vec3(i, 1.0)), bH(vec3(i + vec2(1, 0), 1.0)), f.x), mix(bH(vec3(i + vec2(0, 1), 1.0)), bH(vec3(i + vec2(1, 1), 1.0)), f.x), f.y); }
@@ -148,13 +149,18 @@ vec3 room(vec2 p, vec2 size, float depth, vec3 v, float seed, float shop) {
   return c * (1.15 - 0.6 * d);
 }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
-  winLight = vec3(0.0); winGlass = 0.0;
+  winLight = vec3(0.0); winGlass = 0.0; ${fo ? 'fotoWelt(vWp, vWn);' : ''}
   if (abs(vWn.y) < 0.5) {
     bool fx = abs(vWn.x) > 0.5; float a = fx ? vWp.z : vWp.x, y = vWp.y;
     vec3 V = normalize(vWp - cameraPosition), v = vec3(fx ? V.z : V.x, V.y, abs(fx ? V.x : V.z));
     float st = bH(vec3(vOrg.xz * 0.37, 4.0)), pa = fwidth(a), py = fwidth(y), far = smoothstep(0.12, 0.5, max(pa, py)), key = ${FKEY('(fx ? vWp.x : vWp.z)')};
     // Wand: Ziegel, Betonplatten oder Glasfassade (je Haus)
     float n = bN(vec2(a, y) * 0.35), n2 = bN(vec2(a, y) * 3.0); vec3 wall = diffuseColor.rgb;
+    ${fo ? `if (uFA > 0.5) { float bk = fract(st * 31.0); float lw = dot(wall, vec3(0.333)); vec3 hue = mix(vec3(1.0), wall / max(lw, 0.05), 0.2) * mix(1.0, 0.5, uNight); wall = mix(vec3(lw) * vec3(1.06, 1.0, 0.9), wall, mix(0.42, 1.0, uNight));   // tags: Putz in echten Farben
+      bool zi = st < 0.38 || fract(st * 67.0) > 0.62 && st < 0.74; int nr = zi ? (bk < 0.3 ? ${F('stadt', 'ziegelrot')} : bk < 0.55 ? ${F('stadt', 'ziegelhell')} : bk < 0.75 ? ${F('stadt', 'naturstein')} : ${F('stadt', 'ziegelalt')}) : (bk < 0.6 ? ${F('stadt', 'putz')} : ${F('stadt', 'beton')});
+      wall = zi ? foto((bk < 0.3 ? vec3(0.33, 0.17, 0.125) : bk < 0.55 ? vec3(0.6, 0.47, 0.31) : bk < 0.75 ? vec3(0.42, 0.32, 0.23) : vec3(0.3, 0.15, 0.115)) * hue, nr, 2.6, 1.0, 1.25) : foto(wall * 1.25, nr, 4.5, 1.0, 1.1);
+      if (!zi) wall *= 1.0 - 0.45 * (1.0 - bandAA(fract(a / 3.4), 0.008, 0.992, pa / 3.4)) * (1.0 - far);
+    } else` : ''}
     if (st < 0.38) { float r0 = floor(y / 0.16); vec2 b = vec2(fract(a / 0.46 + 0.5 * mod(r0, 2.0)), fract(y / 0.16)); float mo = 1.0 - bandAA(b.x, 0.04, 0.97, 0.03) * bandAA(b.y, 0.1, 0.95, 0.06); float bk = fract(st * 31.0); vec3 bd = bk < 0.3 ? vec3(0.36, 0.1, 0.065) : bk < 0.55 ? vec3(0.5, 0.29, 0.13) : bk < 0.75 ? vec3(0.58, 0.45, 0.3) : vec3(0.27, 0.14, 0.11); wall = mix(bd, mix(vec3(0.2, 0.085, 0.06), vec3(0.24, 0.15, 0.1), bk), uNight) * (0.75 + 0.5 * mix(bH(vec3(floor(a / 0.46 + 0.5 * mod(r0, 2.0)), r0, 1.0)), 0.5, far)); wall = mix(wall, vec3(0.17, 0.16, 0.15), mix(mo, 0.15, far)); }
     else { wall *= 1.3; wall *= 1.0 - 0.45 * (1.0 - bandAA(fract(a / 3.4), 0.008, 0.992, pa / 3.4)) * (1.0 - far); }
     wall *= 0.72 + 0.4 * n + 0.18 * n2; wall *= 1.0 - 0.35 * smoothstep(0.55, 0.8, bN(vec2(a * 1.6, y * 0.12))) ;       // Regenschlieren
@@ -190,7 +196,7 @@ vec3 room(vec2 p, vec2 size, float depth, vec3 v, float seed, float shop) {
       winLight += winGlass * step(h, 0.62) * uNight * mix(vec3(0.02, 0.028, 0.055), vec3(0.09, 0.05, 0.1), smoothstep(-0.1, 0.5, v.y) * bN(vec2(a, y) * 0.22));   // dunkle Scheiben spiegeln die Stadt
       // großes Wandbild an manchen Häusern
       float ms = bH(vec3(vOrg.xz * 0.21, 9.0));
-      if (day > 0.5 && ms > 0.7 && (fx ? vWn.x : vWn.z) > 0.0 && y < 20.5) {
+      if (day > 0.5 && ms > ${fo ? '0.88' : '0.7'} && (fx ? vWn.x : vWn.z) > 0.0 && y < 20.5) {
         vec2 q = vec2(a - (fx ? vOrg.z : vOrg.x), y - 11.0) / 5.0; float rg = bandAA(y, 4.7, 20.2, py + 0.02); vec3 mc = mural(q, ms, pa * 0.3 + 0.008);
         #ifdef USE_COLOR
         mc = min(mc / max(vColor.rgb, vec3(0.16)), vec3(5.0));   // Hausfarbe herausrechnen, sonst färbt sie das Bild
@@ -198,6 +204,12 @@ vec3 room(vec2 p, vec2 size, float depth, vec3 v, float seed, float shop) {
         wall = mix(wall, mc * 0.7 * (0.82 + 0.25 * n2), rg); winGlass *= 1.0 - rg; winLight *= 1.0 - rg;
       }
     }
+    ${fo ? `if (uFA > 0.5 && y > 4.2 && far < 0.97) {   // Fenster liegen tief in der Wand: Schatten oben und an der Seite, helle Fensterbank
+      float gl2 = step(0.74, st); vec2 f = vec2(fract(a / 1.7), fract(y / 3.2)); float lo = mix(0.2, 0.03, gl2), hi2 = mix(0.84, 0.97, gl2), bo = mix(0.3, 0.1, gl2), nw = 1.0 - far;
+      float dt = (hi2 - f.y) * 3.2, ds = (f.x - lo) * 1.7; winLight *= 1.0 - 0.6 * nw * winGlass * (1.0 - smoothstep(0.0, 0.4, dt)); winGlass *= 1.0 - 0.75 * nw * (1.0 - gl2) * max(1.0 - smoothstep(0.05, 0.3, dt), 1.0 - smoothstep(0.04, 0.16, ds));
+      if (gl2 < 0.5) { float inx = bandAA(f.x, lo - 0.06, 1.0 - lo + 0.06, pa); wall = mix(wall, vec3(0.5, 0.48, 0.44) * (0.85 + 0.3 * n2), nw * inx * bandAA(f.y, bo - 0.055, bo, py / 3.2 + 0.003)); wall *= 1.0 - 0.5 * nw * inx * bandAA(f.y, bo - 0.12, bo - 0.055, 0.02);
+        wall = mix(wall, vec3(0.52, 0.5, 0.46) * (0.85 + 0.3 * n2), nw * inx * bandAA(f.y, hi2, hi2 + 0.06, py / 3.2 + 0.003)); wall *= 1.0 - 0.72 * nw * step(lo, f.x) * step(f.x, 1.0 - lo) * bandAA(f.y, bo, hi2, 0.004) * (1.0 - winGlass); }
+    }` : ''}
     vec3 gt = mix(vec3(0.018, 0.024, 0.035), mix(vec3(0.02, 0.09, 0.14), hueC(fract(st * 91.0)) * 0.16, 0.6), day * step(0.74, st) * step(4.2, y));   // getöntes Glas
     diffuseColor.rgb = mix(wall, gt, winGlass * 0.92);
     // buntes Straßenlicht, das unten an die Wände fällt
@@ -206,12 +218,14 @@ vec3 room(vec2 p, vec2 size, float depth, vec3 v, float seed, float shop) {
     float rk = bH(vec3(vOrg.xz * 0.53, 2.0)); vec2 rg2 = abs(fract(vWp.xz / 1.2) - 0.5); vec3 rf = diffuseColor.rgb * 0.35;
     if (uNight < 0.5) rf = rk < 0.3 ? mix(vec3(0.1, 0.24, 0.05), vec3(0.24, 0.36, 0.09), bN(vWp.xz * 1.7)) : rk < 0.5 ? vec3(0.46, 0.19, 0.11) * (0.8 + 0.3 * step(0.25, fract(vWp.x * 1.6))) : rk < 0.7 ? vec3(0.62, 0.6, 0.55) * (1.0 - 0.3 * smoothstep(0.46, 0.49, max(rg2.x, rg2.y))) : rk < 0.8 ? vec3(0.1, 0.36, 0.5) : rf;
     diffuseColor.rgb = rf * (0.7 + 0.6 * bN(vWp.xz * 0.6));   // Dach: Garten, Ziegel, Platten, blau oder Kies
+    ${fo ? `if (uNight < 0.5) diffuseColor.rgb = foto(diffuseColor.rgb, rk < 0.3 ? ${F('stadt', 'gras')} : rk < 0.5 ? ${F('stadt', 'dachrot')} : rk < 0.7 ? ${F('stadt', 'gehweg')} : ${F('stadt', 'kies')}, 2.8, 1.0, 1.0);` : ''}
   }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.06, winGlass);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = mix(metalnessFactor, 0.5, winGlass);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += winLight;');
+    if (fo) fotoEinbau(sh, 'stadt', { an: '1.0 - winGlass' });
   };
-  m.customProgramCacheKey = () => 'cityBuilding6' + (night ? 'N' : 'D');
+  m.customProgramCacheKey = () => 'cityBuilding6' + fk + (night ? 'N' : 'D');
   return m;
 }
 
@@ -220,7 +234,7 @@ vec3 room(vec2 p, vec2 size, float depth, vec3 v, float seed, float shop) {
 // Scheinwerfer des Spielers (x, z, Richtung x, Richtung z) – Pursuit.js setzt sie jedes Bild
 export const carBeam = { value: new THREE.Vector4(0, 0, 0, 0) };
 function groundMaterial(night) {
-  const m = new THREE.MeshStandardMaterial({ color: '#2a2c33', roughness: night ? 0.5 : 0.9, metalness: night ? 0.05 : 0 });
+  const m = new THREE.MeshStandardMaterial({ color: '#2a2c33', roughness: night ? 0.5 : 0.9, metalness: night ? 0.05 : 0 }), fo = fotoAn('stadt'), fk = fotoKey('stadt');
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uNight = { value: night ? 1 : 0 }; sh.uniforms.uBeam = carBeam;
     sh.vertexShader = sh.vertexShader
@@ -228,7 +242,7 @@ function groundMaterial(night) {
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec3 vWp; uniform float uNight; uniform vec4 uBeam; vec3 poolLight, wetLight; float markRough; ${FACADE}
+varying vec3 vWp; uniform float uNight; uniform vec4 uBeam; vec3 poolLight, wetLight; float markRough; ${FACADE}${fo ? fotoGlsl('stadt') : ''}
 float gH(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float gN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(gH(i), gH(i + vec2(1, 0)), f.x), mix(gH(i + vec2(0, 1)), gH(i + vec2(1, 1)), f.x), f.y); }`)
@@ -259,6 +273,7 @@ float gN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     mark = clamp(mark, 0.0, 1.0) * (0.75 + 0.25 * gN(vWp.xz * 1.7));            // abgefahrene Farbe
     float n = gN(vWp.xz * 0.35) * 0.6 + gN(vWp.xz * 3.1) * 0.4;
     diffuseColor.rgb *= 0.75 + 0.45 * n;
+    ${fo ? `fotoWelt(vWp, vec3(0.0, 1.0, 0.0)); diffuseColor.rgb = fotoNatur(diffuseColor.rgb, ${F('stadt', 'asphalt')}, 4.2, 1.0, 0.8);` : ''}
     // nasse Stellen (glänzen im Neonlicht)
     float wet = uNight * smoothstep(0.55, 0.7, gN(vWp.xz * 0.06 + 3.0));
     diffuseColor.rgb *= 1.0 - wet * 0.35;
@@ -291,31 +306,34 @@ float gN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.08, markRough);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { vec3 pl = poolLight * diffuseColor.rgb * 6.0; pl /= 1.0 + 1.5 * max(pl.r, max(pl.g, pl.b)); totalEmissiveRadiance += pl + wetLight; }   // weiche Grenze: weiße Striche dürfen nicht blenden');
+    if (fo) fotoEinbau(sh, 'stadt', { an: '1.0 - 0.8 * markRough', glanz: false });
   };
-  m.customProgramCacheKey = () => 'cityGround3' + (night ? 'N' : 'D');
+  m.customProgramCacheKey = () => 'cityGround3' + fk + (night ? 'N' : 'D');
   return m;
 }
 
 // Gehweg: Platten mit Fugen, Flecken und Lichtkegel der Laternen
 function sidewalkMaterial(night) {
-  const m = new THREE.MeshStandardMaterial({ color: '#7a7873', roughness: 0.8 });
+  const m = new THREE.MeshStandardMaterial({ color: '#7a7873', roughness: 0.8 }), fo = fotoAn('stadt'), fk = fotoKey('stadt');
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vWp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; vec3 swL; ${FACADE}`).replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; vec3 swL; ${FACADE}${fo ? fotoGlsl('stadt') : ''}`).replace('#include <color_fragment>', `#include <color_fragment>
       { vec2 g = vWp.xz / 0.8, f = fract(g), w = fwidth(g) + 0.02; float far = smoothstep(0.2, 0.7, max(w.x, w.y)), jo = max(1.0 - smoothstep(0.0, w.x, min(f.x, 1.0 - f.x)), 1.0 - smoothstep(0.0, w.y, min(f.y, 1.0 - f.y)));
         diffuseColor.rgb *= (0.78 + 0.35 * mix(bH(vec3(floor(g), 1.0)), 0.5, far)) * (1.0 - 0.5 * jo * (1.0 - far));
+        ${fo ? `fotoWelt(vWp, cross(dFdx(vWp), dFdy(vWp))); if (uFA > 0.5) diffuseColor.rgb = foto(vec3(0.2, 0.19, 0.18), ${F('stadt', 'platten')}, 2.6, 1.0, 1.2);` : ''}
         const float P = ${PITCH.toFixed(1)}, R = ${ROAD.toFixed(1)}, L = ${LAMP_STEP}.0; vec2 q = vWp.xz + ${HALF.toFixed(1)} - R * 0.5, ak = abs(q - P * floor(q / P + 0.5)), z = vWp.xz - L * floor(vWp.xz / L + 0.5);
         float b = max(exp(-(pow(ak.x - R * 0.5 + 0.8, 2.0) + z.y * z.y) / 55.0), exp(-(pow(ak.y - R * 0.5 + 0.8, 2.0) + z.x * z.x) / 55.0)), e = min(abs(ak.x - R * 0.5 - 4.75), abs(ak.y - R * 0.5 - 4.75));
         swL = ${night ? '1.0' : '0.0'} * diffuseColor.rgb * (vec3(1.0, 0.78, 0.5) * b * 1.7 + vec3(0.9, 0.62, 0.6) * exp(-e / 2.2) * 0.8); }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += swL;');
+    if (fo) fotoEinbau(sh, 'stadt');
   };
-  m.customProgramCacheKey = () => 'citySide' + (night ? 'N' : 'D');
+  m.customProgramCacheKey = () => 'citySide' + fk + (night ? 'N' : 'D');
   return m;
 }
 
 export class City {
   constructor({ night = true, seed = 4242, follower = null, quality = 'high' } = {}) {
-    this.group = new THREE.Group();
+    this.fotos = fotoLaden('stadt', quality); this.group = new THREE.Group();
     this.group.name = 'City';
     this.night = night;
     this.kind = follower ? 'follower' : 'neon';

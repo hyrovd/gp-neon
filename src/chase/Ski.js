@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure } from './Figure.js?v=20261227205159';
-import { rng } from './NetCity.js?v=20261227205159';
-import { Tricks } from './Tricks.js?v=20261227205159';
-import { skiDeko } from './SkiDeko.js?v=20261227205159';
-import { writeSave } from '../utils/storage.js?v=20261227205159';
+import { buildFigure } from './Figure.js?v=20261228103429';
+import { rng } from './NetCity.js?v=20261228103429';
+import { Tricks } from './Tricks.js?v=20261228103429';
+import { skiDeko } from './SkiDeko.js?v=20261228103429';
+import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228103429';
+import { writeSave } from '../utils/storage.js?v=20261228103429';
 
 // Skipark von Follower City: eigene Piste weit außerhalb der Stadt. Unten steht der Sessellift, mit dem man wirklich hochfährt.
 // z läuft talwärts (0 = Start, LEN = Ziel), Höhe kommt aus hill(x, z).
@@ -28,6 +29,7 @@ const P_help = (C, L) => { if (C.help && !C.touch) C.help.innerHTML = L.map(([a,
 export class Ski {
   constructor(life) {
     this.L = life; const P = this.P = life.P, G = this.group = new THREE.Group(), r = rng(77), low = P.game.settings.data.graphics.quality === 'low';
+    for (const t of ['stadt', 'figur']) fotoLaden(t, P.game.settings.data.graphics.quality);
     this.at = new THREE.Vector3(0, 0, P.H + 1500); G.position.copy(this.at); G.visible = false; G.name = 'Skiberg'; this.on = false;
     this.best = P.game.save.life?.ski || 0;
     // Schnee: feines Gitter in der Mitte, nach außen gröber
@@ -83,15 +85,15 @@ export class Ski {
   // Talstation: Liftgebäude mit Schild, Hütte, Schild "SKIPARK"
   #park() {
     const G = new THREE.Group(), x0 = LX + middle(LEN), z0 = LEN + 4, y0 = hill(x0, z0); G.position.set(x0, y0, z0); this.group.add(G); this.base = [x0, z0];
-    const M = (c, r = 0.7, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }), wood = M('#7a4a28'), snow = M('#f2f7ff', 0.8), steel = M('#59626e', 0.45, 0.5), red = M('#e0243f', 0.35, 0.2), warm = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 1.15, 0.55), toneMapped: false });
+    const M = (c, r = 0.7, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }), holz = (m, n, o) => fotoStoff(m, 'stadt', n, { m: 2.4, r: 1.1, ...o }), wood = holz(M('#7a4a28'), 'bretter'), snow = M('#f2f7ff', 0.8), steel = M('#59626e', 0.45, 0.5), red = M('#e0243f', 0.35, 0.2), warm = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 1.15, 0.55), toneMapped: false });
     const add = (g, m, x, y, z, ry = 0) => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); q.rotation.y = ry; q.castShadow = q.receiveShadow = true; G.add(q); return q; };
     const top = this.cab(LEN)[1] - y0;
     for (const [x, z] of [[-4.6, 0], [4.6, 0], [-4.6, 9], [4.6, 9]]) add(new THREE.BoxGeometry(0.4, top + 1.2, 0.4), steel, x, (top + 1.2) / 2, z); add(new THREE.BoxGeometry(11, 0.4, 12), red, 0, top + 1.4, 4.5); add(new THREE.BoxGeometry(11.4, 0.3, 12.4), snow, 0, top + 1.72, 4.5); add(new THREE.CylinderGeometry(2.3, 2.3, 0.35, 32), steel, 0, top, 3);
-    add(new THREE.BoxGeometry(9, 0.16, 9), M('#8f949c', 0.9), 0, 0.02, 5); for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.1, 1, 8), steel, s * 4.3, 0.55, 5);
+    add(new THREE.BoxGeometry(9, 0.16, 9), holz(M('#8f949c', 0.9), 'betonboden', { m: 3 }), 0, 0.02, 5); for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.1, 1, 8), steel, s * 4.3, 0.55, 5);
     const sign = (t, col, w, h) => { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 200; const c = cv.getContext('2d'); c.fillStyle = col; c.fillRect(0, 0, 1024, 200); c.fillStyle = '#fff'; c.font = 'italic 900 132px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, 512, 108); const x = new THREE.CanvasTexture(cv); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; return add(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: x, roughness: 0.6, emissive: '#ffffff', emissiveMap: x, emissiveIntensity: 0.35 }), 0, 0, 0); };
     sign('SKILIFT', '#e0243f', 9, 1.76).position.set(0, top + 0.1, 10.75);
     // gemütliche Hütte neben dem Lift
-    const H = [17, 12]; add(new THREE.BoxGeometry(9, 3.4, 7), wood, H[0], 1.7, H[1]); const roof = new THREE.CylinderGeometry(0.01, 6.3, 3, 4, 1).rotateY(Math.PI / 4); add(roof, snow, H[0], 4.9, H[1]).scale.set(1.15, 1, 0.95); for (const s of [-2.6, 0, 2.6]) add(new THREE.BoxGeometry(1.3, 1.2, 0.1), warm, H[0] + s, 1.9, H[1] + 3.52); add(new THREE.BoxGeometry(0.8, 2, 0.8), steel, H[0] + 2.5, 5.4, H[1] - 1);
+    const H = [17, 12]; add(new THREE.BoxGeometry(9, 3.4, 7), wood, H[0], 1.7, H[1]); const roof = new THREE.CylinderGeometry(0.01, 6.3, 3, 4, 1).rotateY(Math.PI / 4); add(roof, snow, H[0], 4.9, H[1]).scale.set(1.15, 1, 0.95); for (const s of [-2.6, 0, 2.6]) add(new THREE.BoxGeometry(1.3, 1.2, 0.1), warm, H[0] + s, 1.9, H[1] + 3.52); add(new THREE.BoxGeometry(0.8, 2, 0.8), fotoAn('stadt') ? holz(M('#7d7a74', 0.9), 'bruchstein', { m: 1.6 }) : steel, H[0] + 2.5, 5.4, H[1] - 1);
     // Eingangsbogen
     const A = -LX + 2; for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.35, 0.4, 7.6, 12), wood, A + s * 9, 3.6, 46); sign('SKIPARK', '#1f7bff', 17, 3.3).position.set(A, 6.4, 45.8); const b = sign('SKIPARK', '#1f7bff', 17, 3.3); b.position.set(A, 6.4, 46.2); G.children[G.children.length - 2].rotation.y = Math.PI;
     this.ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.9, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7fd8ff', transparent: true, opacity: 0.9, depthWrite: false })); this.ring.position.set(0, 0.16, 9); G.add(this.ring);

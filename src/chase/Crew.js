@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { buildFigure, buildHelicopter } from './Figure.js?v=20261227205159';
-import { buildPlane, FlugFX } from './Flieger.js?v=20261227205159';
-import { makeStreetCar } from './StreetCar.js?v=20261227205159';
-import { Car } from '../car/Car.js?v=20261227205159';
-import { Boats } from './Boats.js?v=20261227205159';
-import { makeBike } from './Bike.js?v=20261227205159';
-import { Entry, doorOf } from './Entry.js?v=20261227205159';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261227205159';
+import { buildFigure, buildHelicopter } from './Figure.js?v=20261228103429';
+import { buildPlane, FlugFX } from './Flieger.js?v=20261228103429';
+import { makeStreetCar } from './StreetCar.js?v=20261228103429';
+import { Car } from '../car/Car.js?v=20261228103429';
+import { Boats } from './Boats.js?v=20261228103429';
+import { makeBike } from './Bike.js?v=20261228103429';
+import { Entry, doorOf } from './Entry.js?v=20261228103429';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261228103429';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -267,7 +267,7 @@ export class Crew {
     this.#placeWalker(ph.position, ph.yaw, 1.75);
     this.mode = 'foot'; this.#become(this.walker);
     { const p = this.walker.physics.position, s = Math.sin(ph.yaw), k = Math.cos(ph.yaw), side = (p.x - ph.position.x) * k - (p.z - ph.position.z) * s < 0 ? -1 : 1, d = doorOf(c, side); if (d) { this.shut?.d.set(0); this.shut = { d, t: 0.75 }; d.set(1.1); } this.outT = 0.12; }
-    if (!this.told) { this.told = true; this.P.banner('ZU FUSS', this.touch ? 'Joystick ganz nach außen = rennen · Hand = einsteigen' : 'WASD laufen · E sprinten · Leertaste springen · Shift ducken · F einsteigen', 3.4); }
+    if (!this.told) { this.told = true; this.P.banner('ZU FUSS', this.touch ? 'Joystick ganz außen = rennen, zweimal antippen = ducken · Hand = einsteigen' : 'WASD laufen · E sprinten · Leertaste springen · Shift ducken · F einsteigen', 3.4); }
   }
 
   enterCar(c) {

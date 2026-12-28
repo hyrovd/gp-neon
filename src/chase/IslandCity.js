@@ -1,9 +1,36 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { NetCity, NOISE, worldPos } from './NetCity.js?v=20261227205159';
-import { plane, InselLeben } from './InselLeben.js?v=20261227205159';
-import { hausStil, mattShader } from './InselHaus.js?v=20261227205159';
+import { NetCity, NOISE, worldPos } from './NetCity.js?v=20261228103429';
+import { plane, InselLeben } from './InselLeben.js?v=20261228103429';
+import { hausStil, mattShader } from './InselHaus.js?v=20261228103429';
+import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoStoff } from '../utils/foto.js?v=20261228103429';
+
+// Fotos für Wände, Dächer und Holz der Insel. Läuft am Ende von mattShader (dort sind N, p, q, c, up, leaf und wood bekannt):
+// erst Foto-Nummer und Grundfarbe je Hausstil wählen, dann genau EIN Foto holen. Gerechnete Ziegel und Bretter werden dabei ersetzt, nicht überlagert.
+const nr = (n) => F('stadt', n);
+const inselFoto = () => `diffuseColor.rgb *= k;
+          vec3 fdx = dFdx(p), fdy = dFdy(p);
+          if (uFA > 0.5 && !leaf) {
+            int fl = -1; float fm = 2.4, fk = 1.0, fr = 1.0, un = 0.92 * mix(0.68, 1.0, smoothstep(0.0, 1.6, p.y)); vec3 fc = diffuseColor.rgb; bool dach = up > 0.25 && up < 0.93 && N.y > 0.0;
+            if (wood) { fl = ${nr('bretter')}; fm = 1.8; }
+            else if (dach) { fl = c.r > c.b * 1.35 ? ${nr('dachrot')} : ${nr('dachgrau')}; fc = c * un; fr = 1.2; }
+            else if (up < 0.25 && vStil > 0.9) {
+              float fa = floor(vStil + 0.02), fz = fract(vStil + 0.02) / 0.92; fl = ${nr('putz')}; fm = 3.4; fk = 0.85;
+              if (fa > 2.5 && fa < 4.5 && q.y < 1.0) { fl = ${nr('bruchstein')}; fm = 2.0; fk = 1.0; fc = vec3(0.5, 0.47, 0.43) * un; }
+              else if (fa > 1.5 && fa < 2.5 && abs(q.y - 6.0) > 0.16) { fl = fz < 0.7 ? ${nr('ziegelrot')} : ${nr('ziegelhell')}; fm = 2.4; fk = 1.0; fc = (fz < 0.35 ? vec3(0.55, 0.19, 0.12) : fz < 0.7 ? vec3(0.62, 0.36, 0.2) : vec3(0.7, 0.55, 0.4)) * un; }
+              else if (fa > 3.5 && fa < 4.5) { fl = ${nr('bretterhell')}; fm = 2.6; fk = 1.0; fc = (fz < 0.3 ? vec3(0.52, 0.12, 0.09) : fz < 0.55 ? vec3(0.26, 0.4, 0.5) : fz < 0.8 ? vec3(0.88, 0.86, 0.8) : vec3(0.36, 0.45, 0.28)) * un; }
+              else if (fa > 4.5) { fl = ${nr('naturstein')}; fk = 1.0; fc = vec3(0.63, 0.56, 0.46) * un; }
+            }
+            else if (up < 0.25) { if (min(c.r, min(c.g, c.b)) > 0.28) { fl = ${nr('putz')}; fm = 3.4; fk = 0.75; } }
+            else { fl = ${nr('betonboden')}; fm = 3.2; fk = 0.6; fr = 0.6; }
+            if (fl >= 0) {
+              vec3 fA = abs(N.x) > abs(N.z) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), fB2 = vec3(0.0, 1.0, 0.0); float fs = 1.0;
+              if (up > 0.93) { fA = vec3(1.0, 0.0, 0.0); fB2 = vec3(0.0, 0.0, 1.0); } else if (dach) fs = 1.0 / sqrt(max(0.1, 1.0 - up * up));   // Dachziegel liegen auf der Schräge, nicht gestaucht
+              fotoQ(vec2(dot(p, fA), dot(p, fB2) * fs), vec2(dot(fdx, fA), dot(fdx, fB2) * fs), vec2(dot(fdy, fA), dot(fdy, fB2) * fs), fA, dach ? normalize(fB2 - N * N.y) : fB2);
+              diffuseColor.rgb = foto(fc, fl, fm, fk, fr); normal = normalize(normal + (viewMatrix * vec4(fWN, 0.0)).xyz);
+            }
+          } }`;
 
 // Follower City (neue Stadt): Inseln mit echten Straßen UM die Häuser, Ringstraßen und Brücken.
 // Daten: assets/follower/stadt26.model.js (Häuser) + stadt26.map.js (Raster: frei/niedrig/hoch/Wasser + Straßen-Graph).
@@ -17,7 +44,7 @@ const wx = (x) => (x - CX) * S, wz = (y) => -(y - CY) * S;
 let prep = null;
 export function prepareIslandCity() {
   if (!prep) {
-    prep = Promise.all([import('../../assets/follower/stadt26.model.js?v=20261227205159'), import('../../assets/follower/stadt26.map.js?v=20261227205159')]).then(async ([m, map]) => {
+    prep = Promise.all([import('../../assets/follower/stadt26.model.js?v=20261228103429'), import('../../assets/follower/stadt26.map.js?v=20261228103429')]).then(async ([m, map]) => {
       const bin = atob(m.default), buf = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
       const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
@@ -92,7 +119,7 @@ export class IslandCity extends NetCity {
 
   #model(src) {
     const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o });
-    const ground = (dark, amp) => {
+    const ground = (dark, amp, foto) => {
       const m = std({ roughness: 1 });
       m.onBeforeCompile = (sh) => {
         worldPos(sh);
@@ -101,7 +128,7 @@ export class IslandCity extends NetCity {
             float a = iN(p * 0.09), b = iN(p * 0.8), c = mix(iN(p * vec2(9.0, 5.0)), 0.5, f), d = mix(iN(p * vec2(23.0, 31.0)), 0.5, f);
             diffuseColor.rgb *= ${dark} * (1.0 + ${amp} * (a * 0.5 + b * 0.3 + c * 0.5 + d * 0.6 - 0.95)); }`);
       };
-      m.customProgramCacheKey = () => 'icG' + dark + amp; return m;
+      m.customProgramCacheKey = () => 'icG' + dark + amp; return fotoStoff(m, 'stadt', foto, { m: 3.2, k: 0.9, r: 0.9, natur: true, glanz: false });
     };
     const glass = std({ roughness: 0.07, metalness: 0.55, envMapIntensity: 1.5 });
     glass.onBeforeCompile = (sh) => {
@@ -111,12 +138,19 @@ export class IslandCity extends NetCity {
     };
     const matt = std({ roughness: 0.82 });
     matt.onBeforeCompile = mattShader;
+    if (fotoAn('stadt')) {
+      matt.onBeforeCompile = (sh) => {
+        mattShader(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${fotoGlsl('stadt')}`).replace('diffuseColor.rgb *= k; }', inselFoto);
+        fotoEinbau({ uniforms: sh.uniforms, vertexShader: '', fragmentShader: '' }, 'stadt');   // nur die Uniforms, Farbe und Relief setzt inselFoto selbst
+      };
+      matt.customProgramCacheKey = () => 'icMatt' + fotoKey('stadt');
+    }
     const licht = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.7, 1.7, 1.7), toneMapped: false });
     licht.onBeforeCompile = (sh) => { worldPos(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; ${NOISE}`).replace('#include <color_fragment>', `#include <color_fragment>
       if (diffuseColor.r > 1.2 && diffuseColor.g > diffuseColor.b * 1.2) { float k = iH(floor(vec2(vWp.x + vWp.z, vWp.y) / 3.1)), y = fract(vWp.y / 3.1); diffuseColor.rgb = vec3(1.55, 0.95, 0.42) * (0.5 + 0.55 * k) * (0.7 + 0.45 * iN(vec2(vWp.x + vWp.z, vWp.y) * 1.4)) * (0.8 + 0.4 * y); }`); };
     const mats = {
       matt, glanz: std({ roughness: 0.28 }), metall: std({ roughness: 0.3, metalness: 0.85 }), glas: glass, licht,
-      gras: ground('0.62', '0.75'), sand: ground('0.85', '0.35'), durch: std({ roughness: 0.1, transparent: true, opacity: 0.4, depthWrite: false }), bild: new THREE.MeshStandardMaterial({ roughness: 0.6, alphaTest: 0.4 }),
+      gras: ground('0.62', '0.75', 'gras'), sand: ground('0.85', '0.35', 'sand'), durch: std({ roughness: 0.1, transparent: true, opacity: 0.4, depthWrite: false }), bild: new THREE.MeshStandardMaterial({ roughness: 0.6, alphaTest: 0.4 }),
     };
     this.chunks = [];
     const holder = new THREE.Group(); holder.scale.setScalar(S); holder.position.set(-CX * S, 0, CY * S);

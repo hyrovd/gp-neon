@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SHAPES, buildShell, buildWheel, caliper, seam, path, section, lerpT, clean } from './CarLoft.js?v=20261227205159';
-import { lackZustand } from './Wetter.js?v=20261227205159';
+import { SHAPES, buildShell, buildWheel, caliper, seam, path, section, lerpT, clean } from './CarLoft.js?v=20261228103429';
+import { lackZustand } from './Wetter.js?v=20261228103429';
+import { carbonStoff } from '../car/CarDetails.js?v=20261228103429';
+import { fotoAn, fotoKey, fotoNr, fotoStoff } from '../utils/foto.js?v=20261228103429';
 
 // Straßenautos für die Verfolgungsjagd (eigene Formen, gewölbte Karosserie aus CarLoft.js):
 //  'gt' – "Neon GT" (Breitbau, Flügel, Neon, Nitro) · 'police' – Streifenwagen · 'interceptor' – Sport-Streifenwagen · 'swat' – Geländewagen
@@ -101,7 +103,7 @@ const rbox = (w, h, l, r = 0.03) => {   // Kasten mit runden Kanten
 // Jede Sorte + Farbe wird nur einmal gebaut, danach kopiert (gleiche Formen, eigene Räder) -> viel schnelleres Laden
 const built = new Map();
 export function buildStreetCar(kind = 'gt', colors = {}) {
-  const key = `${kind}|${colors.primary}|${colors.glow}|${colors.rim}`;
+  const key = `${kind}|${colors.primary}|${colors.glow}|${colors.rim}|${fotoKey('figur')}`;
   let t = built.get(key);
   if (!t) {
     t = makeModel(kind, colors); t.root.traverse((o) => { if (o.isMesh && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); });
@@ -129,6 +131,8 @@ function makeModel(kind = 'gt', colors = {}) {
     grille: std({ map: grilleTexture(), roughness: 0.5, metalness: 0.4 }), seat: std({ color: gt ? '#7a1020' : '#22252c', roughness: 0.8 }), dash: std({ color: '#15171b', roughness: 0.7 }), plate: std({ color: '#e8e8e0', roughness: 0.5 }), white: std({ color: '#f4f4f8', roughness: 0.3 }), screen: lit(0.25, 0.9, 1.3),
     tyre: std({ color: '#121315', roughness: 0.88 }), rim: std({ color: colors.rim || (gt ? '#3a3d45' : swat ? '#1d1f23' : '#9aa0aa'), roughness: 0.24, metalness: 0.95 }), cap: std({ color: gt ? accent : '#777c86', roughness: 0.3, metalness: 0.8 }), disc: std({ color: '#8d9198', roughness: 0.35, metalness: 0.9 }), caliper: std({ color: gt ? '#e01f2d' : '#3c3f46', roughness: 0.4 }),
   };
+  const foto = fotoAn('figur'); if (foto) { M.carbon.clearcoat = 1; M.carbon.clearcoatRoughness = 0.05; carbonStoff(M.carbon); }
+  M.boden = M.dash;
   const B = buildShell(P, gt ? 1 : 0.6, null), C = P.cab, [zr, zf] = P.L, W = P.W;
   const add = (m, g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const n = clean(g); if (rx || ry || rz) n.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz))); n.translate(x, y, z); (B[m] ||= []).push(n); };
   const both = (f) => { f(1); f(-1); };
@@ -172,7 +176,7 @@ function makeModel(kind = 'gt', colors = {}) {
   // --- Innenraum: Sitze, Armaturenbrett, Lenkrad, Fahrer
   const fl = lerpT(P.sill, 0) + 0.1, sy = Math.min(hoodY(-0.2) - 0.32, Math.max(...C.h.map((q) => q[1])) - 0.87);
   add('dash', rbox(W * 1.35, 0.16, 0.34, 0.05), 0, hoodY(C.z[1] - 0.45) - 0.08, C.z[1] - 0.52); add('screen', new THREE.PlaneGeometry(0.2, 0.09), 0, hoodY(0) + 0.01, C.z[1] - 0.71, 0.2, Math.PI, 0);
-  add('dash', new THREE.BoxGeometry(W * 1.45, 0.04, C.z[1] - C.z[0] - 0.9), 0, sy - 0.22, (C.z[0] + C.z[1]) / 2);
+  add('boden', new THREE.BoxGeometry(W * 1.45, 0.04, C.z[1] - C.z[0] - 0.9), 0, sy - 0.22, (C.z[0] + C.z[1]) / 2);
   both((s) => { const z = C.bpillar + 0.42; add('seat', rbox(0.46, 0.14, 0.5, 0.05), s * 0.36, sy, z); add('seat', rbox(0.46, 0.62, 0.13, 0.05), s * 0.36, sy + 0.32, z - 0.28, -0.22); add('seat', rbox(0.24, 0.15, 0.09, 0.04), s * 0.36, sy + 0.68, z - 0.37, -0.15); });
   { const z = C.bpillar + 0.36, x = 0.36; add('drvD', new THREE.TorusGeometry(0.17, 0.016, 8, 24), x, sy + 0.33, z + 0.42, -0.35); add('drvD', new THREE.CapsuleGeometry(0.17, 0.3, 4, 12), x, sy + 0.32, z - 0.08, -0.15); add(gt ? 'drvW' : 'drvB', new THREE.SphereGeometry(0.125, 16, 12), x, sy + 0.66, z - 0.1); add('drvB', new THREE.SphereGeometry(0.105, 14, 10, 0, Math.PI, 1.0, 0.75), x, sy + 0.66, z - 0.065); }
   const top = (z, x) => { let a = 0.6, b = 1; for (let k = 0; k < 18; k++) { const m = (a + b) / 2; section(P, z, m)[0] > Math.abs(x) ? a = m : b = m; } return section(P, z, a)[1]; };
@@ -215,10 +219,12 @@ function makeModel(kind = 'gt', colors = {}) {
     if (swat) { both((s) => add('black', rbox(0.05, 0.05, 2.1, 0.015), s * 0.6, 1.97, -0.75)); for (const zz of [-1.6, -0.9, -0.2]) add('black', rbox(1.2, 0.03, 0.05, 0.01), 0, 1.98, zz); add('black', new THREE.CylinderGeometry(0.38, 0.38, 0.24, 26).rotateX(Math.PI / 2), 0, 1.02, zr - 0.13); }
   }
   // --- alles pro Material zusammenfassen
-  const GROUP = { drvD: 'driver', drvW: 'driver', drvB: 'driver', black: 'dull', hole: 'dull', seat: 'dull', dash: 'dull', plate: 'dull', white: 'dull', amber: 'dull', tailDark: 'dull', tyre: 'dull', caliper: 'dull', chrome: 'metal', rim: 'metal', cap: 'metal', disc: 'metal', head: 'light', neon: 'light', drl: 'light', tail: 'light', screen: 'driver' };
+  const GROUP = { boden: 'dull', drvD: 'driver', drvW: 'driver', drvB: 'driver', black: 'dull', hole: 'dull', seat: 'dull', dash: 'dull', plate: 'dull', white: 'dull', amber: 'dull', tailDark: 'dull', tyre: 'dull', caliper: 'dull', chrome: 'metal', rim: 'metal', cap: 'metal', disc: 'metal', head: 'light', neon: 'light', drl: 'light', tail: 'light', screen: 'driver' };
   M.dull = std({ vertexColors: true, roughness: 0.62, metalness: 0.05, side: THREE.DoubleSide }); M.driver = M.dull; M.drvD = M.dash; M.drvW = M.white; M.drvB = M.black; M.metal = std({ vertexColors: true, roughness: 0.2, metalness: 0.95, side: THREE.DoubleSide }); M.light = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
+  // Fotos je Ecke: Gummi auf den Reifen, Leder auf Sitzen und Armaturenbrett, Teppich oder Riffelblech am Boden
+  const FOTO = { tyre: 'gummi', seat: 'leder', dash: 'leder', boden: gt || swat ? 'riffel' : 'teppich', drvD: 'jersey' }; fotoStoff(M.dull, 'figur', null, { m: 0.34, r: 1, lokal: true });
   // Teile mit ähnlichem Material zusammenlegen, Farbe in die Ecken -> wenige Zeichen-Aufträge
-  const pack = (src) => { const o = {}; for (const [m, l] of Object.entries(src)) { const k = GROUP[m] || m; for (const g of l) { if (GROUP[m]) { const c = M[m].color, a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); } (o[k] ||= []).push(g); } } return o; };
+  const pack = (src) => { const o = {}; for (const [m, l] of Object.entries(src)) { const k = GROUP[m] || m; for (const g of l) { if (GROUP[m]) { const c = M[m].color, a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); if (foto && (k === 'dull' || k === 'driver')) fotoNr(g, 'figur', FOTO[m] || null); } (o[k] ||= []).push(g); } } return o; };
   for (const [m, l] of Object.entries(pack(B))) { const mesh = new THREE.Mesh(mergeGeometries(l), M[m]); mesh.name = m; mesh.castShadow = !M[m].transparent && m !== 'light'; if (M[m].transparent) mesh.renderOrder = 2; root.add(mesh); }
   // --- Räder
   const parts = {};

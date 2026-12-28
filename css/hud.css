@@ -697,3 +697,8 @@ body.pu-ride #touch :is(.t-left, .t-right, .t-extra) { display: none; }
 @media (max-height: 520px) { .st-hud { top: 8px; left: 12px; } .st-pos b { font-size: 34px; } .st-pos span { font-size: 13px; } .st-gap { font-size: 11px; } .st-pts { font-size: 13px; } .st-chain { bottom: 26%; } .st-chain b { font-size: 24px; } .st-chain small { font-size: 11px; } }
 #pursuit.street.raid .pu-stars { display: flex; position: fixed; left: 50%; top: 104px; transform: translateX(-50%); z-index: 2; } #pursuit.street .pu-stars i { font-size: 22px; }
 @media (max-height: 520px) { #pursuit.street.raid .pu-stars { top: 54px; } #pursuit.street .pu-stars i { font-size: 17px; } }
+
+/* Zu Fuß am Handy: nur zwei große Knöpfe, Hand links und Sprung ganz rechts (Ducken = Joystick zweimal antippen) */
+body.pu-foot #touch .t-extra { order: 2; } body.pu-foot #touch .t-extra .t-drs { display: none; }
+body.pu-foot #touch .t-right { align-items: flex-end; gap: 16px; }
+body.pu-foot #touch .t-extra .t-jump { width: clamp(74px, 23vh, 104px); height: clamp(74px, 23vh, 104px); min-width: 0; min-height: 0; border-radius: 50%; clip-path: none; font-size: clamp(14px, 4vh, 19px); }

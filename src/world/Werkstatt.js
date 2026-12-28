@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { fotoNachFarbe } from '../chase/Figure.js?v=20261228103429';
+import { fotoStoff } from '../utils/foto.js?v=20261228103429';
 
 // Werkstatt rund um den Drehteller der Garage. Alles feste ist zu wenigen Teilen verschmolzen, damit es kaum Leistung kostet.
 const C = new THREE.Color(), M = new THREE.Matrix4(), E = new THREE.Euler(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3();
@@ -95,6 +97,10 @@ export function baueWerkstatt() {
 
   const a = matt.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 })), b = glanz.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.35 })), c = licht.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.8, 1.8, 1.8), toneMapped: false, fog: false }));
   a.receiveShadow = b.receiveShadow = true; G.add(a, b, c);
+  // Holz, Leder und lackiertes Blech als Foto; der Showroom schaltet je Grafikstufe um
+  const BLECH = Object.fromEntries(['#c81e2c', '#1c4fd0', '#e0a21a', '#59606e', '#aab2c0', '#8d95a3', '#1a1d26', '#2a2f3b', '#2f8f5b', '#d6202c', '#7e8796', '#30343e'].map((f) => [f, 'stahl']));
+  fotoNachFarbe(a.geometry, 'innen', { '#8a5f38': 'bretterhell', '#2b3a57': 'stahl', '#c81e2c': 'leder', '#17191f': 'riffel' }); fotoNachFarbe(b.geometry, 'innen', BLECH);
+  G.userData.foto = [[a, () => fotoStoff(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 }), 'innen', null, { m: 1.1, r: 1 })], [b, () => fotoStoff(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.35 }), 'innen', null, { m: 1.6, k: 0.5, r: 0.8 })]];
   // Bodenlinien der Box
   const mark = new THREE.Mesh(new THREE.RingGeometry(5.15, 5.3, 96), new THREE.MeshBasicMaterial({ color: '#d9a51c', transparent: true, opacity: 0.55, depthWrite: false })); mark.rotation.x = -Math.PI / 2; mark.position.y = 0.012; G.add(mark);
   // zwei weiche Lampen nur für die Einrichtung, ohne Schatten

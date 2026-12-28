@@ -1,10 +1,11 @@
-import { freeOld } from '../utils/free.js?v=20261227205159';
+import { freeOld } from '../utils/free.js?v=20261228103429';
 import * as THREE from 'three';
-import { buildStreetCar } from '../chase/StreetCar.js?v=20261227205159';
-import { buildHelicopter } from '../chase/Figure.js?v=20261227205159';
-import { buildingMaterial } from '../chase/City.js?v=20261227205159';
-import { createCarModel } from '../car/CarModel.js?v=20261227205159';
-import { isXmas, makeXmas } from './Xmas.js?v=20261227205159';
+import { buildStreetCar } from '../chase/StreetCar.js?v=20261228103429';
+import { buildHelicopter } from '../chase/Figure.js?v=20261228103429';
+import { buildingMaterial } from '../chase/City.js?v=20261228103429';
+import { createCarModel } from '../car/CarModel.js?v=20261228103429';
+import { isXmas, makeXmas } from './Xmas.js?v=20261228103429';
+import { fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228103429';
 
 // Startseite: zwei laufende Filmszenen nebeneinander, getrennt durch eine schräge Kante.
 // Links F1 im Sonnenuntergang, rechts die Flucht vor der Polizei bei Nacht.
@@ -46,6 +47,7 @@ export class HomeStage {
   constructor(show, gtColors) {
     this.show = show; this.gtColors = gtColors; this.r = show.renderer; this.t = 0; this.split = 0.5; this.to = 0.5; this.hover = null; this.mode = 'home';
     this.glow = glowTex(); this.shadow = shadowTex(); this.low = show.quality === 'low'; this.fine = show.quality === 'high' || show.quality === 'ultra';
+    fotoLaden('innen', show.quality);   // wartet nicht, die Fotos erscheinen später von selbst
     const pm = new THREE.PMREMGenerator(this.r);
     this.left = this.#track(pm); this.right = this.#street(pm); pm.dispose();
     addEventListener('pointermove', (e) => {
@@ -77,7 +79,7 @@ export class HomeStage {
     // bewegte Welt: alles wiederholt sich alle 60 m
     const W = L.world = new THREE.Group(), T = 60, n = 8, rep = (f) => { const o = []; for (let k = -3; k < n - 3; k++) o.push(...f(k * T)); return o; }; sc.add(W);
     const asphalt = canvasTex(512, 512, (x) => { x.fillStyle = '#4a474c'; x.fillRect(0, 0, 512, 512); for (let i = 0; i < 26000; i++) { const v = 50 + Math.random() * 60 | 0; x.fillStyle = `rgba(${v},${v},${v + 4},.5)`; x.fillRect(Math.random() * 512, Math.random() * 512, 1.6, 1.6); } for (const cx of [150, 230, 290, 370]) { const g = x.createLinearGradient(cx - 34, 0, cx + 34, 0); g.addColorStop(0, 'rgba(12,11,14,0)'); g.addColorStop(0.5, 'rgba(12,11,14,.5)'); g.addColorStop(1, 'rgba(12,11,14,0)'); x.fillStyle = g; x.fillRect(cx - 34, 0, 68, 512); } }, { repeat: [1, T * n / 12] });
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(14, T * n).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.62, metalness: 0, envMapIntensity: 0.7 })); road.position.z = T * (n / 2 - 3); road.receiveShadow = true; W.add(road);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(14, T * n).rotateX(-Math.PI / 2), fotoStoff(new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.62, metalness: 0, envMapIntensity: 0.7 }), 'innen', 'betonboden', { m: 5, k: 0.75, r: 0.8, lokal: true, glanz: false })); road.position.z = T * (n / 2 - 3); road.receiveShadow = true; W.add(road);
     const grass = new THREE.Mesh(new THREE.PlaneGeometry(400, T * n).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#4d5a2c', roughness: 1 })); grass.position.set(0, -0.06, road.position.z); W.add(grass);
     const white = new THREE.MeshStandardMaterial({ color: '#fff4ea', roughness: 0.6 });
     W.add(inst(new THREE.BoxGeometry(0.16, 0.02, T), white, rep((z) => [[-6.6, 0.005, z + T / 2], [6.6, 0.005, z + T / 2]])));
@@ -87,7 +89,7 @@ export class HomeStage {
     for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(T * n, 1.05), new THREE.MeshStandardMaterial({ map: ads, roughness: 0.5, side: THREE.DoubleSide })); b.rotation.y = -s * Math.PI / 2; b.position.set(s * 10.4, 0.56, road.position.z); W.add(b); }
     W.add(inst(new THREE.CylinderGeometry(0.05, 0.05, 4.4, 6), new THREE.MeshStandardMaterial({ color: '#8d8890', roughness: 0.4, metalness: 0.7 }), rep((z) => Array.from({ length: 20 }, (_, i) => [(i % 2 ? -1 : 1) * 10.7, 2.2, z + (i >> 1) * 6]))));
     // Tribünen mit Dach und Zuschauern
-    const steel = new THREE.MeshStandardMaterial({ color: '#3d3a48', roughness: 0.7 }), roof = new THREE.MeshStandardMaterial({ color: '#efe6e2', roughness: 0.5, side: THREE.DoubleSide }), rows = 9;
+    const steel = fotoStoff(new THREE.MeshStandardMaterial({ color: '#3d3a48', roughness: 0.7 }), 'innen', 'beton', { m: 4, r: 0.8, lokal: true }), roof = new THREE.MeshStandardMaterial({ color: '#efe6e2', roughness: 0.5, side: THREE.DoubleSide }), rows = 9;
     W.add(inst(new THREE.BoxGeometry(1.2, 1, 52), steel, rep((z) => [-1, 1].flatMap((s) => Array.from({ length: rows }, (_, r) => [s * (14 + r * 1.2), (r * 0.62 + 0.9) / 2, z + 30, 1, r * 0.62 + 0.9, 1])))));
     W.add(inst(new THREE.BoxGeometry(13.5, 0.18, 54), roof, rep((z) => [[-19.5, 10.6, z + 30], [19.5, 10.6, z + 30]])));
     W.add(inst(new THREE.BoxGeometry(0.3, 11, 0.3), steel, rep((z) => [-1, 1].flatMap((s) => [4, 21, 39, 56].map((k) => [s * 25.4, 5.5, z + k])))));
@@ -135,9 +137,10 @@ export class HomeStage {
     const road = new THREE.Mesh(new THREE.PlaneGeometry(w * 2, LEN).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#8a8d98', transparent: true, opacity: 0.84, roughness: 0.3, metalness: 0.1, envMapIntensity: 0.9,
       map: canvasTex(512, 512, (x) => { x.fillStyle = '#26282f'; x.fillRect(0, 0, 512, 512); for (let i = 0; i < 20000; i++) { const v = 26 + Math.random() * 40 | 0; x.fillStyle = `rgba(${v},${v},${v + 8},.6)`; x.fillRect(Math.random() * 512, Math.random() * 512, 2, 2); } }, { repeat: [2, LEN / 8] }),
       roughnessMap: canvasTex(256, 256, (x) => { x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 256); x.filter = 'blur(12px)'; for (let i = 0; i < 26; i++) { x.fillStyle = 'rgba(20,20,20,.8)'; x.beginPath(); x.ellipse(Math.random() * 256, Math.random() * 256, 12 + Math.random() * 26, 22 + Math.random() * 34, 0, 0, 7); x.fill(); } }, { repeat: [1, LEN / 26] }) }));
+    fotoStoff(road.material, 'innen', 'betonboden', { m: 4, k: 0.85, r: 0.3, natur: true, glanz: false });
     road.position.set(0, 0, Z0 + LEN / 2); road.renderOrder = 0; sc.add(road);
     const deep = new THREE.Mesh(new THREE.PlaneGeometry(400, LEN * 1.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#07070d' })); deep.position.set(0, -26, road.position.z); sc.add(deep);
-    const slab = new THREE.MeshStandardMaterial({ color: '#4a4c57', roughness: 0.5, envMapIntensity: 0.6 }); for (const s of [-1, 1]) { const q = new THREE.Mesh(new THREE.BoxGeometry(5, 26, LEN), slab); q.position.set(s * (w + 2.5), -12.84, road.position.z); sc.add(q); }
+    const slab = fotoStoff(new THREE.MeshStandardMaterial({ color: '#4a4c57', roughness: 0.5, envMapIntensity: 0.6 }), 'innen', 'fliesen', { m: 2.4, r: 0.8 }); for (const s of [-1, 1]) { const q = new THREE.Mesh(new THREE.BoxGeometry(5, 26, LEN), slab); q.position.set(s * (w + 2.5), -12.84, road.position.z); sc.add(q); }
     { const l = []; for (let z = Z0; z < Z0 + LEN; z += 9) l.push([0, 0.01, z]); sc.add(inst(new THREE.PlaneGeometry(0.17, 3.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#b9bccb' }), l)); const e = inst(new THREE.PlaneGeometry(0.14, LEN).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#9a9caa' }), [[-w + 0.4, 0.01, road.position.z], [w - 0.4, 0.01, road.position.z]]); sc.add(e); }
     // Häuser links und rechts
     const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })(), H = [], hc = [];

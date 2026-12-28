@@ -1,6 +1,41 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildWheel, clean } from '../chase/CarLoft.js?v=20261227205159';
+import { buildWheel, clean } from '../chase/CarLoft.js?v=20261228103429';
+import { fotoAn } from '../utils/foto.js?v=20261228103429';
+
+// Sichtcarbon: echtes 2x2-Köper-Gewebe, berechnet aus der Lage im Auto (die Teile haben keine UV). Jedes Faserbündel glänzt nur quer zu
+// seiner Richtung, deshalb kippen Kette und Schuss je nach Blick zwischen hell und dunkel. Mittlere Entfernung: weiche Köper-Streifen, fern: glatt.
+// maske = true: nur Ecken mit aCa = 1 (zusammengefasste Teile mit mehreren Materialien)
+export function carbonStoff(mat, maske = false) {
+  if (!fotoAn('figur') || mat.userData.carbon) return mat; mat.userData.carbon = true;
+  const vor = mat.onBeforeCompile, key = mat.customProgramCacheKey, alt = key === THREE.Material.prototype.customProgramCacheKey ? vor.toString() : null;
+  mat.onBeforeCompile = (sh, r) => {
+    vor.call(mat, sh, r);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vCaP, vCaN; varying mat3 vCaM; ${maske ? 'attribute float aCa; varying float vCaK;' : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvCaP = position; vCaN = normal; vCaM = normalMatrix; ${maske ? 'vCaK = aCa;' : ''}`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vCaP, vCaN; varying mat3 vCaM; ${maske ? 'varying float vCaK;' : ''}\nvec3 caN; float caAn, caW;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  caN = vec3(0.0); caAn = ${maske ? 'step(0.5, vCaK)' : '1.0'}; caW = 0.5;
+  { vec3 an = abs(vCaN), A = vec3(1.0, 0.0, 0.0), B = vec3(0.0, 1.0, 0.0); vec2 q = vCaP.xy;
+    if (an.x > an.y && an.x > an.z) { q = vCaP.zy; A = vec3(0.0, 0.0, 1.0); } else if (an.y > an.z) { q = vCaP.xz; B = vec3(0.0, 0.0, 1.0); }
+    q *= 62.0; float px = length(fwidth(q)), nah = 1.0 - smoothstep(0.45, 1.0, px), mittel = 1.0 - smoothstep(1.3, 2.8, px);
+    if (caAn > 0.5) {
+      vec2 c = floor(q), f = q - c; float s = mod(c.x + c.y, 4.0); bool kette = s < 2.0;
+      float t = kette ? (s + f.y) * 0.5 : (s - 2.0 + f.x) * 0.5, quer = (kette ? f.x : f.y) - 0.5;
+      caW = mix(0.5, mix(0.5 + 0.5 * sin((q.x + q.y - 0.5) * 1.5708), kette ? 1.0 : 0.0, nah), mittel);
+      vec3 H = normalize(normalize(vViewPosition) + normalize((viewMatrix * vec4(0.35, 0.8, 0.3, 0.0)).xyz) + vec3(0.0, 0.0, 0.001));
+      float ha = dot(normalize(vCaM * A), H), hb = dot(normalize(vCaM * B), H); ha = pow(max(0.0, 1.0 - ha * ha), 6.0); hb = pow(max(0.0, 1.0 - hb * hb), 6.0);
+      float glanz = mix(ha * 0.72, hb, caW), rund = mix(0.8, (0.45 + 0.55 * sqrt(max(0.0, 1.0 - 3.6 * quer * quer))) * (0.7 + 0.3 * sin(t * 3.14159)), nah);
+      float faser = mix(1.0, 0.88 + 0.24 * fract(sin(floor((quer + 0.5) * 7.0) * 12.99 + dot(c, vec2(7.13, 3.71))) * 437.5), nah * (1.0 - smoothstep(0.08, 0.2, px)));
+      diffuseColor.rgb = vec3(0.92, 0.96, 1.06) * (0.007 + (0.014 + 0.085 * glanz) * rund * faser * (0.6 + 0.4 * caW));
+      caN = (kette ? A : B) * quer * 0.85 * nah + (kette ? B : A) * (t - 0.5) * 0.4 * nah;
+    } }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  if (caAn > 0.5) roughnessFactor = mix(0.44, 0.3, caW);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (caAn > 0.5) normal = normalize(normal + vCaM * caN);');
+  };
+  mat.customProgramCacheKey = () => 'carbon' + (maske ? 'M' : '') + (alt ?? key.call(mat));
+  return mat;
+}
 
 // Feine Bauteile fürs F1-Auto. Sie kommen EINMAL in die Modell-Vorlage und benutzen deren Materialien
 // (Carbon, Dark, Metal, Rim, Livery_*). Beim Zusammenfassen (bakeStatic) landen sie in den vorhandenen

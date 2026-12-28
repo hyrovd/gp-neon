@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261227205159';
-import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261227205159';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, F } from '../utils/foto.js?v=20261228103429';
+import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261228103429';
+import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261228103429';
 
 // Stadt mit freiem Straßen-Netz (Kreuzungen + Kanten statt Gitter): Grundlage für Follower City und die große Stadt.
 // map (alles in Metern): { w, h, cell, ox, oz, grid (0 frei, 1 niedrig, 2 hoch, 3 Wasser), nodes [[x, z]], edges [[a, b, breite, art, name, [x, z, …]]], roads [[breite, _, [x, z, …]]] }
@@ -45,7 +46,7 @@ export class NetCity {
     this.net = this; this.night = false;
     this.size = size; this.group = new THREE.Group(); this.group.name = 'City';
     this.curves = []; this.obstacles = []; this.cover = []; this.boxes = []; this.plazas = []; this.alleys = []; this.chunks = [];
-    this.far = 600; this.cullT = 0; this.quality = quality;
+    this.far = 600; this.cullT = 0; this.quality = quality; this.fotos = fotoLaden('stadt', quality);
     this.w = m.w; this.h = m.h; this.cell = m.cell; this.ox = m.ox; this.oz = m.oz;
     this.grid = m.grid;
     this.#graph(m);
@@ -358,10 +359,10 @@ export class NetCity {
   }
 
   #road() {
-    const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85, metalness: 0 }), hi = fein(this.quality); m.customProgramCacheKey = () => 'netRoad' + (hi ? 'F' : '') + this.ox + '/' + this.w;
+    const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85, metalness: 0 }), hi = fein(this.quality), fo = fotoAn('stadt'), fk = fotoKey('stadt'); m.customProgramCacheKey = () => 'netRoad' + fk + (hi ? 'F' : '') + this.ox + '/' + this.w;
     m.onBeforeCompile = (sh) => {
       worldPos(sh); sh.uniforms.uMap = { value: this.mapTex }; strasseNass(sh);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; uniform sampler2D uMap; uniform float uNassW, uRegenW, uZeitW; float rRough, rNass, rWell; ${NOISE}
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; uniform sampler2D uMap; uniform float uNassW, uRegenW, uZeitW; float rRough, rNass, rWell; ${NOISE}${fo ? fotoGlsl('stadt') : ''}
 float rdAt(vec2 q) { return texture2D(uMap, ${this.uvGlsl.replace('vWp.xz', 'q')}).r * 12.0 - 4.0; }`)
         .replace('#include <color_fragment>', `
         vec4 mp = texture2D(uMap, ${this.uvGlsl}); float rd = mp.r * 12.0 - 4.0;
@@ -370,6 +371,7 @@ float rdAt(vec2 q) { return texture2D(uMap, ${this.uvGlsl.replace('vWp.xz', 'q')
         float far = clamp(length(vViewPosition) / 90.0, 0.0, 1.0);
         float n1 = iN(p * 0.16), n2 = iN(p * 1.3), n3 = mix(iN(p * 19.0), 0.5, far), n4 = mix(iN(p * 47.0), 0.5, far);
         vec3 c = vec3(0.052, 0.054, 0.06) * (0.72 + n1 * 0.4 + n2 * 0.22) * (0.75 + n3 * 0.3 + n4 * 0.25);
+        ${fo ? `fotoWelt(vWp, vec3(0.0, 1.0, 0.0)); if (uFA > 0.5) c = fotoNatur(vec3(0.05, 0.051, 0.055) * (0.8 + n1 * 0.32 + n2 * 0.1), ${F('stadt', 'asphalt')}, 4.2, 1.0, 0.75);` : ''}
         float patchy = smoothstep(0.66, 0.68, iN(floor(p / vec2(5.0, 3.5)) * 3.7)); c *= 1.0 - patchy * 0.28;       // geflickte Stellen
         float cr = abs(iN(p * 0.42 + 9.0) - 0.5) + 0.03 * n2; c *= 1.0 - (1.0 - smoothstep(0.0, 0.012, cr)) * 0.5 * (1.0 - far);   // Risse
         float wear = 0.62 + 0.38 * smoothstep(0.25, 0.6, iN(p * 2.3) * 0.7 + n3 * 0.3);
@@ -377,13 +379,16 @@ float rdAt(vec2 q) { return texture2D(uMap, ${this.uvGlsl.replace('vWp.xz', 'q')
         c = mix(c, vec3(0.78), line * wear);
         float curb = 1.0 - smoothstep(-px, 0.0, rd);
         c = mix(c, vec3(0.42, 0.41, 0.39) * (0.8 + 0.3 * n2) * (0.88 + 0.12 * step(0.06, fract((p.x + p.y) * 0.7))), curb);
+        ${fo ? 'if (uFA > 0.5) { fWN *= 1.0 - 0.6 * line; }' : ''}
         rRough = mix(0.82 - n1 * 0.18, 0.6, line); rNass = 0.0; rWell = 0.0;
         ${hi ? STRASSE : ''}
+        ${fo && hi ? 'if (rNass > 0.02 && rNass < 0.98) rRough = rNass > 0.5 ? 0.03 : 0.8;' : ''}   // kein heller Saum am Pfützenrand
         ${STRASSE_NASS}
         diffuseColor.rgb = c;`)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + (hi ? STRASSE_KORN + STRASSE_RINGE : ''))
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = rRough;')
         .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )\n  radiance *= 1.0 - ${hi ? '0.2' : '0.78'} * uNassW;\n#endif`);
+      if (fo) fotoEinbau(sh, 'stadt', { an: '(1.0 - smoothstep(0.0, 0.25, rNass)) * (1.0 - min(1.0, uNassW * 0.8 + rWell))', glanz: false });
     };
     const T = 14, W = this.w * this.cell / T, H = this.h * this.cell / T, has = new Uint8Array(T * T);
     for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) if (this.roadF[j * this.w + i] > -1.5) has[Math.floor(j / this.h * T) * T + Math.floor(i / this.w * T)] = 1;

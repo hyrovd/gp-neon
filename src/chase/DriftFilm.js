@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { buildFigure, person } from './Figure.js?v=20261227205159';
-import { driftDeko } from './DriftDeko.js?v=20261227205159';
+import { buildFigure, fotoNachFarbe, person } from './Figure.js?v=20261228103429';
+import { driftDeko } from './DriftDeko.js?v=20261228103429';
+import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228103429';
 
 // Der Anfang von "Midnight Drift" (etwa 12 Sekunden): Parkhaus, Gegner, Startlinie, Fahne.
 const V = (x, y, z) => new THREE.Vector3(x, y, z), GX = 2600, HEX = (c, k) => new THREE.Color(c).multiplyScalar(k);
@@ -10,6 +11,7 @@ export class DriftFilm {
 
   // ------------------------------------------------------------ Parkhaus: Säulen, Neonröhren, glänzender Boden
   #garage() {
+    fotoLaden('stadt', this.P.game.settings.data.graphics.quality);
     const G = new THREE.Group(); G.name = 'DriftGarage'; G.position.x = GX; const std = (c, r = 0.9, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, envMapIntensity: 0.25 }), neon = (c, k = 2) => new THREE.MeshBasicMaterial({ color: HEX(c, k), toneMapped: false });
     // Boden mit gemalten Lichtspiegelungen der Röhren
     const c = document.createElement('canvas'); c.width = 512; c.height = 1024; const x = c.getContext('2d'); x.fillStyle = '#14151c'; x.fillRect(0, 0, 512, 1024);
@@ -19,12 +21,19 @@ export class DriftFilm {
     const ft = new THREE.CanvasTexture(c); ft.colorSpace = THREE.SRGBColorSpace; ft.anisotropy = 8;
     const add = (g, m, a, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(a, y, z); G.add(o); return o; };
     add(new THREE.PlaneGeometry(26, 64).rotateX(-Math.PI / 2), this.floor = new THREE.MeshStandardMaterial({ color: '#6a6a74', envMapIntensity: 0.25, map: ft, emissiveMap: ft, emissive: '#ffffff', emissiveIntensity: 0.8, roughness: 0.25, metalness: 0.2 }), 0, 0.01, 0);
-    add(new THREE.BoxGeometry(26, 0.4, 64), std('#2b2d36'), 0, 4.5, 0); const wall = std('#343744'); for (const s of [1, -1]) add(new THREE.BoxGeometry(0.4, 4.6, 64), wall, s * 13, 2.2, 0); for (const s of [1, -1]) add(new THREE.BoxGeometry(26, 4.6, 0.4), wall, 0, 2.2, s * 32);
-    const pil = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 4.4, 0.8), std('#50545f'), 14), band = new THREE.InstancedMesh(new THREE.BoxGeometry(0.84, 0.35, 0.84), neon('#ffd23a', 0.7), 14), tA = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.1, 6), neon('#ff2e88', 2.6), 8), tB = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.1, 6), neon('#27d7ff', 2.4), 8), m = new THREE.Matrix4();
+    if (fotoAn('stadt')) {   // die Lichtflecken am Boden leuchten selbst: auch dort soll man den Beton sehen
+      const fm = this.floor; fm.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', 'vec3 fVor = max(diffuseColor.rgb, vec3(0.0005));\n#include <color_fragment>\nvec3 fMal = clamp(diffuseColor.rgb / fVor, 0.0, 2.2);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= fMal;'); };
+      fm.customProgramCacheKey = () => 'driftBoden'; fotoStoff(fm, 'stadt', 'betonboden', { m: 4.5, r: 0.55, natur: true, glanz: false });
+    }
+    const beton = (m, n = 'beton', o = {}) => fotoStoff(m, 'stadt', n, { m: 3.2, r: 1.1, glanz: false, ...o });
+    add(new THREE.BoxGeometry(26, 0.4, 64), beton(std('#2b2d36'), 'betonboden', { natur: true }), 0, 4.5, 0); const wall = beton(std('#343744'), 'ziegelalt', { m: 2.6 }); for (const s of [1, -1]) add(new THREE.BoxGeometry(0.4, 4.6, 64), wall, s * 13, 2.2, 0); for (const s of [1, -1]) add(new THREE.BoxGeometry(26, 4.6, 0.4), wall, 0, 2.2, s * 32);
+    const pil = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 4.4, 0.8), beton(std('#50545f')), 14), band = new THREE.InstancedMesh(new THREE.BoxGeometry(0.84, 0.35, 0.84), neon('#ffd23a', 0.7), 14), tA = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.1, 6), neon('#ff2e88', 2.6), 8), tB = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.1, 6), neon('#27d7ff', 2.4), 8), m = new THREE.Matrix4();
     for (let k = 0; k < 14; k++) { const px = k % 2 ? 5.6 : -5.6, z = -27 + Math.floor(k / 2) * 9; pil.setMatrixAt(k, m.makeTranslation(px, 2.2, z)); band.setMatrixAt(k, m.makeTranslation(px, 1.1, z)); } for (let k = 0; k < 8; k++) { tA.setMatrixAt(k, m.makeTranslation(-3.2, 4.2, -28 + k * 8)); tB.setMatrixAt(k, m.makeTranslation(3.2, 4.2, -28 + k * 8)); } G.add(pil, band, tA, tB);
     // Leuchtschrift an der Rückwand
     const s = document.createElement('canvas'); s.width = 1024; s.height = 256; const y = s.getContext('2d'); y.textAlign = 'center'; y.textBaseline = 'middle'; y.font = 'italic 900 118px system-ui'; for (const [b, col, w] of [[44, '#ff2e88', 0], [18, '#ff2e88', 0], [6, '#ffd9ea', 1]]) { y.shadowColor = '#ff2e88'; y.shadowBlur = b; y.fillStyle = w ? '#fff' : col; y.fillText('MIDNIGHT DRIFT', 512, 100, 980); } y.shadowColor = '#27e7ff'; y.shadowBlur = 20; y.fillStyle = '#c9fbff'; y.font = '900 62px "Hiragino Sans",sans-serif'; y.fillText('真夜中ドリフト', 512, 205); const st = new THREE.CanvasTexture(s); st.colorSpace = THREE.SRGBColorSpace;
-    add(new THREE.PlaneGeometry(13, 3.25), new THREE.MeshBasicMaterial({ map: st, transparent: true, toneMapped: false, color: HEX('#ffffff', 1.5) }), 0, 2.5, 31.7).rotation.y = Math.PI; driftDeko(G); return G;
+    add(new THREE.PlaneGeometry(13, 3.25), new THREE.MeshBasicMaterial({ map: st, transparent: true, toneMapped: false, color: HEX('#ffffff', 1.5) }), 0, 2.5, 31.7).rotation.y = Math.PI; driftDeko(G);
+    if (fotoAn('stadt')) for (const o of G.children) if (o.material.isMeshStandardMaterial && o.material.vertexColors && !o.material.userData.foto) { fotoNachFarbe(o.geometry, 'stadt', { '#3b3e49': 'beton', '#6a717c': 'wellblech', '#59606c': 'wellblech' }); fotoStoff(o.material, 'stadt', null, { m: 2.2, r: 0.9 }); }
+    return G;
   }
   #people() {
     const low = this.P.game.settings.data.graphics.quality === 'low'; this.crowd = Array.from({ length: low ? 5 : 10 }, (_, k) => { const f = buildFigure(person(k * 3 + 2)); this.P.game.scene.add(f.root); return { f, pose: ['cheer', 'clap', 'dance', 'talk', 'point'][k % 5], on: true }; });

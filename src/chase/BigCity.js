@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261227205159';
-import { buildingMaterial } from './City.js?v=20261227205159';
-import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261227205159';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261227205159';
-import { kranGeo, schiff } from './Hafen.js?v=20261227205159';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261227205159';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261227205159';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261227205159';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261228103429';
+import { buildingMaterial } from './City.js?v=20261228103429';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261228103429';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261228103429';
+import { kranGeo, schiff } from './Hafen.js?v=20261228103429';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261228103429';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F } from '../utils/foto.js?v=20261228103429';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261228103429';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261228103429';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -166,7 +167,9 @@ const PATTERN = {
   stein: 'float r0 = floor(vWp.y / 0.8); vec2 b = vec2(fract(q.x / 1.6 + 0.5 * mod(r0, 2.0)), fract(vWp.y / 0.8)); c *= 1.0 - 0.3 * (1.0 - step(0.02, b.x) * step(0.035, b.y)) * (1.0 - f); c *= 0.84 + 0.2 * iN(q * 0.9) + 0.12 * iN(vec2(floor(q.x / 1.6 + 0.5 * mod(r0, 2.0)) * 2.3, r0 * 4.7));',
   laub: 'c *= 0.62 + 0.4 * iN(q * 2.2) + 0.45 * mix(iN(q * 9.0), 0.5, f);',
 };
+const MFOTO = { putz: ['putz', 3.5, 0.9], ziegel: ['dachrot', 2.4, 1.2], stein: ['ziegelhell', 3.4, 1.1] };
 function patterned(mat, kind) {
+  if (fotoAn('stadt') && MFOTO[kind]) { const [n, m, r] = MFOTO[kind]; return fotoStoff(mat, 'stadt', n, { m, r }); }
   mat.onBeforeCompile = (sh) => {
     worldPos(sh);
     sh.vertexShader = sh.vertexShader.replace('vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;', `
@@ -237,10 +240,11 @@ export class BigCity extends NetCity {
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) hs[j * (n + 1) + i] = X(j) < -320 ? D.height(X(i), X(j)) : 0;
     const col = new THREE.Color(), put = { city: '#8b8a86', mitte: '#78a04a', strand: '#e2cc98', hafen: '#85857f', flug: '#84a84e', villa: '#66a03c', berg: '#7a8a4e' };
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 6 });
+    const fo = fotoAn('stadt'), fk = fotoKey('stadt'); mat.customProgramCacheKey = () => 'bigBoden' + fk;
     mat.onBeforeCompile = (sh) => {
       worldPos(sh); sh.uniforms.uMap = { value: this.mapTex };
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; uniform sampler2D uMap; ${NOISE}`).replace('#include <color_fragment>', `#include <color_fragment>
-        { vec2 p = vWp.xz; if (texture2D(uMap, ${this.uvGlsl}).g * 51.0 - 40.0 < -0.3) discard;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; uniform sampler2D uMap; ${NOISE}${fo ? fotoGlsl('stadt') : ''}`).replace('#include <color_fragment>', `#include <color_fragment>
+        { ${fo ? 'vec3 bas = diffuseColor.rgb; fotoWelt(vWp, cross(dFdx(vWp), dFdy(vWp)));' : ''} vec2 p = vWp.xz; if (texture2D(uMap, ${this.uvGlsl}).g * 51.0 - 40.0 < -0.3) discard;
           float f = clamp(length(vViewPosition) / 90.0, 0.0, 1.0), a = iN(p * 0.05), b = iN(p * 0.6), c = mix(iN(p * vec2(8.0, 6.0)), 0.5, f), d = mix(iN(p * 27.0), 0.5, f);
           vec3 N = normalize(cross(dFdx(vWp), dFdy(vWp))); float steep = smoothstep(0.86, 0.7, abs(N.y) + (b - 0.5) * 0.12) * step(0.5, vWp.y);
           vec3 rock = mix(vec3(0.2, 0.17, 0.14), vec3(0.36, 0.32, 0.27), iN(vec2(p.x * 0.11 + p.y * 0.05, vWp.y * 0.35)));
@@ -267,7 +271,18 @@ export class BigCity extends NetCity {
           } else if (grey) {   // Gehweg: je Viertel andere Pflastersteine
             float zq = iN(floor(p / 64.0) * 3.3 + 7.0); vec2 pc = floor(p); float ck = mod(pc.x + pc.y, 2.0), bd = step(0.86, fract((p.x + 2.0) / 8.0)) + step(0.86, fract((p.y + 2.0) / 8.0));
             vec3 t1 = zq < 0.38 ? vec3(1.28, 0.98, 0.78) : zq < 0.5 ? vec3(1.2, 1.1, 0.86) : zq < 0.62 ? vec3(0.86, 1.03, 1.16) : vec3(1.22, 0.9, 0.84);
-            diffuseColor.rgb *= t1 * (0.93 + 0.14 * ck * (1.0 - f)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (zq < 0.5 ? vec3(0.82, 0.5, 0.4) : vec3(0.5, 0.68, 0.82)), min(bd, 1.0) * 0.75); vec2 g = abs(fract(p / 2.0) - 0.5); diffuseColor.rgb *= 1.0 - 0.22 * smoothstep(0.47, 0.49, max(g.x, g.y)) * (1.0 - f); } }`);
+            diffuseColor.rgb *= t1 * (0.93 + 0.14 * ck * (1.0 - f)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (zq < 0.5 ? vec3(0.82, 0.5, 0.4) : vec3(0.5, 0.68, 0.82)), min(bd, 1.0) * 0.75); vec2 g = abs(fract(p / 2.0) - 0.5); diffuseColor.rgb *= 1.0 - 0.22 * smoothstep(0.47, 0.49, max(g.x, g.y)) * (1.0 - f); }
+          ${fo ? `if (uFA > 0.5) {   // echte Fotos statt gemalter Muster
+            // erst wählen, dann höchstens drei Zugriffe
+            float zq = iN(floor(p / 64.0) * 3.3 + 7.0); bool haf = grey && p.x > 640.0 && p.y > -90.0, str = !grey && bas.r > bas.g; vec3 t = vec3(0.88 + 0.24 * a);
+            if (grey) diffuseColor.rgb = haf ? foto(diffuseColor.rgb, ${F('stadt', 'beton')}, 5.0, 0.9, 0.7) : foto((zq < 0.38 ? vec3(0.27, 0.235, 0.2) : zq < 0.5 ? vec3(0.3, 0.26, 0.2) : zq < 0.62 ? vec3(0.27, 0.265, 0.26) : vec3(0.27, 0.2, 0.165)) * t, zq < 0.38 ? ${F('stadt', 'gehweg')} : zq < 0.5 ? ${F('stadt', 'platten')} : zq < 0.62 ? ${F('stadt', 'kopfstein')} : ${F('stadt', 'pflaster')}, 2.8, 1.0, 1.1);
+            else {
+              diffuseColor.rgb = fotoNatur(str ? vec3(0.62, 0.5, 0.33) * (0.85 + 0.3 * a) : diffuseColor.rgb * vec3(1.0, 0.95, 0.9), str ? ${F('stadt', 'sand')} : ${F('stadt', 'gras')}, 3.0, 1.0, 1.0);
+              float tr = str ? 0.0 : max(steep, smoothstep(0.56, 0.7, iN(p * 0.09 + 13.0) * 0.75 + 0.25 * b));
+              if (tr > 0.01) { bool fe = steep > 0.02; vec3 wn = fWN, e1 = fotoNatur(fe ? vec3(0.3, 0.27, 0.23) * (0.8 + 0.4 * a) : mix(vec3(0.13, 0.1, 0.06), bas, 0.35), fe ? ${F('stadt', 'fels')} : ${F('stadt', 'erde')}, fe ? 9.0 : 3.0, 1.0, fe ? 1.5 : 1.1); diffuseColor.rgb = mix(diffuseColor.rgb, e1, tr); fWN = mix(wn, fWN, tr); }
+            }
+          }` : ''} }`);
+      if (fo) fotoEinbau(sh, 'stadt');
     };
     if (fein(this.quality)) {
       const L = D.L, G = this.grid, nah = (x, z, l, r) => l.some(([a, b]) => Math.abs(a - x) < r && Math.abs(b - z) < r);
@@ -291,7 +306,7 @@ export class BigCity extends NetCity {
 
   // ------------------------------------------------------------ Häuser
   #towers(L) {
-    const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), mat = buildingMaterial(false), pal = ['#e8dcc4', '#e9a07c', '#f0c669', '#8fc4bd', '#9cc0de', '#e58f8a', '#f3efe4', '#b7cf9a', '#c9a6cf', '#d98a55', '#6fa7b8', '#efd9b0'];
+    const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), mat = buildingMaterial(false), pal = fotoAn('stadt') ? ['#efe4cd', '#dcb496', '#e6cf9c', '#b4c6c0', '#b7c5d0', '#d3a28f', '#f5f1e8', '#c5ccae', '#c2b6c0', '#cf9f78', '#9db1b8', '#ecdcbc'] : ['#e8dcc4', '#e9a07c', '#f0c669', '#8fc4bd', '#9cc0de', '#e58f8a', '#f3efe4', '#b7cf9a', '#c9a6cf', '#d98a55', '#6fa7b8', '#efd9b0'];
     const all = [...L.towers.map((t) => [t[0], t[1], t[2], t[3], t[4], 0, t[5]]), ...L.tops.map((t) => [t[0], t[1], t[2], t[3], t[4] - t[5], t[5], null])];
     this.#inst(box, mat, all.filter((t) => !t[6]), (o, P, E, Z) => { P.set(o[0], o[5] || -0.2, o[1]); Z.set(o[2], o[4], o[3]); }, { color: (o, C) => C.set(pal[Math.floor(hash(o[0], o[1]) * pal.length)]) });
     // Dachaufbauten + Brüstung
@@ -309,7 +324,7 @@ export class BigCity extends NetCity {
 
   // Bank, Juwelier, Casino: Säulen, Vordach, Treppe, großes Schild
   #landmark(k, p) {
-    const G = new THREE.Group(), look = { bank: ['#e9e2d0', '#cbb98f', 'APEX BANK', '#ffd77a', '#23324a'], juwelier: ['#23262f', '#c9a24a', 'JUWELIER', '#fff1c4', '#101218'], casino: ['#7a1430', '#e8b84a', 'CASINO ROYAL APEX', '#ffe27a', '#4a0a1c'] }[k];
+    const G = new THREE.Group(), look = { bank: ['#e9e2d0', '#cbb98f', 'APEX BANK', '#ffd77a', '#23324a'], juwelier: [fotoAn('stadt') ? '#6b6f7a' : '#23262f', '#c9a24a', 'JUWELIER', '#fff1c4', '#101218'], casino: ['#7a1430', '#e8b84a', 'CASINO ROYAL APEX', '#ffe27a', '#4a0a1c'] }[k];
     const mk = (geo, c, o = {}) => { const m = new THREE.Mesh(geo, patterned(new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, ...o }), 'stein')); m.castShadow = m.receiveShadow = true; G.add(m); return m; };
     mk(new THREE.BoxGeometry(p.w, p.h, p.d), look[0]).position.set(0, p.h / 2, -p.d / 2);
     mk(new THREE.BoxGeometry(p.w + 1.6, 1.2, p.d + 1.6), look[1], { metalness: k === 'bank' ? 0 : 0.6, roughness: 0.35 }).position.set(0, p.h, -p.d / 2);
@@ -367,8 +382,10 @@ export class BigCity extends NetCity {
     const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), rib = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, metalness: 0.25 });
     rib.onBeforeCompile = (sh) => { worldPos(sh); sh.vertexShader = sh.vertexShader.replace('vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;', 'vWp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <color_fragment>', '#include <color_fragment>\n  { float f = 1.0 - clamp(length(vViewPosition) / 80.0, 0.0, 1.0); diffuseColor.rgb *= 1.0 - 0.28 * f * smoothstep(0.2, 0.8, abs(fract((vWp.x + vWp.z) * 1.6) - 0.5) * 2.0); }'); };
     const cc = ['#c8432e', '#2a62a8', '#e0a12c', '#3b8f5a', '#d7d9dc', '#7b3b8c', '#e2661f'];
+    const halle = fotoAn('stadt') ? fotoStoff(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, metalness: 0.25 }), 'stadt', 'wellblech', { m: 2.6, r: 1.3 }) : rib;
+    if (fotoAn('stadt')) fotoStoff(rib, 'stadt', 'fabrikblech', { m: 2.6, r: 1.4, k: 0.9 });
     this.#inst(box, rib, L.boxes, (o, P, E, Z) => { P.set(o[0], o[1], o[2]); Z.set(12.2, 2.58, 2.44); }, { color: (o, C) => C.set(cc[Math.floor(o[3] * cc.length)]) });
-    this.#inst(box, rib, L.sheds, (o, P, E, Z) => { P.set(o[0], -0.2, o[1]); Z.set(o[2], o[4], o[3]); }, { color: (o, C) => C.set(['#9fb3bf', '#b9a58a', '#8795a0'][Math.floor(o[5] * 3)]) });
+    this.#inst(box, halle, L.sheds, (o, P, E, Z) => { P.set(o[0], -0.2, o[1]); Z.set(o[2], o[4], o[3]); }, { color: (o, C) => C.set(['#9fb3bf', '#b9a58a', '#8795a0'][Math.floor(o[5] * 3)]) });
     this.#inst(new THREE.CylinderGeometry(0.02, 0.72, 1, 4, 1).rotateY(Math.PI / 4).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: '#5c6670', roughness: 0.6 }), L.sheds, (o, P, E, Z) => { P.set(o[0], o[4] - 0.2, o[1]); Z.set(o[2], 2.4, o[3]); });
     this.#inst(kranGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3 }), L.cranes, (o, P) => P.set(o[0], 0, o[1]));
     // Frachtschiff am Kai
@@ -407,7 +424,7 @@ export class BigCity extends NetCity {
     this.#tiled([[palm, mat]], L.palms, pos, low ? 260 : 520); if (fein(this.quality)) baeume((...a) => this.#tiled(...a), L.trees, pos, this.quality === 'ultra', this.laubT = { value: 0 }); else this.#tiled([[tree, mat]], L.trees, pos, low ? 220 : 430); if (fein(this.quality)) this.#tiled([[tanne(), mat]], L.pines, pos, 230); this.#tiled([[pine, mat, fein(this.quality) ? { ab: 230 } : {}]], L.pines, pos, low ? 300 : 650);
     const um = mergeGeometries([col(new THREE.CylinderGeometry(0.04, 0.04, 2.3, 5).translate(0, 1.15, 0), '#eeeeee'), col(new THREE.ConeGeometry(1.5, 0.6, 10, 1, true).translate(0, 2.3, 0), '#ffffff'), col(new THREE.BoxGeometry(0.7, 0.25, 1.9).translate(1.4, 0.2, 0), '#ffffff')]);
     this.#tiled([[um, mat]], L.umbrellas, (o, P, E) => { P.set(o[0], -0.1, o[1]); E.y = o[2] * 6; }, 300, { color: (o, C) => C.set(['#ff5a4e', '#ffd23a', '#3aa8ff', '#ffffff', '#ff8ac0'][Math.floor(o[2] * 5)]) });
-    this.#inst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#5f9140', roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), L.parks, (o, P, E, Z) => { P.set(o[0], -0.04, o[1]); Z.set(o[2], 1, o[3]); }, { shadow: false });
+    this.#inst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), fotoStoff(new THREE.MeshStandardMaterial({ color: '#5f9140', roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 'stadt', 'gras', { m: 3, natur: true }), L.parks, (o, P, E, Z) => { P.set(o[0], -0.04, o[1]); Z.set(o[2], 1, o[3]); }, { shadow: false });
   }
 
   #tunnel(t) {

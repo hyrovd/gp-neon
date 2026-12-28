@@ -1,7 +1,8 @@
-import { enhanceTemplate, addBodyText } from './CarDetails.js?v=20261227205159';
+import { enhanceTemplate, addBodyText, carbonStoff } from './CarDetails.js?v=20261228103429';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadModel } from '../utils/models.js?v=20261227205159';
+import { loadModel } from '../utils/models.js?v=20261228103429';
+import { fotoAn, fotoLaden, fotoNr, fotoStoff } from '../utils/foto.js?v=20261228103429';
 
 // Lädt das Auto-Modell aus Blender einmal und erzeugt daraus beliebig viele lackierte Kopien.
 // Die Lackier-Slots heißen wie die Materialien in blender/build_car.py.
@@ -48,7 +49,14 @@ const FINISH = {
 // opts  = { number, text, shape: { Teilname: [sx, sy, sz] }, extras: ['fin', ...] }
 // Detailstufe der Autos: 'high' = Lack mit Klarlack-Schicht, sonst einfacher (schneller) Lack
 let carDetail = 'high';
-export function setCarDetail(level) { carDetail = level; }
+export function setCarDetail(level) { carDetail = level; fotoLaden('figur', level); }
+// Gummi-Foto auf Reifen und Gewebe auf Carbon. userData.auto = nur unsere Zusätze, die Teile dürfen trotzdem zusammengefasst werden
+const GUMMI = { m: 0.32, r: 1.2, lokal: true };
+function oberflaeche(m, name) {
+  if (!fotoAn('figur')) return;
+  if (name === 'Tire') fotoStoff(m, 'figur', 'gummi', GUMMI); else if (name === 'Carbon') carbonStoff(m); else return;
+  m.userData.auto = true;
+}
 
 export function createCarModel(livery, opts = {}) {
   const root = template.clone(true);
@@ -81,6 +89,7 @@ export function createCarModel(livery, opts = {}) {
       } else {
         m = src.clone();
         if (slots[name]) m.color.set(slots[name]);
+        oberflaeche(m, name);
       }
       m.name = name;
       cache[name] = m;
@@ -114,7 +123,7 @@ export function createCarModel(livery, opts = {}) {
 // ihre Farbe wandert in die Ecken (Vertex-Farben). Sieht gleich aus, ist aber ~3x schneller.
 // Bewegliche Teile (Räder, DRS-Klappe) werden je für sich zusammengefasst.
 function surfaceKey(m, coarse = false) {
-  if (m.map || m.transparent || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return null; // eigene Gruppe
+  if (m.map || m.transparent || (m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile && !m.userData.auto)) return null; // eigene Gruppe
   const em = m.emissive && m.emissiveIntensity > 0 && m.emissive.getHex() ? m.emissive.getHexString() + m.emissiveIntensity : '';
   if (coarse) return [m.metalness >= 0.5 ? 1 : 0, em].join('|');   // Räder: nur Metall / kein Metall
   // Carbon bleibt eine eigene Gruppe (bekommt in Ultra eine andere Oberfläche als der Lack)
@@ -132,6 +141,7 @@ function mergeGroup(meshes, space, keepColors, coarse = false) {
   const out = [];
   for (const { mat, list, vc } of groups.values()) {
     if (list.length === 1 && !vc) { out.push(null); continue; }
+    const ist = (o, n) => fotoAn('figur') && o.material.name === n, reifen = list.some((o) => ist(o, 'Tire')), carbon = list.some((o) => ist(o, 'Carbon')), nurCarbon = carbon && list.every((o) => ist(o, 'Carbon'));
     const geos = list.map((o) => {
       const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
       const m = new THREE.Matrix4().multiplyMatrices(space, o.matrixWorld);
@@ -144,6 +154,8 @@ function mergeGroup(meshes, space, keepColors, coarse = false) {
         const n = g.attributes.position.count, c = o.material.color, arr = new Float32Array(n * 3);
         for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
         g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+        if (reifen) fotoNr(g, 'figur', ist(o, 'Tire') ? 'gummi' : null);
+        if (carbon && !nurCarbon) g.setAttribute('aCa', new THREE.BufferAttribute(new Float32Array(n).fill(ist(o, 'Carbon') ? 1 : 0), 1));
       }
       return g;
     });
@@ -155,6 +167,9 @@ function mergeGroup(meshes, space, keepColors, coarse = false) {
       material.color.set('#ffffff');
       material.vertexColors = true;
       material.name = 'Merged_' + mat.name;
+      for (const k of ['foto', 'carbon', 'auto']) delete material.userData[k];   // die Kopie hat die Shader-Zusätze verloren -> neu anhängen
+      if (reifen) fotoStoff(material, 'figur', null, GUMMI);
+      if (carbon) carbonStoff(material, !nurCarbon);
     }
     const mesh = new THREE.Mesh(merged, material);
     mesh.castShadow = true;

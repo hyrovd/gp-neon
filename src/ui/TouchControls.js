@@ -90,21 +90,27 @@ export class TouchControls {
     this.freePedals = () => { if (F.size) { F.clear(); set(); } };
   }
 
-  // Joystick zum Laufen: Richtung und Tempo stufenlos, ganz außen = rennen
+  // Joystick zum Laufen: Richtung und Tempo stufenlos, ganz außen = rennen, zweimal kurz antippen = ducken
   #bindStick() {
-    const s = this.root.querySelector('.t-stick'), k = s.querySelector('b'); let id = null;
+    const s = this.root.querySelector('.t-stick'), k = s.querySelector('b'); let id = null, t0 = 0, weit = 0, tipp = -1e9;
     const move = (e) => {
       const r = s.getBoundingClientRect(), R = r.width / 2 - 8; let x = (e.clientX - r.left - r.width / 2) / R, y = (e.clientY - r.top - r.height / 2) / R;
       const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+      weit = Math.max(weit, Math.hypot(e.clientX - s._x, e.clientY - s._y));
       const run = l > (this.input.stick?.run ? 0.82 : 0.92), m = Math.min(1, l);
       if (run && !this.input.stick?.run) navigator.vibrate?.(12);
       this.input.stick = m < 0.14 ? { x: 0, y: 0, run: false } : { x, y: -y, run };
       k.style.transform = `translate(${x * R * 0.72}px, ${y * R * 0.72}px)`; s.classList.toggle('run', run); s.classList.add('on');
     };
     const end = () => { id = null; this.input.stick = null; k.style.transform = ''; s.classList.remove('run', 'on'); };
-    s.addEventListener('pointerdown', (e) => { if (id != null) return; e.preventDefault(); id = e.pointerId; s.setPointerCapture?.(id); move(e); });
+    s.addEventListener('pointerdown', (e) => { if (id != null) return; e.preventDefault(); id = e.pointerId; s.setPointerCapture?.(id); s._x = e.clientX; s._y = e.clientY; weit = 0; t0 = performance.now(); move(e); });
     s.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
-    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) s.addEventListener(t, (e) => { if (e.pointerId === id) end(); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) s.addEventListener(t, (e) => {
+      if (e.pointerId !== id) return; end();
+      if (t !== 'pointerup' || !document.body.classList.contains('pu-foot')) return;
+      const n = performance.now(); if (n - t0 > 220 || weit > 14) { tipp = -1e9; return; }
+      if (n - tipp < 380) { tipp = -1e9; navigator.vibrate?.(14); this.input.press('drs', true); setTimeout(() => this.input.press('drs', false), 120); } else tipp = n;
+    });
     s.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('blur', () => { end(); this.freePedals?.(); }); this.freeStick = end;
     const h = this.root.querySelector('.t-hand');

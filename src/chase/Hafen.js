@@ -1,5 +1,7 @@
 import * as T from 'three';
-import { Topf, box, cyl, ring } from '../world/Topf.js?v=20261227205159';
+import { Topf, box, cyl, ring } from '../world/Topf.js?v=20261228103429';
+import { fotoFarben } from './Varianten.js?v=20261228103429';
+import { fotoStoff } from '../utils/foto.js?v=20261228103429';
 
 // Hafen: Containerbrücken aus Stahlfachwerk und ein Frachtschiff mit Aufbau, Reling, Rettungsbooten und Festmacherleinen.
 const PI = Math.PI;
@@ -22,7 +24,7 @@ export function kranGeo() {
   for (const x of [-1, 1]) for (const z of [-3.6, 3.6]) s([34 + x, 21, z], [34 + x, 34, z * 0.4], 0.09, S); B(34, 20.8, 0, 2.5, 0.5, 12, '#f0c02a'); B(34, 19.2, 0, 2.44, 2.58, 12.2, '#2a62a8'); for (let k = 0; k < 24; k++) for (const x of [-1.24, 1.24]) B(34 + x, 19.2, -5.8 + k * 0.5, 0.06, 2.3, 0.2, '#214f88');
   // Treppe am Bein
   for (let k = 0; k < 8; k++) { const y = 2 + k * 3.8, a = k % 2 ? 1 : -1; strebe(t, [-8.3, y, 8 - a * 2], [-8.3, y + 3.8, 8 + a * 2], 0.3, G); B(-8.3, y + 3.8, 8 + a * 2.3, 1, 0.1, 1.2, G); }
-  return t.mesh(new T.MeshBasicMaterial()).geometry;
+  const g = fotoFarben(t.mesh(new T.MeshBasicMaterial()).geometry, { [R]: 'fabrikblech', [D]: 'fabrikblech', '#2a62a8': 'fabrikblech', '#214f88': 'fabrikblech', '#e8ebee': 'wellblech' }); g.name = 'kran'; return g;   // das Foto-Material dazu setzt umlandBauen
 }
 
 export function schiff(low) {
@@ -45,7 +47,7 @@ export function schiff(low) {
   // Festmacherleinen, Fender und Gangway zur Kaimauer (Schiff liegt mit der linken Seite am Kai)
   for (const [z, d] of [[-60, -8], [-52, 9], [46, -9], [66, 7]]) { const a = [-10.5 * (z < -55 ? 0.62 : 1), 6.6, z], b = [-24, 0.4, z + d]; let v = a; for (let k = 1; k <= 8; k++) { const u = k / 8, p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - Math.sin(u * PI) * 0.8, a[2] + (b[2] - a[2]) * u]; strebe(t, v, p, 0.12, '#d9c9a0'); v = p; } }
   for (let z = -40; z < 50; z += 11) { t.add(ring(0.7, 0.28, 16), '#1a1b1f', -12.3, 1.2, z, 0, PI / 2); }
-  const M = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.12 }), a = t.mesh(M, true); G.add(a); G.add(l.mesh(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new T.Color(1.5, 1.4, 1.2) })));
+  const M = fotoStoff(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.12 }), 'stadt', null, { m: 3.6, k: 0.9, r: 0.8 }), a = t.mesh(M, true); fotoFarben(a.geometry, { [N]: 'beton', '#8f2a20': 'putzalt', [W]: 'beton', '#c8432e': 'beton', '#59636f': 'fabrikblech' }); G.add(a);   /* Rumpf: verwitterter Anstrich, unten fleckiger Rostschutz */ G.add(l.mesh(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new T.Color(1.5, 1.4, 1.2) })));
   // Schiffsname an Bug und Seite
   const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const x = c.getContext('2d'); x.font = 'italic 900 104px system-ui'; x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('APEX OCEAN', 512, 68); const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8; const nm = new T.MeshStandardMaterial({ map: tx, transparent: true, roughness: 0.6, depthWrite: false });
   for (const s of [-1, 1]) { const q = new T.Mesh(new T.PlaneGeometry(30, 3.75), nm); q.position.set(s * 12.06, 3.9, -24); q.rotation.y = s * PI / 2; G.add(q); }

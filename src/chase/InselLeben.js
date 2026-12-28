@@ -1,13 +1,15 @@
 import * as T from 'three';
-import { tuerTeile } from './InselHaus.js?v=20261227205159';
+import { tuerTeile } from './InselHaus.js?v=20261228103429';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fein, Gras, baeume } from './Details.js?v=20261227205159';
-import { moebel, wagen, AUTOS, AUTO_L, LACKE } from './Varianten.js?v=20261227205159';
+import { fein, Gras, baeume } from './Details.js?v=20261228103429';
+import { moebel, wagen, AUTOS, AUTO_L, LACKE, mitFoto, verbinde, fotoFarben } from './Varianten.js?v=20261228103429';
+import { fotoStoff } from '../utils/foto.js?v=20261228103429';
 
 // Follower City zum Leben erwecken: parkende Autos, Bänke, Tonnen, Cafés, Bäume, Poller am Kai, Dachtechnik, Liegen am Strand und echtes Gras.
 // Alles steht nach festen Regeln (kein Zufall zur Laufzeit), damit bei Freunden dieselben Autos am selben Platz parken.
 const h2 = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
-const farbe = (g, c) => { g = g.index ? g.toNonIndexed() : g; const k = new T.Color(c), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) k.toArray(a, i); g.setAttribute('color', new T.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
+const STOFF = { '#6b4e35': 'rinde', '#b9bfc6': 'wellblech', '#98a0a8': 'wellblech' };   // Farbe -> Foto
+const farbe = (g, c, foto = STOFF[c]) => { g = g.index ? g.toNonIndexed() : g; const k = new T.Color(c), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) k.toArray(a, i); g.setAttribute('color', new T.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return mitFoto(g, foto); };
 const bx = (x, y, z, w, h, d, c) => farbe(new T.BoxGeometry(w, h, d).translate(x, y + h / 2, z), c), cy = (x, y, z, a, b, h, c, n = 10) => farbe(new T.CylinderGeometry(a, b, h, n).translate(x, y + h / 2, z), c);
 const ST = 3;   // Raster für Boden (Gras / Sand)
 
@@ -53,13 +55,13 @@ export class InselLeben {
     const inst = (geo, mat, list, f, { shadow = true, color } = {}) => { const m = new T.InstancedMesh(geo, mat, list.length), M = new T.Matrix4(), P = new T.Vector3(), Q = new T.Quaternion(), E = new T.Euler(), Z = new T.Vector3(), C = new T.Color(); list.forEach((o, i) => { P.set(0, 0, 0); E.set(0, 0, 0); Z.set(1, 1, 1); f(o, P, E, Z); m.setMatrixAt(i, M.compose(P, Q.setFromEuler(E), Z)); if (color) m.setColorAt(i, color(o, C, i)); }); m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); city.group.add(m); return m; };
     const K = 210, tiled = (parts, list, f, far, opt) => { const Tt = new Map(); for (const o of list) { const k = `${Math.floor(o[0] / K)},${Math.floor(o[1] / K)}`; if (!Tt.has(k)) Tt.set(k, []); Tt.get(k).push(o); } for (const [k, l] of Tt) { const [a, b] = k.split(',').map(Number); for (const [geo, mat, o] of parts) { const m = inst(geo, mat, l, f, { ...opt, ...o }); if (o?.name) { m.name = o.name; m.userData.hydrant = o.name === 'hydrant'; } this.tiles.push({ m, x: (a + 0.5) * K, z: (b + 0.5) * K, far, ab: o?.ab ?? -1, shadow: m.castShadow }); } } };
     const gruppen = (l, f) => { const m = new Map(); for (const o of l) { const k = f(o); if (!m.has(k)) m.set(k, []); m.get(k).push(o); } return m; }, sorte = (x, z) => ((Math.floor(x / 210) + 40 + (Math.floor(z / 210) + 40) * 4) * 3 + Math.floor(h2(x * 0.7 + 3, z * 0.9 + 1) * 3)) % 10;
-    const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, side: T.DoubleSide }), H = (x, z) => (B.art(x, z) ? B.y(x, z) : 0), steh = (o, P, E) => { P.set(o[0], o[2], o[1]); E.y = o[3]; };
+    const mat = fotoStoff(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, side: T.DoubleSide }), 'stadt', null, { m: 1.4, r: 0, lokal: true }), H = (x, z) => (B.art(x, z) ? B.y(x, z) : 0), steh = (o, P, E) => { P.set(o[0], o[2], o[1]); E.y = o[3]; };
     // Autos: nur ganz weiße Eckpunkte (= Lack) bekommen die Wagenfarbe
     const lack = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.28, envMapIntensity: 1.25 }); lack.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <color_vertex>', 'vColor = color;\n#ifdef USE_INSTANCING_COLOR\nif (min(color.r, min(color.g, color.b)) > 0.999) vColor = instanceColor;\n#endif'); }; lack.customProgramCacheKey = () => 'wagenLack';
     for (const [n, l] of gruppen(L.autos, (o) => o[4])) { const g = wagen(n); tiled([[mergeGeometries([g.lack, g.rest]), lack, { color: (o, C) => C.set(LACKE[Math.floor(h2(o[0] * 1.1, o[1] * 1.7) * LACKE.length)]) }]], l, (o, P, E) => { P.set(o[0], H(o[0], o[1]) + 0.02, o[1]); E.y = o[2]; }, low ? 110 : hi ? 240 : 150); }
     // Bäume
     const by = (o, P, E, Z) => { P.set(o[0], o[3] - 0.15, o[1]); E.y = o[0] * 3; Z.setScalar(o[2]); };
-    if (hi) baeume(tiled, L.baum, by, q === 'ultra', this.laubT); else { const ast = new T.IcosahedronGeometry(1, 1), krone = (x, y, z, r, c) => farbe(ast.clone().scale(r, r * 0.85, r).translate(x, y, z), c); tiled([[mergeGeometries([cy(0, 0, 0, 0.18, 0.28, 3, '#6b4e35', 6), krone(0, 4.4, 0, 2, '#4d7f33'), krone(1.1, 3.7, 0.4, 1.3, '#5b8f3b'), krone(-0.9, 3.8, -0.6, 1.4, '#44752e')]), mat]], low ? L.baum.filter((_, i) => i % 2) : L.baum, by, low ? 180 : 330); }
+    if (hi) baeume(tiled, L.baum, by, q === 'ultra', this.laubT); else { const ast = new T.IcosahedronGeometry(1, 1), krone = (x, y, z, r, c) => farbe(ast.clone().scale(r, r * 0.85, r).translate(x, y, z), c); tiled([[verbinde([cy(0, 0, 0, 0.18, 0.28, 3, '#6b4e35', 6), krone(0, 4.4, 0, 2, '#4d7f33'), krone(1.1, 3.7, 0.4, 1.3, '#5b8f3b'), krone(-0.9, 3.8, -0.6, 1.4, '#44752e')]), mat]], low ? L.baum.filter((_, i) => i % 2) : L.baum, by, low ? 180 : 330); }
     // Straßenmöbel (weichen beim Umfahren aus, deshalb ohne Kollision)
     const M = { bank: [], tonne: [], hydrant: [], zeitung: [], kuebel: [], cafe: [] }, A = ['bank', 'tonne', 'kuebel', 'hydrant', 'zeitung'];
     for (const e of city.edges) for (const seite of [-1, 1]) for (let s = 10; s < e.len - 9; s += low ? 15 : 8) {
@@ -67,7 +69,7 @@ export class InselLeben {
       M[A[Math.floor(h * 10) % 5]].push([p.x, p.z, H(p.x, p.z), p.yaw + (seite > 0 ? -Math.PI / 2 : Math.PI / 2)]); nimm(p.x, p.z, 1.2);
     }
     {   // Haustüren mit Rahmen, Laterne, Klinke
-      const t = tuerTeile(), l = (city.extra?.doors || []).filter((d) => !d.g).map((d) => [d.x - d.nx * 0.09, d.z - d.nz * 0.09, 0, Math.atan2(d.nx, d.nz)]); if (l.length) tiled([[t.matt.mesh(mat).geometry, mat], [t.licht.mesh(mat).geometry, new T.MeshBasicMaterial({ vertexColors: true, color: new T.Color(1.5, 1.4, 1.2), toneMapped: false }), { shadow: false }]], l, steh, low ? 110 : 190);
+      const t = tuerTeile(), l = (city.extra?.doors || []).filter((d) => !d.g).map((d) => [d.x - d.nx * 0.09, d.z - d.nz * 0.09, 0, Math.atan2(d.nx, d.nz)]); if (l.length) tiled([[fotoFarben(t.matt.mesh(mat).geometry, { '#f4efe4': 'putz', '#e2dac8': 'beton' }), mat], [t.licht.mesh(mat).geometry, new T.MeshBasicMaterial({ vertexColors: true, color: new T.Color(1.5, 1.4, 1.2), toneMapped: false }), { shadow: false }]], l, steh, low ? 110 : 190);
     }
     // Cafétische vor Haustüren und Läden (neben dem Eingang, nicht davor)
     for (const d of city.extra?.doors || []) { if (h2(d.x, d.z) > 0.6) continue; for (const w of [-4.6, 4.6]) { const x = d.x + d.nx * 3 - d.nz * w, z = d.z + d.nz * 3 + d.nx * w; if (tuer(x, z, 2.4) || belegt(x, z, 1.8) || !frei(x, z, 1.4, 2.2) || city.sample(city.roadF, x, z) < -13) continue; M.cafe.push([x, z, H(x, z), Math.atan2(d.nx, d.nz)]); nimm(x, z, 1.7); } }
@@ -84,8 +86,8 @@ export class InselLeben {
       if (d < 1.9 && q < 0.35 && c.roadF[o] < -2 && !L.belegt(x, z, 2.6)) { let nx = landF[o - 2] - landF[o + 2], nz = landF[o - 2 * w] - landF[o + 2 * w]; const yaw = Math.atan2(nx, nz), a = [x, z, H(x, z), yaw]; if (q < 0.05) { a[3] += Math.PI; ring.push(a); } else pol.push(a); L.nimm(x, z, 2.6); }
       else if (d > 4.5 && q < 0.09 && L.B.art(x, z) === 2 && L.frei(x, z, 2, 3) && !L.tuer(x, z, 4) && !L.belegt(x, z, 3.2)) { schirm.push([x, z, H(x, z), Math.floor(q * 90) * 0.6, q]); L.nimm(x, z, 3.2); }
     }
-    tiled([[mergeGeometries([cy(0, 0, 0, 0.17, 0.2, 0.5, '#2b2f36', 12), cy(0, 0.5, 0, 0.24, 0.2, 0.12, '#2b2f36', 12), cy(0, 0.3, 0, 0.225, 0.225, 0.05, '#cdb98c', 12), cy(0, 0.22, 0, 0.23, 0.23, 0.05, '#cdb98c', 12)]), mat]], pol, steh, 110);
-    tiled([[mergeGeometries([bx(0, 0, 0, 0.09, 1.7, 0.09, '#e9edf0'), bx(0, 0.75, 0.05, 0.8, 0.85, 0.04, '#2468a8'), ...[0, 1, 2, 3].map((k) => farbe(new T.TorusGeometry(0.28, 0.075, 8, 6, Math.PI / 2).rotateZ(k * Math.PI / 2).translate(0, 1.18, 0.12), k % 2 ? '#ffffff' : '#e8452f'))]), mat]], ring, steh, 130);
+    tiled([[verbinde([cy(0, 0, 0, 0.17, 0.2, 0.5, '#2b2f36', 12), cy(0, 0.5, 0, 0.24, 0.2, 0.12, '#2b2f36', 12), cy(0, 0.3, 0, 0.225, 0.225, 0.05, '#cdb98c', 12), cy(0, 0.22, 0, 0.23, 0.23, 0.05, '#cdb98c', 12)]), mat]], pol, steh, 110);
+    tiled([[verbinde([bx(0, 0, 0, 0.09, 1.7, 0.09, '#e9edf0'), bx(0, 0.75, 0.05, 0.8, 0.85, 0.04, '#2468a8'), ...[0, 1, 2, 3].map((k) => farbe(new T.TorusGeometry(0.28, 0.075, 8, 6, Math.PI / 2).rotateZ(k * Math.PI / 2).translate(0, 1.18, 0.12), k % 2 ? '#ffffff' : '#e8452f'))]), mat]], ring, steh, 130);
     const liege = (x) => [bx(x, 0.24, 0.1, 0.66, 0.07, 1.3, '#f4efe2'), farbe(new T.BoxGeometry(0.66, 0.07, 0.75).rotateX(0.7).translate(x, 0.52, -0.78), '#f4efe2'), ...[-0.26, 0.26].flatMap((a) => [-0.4, 0.6].map((b) => bx(x + a, 0, b, 0.05, 0.25, 0.05, '#8a6a45')))], tuch = []; for (let k = 0; k < 8; k++) tuch.push(farbe(new T.ConeGeometry(1.75, 0.62, 3, 1, true, k * Math.PI / 4, Math.PI / 4).translate(0, 2.45, 0), k % 2 ? '#fefefe' : '#ffffff'));
     const um = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: T.DoubleSide }); um.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <color_vertex>', 'vColor = color;\n#ifdef USE_INSTANCING_COLOR\nif (min(color.r, min(color.g, color.b)) > 0.999) vColor = instanceColor;\n#endif'); }; um.customProgramCacheKey = () => 'wagenLack';
     this.orte = { schirm, pol, ring };
@@ -94,10 +96,10 @@ export class InselLeben {
   // Dachtechnik auf ebenen Dächern: Klimageräte, Solarfelder, Antennen
   #dach(tiled, size) {
     const c = this.city, l = [[], [], []], n = Math.floor(size / 6); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i + 0.5) * 6 - size / 2, z = (j + 0.5) * 6 - size / 2, y = c.roofAt(x, z); if (y < 5) continue; let ok = true; for (const a of [-2.2, 0, 2.2]) for (const b of [-2.2, 0, 2.2]) if (ok && Math.abs(c.roofAt(x + a, z + b) - y) > 0.12) ok = false; const q = h2(x, z); if (ok && q < 0.3) l[q < 0.11 ? 0 : q < 0.26 ? 1 : 2].push([x, z, y, Math.floor(q * 40) * Math.PI / 2]); }
-    const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25 }), solar = []; for (const z of [-1.1, 0.7]) { solar.push(farbe(new T.BoxGeometry(3, 0.06, 1.4).rotateX(0.42).translate(0, 0.5, z), '#16264d')); for (const x of [-1, 0, 1]) solar.push(farbe(new T.BoxGeometry(0.03, 0.065, 1.4).rotateX(0.42).translate(x, 0.503, z), '#9fb0c8')); for (const x of [-1.3, 1.3]) solar.push(bx(x, 0, z - 0.5, 0.05, 0.72, 0.05, '#aab1bb')); }
+    const m = fotoStoff(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25 }), 'stadt', null, { m: 1.6, r: 0.9 }), solar = []; for (const z of [-1.1, 0.7]) { solar.push(farbe(new T.BoxGeometry(3, 0.06, 1.4).rotateX(0.42).translate(0, 0.5, z), '#16264d')); for (const x of [-1, 0, 1]) solar.push(farbe(new T.BoxGeometry(0.03, 0.065, 1.4).rotateX(0.42).translate(x, 0.503, z), '#9fb0c8')); for (const x of [-1.3, 1.3]) solar.push(bx(x, 0, z - 0.5, 0.05, 0.72, 0.05, '#aab1bb')); }
     Object.assign(this.orte ||= {}, { klima: l[0], solar: l[1], antenne: l[2] });
-    tiled([[mergeGeometries([bx(0, 0.1, 0, 1.8, 1, 1.2, '#b9bfc6'), cy(-0.42, 1.1, 0, 0.36, 0.36, 0.06, '#3a4048', 16), cy(0.42, 1.1, 0, 0.36, 0.36, 0.06, '#3a4048', 16), bx(0, 0.25, 0.61, 1.6, 0.7, 0.02, '#7d858e'), bx(1.3, 0, 0, 0.5, 0.3, 0.3, '#98a0a8')]), m]], l[0], steh2, 260); tiled([[mergeGeometries(solar), m]], l[1], steh2, 260);
-    tiled([[mergeGeometries([cy(0, 0, 0, 0.03, 0.05, 3.4, '#8b939d', 6), bx(0, 2.9, 0, 1.2, 0.03, 0.03, '#8b939d'), bx(0, 2.5, 0, 0.9, 0.03, 0.03, '#8b939d'), farbe(new T.SphereGeometry(0.42, 12, 6, 0, 6.3, 0, 1.1).rotateX(1).translate(0.3, 1.2, 0.1), '#e5e8ec')]), m]], l[2], steh2, 200); this.dachN = l[0].length + l[1].length + l[2].length;
+    tiled([[verbinde([bx(0, 0.1, 0, 1.8, 1, 1.2, '#b9bfc6'), cy(-0.42, 1.1, 0, 0.36, 0.36, 0.06, '#3a4048', 16), cy(0.42, 1.1, 0, 0.36, 0.36, 0.06, '#3a4048', 16), bx(0, 0.25, 0.61, 1.6, 0.7, 0.02, '#7d858e'), bx(1.3, 0, 0, 0.5, 0.3, 0.3, '#98a0a8')]), m]], l[0], steh2, 260); tiled([[verbinde(solar), m]], l[1], steh2, 260);
+    tiled([[verbinde([cy(0, 0, 0, 0.03, 0.05, 3.4, '#8b939d', 6), bx(0, 2.9, 0, 1.2, 0.03, 0.03, '#8b939d'), bx(0, 2.5, 0, 0.9, 0.03, 0.03, '#8b939d'), farbe(new T.SphereGeometry(0.42, 12, 6, 0, 6.3, 0, 1.1).rotateX(1).translate(0.3, 1.2, 0.1), '#e5e8ec')]), m]], l[2], steh2, 200); this.dachN = l[0].length + l[1].length + l[2].length;
   }
   update(time, cam, neu) {
     this.laubT.value = time % 1000; if (this.gras) this.gras.uT.value = time % 1000; if (!neu) return;

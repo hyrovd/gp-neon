@@ -1,8 +1,11 @@
 import * as T from 'three';
-import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261227205159';
+import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261228103429';
+import { nachFarbe } from './Raeume.js?v=20261228103429';
 
 // Mehr Leben in Juwelier, Bank und Casino: Hallenwände, Technik-Gang und Tresorraum.
 // Alles Kleine wird zu drei Meshes zusammengefasst (matt, Metall, leuchtend). Feste Teile stehen nur dicht an der Wand.
+// Farbe -> Foto (auf "Niedrig" ohne Wirkung)
+const MATT = { marmor: '#7a2230 #f1ece1', wandputz: '#f4efe6 #e4ddcf #c79f6c', edelholz: '#4a1a22 #5a3a22', eiche: '#8a5e3a', stahl: '#59606c #8a94a2 #b3241f', leder: '#3f5f52' }, BLECH = { stahl: '#8b95a1 #b8c0ca #aab2bd #8b929e #69727e #a9b1bb #59606c #4c535d #7d8591 #6b727d #22252c' };
 const PI = Math.PI, h2 = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
 export function tresorDeko(C, { W, D, zA, zB, HI }) {
@@ -67,6 +70,6 @@ export function tresorDeko(C, { W, D, zA, zB, HI }) {
   const text = (t, bg, fg) => (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); c.strokeStyle = fg; c.lineWidth = 8; c.strokeRect(10, 10, w - 20, h - 20); c.fillStyle = fg; c.font = `900 ${h * 0.44}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, w / 2, h / 2 + 3, w * 0.88); };
   schild(2.6, 0.42, gx, 3.95, gz - 0.02, PI, text('KEIN ZUTRITT', '#b3241f', '#ffffff')); schild(2.4, 0.4, (gx + vx) / 2, 3.2, zz + 0.03, 0, text('VORSICHT LASER', '#e9b41c', '#16171b')); schild(1.7, 0.36, -W + 0.04, 2.7, (zA + zB) / 2, PI / 2, text('TECHNIK', '#2b3a55', '#ffffff'));
 
-  const add = (t, mat) => { if (!t.leer) { const q = t.mesh(mat); q.name = 'Deko'; G.add(q); } };
-  add(m, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, side: T.DoubleSide })); add(e, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.65 })); add(l, new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new T.Color(1.2, 1.2, 1.2) }));
+  const add = (t, mat, karte) => { if (!t.leer) { const q = t.mesh(mat); if (karte) nachFarbe(q, karte); q.name = 'Deko'; G.add(q); } };
+  add(m, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, side: T.DoubleSide }), MATT); add(e, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.65 }), BLECH); add(l, new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new T.Color(1.2, 1.2, 1.2) }));
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { moebel, wagen, baum, AUTOS, BAEUME, LACKE } from './Varianten.js?v=20261227205159';
+import { moebel, wagen, baum, AUTOS, BAEUME, LACKE, mitFoto, verbinde } from './Varianten.js?v=20261228103429';
+import { fotoAn, fotoStoff } from '../utils/foto.js?v=20261228103429';
 
 // Feine Details für die Stadt: Straße (Pfützen, Gullys, Reifenspuren), Gras aus einzelnen Halmen, Teile an den Häusern.
 // Nur auf "Hoch" und "Ultra"; auf "Niedrig" und "Mittel" bleibt alles wie vorher (Handy).
@@ -65,7 +66,9 @@ export class Gras {
 }
 
 // ------------------------------------------------------------ Teile an den Häusern (Listen für #tiled): Balkone, Feuertreppen, Klimageräte, Rohre, Dächer
-const farbe = (g, c) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const k = new T.Color(c), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = k.r; a[i + 1] = k.g; a[i + 2] = k.b; } g.setAttribute('color', new T.BufferAttribute(a, 3)); return g; };
+// Farbe -> Foto (Topf 'stadt'); Eisen, Glas, Tuch und Lack bleiben ohne
+const STOFF = { '#e8e4da': 'beton', '#c9c2b4': 'beton', '#8d857a': 'beton', '#8a4f2c': 'bretter', '#8a5a38': 'bretter', '#4b4a48': 'schindel', '#9a6b42': 'bretterhell', '#b98a5a': 'bretterhell', '#a5743f': 'bretterhell', '#a5673a': 'bretterhell', '#d9dbd8': 'wellblech', '#b9bdbf': 'wellblech', '#a3a8ab': 'wellblech' };
+const farbe = (g, c, foto = STOFF[c]) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const k = new T.Color(c), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = k.r; a[i + 1] = k.g; a[i + 2] = k.b; } g.setAttribute('color', new T.BufferAttribute(a, 3)); return mitFoto(g, foto); };
 const bx = (x, y, z, w, h, d, c, rx = 0) => { const g = new T.BoxGeometry(w, h, d); if (rx) g.rotateX(rx); return farbe(g.translate(x, y + h / 2, z), c); };
 const cy = (x, y, z, r0, r1, h, c, n = 10) => farbe(new T.CylinderGeometry(r1, r0, h, n).translate(x, y + h / 2, z), c);
 // alle Teile: Wand bei z = 0, +z zeigt nach außen
@@ -101,9 +104,9 @@ export function hausTeile(towers, tiled, sperre = []) {
     if (form != null) continue; brust.push([x, z, w, d, h]);
     if (h < 56) { const nah = sperre.some(([a, b]) => Math.hypot(a - x, b - z) < 24); if (nah) continue; const q = h2(z, x), s = h2(x * 1.3, z), dach = q < 0.24 ? 'tank' : q < 0.45 ? 'solar' : q < 0.68 ? 'garten' : 'luefter'; L[dach].push([x + (s - 0.5) * (w - 8), z + (h2(z * 1.7, x) - 0.5) * (d - 8), h, Math.floor(s * 4) * Math.PI / 2]); if (q > 0.35 && q < 0.8) L.antenne.push([x - w * 0.36, z - d * 0.33, h, s * 6]); }
   }
-  const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), pos = (o, P, E, Z) => { P.set(o[0], o[2], o[1]); E.y = o[3]; if (o[4]) Z.set(1, o[4], 1); };
+  const mat = fotoStoff(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), 'stadt', null, { m: 2.2, r: 1.1 }), pos = (o, P, E, Z) => { P.set(o[0], o[2], o[1]); E.y = o[3]; if (o[4]) Z.set(1, o[4], 1); };
   const weit = { balkon: 230, kasten: 110, klima: 130, treppe: 230, rohr: 170, tank: 420, solar: 380, garten: 380, luefter: 380, antenne: 330 };
-  for (const k of Object.keys(TEIL)) if (L[k].length) tiled([[mergeGeometries(TEIL[k]()), mat]], L[k], pos, weit[k]);
+  for (const k of Object.keys(TEIL)) if (L[k].length) tiled([[verbinde(TEIL[k]()), mat]], L[k], pos, weit[k]);
   // Dachkante: umlaufende Brüstung
   const eck = brust.flatMap(([x, z, w, d, h]) => [[x, z - d / 2, h, w + 0.5, 0.35], [x, z + d / 2, h, w + 0.5, 0.35], [x - w / 2, z, h, 0.35, d], [x + w / 2, z, h, 0.35, d]]);
   tiled([[bx(0, 0, 0, 1, 1, 1, '#c9c2b4'), mat]], eck, (o, P, E, Z) => { P.set(o[0], o[2] - 0.35, o[1]); Z.set(o[3], 1.15, o[4]); }, 480);
@@ -122,7 +125,10 @@ const FLAECHE = {
   rasen: 'c *= 0.7 + 0.25 * dN(q * 1.1) + 0.35 * dN(q * 15.0); c *= 0.94 + 0.12 * step(0.5, fract(q.x / 2.4));',
   laub: 'c *= 0.45 + 0.4 * dN(q * 5.0) + 0.5 * dN(q * 17.0);',
 };
+// mit Fotos ersetzt das echte Bild das gerechnete Muster (Marmor und Laub gibt es im Stadt-Topf nicht)
+const FL_FOTO = { holz: ['bretter', { m: 2, r: 1.1 }], stein: ['naturstein', { m: 2.4, r: 1.3 }], putz: ['putz', { m: 3.5, r: 0.9 }], rasen: ['gras', { m: 3, r: 1, natur: true }] };
 export function flaeche(mat, art) {
+  if (fotoAn('stadt') && FL_FOTO[art]) return fotoStoff(mat, 'stadt', FL_FOTO[art][0], { ...FL_FOTO[art][1], lokal: true });
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOp; varying vec3 vOn;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vOp = position; vOn = normal;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vOp; varying vec3 vOn; ${RAUSCH}`).replace('#include <color_fragment>', `#include <color_fragment>
@@ -169,11 +175,12 @@ const sorte = (x, z, n = 10, je = 3) => { const v = (Math.floor(x / 250) + 40) +
 const gruppen = (l, f) => { const m = new Map(); for (const o of l) { const k = f(o); if (!m.has(k)) m.set(k, []); m.get(k).push(o); } return m; };
 // Bäume: nah mit einzelnen Blättern im Wind, weiter weg dieselbe Form ohne Blätter
 export function baeume(tiled, liste, pos, ultra, zeit) {
-  const holz = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), laub = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: T.DoubleSide });
+  const holz = fotoStoff(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), 'stadt', null, { m: 1.6, r: 1.4 }), laub = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: T.DoubleSide });
   laub.onBeforeCompile = (s) => { s.uniforms.uT = zeit; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec4 q = instanceMatrix * vec4(position, 1.0); float w = sin(uT * 1.7 + q.x * 0.35 + q.z * 0.3) * 0.05 + sin(uT * 4.3 + q.x * 2.1 + q.y * 3.0) * 0.018; transformed.x += w * position.y * 0.3; transformed.z += w * position.y * 0.18; }'); }; laub.customProgramCacheKey = () => 'laubWind';
   const G = Array.from({ length: BAEUME }), nah = ultra ? 120 : 20;
   for (const [n, l] of gruppen(liste, (o) => sorte(o[0], o[1], BAEUME))) { const g = (G[n] ||= baum(n)); tiled([[g.stamm, holz]], l, pos, 430); tiled([[g.blatt, laub]], l, pos, nah, { shadow: ultra }); tiled([[g.fern, holz, { ab: nah }]], l, pos, 430, { shadow: false }); }
 }
+// Möbel: Foto am Möbel fest (lokal), damit die Bretter längs laufen und beim Umfahren nichts verrutscht. Relief 0, weil lokal die Drehung der Instanz nicht kennt.
 export function strassenLeben(tiled, autos, frei, hi = false) {
   const L = Object.fromEntries(Object.keys(MOEBEL).map((k) => [k, []])), saeulen = [], K = Object.keys(MOEBEL), nahAuto = (x, z) => autos.some((a) => Math.hypot(a[0] - x, a[1] - z) < 3.6);
   for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) { const cx = -250 + i * 100, cz = -150 + j * 100; for (let s = 0; s < 4; s++) {
@@ -181,17 +188,17 @@ export function strassenLeben(tiled, autos, frei, hi = false) {
     for (let k = 0; k < 13; k++) { const a = -36 + k * 6 + h2(k + cx, s + cz) * 2, h = h2(cx * 1.3 + k * 7, cz + s * 5), [x, z, y] = at(a, 40.2); if (h > 0.62 || !frei(x, z, 1.5) || nahAuto(x, z)) continue; if (h > 0.55) saeulen.push([x, z, 0, y, h]); else L[K[Math.floor(h / 0.11) % 5]].push([x, z, 0, y]); }
     if (h2(cx + s * 3, cz) < 0.3) { const a0 = (h2(cz, cx + s) - 0.5) * 36; for (let k = 0; k < 4; k++) { const [x, z, y] = at(a0 + k * 2.9, 38); if (frei(x, z, 1.2)) L.cafe.push([x, z, 0, y, Math.floor(h2(cx, s) * 4)]); } }
   } }
-  const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, side: hi ? T.DoubleSide : T.FrontSide }), lack = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.35, envMapIntensity: 1.2 }), pos = (o, P, E) => { P.set(o[0], -0.08, o[1]); E.y = o[3]; };
+  const mat = fotoStoff(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, side: hi ? T.DoubleSide : T.FrontSide }), 'stadt', null, { m: 1.4, r: 0.8, lokal: true }), lack = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.35, envMapIntensity: 1.2 }), pos = (o, P, E) => { P.set(o[0], -0.08, o[1]); E.y = o[3]; };
   if (hi) for (const k of K) for (const [n, l] of gruppen(L[k], (o) => sorte(o[0], o[1]))) tiled([[moebel(k, n), mat, { name: k }]], l, pos, k === 'cafe' ? 220 : 130);
-  else for (const k of K) if (L[k].length) tiled([[mergeGeometries(MOEBEL[k]()), mat, { name: k }]], L[k], pos, k === 'cafe' ? 220 : 130);
+  else for (const k of K) if (L[k].length) tiled([[verbinde(MOEBEL[k]()), mat, { name: k }]], L[k], pos, k === 'cafe' ? 220 : 130);
   if (hi) {
     // Lack und Rest in einem Netz: nur ganz weiße Eckpunkte (= Lack) bekommen die Wagenfarbe. Halbiert die Zeichenaufrufe.
     const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.28, envMapIntensity: 1.25 }), platz = (o, P, E) => { P.set(o[0], -0.06, o[1]); E.y = o[2]; };
     m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <color_vertex>', 'vColor = color;\n#ifdef USE_INSTANCING_COLOR\nif (min(color.r, min(color.g, color.b)) > 0.999) vColor = instanceColor;\n#endif'); }; m.customProgramCacheKey = () => 'wagenLack';
     for (const [n, l] of gruppen(autos, (o) => o[4])) { const g = wagen(n); tiled([[mergeGeometries([g.lack, g.rest]), m, { color: (o, C) => C.set(LACKE[Math.floor(h2(o[0] * 1.1, o[1] * 1.7) * LACKE.length)]) }]], l, platz, 260); }
-  } else LACK.forEach((c, n) => { const l = autos.filter((a) => a[3] === n); if (l.length) tiled([[mergeGeometries(auto(c)), lack]], l, (o, P, E) => { P.set(o[0], -0.06, o[1]); E.y = o[2]; }, 260); });
+  } else LACK.forEach((c, n) => { const l = autos.filter((a) => a[3] === n); if (l.length) tiled([[verbinde(auto(c)), lack]], l, (o, P, E) => { P.set(o[0], -0.06, o[1]); E.y = o[2]; }, 260); });
   // Plakatsäulen mit vier eigenen Plakaten
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const q = cv.getContext('2d'); [['APEX RUSH', 'GRAND PRIX', '#e0263c', '#ffd23a'], ['NEON NIGHTS', 'LIVE AM HAFEN', '#24105a', '#ff5bd0'], ['CAFÉ LUNA', 'FRISCH GEBRÜHT', '#4a2a16', '#ffe0b0'], ['MIDNIGHT DRIFT', 'HEUTE NACHT', '#0b1c2c', '#27e7ff']].forEach(([a, b, bg, fg], k) => { const X = k * 256; q.fillStyle = bg; q.fillRect(X, 0, 256, 512); q.fillStyle = fg; q.globalAlpha = 0.28; for (let i = 0; i < 6; i++) { q.beginPath(); q.moveTo(X, 170 + i * 56); q.lineTo(X + 256, 90 + i * 56); q.lineTo(X + 256, 112 + i * 56); q.lineTo(X, 192 + i * 56); q.fill(); } q.globalAlpha = 1; q.beginPath(); q.arc(X + 128, 285, 62, 0, 7); q.fill(); q.fillStyle = bg; q.beginPath(); q.arc(X + 128, 285, 40, 0, 7); q.fill(); q.fillStyle = fg; q.textAlign = 'center'; q.font = '900 34px system-ui'; q.fillText(a, X + 128, 92, 226); q.font = '700 24px system-ui'; q.fillText(b, X + 128, 446, 226); });
   const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
-  if (saeulen.length) tiled([[new T.CylinderGeometry(0.62, 0.62, 2.5, 28, 1, true).translate(0, 1.6, 0), new T.MeshStandardMaterial({ map: t, roughness: 0.55 })], [mergeGeometries([cy(0, 0, 0, 0.7, 0.68, 0.36, '#3d4a44', 20), cy(0, 2.84, 0, 0.74, 0.74, 0.16, '#3d4a44', 20), farbe(new T.SphereGeometry(0.6, 18, 6, 0, 6.3, 0, 1.5).scale(1, 0.55, 1).translate(0, 3, 0), '#3d4a44')]), mat]], saeulen, pos, 200);
+  if (saeulen.length) tiled([[new T.CylinderGeometry(0.62, 0.62, 2.5, 28, 1, true).translate(0, 1.6, 0), new T.MeshStandardMaterial({ map: t, roughness: 0.55 })], [verbinde([cy(0, 0, 0, 0.7, 0.68, 0.36, '#3d4a44', 20), cy(0, 2.84, 0, 0.74, 0.74, 0.16, '#3d4a44', 20), farbe(new T.SphereGeometry(0.6, 18, 6, 0, 6.3, 0, 1.5).scale(1, 0.55, 1).translate(0, 3, 0), '#3d4a44')]), mat]], saeulen, pos, 200);
 }

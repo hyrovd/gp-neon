@@ -1,13 +1,14 @@
-import { freeOld } from '../utils/free.js?v=20261227205159';
+import { freeOld } from '../utils/free.js?v=20261228103429';
 import * as THREE from 'three';
-import { makeXmas, isXmas } from './Xmas.js?v=20261227205159';
+import { makeXmas, isXmas } from './Xmas.js?v=20261228103429';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { createCarModel } from '../car/CarModel.js?v=20261227205159';
-import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261227205159';
-import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261227205159';
-import { HomeStage } from './HomeStage.js?v=20261227205159';
-import { baueWerkstatt } from './Werkstatt.js?v=20261227205159';
+import { createCarModel } from '../car/CarModel.js?v=20261228103429';
+import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261228103429';
+import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261228103429';
+import { HomeStage } from './HomeStage.js?v=20261228103429';
+import { baueWerkstatt } from './Werkstatt.js?v=20261228103429';
+import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228103429';
 
 // Weicher Schatten direkt unter dem Auto (Reifen stehen auf dem Boden statt zu schweben)
 let contactTex = null;
@@ -79,6 +80,17 @@ function studioScene() {
   return sc;
 }
 
+// Backsteinwand auf dem Bogen (Radius r): das Foto läuft um die Rundung, ohne Naht und ohne Stauchung
+function ziegelBogen(mat, r) {
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vZP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvZP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vZP;\n${fotoGlsl('innen')}`).replace('#include <color_fragment>', `#include <color_fragment>
+  { float w = atan(-vZP.x, -vZP.z); vec2 q = vec2(w * ${r.toFixed(1)}, vZP.y); fotoQ(q, dFdx(q), dFdy(q), vec3(-cos(w), 0.0, sin(w)), vec3(0.0, 1.0, 0.0)); diffuseColor.rgb = foto(diffuseColor.rgb, ${F('innen', 'ziegelrot')}, 2.6, 1.0, 1.2); }`);
+    fotoEinbau(sh, 'innen');
+  };
+  const k = fotoKey('innen'); mat.customProgramCacheKey = () => 'ziegelBogen' + k; return mat;
+}
+
 export class Showroom {
   constructor(renderer) {
     this.renderer = renderer;
@@ -132,6 +144,8 @@ export class Showroom {
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     s.add(floor);
+    // Teile, die ab Mittel ein echtes Foto bekommen: [Mesh, Bauplan]. Umgeschaltet wird in setQuality, Niedrig behält das alte Material
+    const std = (o) => new THREE.MeshStandardMaterial(o), teile = this.fotoTeile = [[floor, () => fotoStoff(std({ color: '#3a3c43', roughness: 0.42, metalness: 0.15 }), 'innen', 'betonboden', { m: 4.5, r: 0.8, natur: true })]];
 
     // Lichtpfütze unter dem Auto
     const pool = new THREE.Mesh(new THREE.CircleGeometry(5.5, 64), new THREE.MeshBasicMaterial({ map: radialTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 }));
@@ -159,6 +173,7 @@ export class Showroom {
     const wall = new THREE.Mesh(new THREE.CylinderGeometry(15, 15, 9, 64, 1, true, Math.PI * 0.62, Math.PI * 0.76), wallMat);
     wall.position.y = 4.5;
     s.add(wall);
+    teile.push([wall, () => ziegelBogen(std({ color: '#4d342c', roughness: 0.85, side: THREE.BackSide }), 15)], [disc, () => fotoStoff(std({ color: '#2a2f3c', roughness: 0.35, metalness: 0.85 }), 'innen', 'riffel', { m: 0.9, k: 0.7, lokal: true })]);
     this.leds = [];
     for (const [y, w] of [[0.9, 0.05], [2.6, 0.035], [6.2, 0.05]]) {
       const led = new THREE.Mesh(new THREE.CylinderGeometry(14.9, 14.9, w, 64, 1, true, Math.PI * 0.62, Math.PI * 0.76),
@@ -172,7 +187,7 @@ export class Showroom {
       const a = Math.PI * 0.62 + (k / 8) * Math.PI * 0.76;
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, 9, 0.35), new THREE.MeshStandardMaterial({ color: '#111627', roughness: 0.5, metalness: 0.6 }));
       post.position.set(Math.sin(a) * 14.7, 4.5, Math.cos(a) * 14.7);
-      s.add(post);
+      s.add(post); teile.push([post, () => (this.pfosten ||= {})[fotoKey('innen')] ||= fotoStoff(std({ color: '#3b3e48', roughness: 0.7, metalness: 0.1 }), 'innen', 'beton', { m: 2.4 })]);
     }
     // Leuchtfeld an der Decke (Softbox), spiegelt sich im Lack
     const box = new THREE.Mesh(new THREE.PlaneGeometry(7, 2.2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9 }));
@@ -180,7 +195,7 @@ export class Showroom {
     box.position.set(0, 8.5, 0);
     s.add(box);
 
-    this.werkstatt = baueWerkstatt(); s.add(this.werkstatt);
+    this.werkstatt = baueWerkstatt(); s.add(this.werkstatt); teile.push(...this.werkstatt.userData.foto);
 
     // Weihnachten: Christbaum neben dem Auto, Socken am Boden, Schnee
     if (isXmas()) { this.xmas = makeXmas(); s.add(this.xmas.group); }
@@ -215,7 +230,7 @@ export class Showroom {
 
   // Grafikstufe: Hoch/Ultra = Spiegelboden, Klarlack, Felgen, Aufkleber (wie im Rennen)
   setQuality(q) {
-    this.quality = q;
+    this.quality = q; for (const t of ['innen', 'figur']) fotoLaden(t, q);   // lädt nebenbei, die Fotos erscheinen, sobald sie da sind
     const fancy = q === 'high' || q === 'ultra';
     if (fancy && !this.mirror) {
       // echter Spiegel im Drehteller, darüber halbdurchsichtiges poliertes Metall -> sanfte Spiegelung
@@ -228,13 +243,20 @@ export class Showroom {
       this.discTop.rotation.x = -Math.PI / 2;
       this.discTop.position.y = 0.083;
       this.discTop.receiveShadow = true;
-      this.turntable.add(this.discTop);
+      this.turntable.add(this.discTop); this.fotoTeile.push([this.discTop, () => fotoStoff(new THREE.MeshStandardMaterial({ color: '#20242f', roughness: 0.3, metalness: 0.7, transparent: true, opacity: 0.78, depthWrite: false }), 'innen', 'riffel', { m: 0.9, k: 0.7, r: 0.9, lokal: true })]); this.fotoStand = null;
     }
+    this.#fotos();
     if (this.mirror) this.mirror.visible = this.discTop.visible = fancy;
     // Hoch/Ultra: Foto-Studio mit großen Leuchtflächen -> lange, weiche Lichtreflexe im Lack
     this.scene.environment = fancy ? this.studioEnv : this.roomEnv;
     this.scene.environmentIntensity = q === 'ultra' ? 1.0 : fancy ? 0.8 : 0.55;
     if (this.lastCar && this.lastCar.q !== q) this.showCar(...this.lastCar.args);
+  }
+
+  // Foto-Materialien je Grafikstufe einsetzen (jede Stufe wird nur einmal gebaut)
+  #fotos() {
+    const k = fotoAn('innen') ? fotoKey('innen') : ''; if (k === this.fotoStand) return; this.fotoStand = k;
+    for (const t of this.fotoTeile) { const M = (t[2] ||= { '': t[0].material }); t[0].material = M[k] ||= t[1](); }
   }
 
   // livery = Teamfarben; parts = gewählte Bauteile (Etappe 6)

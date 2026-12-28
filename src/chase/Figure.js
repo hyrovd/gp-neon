@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { TOEPFE, fotoKey, fotoNr, fotoStoff } from '../utils/foto.js?v=20261228103429';
 
 // Figuren (Spieler, Polizisten, Wachleute) und Hubschrauber-Modell für die Verfolgungsjagd.
 // Jeder Körperteil ist EIN Mesh mit Farben in den Ecken -> eine Figur kostet nur 9 Zeichen-Aufträge.
 
-let figMat = null;
+const figMat = new Map();   // je Foto-Stufe ein Material, sonst bleibt nach einem Wechsel der Grafikstufe das falsche
 // Feine Oberfläche direkt berechnet: Stoff mit Falten und Webmuster, Haut mit leichter Röte, Haare mit Strähnen. Weit weg blendet alles aus.
 function stoff(s) {
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFP; varying mat3 vFN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFP = position; vFN = normalMatrix;');
@@ -33,9 +34,18 @@ float fgHoehe(float r, vec3 vFP) {
 }
 // Der vierte Farbwert ist die Rauheit: Haut glänzt leicht, Stoff ist matt, Schuhe und Metall spiegeln
 const mat = () => {
-  if (!figMat) { figMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.02 }); figMat.onBeforeCompile = stoff; }
-  return figMat;
+  const k = fotoKey('figur'); let m = figMat.get(k);
+  // Stoff-Foto haftet an der Ruhehaltung jedes Körperteils und schwimmt deshalb beim Laufen nicht. Glanz bestimmt weiter der vierte Farbwert.
+  if (!m) { m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.02 }); m.onBeforeCompile = stoff; figMat.set(k, fotoStoff(m, 'figur', null, { m: 0.34, r: 0.75, lokal: true, glanz: false })); }
+  return m;
 };
+// Verschmolzene Teile: Foto je Ecke nach ihrer Farbe. karte = { '#farbe': 'foto' }, alles andere bleibt ohne Foto
+export function fotoNachFarbe(geo, topf, karte) {
+  const c = geo.attributes.color, n = geo.attributes.position.count, a = new Float32Array(n).fill(-1), K = new Map(), f = Math.fround, C = new THREE.Color();
+  for (const [h, foto] of Object.entries(karte)) { const l = TOEPFE[topf].indexOf(foto); if (l < 0) throw new Error(`Foto fehlt im Topf ${topf}: ${foto}`); C.set(h); K.set(`${f(C.r)},${f(C.g)},${f(C.b)}`, l); }
+  if (c) for (let i = 0; i < n; i++) a[i] = K.get(`${c.getX(i)},${c.getY(i)},${c.getZ(i)}`) ?? -1;
+  geo.setAttribute('aFo', new THREE.BufferAttribute(a, 1)); return geo;
+}
 
 function tint(g, color, rough) {
   const q = g.index ? g.toNonIndexed() : g;
@@ -45,9 +55,9 @@ function tint(g, color, rough) {
   q.setAttribute('color', new THREE.BufferAttribute(a, w));
   return q;
 }
-const part = (list, rough = () => 0.75) => {
+const part = (list, rough = () => 0.75, foto = () => null) => {
   const m = new THREE.Mesh(mergeGeometries(list.map(([g, col, x = 0, y = 0, z = 0, rx = 0, rz = 0]) => {
-    const q = tint(g, col, rough(col));
+    const q = fotoNr(tint(g, col, rough(col)), 'figur', foto(col));
     if (rx || rz) q.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, 0, rz)));
     return q.translate(x, y, z);
   })), mat());
@@ -83,7 +93,19 @@ export function buildFigure(look = {}) {
   const civ = ['guest', 'croupier', 'clerk'].includes(L.kind), suit = civ && L.top !== 'dress', skin2 = [1, 0.94, 0.72].map((k) => (k === 1 ? L.skin : shade(L.skin, k))), METAL = ['#e8c34a', '#c9a544', '#b9bfca', '#a9afb8', '#d6dae2'];
   const mund = '#' + new THREE.Color(L.skin).lerp(new THREE.Color('#9c2f2c'), 0.38).getHexString(), mund2 = shade(mund, 0.72), haut3 = shade(L.skin, 0.8), iris = ['#5a3a20', '#3f6f8f', '#4f7a4a', '#2f2015', '#6b5a34'][(L.hair.charCodeAt(2) + L.skin.charCodeAt(4) + L.shirt.charCodeAt(3)) % 5];
   const rough = (c) => (c === mund || c === mund2 ? 0.4 : c === iris || c === '#08080a' || c === '#fffffe' ? 0.1 : c === haut3 ? 0.5 : skin2.includes(c) ? 0.5 : c === L.hair ? 0.55 : c === L.shoes ? 0.3 : METAL.includes(c) ? 0.28 : c === '#f6f4ef' || c === '#3d2a1c' ? 0.12 : 0.9);
-  const K = L.kind, thief = K === 'driver', cop = K === 'police', swat = K === 'swat', guard = K === 'guard', key = JSON.stringify(L), P = (n, f) => shared(n + key, () => part(f(), rough));
+  const K = L.kind, thief = K === 'driver', cop = K === 'police', swat = K === 'swat', guard = K === 'guard', key = JSON.stringify(L);
+  // Welcher Stoff auf welcher Farbe liegt. Haut, Haare, Gesicht und Metall bleiben ohne Foto, am Kopf bekommt nur die Mütze Stoff
+  const leder = [L.shoes, '#121317', '#0a0b0e', '#17191e', '#2b2e36', '#0b0c0f', '#0d0f13'], hemd = [0.72, 0.8, 0.82, 1.25].map((k) => shade(L.shirt, k)), weste = ['#23272f', '#14171c', '#10204d'].flatMap((v) => [v, shade(v, 1.5), shade(v, 1.35)]);
+  const stoffe = (n) => (c) => {
+    if (n === 'lids' || n === 'head') return n === 'head' && (c === '#1d2027' || c === '#0c1a45') ? 'wolle' : null;
+    if (skin2.includes(c) || c === haut3 || c === L.hair || METAL.includes(c)) return null;
+    if (leder.includes(c)) return 'leder'; if (n.startsWith('foot')) return null;
+    if (c === L.pants) return suit || cop || guard ? 'wolle' : swat ? 'jersey' : 'jeans';
+    if (L.top === 'dress' && c === L.shirt) return 'samt';
+    if (c === L.shirt || hemd.includes(c)) return suit || thief ? 'wolle' : 'jersey';
+    return weste.includes(c) || c === '#0c1d4a' || c === '#2a2e37' ? 'wolle' : c === L.trim || c === '#f3f1ec' ? 'jersey' : null;
+  };
+  const P = (n, f) => shared(n + key, () => part(f(), rough, stoffe(n)));
   const root = new THREE.Group(); root.name = 'Figure';
   const hip = new THREE.Group(); hip.position.y = 0.92; hip.rotation.order = 'YXZ'; root.add(hip);
   // --- Becken + Gürtel
@@ -248,7 +270,7 @@ const pick = (a, n) => a[((n % a.length) + a.length) % a.length];
 // Ganze Figur in ihrer jetzigen Haltung als ein einziges Teil (für die Ferne: 1 statt 15 Zeichen-Aufrufe)
 export function stillFigure(fig) {
   const r = fig.root, inv = new THREE.Matrix4(), L = []; r.updateMatrixWorld(true); inv.copy(r.matrixWorld).invert();
-  r.traverse((o) => { if (!o.isMesh || !o.visible) return; const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); L.push(g.index ? g.toNonIndexed() : g); });
+  r.traverse((o) => { if (!o.isMesh || !o.visible) return; const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color', 'aFo'].includes(k)) g.deleteAttribute(k); L.push(g.index ? g.toNonIndexed() : g); });
   const m = new THREE.Mesh(mergeGeometries(L), mat()); m.scale.copy(r.scale); L.forEach((g) => g.dispose()); return m;
 }
 export function person(n, kind = 'guest', seated = false) {
@@ -263,7 +285,7 @@ export function person(n, kind = 'guest', seated = false) {
 
 // Geldtasche (hängt am Rücken)
 export function buildBag() {
-  return part([[cap(0.14, 0.3).rotateZ(Math.PI / 2).scale(1, 1, 0.8), '#2f3b2a', 0, 0, 0], [box(0.03, 0.29, 0.25), '#1b2218', 0.12, 0, 0], [box(0.03, 0.29, 0.25), '#1b2218', -0.12, 0, 0], [box(0.12, 0.06, 0.01), '#8fce5a', 0, 0.02, 0.115]]);
+  return part([[cap(0.14, 0.3).rotateZ(Math.PI / 2).scale(1, 1, 0.8), '#2f3b2a', 0, 0, 0], [box(0.03, 0.29, 0.25), '#1b2218', 0.12, 0, 0], [box(0.03, 0.29, 0.25), '#1b2218', -0.12, 0, 0], [box(0.12, 0.06, 0.01), '#8fce5a', 0, 0.02, 0.115]], undefined, (c) => ({ '#2f3b2a': 'wolle', '#1b2218': 'leder' }[c] || null));
 }
 
 // ------------------------------------------------------------ Hubschrauber
