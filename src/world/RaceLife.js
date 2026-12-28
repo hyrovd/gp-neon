@@ -1,8 +1,9 @@
-import { Streckenrand } from './Streckenrand.js?v=20261228103429';
+import { Streckenrand } from './Streckenrand.js?v=20261228104715';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TEAMS } from '../config.js?v=20261228103429';
-import { belebt, neuUhr } from './Leute.js?v=20261228103429';
+import { TEAMS } from '../config.js?v=20261228104715';
+import { belebt, neuUhr } from './Leute.js?v=20261228104715';
+import { an, nr, teile } from './F1Foto.js?v=20261228104715';
 
 // Leben neben der Rennstrecke: gemähter Rasen, Werbebanden, Bremstafeln, Fan-Zonen, Fahnen, Teamlaster,
 // Sponsoren-Bögen, Streckenposten, Heißluftballons und die Flugstaffel beim Start.
@@ -15,8 +16,8 @@ const BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 
 // Sammelt gefärbte Teile und macht daraus Meshes je Streckenbereich
 class Bag {
   constructor() { this.cells = new Map(); }
-  add(src, color, pos, yaw, local = [0, 0, 0], scale = [1, 1, 1], tilt = 0) {
-    const g = src.clone(); g.deleteAttribute('uv');
+  add(src, color, pos, yaw, local = [0, 0, 0], scale = [1, 1, 1], tilt = 0, foto = null) {
+    const g = src.clone(); if (this.foto) nr(g, foto); g.deleteAttribute('uv');
     g.scale(...scale); if (tilt) g.rotateX(tilt); g.translate(...local); g.applyMatrix4(M4.compose(pos, Q.setFromAxisAngle(UP, yaw), ONE));
     const c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
@@ -45,7 +46,7 @@ export class RaceLife {
   constructor(track, decor, { quality = 'high', scenery = 'park', night = false, rain = false } = {}) {
     this.track = track; this.decor = decor; this.group = new THREE.Group(); this.group.name = 'RaceLife'; this.t = 0; this.night = night; this.q = quality;
     this.uTime = { value: 0 }; this.uCheer = { value: 0 }; this.r = rnd(track.samples.length * 77 + 5); this.many = quality === 'medium' ? 0.5 : 1; this.kind = scenery;
-    this.bag = new Bag(); this.mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.bag = new Bag(); this.bag.foto = an(); this.mat = teile(new THREE.MeshLambertMaterial({ vertexColors: true }));
     const fc = scenery === 'follower';
     const tag = (n) => { for (const o of this.group.children) o.name ||= n; };
     if (quality === 'high' && !fc && ['park', 'coast', 'mountain'].includes(scenery)) { this.#mowing(); tag('mow'); }
@@ -136,7 +137,7 @@ export class RaceLife {
       const ax = Math.cos(yaw), az = -Math.sin(yaw), bx = -Math.sin(yaw), bz = -Math.cos(yaw), at = (x, z) => new THREE.Vector3(pos.x + ax * x + bx * z, 0, pos.z + az * x + bz * z), main = cols[(r() * cols.length) | 0];
       for (let k = 0; k < 3; k++) { const p = at(-10 + k * 10 + r() * 2, 11 + r() * 2), c = r() < 0.55 ? main : cols[(r() * 8) | 0]; this.bag.add(CONE4, c, p, yaw, [0, 3.3, 0], [4.6, 1.7, 4.6]); this.bag.add(BOX, '#f4f6fa', p, yaw, [0, 2.35, 0], [4.65, 0.28, 4.65]); for (const [x, z] of [[-2.1, -2.1], [2.1, -2.1], [-2.1, 2.1], [2.1, 2.1]]) this.bag.add(BOX, '#c9ced8', p, yaw, [x, 1.15, z], [0.1, 2.3, 0.1]); if (r() < 0.7) this.bag.add(BOX, main, p, yaw, [0, 0.5, 1.4], [3.4, 1, 0.7]); }
       // Zuschauer-Hügel in drei Stufen
-      const hill = desert ? '#d9b981' : this.kind === 'city' || this.kind === 'harbor' ? '#8b929e' : '#5f9a3c'; for (let k = 0; k < 3; k++) this.bag.add(BOX, k % 2 ? new THREE.Color(hill).multiplyScalar(0.9).getStyle() : hill, at(0, 0), yaw, [0, 0.75 + k * 0.4, -1 - k * 1.9], [30, 1.5 + k * 0.8, 1.9]);
+      const stoff = this.kind === 'polar' ? 'schnee' : desert ? 'sand' : this.kind === 'city' || this.kind === 'harbor' ? 'beton' : 'gras', hill = an() && this.kind === 'polar' ? '#e8eef6' : desert ? '#d9b981' : this.kind === 'city' || this.kind === 'harbor' ? '#8b929e' : '#5f9a3c'; for (let k = 0; k < 3; k++) this.bag.add(BOX, k % 2 ? new THREE.Color(hill).multiplyScalar(0.9).getStyle() : hill, at(0, 0), yaw, [0, 0.75 + k * 0.4, -1 - k * 1.9], [30, 1.5 + k * 0.8, 1.9], 0, stoff);
       const n = Math.round((this.q === 'medium' ? 16 : 34) * (desert ? 0.6 : 1)); for (let k = 0; k < n; k++) { const st = (r() * 3) | 0, z = 0.5 + st * 1.9 + r() * 1.1; ppl.push({ p: at(-14 + r() * 28, z).setY(1.5 + st * 0.8), y: yaw + (r() - 0.5) * 0.7, s: 0.92 + r() * 0.16, c: r() < 0.5 ? main : cols[(r() * 8) | 0], k: skin[(r() * 4) | 0] }); }
       for (let k = 0; k < 3; k++) flags.push({ p: at(-13 + k * 13, 4.6), y: r() * 6, c: k === 1 ? main : cols[(r() * 8) | 0], h: 6.5 });
     }
@@ -176,9 +177,9 @@ export class RaceLife {
   #treeLine() {
     if (!['park', 'mountain', 'coast', 'harbor'].includes(this.kind)) return; const D = this.decor, r = this.r, tr = this.track, list = [[], []], tint = new THREE.Color(), want = Math.round((this.kind === 'harbor' ? 100 : 400) * this.many); let tries = 0, shore = Infinity; if (this.kind === 'coast' || this.kind === 'harbor') { shore = -Infinity; for (const s of tr.samples) shore = Math.max(shore, s.pos.z); shore += 20; }
     while (list[0].length + list[1].length < want && tries++ < want * 7) { const s = r() * tr.length, sign = r() < 0.5 ? 1 : -1, { pos } = D.besideTrack(s, sign, 24 + Math.pow(r(), 1.4) * 75); pos.y = 0; if (pos.z > shore || !D.isFree([pos], 12)) continue; list[r() < (this.kind === 'mountain' ? 0.9 : 0.5) ? 0 : 1].push({ pos, s: 0.75 + r() * 0.85, y: r() * 6.28 }); if (r() < 0.25) D.occupy(pos, 1.5); }
-    const paint = (g, c) => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); const C = new THREE.Color(c), a = new Float32Array(q.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) C.toArray(a, i); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); q.computeVertexNormals(); return q; };
-    const pine = mergeGeometries([paint(new THREE.CylinderGeometry(0.2, 0.32, 1.8, 5).translate(0, 0.9, 0), '#6b4a2f'), paint(new THREE.ConeGeometry(2.3, 3.6, 7).translate(0, 3, 0), '#2f6b3c'), paint(new THREE.ConeGeometry(1.8, 3.1, 7).translate(0, 4.9, 0), '#37794a'), paint(new THREE.ConeGeometry(1.15, 2.6, 7).translate(0, 6.7, 0), '#428a55')]);
-    const round = mergeGeometries([paint(new THREE.CylinderGeometry(0.22, 0.36, 2.6, 5).translate(0, 1.3, 0), '#6f5236'), paint(new THREE.IcosahedronGeometry(2.2, 1).scale(1, 0.9, 1).translate(0, 4, 0), '#4c8f3a'), paint(new THREE.IcosahedronGeometry(1.5, 1).translate(1.2, 4.9, 0.5), '#5aa045'), paint(new THREE.IcosahedronGeometry(1.4, 1).translate(-1.1, 4.7, -0.6), '#458536')]);
+    const paint = (g, c, foto) => { const q = nr(g.index ? g.toNonIndexed() : g, foto); q.deleteAttribute('uv'); const C = new THREE.Color(c), a = new Float32Array(q.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) C.toArray(a, i); q.setAttribute('color', new THREE.BufferAttribute(a, 3)); q.computeVertexNormals(); return q; };
+    const pine = mergeGeometries([paint(new THREE.CylinderGeometry(0.2, 0.32, 1.8, 5).translate(0, 0.9, 0), '#6b4a2f', 'kiefer'), paint(new THREE.ConeGeometry(2.3, 3.6, 7).translate(0, 3, 0), '#2f6b3c', 'gras'), paint(new THREE.ConeGeometry(1.8, 3.1, 7).translate(0, 4.9, 0), '#37794a', 'gras'), paint(new THREE.ConeGeometry(1.15, 2.6, 7).translate(0, 6.7, 0), '#428a55', 'gras')]);
+    const round = mergeGeometries([paint(new THREE.CylinderGeometry(0.22, 0.36, 2.6, 5).translate(0, 1.3, 0), '#6f5236', 'rinde'), paint(new THREE.IcosahedronGeometry(2.2, 1).scale(1, 0.9, 1).translate(0, 4, 0), '#4c8f3a', 'gras'), paint(new THREE.IcosahedronGeometry(1.5, 1).translate(1.2, 4.9, 0.5), '#5aa045', 'gras'), paint(new THREE.IcosahedronGeometry(1.4, 1).translate(-1.1, 4.7, -0.6), '#458536', 'gras')]);
     const v = new THREE.Vector3(); [pine, round].forEach((g, k) => { const cells = new Map(); for (const q of list[k]) { const c = Math.floor(q.pos.x / 520) + '|' + Math.floor(q.pos.z / 520); if (!cells.has(c)) cells.set(c, []); cells.get(c).push(q); } for (const l of cells.values()) { const m = new THREE.InstancedMesh(g, this.mat, l.length); l.forEach((q, i) => { m.setMatrixAt(i, M4.compose(q.pos, Q.setFromAxisAngle(UP, q.y), v.setScalar(q.s))); const f = 0.82 + (q.y % 1) * 0.34; m.setColorAt(i, tint.setRGB(f * 1.04, f, f * 0.94)); }); m.computeBoundingSphere(); m.castShadow = this.q !== 'medium'; this.group.add(m); } });
   }
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { Topf, box, cyl, kugel } from './Topf.js?v=20261228103429';
-import { belebt, fest, neuUhr } from './Leute.js?v=20261228103429';
+import { Topf, box, cyl, kugel } from './Topf.js?v=20261228104715';
+import { belebt, fest, neuUhr } from './Leute.js?v=20261228104715';
+import { teile } from './F1Foto.js?v=20261228104715';
 
 // Leben rund um die ganze Runde (nicht nur an der Zielgeraden): Kameratürme, Fotografen, Lounges, Zelte, Leinwände, Rettungswagen,
 // Fahnen, Kurvennummern und Campingplätze hinter den Kurven. Nachts dazu Lichtmasten mit hellen Flecken auf der Straße.
@@ -24,7 +25,7 @@ function wand() {
 export class Streckenrand {
   constructor(track, decor, { quality = 'high', scenery = 'park', night = false, rain = false } = {}) {
     Object.assign(this, { track, D: decor, q: quality, kind: scenery, night }); this.group = new THREE.Group(); this.group.name = 'Streckenrand'; this.r = rng(991 + Math.round(track.length)); this.zellen = new Map(); this.leute = []; this.bilder = []; this.zahl = {}; this.t = 0; this.cullT = 0;
-    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68 }); if (night) { this.mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vColor * 0.13;'); }; this.mat.customProgramCacheKey = () => 'randNacht'; } this.licht = new THREE.MeshBasicMaterial({ vertexColors: true, color: night ? new THREE.Color(2.2, 2.2, 2.2) : new THREE.Color(1, 1, 1) });
+    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68 }); if (night) { this.mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vColor * 0.13;'); }; this.mat.customProgramCacheKey = () => 'randNacht'; } teile(this.mat); this.licht = new THREE.MeshBasicMaterial({ vertexColors: true, color: night ? new THREE.Color(2.2, 2.2, 2.2) : new THREE.Color(1, 1, 1) });
     if (scenery === 'coast' || scenery === 'harbor') { let m = -Infinity; for (const s of track.samples) m = Math.max(m, s.pos.z); this.ufer = m + 18; }
     if (scenery !== 'follower') this.#kurven(rain); if ((night || rain) && quality !== 'ultra') this.#masten();   // Ultra hat eigenes Flutlicht
     this.#fertig();
@@ -60,22 +61,22 @@ export class Streckenrand {
   _kamera(m, l, nr) {
     const H = 5.4 + (nr % 3) * 1.1, g = '#aab2c0'; for (const x of [-1.2, 1.2]) for (const z of [-0.4, -2.8]) m.add(box(0.1, H + 1.1, 0.1), g, x, (H + 1.1) / 2, z);
     for (let y = 0; y < H - 1; y += 1.9) for (const s of [-1, 1]) { m.add(box(0.05, 0.05, 2.4), g, s * 1.2, y + 0.25, -1.6); m.add(box(2.4, 0.05, 0.05), g, 0, y + 0.25, s > 0 ? -0.4 : -2.8); m.add(box(3.0, 0.05, 0.05), g, 0, y + 1.15, s > 0 ? -0.4 : -2.8, 0, 0, s * 0.66); m.add(box(0.05, 0.05, 3.0), g, s * 1.2, y + 1.15, -1.6, s * 0.66); }
-    m.add(box(2.9, 0.12, 2.9), '#3a4150', 0, H, -1.6); for (const y of [0.55, 1.05]) { for (const s of [-1, 1]) m.add(box(0.05, 0.05, 2.5), g, s * 1.25, H + y, -1.6); m.add(box(2.5, 0.05, 0.05), g, 0, H + y, -0.35); } m.add(box(2.5, 1.5, 0.05), BUNT[nr % 7], 0, H - 1.0, -0.3); m.add(box(2.5, 0.2, 0.06), '#ffffff', 0, H - 1.5, -0.3);
+    m.mit('riffel').add(box(2.9, 0.12, 2.9), '#565d6a', 0, H, -1.6).mit(); for (const y of [0.55, 1.05]) { for (const s of [-1, 1]) m.add(box(0.05, 0.05, 2.5), g, s * 1.25, H + y, -1.6); m.add(box(2.5, 0.05, 0.05), g, 0, H + y, -0.35); } m.add(box(2.5, 1.5, 0.05), BUNT[nr % 7], 0, H - 1.0, -0.3); m.add(box(2.5, 0.2, 0.06), '#ffffff', 0, H - 1.5, -0.3);
     m.add(box(3.1, 0.08, 3.1), '#f4f6fa', 0, H + 2.7, -1.6, 0.05); for (const x of [-1.4, 1.4]) m.add(box(0.05, 2.7, 0.05), g, x, H + 1.35, -3);
     for (let k = 0; k < 3; k++) m.add(box(0.05, 1.5, 0.05), '#22252c', Math.cos(k * 2.1) * 0.3, H + 0.7, -0.85 + Math.sin(k * 2.1) * 0.3, Math.sin(k * 2.1) * 0.3, 0, -Math.cos(k * 2.1) * 0.3); m.add(box(0.32, 0.36, 0.8), '#1a1c22', 0, H + 1.6, -0.9); m.add(cyl(0.16, 0.13, 0.5, 12), '#2b2e37', 0, H + 1.6, -0.3, PI / 2); l.add(kugel(0.045, 6, 5), '#ff2a2a', 0.12, H + 1.82, -0.52);
     m.fertig(fest({ pose: 'tragen', shirt: '#23262e', kappe: BUNT[(nr + 2) % 7], kopfhoerer: '#15171c' }), 0, H + 0.06, -1.6, 0);
   }
   _fotos(m, l, nr) {
-    m.add(box(10, 0.55, 1.8), '#3a4150', 0, 0.28, -1.2); m.add(box(10, 0.1, 0.06), '#ffb800', 0, 0.5, -0.28);
+    m.mit('bretter').add(box(10, 0.55, 1.8), '#7a6348', 0, 0.28, -1.2).mit(); m.add(box(10, 0.1, 0.06), '#ffb800', 0, 0.5, -0.28);
     for (let k = 0; k < 6; k++) { const x = -4.2 + k * 1.7 + ((nr + k) % 3) * 0.15, knie = (k + nr) % 3 === 0, h = knie ? 0.95 : 1.42; m.fertig(fest({ pose: 'block', shirt: k % 2 ? '#ff7a1a' : '#2f6fe0', hose: ['#23262e', '#8b7d5e', '#2c3a55'][k % 3], haut: ['#eec1a0', '#a8693e', '#d29a6e'][(k + nr) % 3], kappe: k % 2 ? '#15171c' : null }), x, 0.55 - (knie ? 0.45 : 0), -1.3, 0, 1); m.add(cyl(0.09, 0.07, 0.55, 10), '#e9ebef', x, 0.55 + h, -0.75, PI / 2); m.add(cyl(0.1, 0.1, 0.12, 10), '#15171c', x, 0.55 + h, -0.5, PI / 2); m.add(box(0.2, 0.17, 0.14), '#15171c', x, 0.55 + h, -1.05); m.add(cyl(0.02, 0.02, h, 5), '#15171c', x, 0.55 + h / 2, -0.8); }
   }
   _leinwand(m, l, nr, pos, yaw) {
-    const g = '#4a5160'; for (const x of [-4.4, 4.4]) { for (const z of [-0.5, -2]) m.add(box(0.16, 8.6, 0.16), g, x, 4.3, z); for (let y = 1; y < 8; y += 1.8) m.add(box(0.08, 0.08, 2.1), g, x, y, -1.25, 0.8); m.add(box(1.2, 0.5, 2.4), '#8b929e', x, 0.25, -1.3); }
+    const g = '#4a5160'; for (const x of [-4.4, 4.4]) { for (const z of [-0.5, -2]) m.add(box(0.16, 8.6, 0.16), g, x, 4.3, z); for (let y = 1; y < 8; y += 1.8) m.add(box(0.08, 0.08, 2.1), g, x, y, -1.25, 0.8); m.mit('beton').add(box(1.2, 0.5, 2.4), '#a3a39e', x, 0.25, -1.3).mit(); }
     m.add(box(9.4, 5.5, 0.35), '#14161c', 0, 5.6, -0.42); m.add(box(9.6, 0.25, 0.6), BUNT[nr % 7], 0, 8.45, -0.4); const p = new THREE.PlaneGeometry(9.0, 5.1), u = p.attributes.uv, k = (this.zahl.leinwand || 0) % 4; for (let i = 0; i < 4; i++) u.setXY(i, ((k % 2) + u.getX(i)) / 2, 1 - ((k >> 1) + 1 - u.getY(i)) / 2);
     p.applyMatrix4(new THREE.Matrix4().makeRotationY(yaw).setPosition(pos.x + Math.sin(yaw) * -0.22, 5.6, pos.z + Math.cos(yaw) * -0.22)); this.bilder.push(p);
   }
   _lounge(m, l, nr, pos, yaw) {
-    const c = BUNT[nr % 7]; m.add(box(16, 0.4, 8), '#d8dde6', 0, 0.2, -4.4); m.add(box(15, 2.9, 5), '#f4f6fa', 0, 1.85, -5.6); m.add(box(14, 2.1, 0.1), '#16283a', 0, 1.85, -3.06); m.add(box(16, 0.3, 8), '#e6eaf0', 0, 3.45, -4.4); m.add(box(16.1, 0.35, 0.12), c, 0, 3.45, -0.38); m.add(box(15, 2.7, 3.2), '#f4f6fa', 0, 4.95, -6.6); m.add(box(14.2, 2.0, 0.1), '#16283a', 0, 4.95, -4.97); m.add(box(16.6, 0.22, 7), '#ffffff', 0, 6.4, -5, -0.05); m.add(box(16.6, 0.4, 0.14), c, 0, 6.35, -1.5);
+    const c = BUNT[nr % 7]; m.mit('bretter').add(box(16, 0.4, 8), '#a98d6b', 0, 0.2, -4.4).mit('putz').add(box(15, 2.9, 5), '#f4f6fa', 0, 1.85, -5.6).mit(); m.add(box(14, 2.1, 0.1), '#16283a', 0, 1.85, -3.06); m.add(box(16, 0.3, 8), '#e6eaf0', 0, 3.45, -4.4); m.add(box(16.1, 0.35, 0.12), c, 0, 3.45, -0.38); m.mit('putz').add(box(15, 2.7, 3.2), '#f4f6fa', 0, 4.95, -6.6).mit(); m.add(box(14.2, 2.0, 0.1), '#16283a', 0, 4.95, -4.97); m.add(box(16.6, 0.22, 7), '#ffffff', 0, 6.4, -5, -0.05); m.add(box(16.6, 0.4, 0.14), c, 0, 6.35, -1.5);
     for (let k = 0; k <= 8; k++) { m.add(box(0.08, 3.1, 0.08), '#c9ced8', -7.8 + k * 1.95, 1.9, -0.6); m.add(box(0.05, 1, 0.05), '#c9ced8', -7.8 + k * 1.95, 4.1, -0.5); m.add(box(0.09, 2.1, 0.13), '#c9ced8', -7 + k * 1.75, 1.85, -3.03); } for (const y of [4.15, 4.6]) m.add(box(15.7, 0.05, 0.05), '#c9ced8', 0, y, -0.5);
     for (let k = 0; k < 7; k++) l.add(box(1.5, 0.06, 0.2), this.night ? '#ffe9c0' : '#ccd0d6', -6.6 + k * 2.2, 6.22, -3); for (let k = 0; k < 4; k++) { const x = -5.4 + k * 3.6; m.add(cyl(0.45, 0.45, 0.06, 14), '#ffffff', x, 4.6, -2.4); m.add(cyl(0.05, 0.05, 1, 8), '#9aa2ae', x, 4.1, -2.4); m.add(cyl(0.04, 0.06, 0.16, 7), '#8fd8ff', x + 0.15, 4.7, -2.4); }
     for (let k = 0; k < 12; k++) this.#mensch(pos, yaw, -7 + k * 1.25, 3.6, k % 3 === 0 ? -1.6 : -1.0); for (const x of [-7.6, 7.6]) { m.add(cyl(0.45, 0.32, 0.75, 10), '#3a4150', x, 0.75, 0.1); m.add(kugel(0.62, 8, 6), '#4c8f3a', x, 1.5, 0.1); }

@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hausStil, mattShader } from '../chase/InselHaus.js?v=20261228103429';
+import { hausStil, mattShader } from '../chase/InselHaus.js?v=20261228104715';
+import { fotoGlsl, fotoEinbau, fotoKey } from '../utils/foto.js?v=20261228104715';
+import { an, stoff, eben, lage, L as F, LAGE } from './F1Foto.js?v=20261228104715';
 
 // Follower City: die Stadt aus der Insta-Serie (Blender, Stand Part 23) als Kulisse.
 // Die Datei wird einmal geladen und dann für jedes Rennen wiederverwendet.
@@ -13,7 +15,7 @@ export function preloadFollowerCity() {
     const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
     const loader = new GLTFLoader().setDRACOLoader(draco);
     // Stadt liegt als JS-Modul vor (funktioniert auf GitHub und claude.ai) und wird erst bei Bedarf geladen
-    cache = import('../../assets/follower/stadt.model.js?v=20261228103429')
+    cache = import('../../assets/follower/stadt.model.js?v=20261228104715')
       .then((m) => {
         const bin = atob(m.default);
         const buf = new Uint8Array(bin.length);
@@ -102,6 +104,50 @@ function bake(root) {
   return out;
 }
 
+// Häuser, Dächer, Wiesen und Wege der Stadt mit echten Fotos (nur F1; Freies Leben behält sein eigenes Material).
+// Der Haus-Stil (aStil) ist derselbe wie im gemalten Muster: Fachwerk, Ziegel, Putz, Holz, Naturstein.
+const HAUS = () => `
+  { vec3 c = diffuseColor.rgb, N = normalize(vFoN), p = vFoP; float up = abs(N.y), lu = max(c.r, max(c.g, c.b)), bk = 0.0;
+    bool laub = c.g > c.r * 1.25 && c.g > c.b * 1.7 && c.g < 0.6, holz = c.r > c.g * 1.35 && c.g > c.b * 1.2 && c.r < 0.35, dach = !laub && !holz && up > 0.25 && up < 0.93 && N.y > 0.0;
+    if (dach) fotoDach(p, N); else fotoWelt(p, N); vec2 q = fQ; float n1 = fNs(q * 0.45), n2 = fNs(q * 2.3);
+    int l = ${F('putz')}; float m = 3.6, k = 1.0, r = 0.9; vec3 b = c;
+    if (laub) { l = ${F('gras')}; m = up > 0.93 ? 3.2 : 2.4; r = 1.6; b = c * (0.7 + 0.5 * n1); }
+    else if (holz) { l = ${F('bretter')}; m = 2.4; r = 1.2; }
+    else if (dach) { l = c.r > c.b * 1.5 ? ${F('dachrot')} : ${F('dachgrau')}; m = 3.0; r = 1.5; b = c * (0.85 + 0.25 * n1); }
+    else if (up < 0.25) {
+      if (vStil > 0.9) {
+        float art = floor(vStil + 0.02), z = fract(vStil + 0.02) / 0.92; bool sockel = art > 2.5 && art < 4.5 && q.y < 1.0;
+        vec3 ton = z < 0.2 ? vec3(0.87, 0.68, 0.34) : z < 0.4 ? vec3(0.82, 0.46, 0.36) : z < 0.6 ? vec3(0.52, 0.7, 0.58) : z < 0.8 ? vec3(0.46, 0.62, 0.78) : vec3(0.87, 0.82, 0.7);
+        if (sockel || art > 4.5) { l = ${F('naturstein')}; m = 3.2; r = 1.4; b = sockel ? vec3(0.42, 0.38, 0.33) : z < 0.5 ? vec3(0.56, 0.47, 0.35) : vec3(0.62, 0.57, 0.48); }
+        else if (art < 1.5) { b = vec3(0.84, 0.78, 0.64); vec2 e = vec2(q.x / 2.4, (q.y - 0.3) / 2.75), i = floor(e), f = fract(e), g = min(f, 1.0 - f) * vec2(2.4, 2.75); float aa = max(length(fDx), length(fDy)), hh = fHs(i + 3.0);   // Fachwerk: Balken über dem Putz
+          bk = 1.0 - smoothstep(0.13, 0.15 + aa, min(g.x, g.y)); if (hh > 0.62) bk = max(bk, 1.0 - smoothstep(0.1, 0.12 + aa, abs(hh > 0.81 ? f.x - f.y : f.x + f.y - 1.0) * 1.7)); }
+        else if (art < 2.5) { l = z < 0.7 ? ${F('ziegelrot')} : ${F('ziegelhell')}; m = z < 0.7 ? 3.1 : 3.6; r = 1.4; b = z < 0.35 ? vec3(0.44, 0.16, 0.105) : z < 0.7 ? vec3(0.52, 0.29, 0.17) : vec3(0.62, 0.48, 0.33); }
+        else if (art < 3.5) b = ton;
+        else { l = ${F('bretter')}; m = 2.8; r = 1.4; b = z < 0.3 ? vec3(0.44, 0.1, 0.075) : z < 0.55 ? vec3(0.22, 0.34, 0.43) : z < 0.8 ? vec3(0.76, 0.74, 0.68) : vec3(0.3, 0.38, 0.23); }
+        b *= 0.88 + 0.2 * n1;
+      } else { l = lu > 0.3 ? ${F('putz')} : ${F('beton')}; k = 0.8; }
+    } else if (up > 0.6) {   // Boden: Sand, dunkle Straße, helle Platten
+      bool sand = c.r > c.b * 1.35 && c.r >= c.g; l = sand ? ${F('sand')} : lu < 0.13 ? ${F('asphaltAlt')} : ${F('gehweg')}; m = sand ? 4.0 : lu < 0.13 ? 7.0 : 3.2; r = 1.0; b = c * (0.85 + 0.25 * n1);
+    } else k = 0.7;
+    c = foto(b, l, m, k, r);
+    if (bk > 0.0) { c = mix(c, mix(vec3(0.13, 0.065, 0.03), vec3(0.24, 0.13, 0.06), fNs(vec2(q.x * 2.0, q.y * 11.0))), bk); fWN *= 1.0 - bk; }
+    c *= mix(0.68, 1.0, smoothstep(0.0, 1.6, p.y)) * (1.0 - 0.12 * smoothstep(0.55, 0.85, fNs(vec2(q.x * 1.3, q.y * 0.15))) * step(up, 0.25));   // unten Schmutz, an Wänden Regenspuren
+    diffuseColor.rgb = c; }`;
+const hausFotos = new Map();
+function hausFoto(mat) {
+  const k = mat.uuid + fotoKey('f1');
+  if (!hausFotos.has(k)) {
+    const m = mat.clone(), fk = fotoKey('f1'), ein = HAUS(), glsl = fotoGlsl('f1'); hausFotos.set(k, m);
+    m.onBeforeCompile = (sh) => {
+      lage(sh, { extra: 'attribute float aStil; flat varying float vStil;', setz: 'vStil = aStil;' });
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vFoP, vFoN; flat varying float vStil;\n${glsl}${LAGE}`).replace('#include <color_fragment>', `#include <color_fragment>${ein}`);
+      fotoEinbau(sh, 'f1');
+    };
+    m.customProgramCacheKey = () => 'fcFoto' + fk;
+  }
+  return hausFotos.get(k);
+}
+
 export function buildFollowerCity(scenery) {
   const { track, group } = scenery;
   const L = track.layout;
@@ -113,6 +159,7 @@ export function buildFollowerCity(scenery) {
   preloadFollowerCity().then((city) => {
     const c = city.clone();
     holder.add(c);
+    if (an()) c.traverse((o) => { if (o.material?.userData?.matt && o.geometry.attributes.aStil) o.material = hausFoto(o.material); });
     c.traverse((o) => { if (o.material?.isMeshStandardMaterial) o.material.envMapIntensity = 0.4; });   // sonst zu hell durch das Himmelslicht
     if (L.clipZones?.length) clipCity(c, L.clipZones);
   }).catch((e) => console.warn('Follower City konnte nicht geladen werden', e));
@@ -120,10 +167,10 @@ export function buildFollowerCity(scenery) {
   // Damm unter der Strecke: Beton von Leitplanke zu Leitplanke, mit Seitenwand bis ins Wasser
   const all = track.samples.map((s) => s.i);
   const deck = new THREE.Mesh(track.ribbon(all, (s) => s.wallPlus + 1.5, (s) => -(s.wallMinus + 1.5), -0.06, 30, true),
-    new THREE.MeshStandardMaterial({ color: '#8b8e95', roughness: 0.95 }));
+    stoff(new THREE.MeshStandardMaterial({ color: '#8b8e95', roughness: 0.95 }), 'betonboden', { m: 6, r: 0.8, natur: true, eigen: 0.25 }));
   deck.receiveShadow = true;
   group.add(deck);
-  const sideMat = new THREE.MeshStandardMaterial({ color: '#6d7078', roughness: 1, side: THREE.DoubleSide });
+  const sideMat = stoff(new THREE.MeshStandardMaterial({ color: '#6d7078', roughness: 1, side: THREE.DoubleSide }), 'beton', { m: 4, r: 1.1, eigen: 0.4 });
   for (const sign of [1, -1]) {
     const off = (s) => sign * ((sign > 0 ? s.wallPlus : s.wallMinus) + 1.5);
     group.add(new THREE.Mesh(track.ribbon(all, off, off, (s, k) => (k ? -0.06 : s.h > 2.5 ? -1.0 : -1.6 - s.h), 30, true), sideMat));
@@ -144,7 +191,7 @@ export function buildFollowerCity(scenery) {
       }
     }
     if (pil.length) {
-      const pm = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 1, 2.6), new THREE.MeshStandardMaterial({ color: '#8d9098', roughness: 0.95 }), pil.length);
+      const pm = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 1, 2.6), eben(new THREE.MeshStandardMaterial({ color: '#8d9098', roughness: 0.95 }), 'beton', { m: 4, r: 1.1, eigen: 0.3 }), pil.length);
       pil.forEach((m, i) => pm.setMatrixAt(i, m));
       pm.castShadow = true; pm.receiveShadow = true;
       group.add(pm);
@@ -169,7 +216,7 @@ export function buildFollowerCity(scenery) {
   // Tribünen, Boxen, Schilder stehen im Wasser -> Beton-Plattform darunter
   const decor = scenery.decor;
   if (decor) {
-    const platMat = new THREE.MeshStandardMaterial({ color: '#7f8289', roughness: 1 });
+    const platMat = stoff(new THREE.MeshStandardMaterial({ color: '#7f8289', roughness: 1 }), 'betonboden', { m: 5, r: 0.8, natur: true, eigen: 0.25 });
     const box = new THREE.Box3(), size = new THREE.Vector3(), c = new THREE.Vector3();
     decor.group.updateMatrixWorld(true);
     // Kästen aller Bauten sammeln (gebündelte Tribünen = viele Exemplare in einem InstancedMesh)
@@ -232,9 +279,9 @@ function clipCity(root, zones) {
       if (!patched.has(key)) {
         const nm = mat.clone();
         if (tunnel) nm.side = THREE.DoubleSide;
-        const vor = mat.userData.matt ? mattShader : null;
-        nm.onBeforeCompile = (sh) => {
-          vor?.(sh);
+        const vor = mat.userData.matt ? mat.onBeforeCompile : null, vorKey = mat.userData.matt ? mat.customProgramCacheKey() : '';
+        nm.onBeforeCompile = (sh, r) => {
+          vor?.(sh, r);
           Object.assign(sh.uniforms, uniforms);
           sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCutP;')
             .replace('#include <project_vertex>', '#include <project_vertex>\nvCutP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -243,7 +290,7 @@ varying vec3 vCutP; uniform vec3 uCutC[${N}]; uniform vec3 uCutH[${N}];`)
             .replace('void main() {', `void main() {
   for (int i = 0; i < ${N}; i++) { vec3 d = abs(vCutP - uCutC[i]) - uCutH[i]; if (max(d.x, max(d.y, d.z)) < 0.0) discard; }`);
         };
-        nm.customProgramCacheKey = () => 'fcclip' + (tunnel ? 't' : '') + (vor ? 'm' : '');
+        nm.customProgramCacheKey = () => 'fcclip' + (tunnel ? 't' : '') + (vor ? 'm' + vorKey : '');
         patched.set(key, nm);
       }
       return patched.get(key);

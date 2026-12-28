@@ -86,7 +86,7 @@ function loadTex(mod, srgb) {
 }
 
 // Pro Fahrbahn-Ecke: wo liegt die Ideallinie (0..1 quer) und wie stark wird hier gebremst (0..1)?
-function lineAttributes(track) {
+export function lineAttributes(track) {
   const road = track.group?.children.find((o) => o.name === 'Road');
   if (!road || road.geometry.attributes.aLine) return;
   const smp = track.samples, n = smp.length, hw = track.halfWidth, v = track.speedProfile;

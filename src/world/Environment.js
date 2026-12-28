@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261228103429';
-import { RENDER } from '../config.js?v=20261228103429';
-import { ultraFog } from './UltraAtmosphere.js?v=20261228103429';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261228104715';
+import { RENDER } from '../config.js?v=20261228104715';
+import { ultraFog } from './UltraAtmosphere.js?v=20261228104715';
+import { fotoGlsl, fotoEinbau } from '../utils/foto.js?v=20261228104715';
+import { an, boden, relief, L } from './F1Foto.js?v=20261228104715';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
 
@@ -20,7 +22,7 @@ const GROUND_NOISE = `
 const GRASS_PHOTO = { tex: { value: null }, on: { value: 0 } };
 let grassPhotoLoading = null;
 function loadGrassPhoto() {
-  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261228103429').then((m) => {
+  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261228104715').then((m) => {
     const img = new Image();
     img.onload = () => {
       const t = new THREE.Texture(img);
@@ -35,7 +37,7 @@ function loadGrassPhoto() {
   }).catch((e) => console.warn('Gras-Foto nicht geladen', e));
 }
 
-function realGround(mat, kind) {
+function realGround(mat, kind, foto = false) {
   const grass = !kind || kind === 'park' || kind === 'coast' || kind === 'mountain' || kind === 'grass';
   const snow = kind === 'polar';
   if (grass) loadGrassPhoto();
@@ -93,7 +95,7 @@ function realGround(mat, kind) {
             float e = 0.25 + camD * 0.004;
             float h0 = snowH(w, nearK), hx = snowH(w + vec2(e, 0.0), nearK), hz = snowH(w + vec2(0.0, e), nearK);
             vec3 nW = normalize(vec3(-(hx - h0) / e, 1.0, -(hz - h0) / e));
-            normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);
+            normal = normalize((viewMatrix * vec4(nW${foto ? ' + (uFA > 0.5 ? fWN * nearK : vec3(0.0))' : ''}, 0.0)).xyz);
           }`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
           {
@@ -105,7 +107,7 @@ function realGround(mat, kind) {
           }`);
     }
   };
-  mat.customProgramCacheKey = () => 'realGround' + (grass ? 1 : 0) + (snow ? 's' : '');
+  mat.customProgramCacheKey = () => 'realGround' + (grass ? 1 : 0) + (snow ? 's' : '') + (foto ? 'f' : '');
 }
 
 // Himmelsfotos für Ultra (Poly Haven, CC0): Lage der Sonne im Bild (u = links→rechts, v = oben→unten)
@@ -440,7 +442,10 @@ export class Environment {
     g.rotateX(-Math.PI / 2);
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 1 });
     if (this.opts.grass && kind !== 'desert' && kind !== 'city' && kind !== 'harbor' && kind !== 'polar') mat.color.set(this.opts.grass);
-    if (this.opts.ultra) realGround(mat, kind);
+    // echte Fotos ersetzen den gemalten Boden (Schnee auf Ultra behält Verwehungen und Glitzern); auf Hoch malt RaceLife die Mähstreifen
+    const fo = an();
+    if (this.opts.ultra && (!fo || kind === 'polar')) realGround(mat, kind, fo && relief());
+    if (fo) boden(mat, kind, { ultra: !!this.opts.ultra, streifen: !this.opts.photo });
     const ground = new THREE.Mesh(g, mat);
     ground.name = 'Ground';
     ground.position.copy(this.center).setY(-0.02);
@@ -484,6 +489,7 @@ export class Environment {
     const n1 = (a, k) => Math.sin(a * 3 + k) * 0.5 + Math.sin(a * 7.3 + k * 2.1) * 0.28 + Math.sin(a * 17.1 + k * 0.7) * 0.13 + Math.sin(a * 41.7 + k) * 0.06 + Math.sin(a * 97.3 + k * 3) * 0.03;
     const group = new THREE.Group();
     group.name = 'Hills';
+    const fo = an();   // Fotos für Fels, Moos und Schnee auf den Hängen
     for (let ring = 0; ring < 3; ring++) {
       const pos = [], idx = [], uvh = [];
       const radius = R + ring * 420;
@@ -517,7 +523,7 @@ export class Environment {
         },
         vertexShader: `attribute vec2 aH; varying vec2 vH; varying vec3 vW, vN;
           void main() { vH = aH; vN = normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-        fragmentShader: `uniform vec3 uBase, uFog, uSun, uCenter; uniform float uDim, uHaze, uSnow, uArid; varying vec2 vH; varying vec3 vW, vN;
+        fragmentShader: `uniform vec3 uBase, uFog, uSun, uCenter; uniform float uDim, uHaze, uSnow, uArid; varying vec2 vH; varying vec3 vW, vN;${fo ? fotoGlsl('f1') : ''}
           float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
           float nz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
             return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
@@ -570,6 +576,12 @@ export class Environment {
               c = mix(sn, fe, smoothstep(0.7, 0.86, fk + (h - 0.4) * 0.12) * 0.85);
               c = mix(c, vec3(0.13, 0.22, 0.22) * (0.6 + crowns * 0.8), smoothstep(0.24, 0.1, h + (gul - 0.5) * 0.25) * smoothstep(0.3, 0.5, crowns + glade * 0.2) * 0.85);
             }
+            ${fo ? `if (uFA > 0.5) {   // Foto rund um den Ring gelegt (60 Bilder), ein Zugriff: vorher wählen, welches
+              vec2 o = vW.xz - uCenter.xz; float R = length(o), s = 1450.0 / R; vec2 t = vec2(-o.y, o.x) / R; vec3 dx = dFdx(vW), dy = dFdy(vW);
+              fotoQ(vec2(atan(o.y, o.x) * 1450.0, vW.y * 1.7), vec2(dot(t, dx.xz) * s, dx.y * 1.7), vec2(dot(t, dy.xz) * s, dy.y * 1.7), vec3(t.x, 0.0, t.y), vec3(0.0, 1.0, 0.0));
+              int l = uSnow > 1.5 ? (c.r + c.g < 1.15 ? ${L('fels')} : ${L('schnee')}) : snowK > 0.5 ? ${L('schnee')} : uArid > 0.5 || rockK > 0.5 ? ${L('fels')} : ${L('felsmoos')};
+              c = fotoNatur(c, l, 151.844, 0.85, 1.0); ${relief() ? 'n = normalize(n + fWN); sun = clamp(dot(n, normalize(uSun)) * 0.6 + 0.55, 0.25, 1.25);' : ''}
+            }` : ''}
             c *= sun * uDim;
             // Luftperspektive: je weiter weg und je höher, desto mehr Dunst
             c = mix(c, uFog * uDim * 1.05, clamp(uHaze + h * 0.15, 0.0, 0.92));
@@ -577,6 +589,7 @@ export class Environment {
             #include <colorspace_fragment>
           }`,
       });
+      if (fo) fotoEinbau(mat, 'f1', { glanz: false });
       const m = new THREE.Mesh(g, mat);
       m.name = 'Hills';
       group.add(m);

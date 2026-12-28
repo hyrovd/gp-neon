@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { fotoGlsl, fotoEinbau, fotoKey } from '../utils/foto.js?v=20261228104715';
+import { an, L } from './F1Foto.js?v=20261228104715';
 
 // Echt aussehende Bäume nur für die Grafikstufe Ultra (statt der einfachen Blender-Bäume).
 // Trick wie in modernen Spielen: Stamm + Äste sind echte 3D-Röhren, das Laub besteht aus
@@ -434,35 +436,38 @@ const alphaChunk = `#ifdef USE_MAP
   #endif
   #include <alphatest_fragment>`;
 
-function treeMaterial(map, wind, flutter, key) {
+function treeMaterial(map, wind, flutter, key, rinde) {
+  const fo = an();   // Stamm und Äste mit echtem Rinden-Foto
   const m = new THREE.MeshStandardMaterial({ map, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85, metalness: 0 });
   m.userData.noAO = true;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = wind.uTime;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying vec3 vBark;')
-      .replace('#include <begin_vertex>', windChunk(flutter) + '\nvBark = position;');
+      .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying vec3 vBark, vBarkN;')
+      .replace('#include <begin_vertex>', windChunk(flutter) + '\nvBark = position; vBarkN = normal;' + (fo ? '\n#ifdef USE_INSTANCING\nvBark = mat3(instanceMatrix) * vBark; vBarkN = mat3(instanceMatrix) * vBarkN;\n#endif' : ''));
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vBark;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBark, vBarkN;' + (fo ? fotoGlsl('f1') : ''))
       .replace('#include <map_fragment>', mapChunk)
       .replace('#include <alphatest_fragment>', alphaChunk)
       // Rinde: senkrechte Furchen + Flecken (ohne extra Textur)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        if (isBark) {
+        ${fo ? `if (isBark && uFA > 0.5) { fotoWelt(vBark, vBarkN); diffuseColor.rgb = foto(diffuseColor.rgb * 1.25, ${L(rinde)}, 1.5, 1.0, 1.5); }
+        else ` : ''}if (isBark) {
           float ba = atan(vBark.z, vBark.x);
           float fur = sin(ba * 11.0 + sin(vBark.y * 2.3) * 1.6 + sin(vBark.y * 7.0 + ba * 3.0) * 0.5);
           diffuseColor.rgb *= 0.78 + 0.28 * smoothstep(-0.4, 0.8, fur) + 0.08 * sin(vBark.y * 13.0 + ba * 5.0);
         }`)
       // Normale NICHT für die Rückseite umdrehen: die Krone wird als Ganzes schattiert (weich wie ein Laub-Ball)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(vNormal);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(vNormal);' + (fo ? '\nif (isBark && uFA > 0.5) normal = normalize(normal + (viewMatrix * vec4(fWN, 0.0)).xyz);' : ''))
       // Gegenlicht: Sonne scheint durch die Blätter (gelblich-grün)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         #if NUM_DIR_LIGHTS > 0
           float tl = pow(max(0.0, dot(-normalize(vViewPosition), directionalLights[0].direction)), 3.0);
           if (!isBark) reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * vec3(0.9, 1.0, 0.45) * (0.08 + tl * 0.5);
         #endif`);
+    if (fo) fotoEinbau(sh, 'f1', { an: '0.0', glanz: false });
   };
-  m.customProgramCacheKey = () => key;
+  m.customProgramCacheKey = () => key + (fo ? fotoKey('f1') : '');
   return m;
 }
 
@@ -482,19 +487,20 @@ function treeDepth(map, wind, flutter, key) {
   return m;
 }
 
-let cache = null;
+let cache = null, stand = null;
 export function ultraTreeParts() {
-  if (cache) return cache;
+  if (cache && stand === fotoKey('f1')) return cache;
+  stand = fotoKey('f1');
   const wind = { uTime: { value: 0 } };
   const leafTex = leafTexture(), needleTex = needleTexture(), frondTex = frondTexture();
   // je Baum-Art ein Teil: { Modell, Material, Schatten-Material }
   // far = einfachere Fern-Version (gleiches Material), wird ab ~130 m statt der vollen gezeigt
-  const part = (geometry, tex, flutter, key, far = null) => ({ geometry, far, material: treeMaterial(tex, wind, flutter, key), customDepthMaterial: treeDepth(tex, wind, flutter, key + 'Depth') });
+  const part = (geometry, tex, flutter, key, far = null, rinde = 'kiefer') => ({ geometry, far, material: treeMaterial(tex, wind, flutter, key, rinde), customDepthMaterial: treeDepth(tex, wind, flutter, key + 'Depth') });
   cache = {
     wind,
     pine: [part(pine(), needleTex, 0.025, 'ultraTreeNeedle', pine(true))],
-    round: [part(broadleaf(), leafTex, 0.06, 'ultraTreeLeaf', broadleaf(true))],
-    palm: [part(palm(), frondTex, 0.05, 'ultraTreeFrond')],
+    round: [part(broadleaf(), leafTex, 0.06, 'ultraTreeLeaf', broadleaf(true), 'rinde')],
+    palm: [part(palm(), frondTex, 0.05, 'ultraTreeFrond', null, 'palme')],
   };
   // verschneite Tanne (Polar): gleiche Form, Schnee liegt oben auf den Zweigen
   const ps = part(cache.pine[0].geometry, needleTex, 0.015, 'ultraTreeNeedleSnow', cache.pine[0].far);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { an, eben } from './F1Foto.js?v=20261228104715';
 
 // Zusätzliche Details nur für die Grafikstufe "Ultra" (starker PC):
 // - Asphalt mit Oberflächenstruktur (Normal- und Rauheitskarte), nasse Straße spiegelt
@@ -481,7 +482,8 @@ export class UltraDetail {
     // Wellblech-Rückwand oben (zwischen Sitzen und Dach), innen sichtbar
     const ribTex = ribTexture();
     const back = plane(30.6, 4.9, 0, 8.45, -8.05, 0, 0, 12);
-    const backMat = new THREE.MeshStandardMaterial({ map: ribTex.color, normalMap: ribTex.normal, roughness: 0.5, metalness: 0.55, side: THREE.DoubleSide });
+    const backMat = an() ? eben(new THREE.MeshStandardMaterial({ color: '#a9adb5', roughness: 0.5, metalness: 0.45, side: THREE.DoubleSide }), 'wellblech', { m: 2.6, r: 1.3 })
+      : new THREE.MeshStandardMaterial({ map: ribTex.color, normalMap: ribTex.normal, roughness: 0.5, metalness: 0.55, side: THREE.DoubleSide });
     const night = this.env.isNight;
     if (night && decor.crowdUniforms) decor.crowdUniforms.uLift.value = 0.55;
     const parts = [
@@ -629,7 +631,7 @@ export class UltraDetail {
   // Kiesbett: echte Kiesel (hell-grau/beige, mit Schatten zwischen den Steinen)
   #gravel(decor) {
     const m = decor?.gravelMat;
-    if (!m) return;
+    if (!m || m.userData.foto) return;   // schon echtes Kies-Foto
     this.gravelMat = m;
     this.oldGravel = { map: m.map, normalMap: m.normalMap, roughness: m.roughness };
     const t = gravelMaps();

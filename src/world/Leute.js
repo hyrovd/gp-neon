@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ultraPersonGeometry, ultraCrowdMaterial } from './UltraCrowd.js?v=20261228103429';
+import { ultraPersonGeometry, ultraCrowdMaterial } from './UltraCrowd.js?v=20261228104715';
 
 // Menschen rund um die Rennstrecke: Mechaniker, Ingenieure, Gäste, Fans, Fotografen.
 // Zwei Arten: "belebt" (bewegen sich in der Grafikkarte, ein Zeichen-Aufruf je Gruppe) und "fest" (sitzen oder knien, in ein Mesh gebacken).

@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261228103429';
+import { ultraTreeParts } from './UltraTrees.js?v=20261228104715';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFollowerCity } from './FollowerCity.js?v=20261228103429';
-import { sandTexture } from '../utils/textures.js?v=20261228103429';
+import { buildFollowerCity } from './FollowerCity.js?v=20261228104715';
+import { sandTexture } from '../utils/textures.js?v=20261228104715';
+import { fotoGlsl, fotoEinbau, fotoKey } from '../utils/foto.js?v=20261228104715';
+import { an, relief, stoff, eben, nr, L } from './F1Foto.js?v=20261228104715';
 
 // Eigene Landschaft je Strecke: Stadt, Küste, Wüste, Berge, Park.
 // Alles aus einfachen Formen gebaut und pro Typ als InstancedMesh gezeichnet (schnell).
@@ -93,7 +95,8 @@ function ultraRock(seed = 1, detail = 3) {
 }
 
 // Fels-Material: feine Körnung + dunkle Flecken/Flechten aus 3D-Rauschen (keine Textur nötig)
-function rockMaterial(color) {
+function rockMaterial(color, foto = 'fels', hell = color) {
+  if (an()) return stoff(new THREE.MeshStandardMaterial({ color: hell, vertexColors: true, roughness: 0.92 }), foto, { m: foto === 'felsmoos' ? 6 : 5, r: 1.6, natur: true });   // echtes Fels-Foto statt Rauschen
   const m = new THREE.MeshStandardMaterial({ color, vertexColors: true, roughness: 0.92 });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRP = position;');
@@ -352,6 +355,7 @@ function medFacadeTextures(r, litShare) {
 }
 
 function medFacadeMaterial(r, litShare, glow) {
+  const fo = an();   // Putz-Foto auf den hellen Wandflächen, Naturstein im Erdgeschoss; Fenster und Läden bleiben gemalt
   const { map, emis } = medFacadeTextures(r, litShare);
   const m = new THREE.MeshStandardMaterial({ map, emissiveMap: emis, emissive: '#ffffff', emissiveIntensity: glow, roughness: 0.85 });
   m.onBeforeCompile = (sh) => {
@@ -362,7 +366,7 @@ function medFacadeMaterial(r, litShare, glow) {
             mm = modelMatrix * instanceMatrix;
           #endif
           vHW = (mm * vec4(position, 1.0)).xyz; vHN = normalize(mat3(mm) * normal); }`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHW, vHN; vec2 hUv, hDx, hDy; float hWall;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHW, vHN; vec2 hUv, hDx, hDy; float hWall, hPutz;' + (fo ? fotoGlsl('f1') : ''))
       .replace('#include <map_fragment>', `
         {
           vec3 an = abs(vHN);
@@ -376,10 +380,13 @@ function medFacadeMaterial(r, litShare, glow) {
           hDx = dFdx(raw); hDy = dFdy(raw);
           vec4 tc = textureGrad(map, hUv, hDx, hDy);
           diffuseColor *= mix(vec4(0.9, 0.87, 0.82, 1.0), tc, hWall);
+          ${fo ? `hPutz = smoothstep(0.42, 0.6, min(tc.r, min(tc.g, tc.b))) * hWall; bool sockel = vHW.y < 3.0;
+          fotoWelt(vHW, vHN); diffuseColor.rgb = mix(diffuseColor.rgb, foto(diffuseColor.rgb, sockel ? ${L('naturstein')} : ${L('putz')}, sockel ? 2.4 : 4.0, 1.0, sockel ? 1.2 : 0.9), hPutz);` : ''}
         }`)
       .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance *= textureGrad(emissiveMap, hUv, hDx, hDy).rgb * hWall;`);
+    if (fo) fotoEinbau(sh, 'f1', { an: 'hPutz' });
   };
-  m.customProgramCacheKey = () => 'medFacade';
+  const k = 'medFacade' + (fo ? fotoKey('f1') : ''); m.customProgramCacheKey = () => k;
   return m;
 }
 
@@ -524,6 +531,9 @@ function mergeStatic(group) {
     for (const o of list) o.parent.remove(o);
   }
 }
+
+// Einfache Tannen: Stamm mit Rinde, Kegel mit Nadel-Struktur
+const nadeln = () => stoff(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9 }), null, { m: 2.2, r: 1.6 });
 
 export class Scenery {
   // kind: 'city' | 'coast' | 'desert' | 'mountain' | 'park'
@@ -801,7 +811,8 @@ export class Scenery {
     this.animated.push((dt) => { uni.uTime.value += dt; });
     // Strand
     const sandMat = new THREE.MeshStandardMaterial({ color: '#e6d3a3', roughness: 1 });
-    if (this.ultra) {
+    if (an()) { sandMat.color.setRGB(0.6, 0.475, 0.31); stoff(sandMat, 'sand', { m: 4, r: 1.1, natur: true, glanz: false }); }
+    else if (this.ultra) {
       // Ultra: Sand mit Körnung und Wellen, warmer Farbton (sonst wirkt der Strand wie Schnee)
       const tex = sandTexture();
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -844,8 +855,8 @@ export class Scenery {
       const list = palms.map((m) => { m.decompose(pos, q, sc); e.setFromQuaternion(q); return { pos: pos.clone(), yaw: e.y, scale: sc.x }; });
       this.decor.instance('TreePalm', list, { parts: ultraTreeParts().palm, cell: 200, tint: true });
     } else {
-      this.instanced(trunkGeo, new THREE.MeshStandardMaterial({ color: '#8a6a45', roughness: 0.9 }), palms);
-      this.instanced(leafGeo, new THREE.MeshStandardMaterial({ color: '#3f9a45', roughness: 0.7, side: THREE.DoubleSide }), palms);
+      this.instanced(trunkGeo, stoff(new THREE.MeshStandardMaterial({ color: '#8a6a45', roughness: 0.9 }), 'palme', { m: 1.6, r: 1.3 }), palms);
+      this.instanced(leafGeo, stoff(new THREE.MeshStandardMaterial({ color: '#3f9a45', roughness: 0.7, side: THREE.DoubleSide }), 'gras', { m: 1.8, r: 1.4 }), palms);
     }
 
     // Yachten auf dem Wasser (schaukeln leicht)
@@ -878,12 +889,13 @@ export class Scenery {
     const lp = new THREE.Vector3(b.max.x + 120, 0, shoreZ + 30);
     const lh = new THREE.Group();
     const stripes = canvasTex(4, 64, (g) => { for (let y = 0; y < 64; y += 16) { g.fillStyle = '#d8323a'; g.fillRect(0, y, 4, 8); g.fillStyle = '#f4f4f4'; g.fillRect(0, y + 8, 4, 8); } });
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.4, 26, 16), new THREE.MeshStandardMaterial({ map: stripes, roughness: 0.6 }));
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.4, 26, 16), stoff(new THREE.MeshStandardMaterial({ map: stripes, roughness: 0.6 }), 'putz', { m: 4 }));
     tower.position.y = 13;
-    const rock = this.ultra
-      ? new THREE.Mesh(ultraRock(11, 4), rockMaterial('#77746e'))
-      : new THREE.Mesh(new THREE.DodecahedronGeometry(10, 0), new THREE.MeshStandardMaterial({ color: '#6b6a66', roughness: 1, flatShading: true }));
-    if (this.ultra) { rock.scale.set(14, 7, 12); rock.position.y = -1.5; } else rock.scale.set(1.4, 0.5, 1.2);
+    const echt = this.ultra || relief();   // mit Fotos auch auf Hoch die runden, zerklüfteten Felsen
+    const rock = echt
+      ? new THREE.Mesh(ultraRock(11, 4), rockMaterial('#77746e', 'fels', '#c9c2b4'))
+      : new THREE.Mesh(new THREE.DodecahedronGeometry(10, 0), stoff(new THREE.MeshStandardMaterial({ color: '#6b6a66', roughness: 1, flatShading: true }), 'fels', { m: 6, natur: true, eigen: 0.3 }));
+    if (echt) { rock.scale.set(14, 7, 12); rock.position.y = -1.5; } else rock.scale.set(1.4, 0.5, 1.2);
     const lamp = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 2.5, 12), new THREE.MeshBasicMaterial({ color: '#fff4c0', toneMapped: false }));
     lamp.position.y = 27.5;
     const beam = new THREE.Mesh(new THREE.ConeGeometry(6, 70, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#fff4c0', transparent: true, opacity: this.night ? 0.12 : 0.04, depthWrite: false, side: THREE.DoubleSide }));
@@ -911,6 +923,7 @@ export class Scenery {
     geo.translate(0, 0.5, 0);
     let mat;
     if (this.ultra) mat = medFacadeMaterial(r, this.night ? 0.45 : 0.22, this.night ? 1.4 : 0.9);
+    else if (an()) { facadeTexture(r, '#bfa58a', lit).dispose(); mat = medFacadeMaterial(rng(77), this.night ? 0.45 : 0.22, this.night ? 1.4 : 0.9); }   // Zufall gleich weiterzählen, damit alle Häuser am selben Platz stehen
     else {
       const tex = facadeTexture(r, '#bfa58a', lit);
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -936,14 +949,14 @@ export class Scenery {
       m.decompose(pos, q, sc);
       return new THREE.Matrix4().compose(pos.setY(sc.y), q, new THREE.Vector3(sc.x * 1.02, 4 + sc.x * 0.12, sc.z * 1.02));
     });
-    this.instanced(roof, new THREE.MeshStandardMaterial({ color: '#b5523a', roughness: 0.85 }), roofs);
+    this.instanced(roof, eben(new THREE.MeshStandardMaterial({ color: '#b5523a', roughness: 0.85 }), 'dachrot', { m: 3, r: 1.4, eigen: 0.35 }), roofs);
     // Yachthafen: viele Boote dicht am Ufer, Stege
     const shoreZ = this.box.max.z + 70;
     const jetty = new THREE.BoxGeometry(3, 0.5, 40);
     jetty.translate(0, 0.25, 20);
     const jl = [];
     for (let x = this.box.min.x; x < this.box.max.x; x += 38) jl.push(mtx(x, 0, shoreZ + 2, 0));
-    this.instanced(jetty, new THREE.MeshStandardMaterial({ color: '#8a6a4a', roughness: 0.9 }), jl, { shadow: false });
+    this.instanced(jetty, stoff(new THREE.MeshStandardMaterial({ color: '#8a6a4a', roughness: 0.9 }), 'bretter', { m: 2.6, r: 1.2 }), jl, { shadow: false });
     const hull = mergeGeometries([
       new THREE.BoxGeometry(3, 1.2, 10).translate(0, 0.3, 0),
       new THREE.BoxGeometry(2.2, 1.2, 4).translate(0, 1.4, -1),
@@ -991,7 +1004,7 @@ export class Scenery {
       }
     }
     const geo = new THREE.BoxGeometry(1, 1, 1);
-    this.instanced(geo, new THREE.MeshStandardMaterial({ color: '#9a9488', roughness: 0.9 }), list);
+    this.instanced(geo, eben(new THREE.MeshStandardMaterial({ color: '#9a9488', roughness: 0.9 }), 'beton', { m: 4.5, r: 1.2, eigen: 0.3 }), list);
     this.instanced(geo, new THREE.MeshBasicMaterial({ color: '#ffe2a8', toneMapped: false }), lights, { shadow: false });
     // Portal-Schild am Eingang
     const p0 = tr.pointAt(from - 2);
@@ -1029,7 +1042,7 @@ export class Scenery {
       const mat = cactusMaterial(), by = [[], [], []];
       ulist.forEach((m, i) => by[i % 3].push(m));
       by.forEach((l, v) => this.instanced(ultraCactus(v), mat, l));
-    } else this.instanced(cactus, new THREE.MeshStandardMaterial({ color: '#4f7d3a', roughness: 0.8 }), list);
+    } else this.instanced(cactus, stoff(new THREE.MeshStandardMaterial({ color: '#4f7d3a', roughness: 0.8 }), 'gras', { m: 1.6, k: 0.8, r: 1.4 }), list);
 
     // Tafelberge (Mesas): flache, kantige Felsblöcke in Rotbraun
     const mesa = new THREE.CylinderGeometry(1, 1.25, 1, 7, 1);
@@ -1039,13 +1052,13 @@ export class Scenery {
       const p = this.spot(160, 900, 60);
       if (p) mesas.push(mtx(p.x, 0, p.z, r() * Math.PI, 30 + r() * 60, 25 + r() * 45, 30 + r() * 60));
     }
-    if (this.ultra) this.instanced(ultraMesa(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), mesas);
-    else this.instanced(mesa, new THREE.MeshStandardMaterial({ color: '#b5603a', roughness: 1, flatShading: true }), mesas);
+    if (this.ultra || relief()) this.instanced(ultraMesa(), stoff(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), 'fels', { m: 18, k: 0.9, r: 1.6, natur: true, glanz: false }), mesas);
+    else this.instanced(mesa, stoff(new THREE.MeshStandardMaterial({ color: '#b5603a', roughness: 1, flatShading: true }), 'fels', { m: 18, natur: true }), mesas);
 
     // Felsbogen (Arch) als Wahrzeichen
     const ap = this.spot(60, 240, 30);
     if (ap) {
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(16, 4.5, 6, 14, Math.PI), new THREE.MeshStandardMaterial({ color: '#c4693e', roughness: 1, flatShading: true }));
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(16, 4.5, 6, 14, Math.PI), stoff(new THREE.MeshStandardMaterial({ color: '#c4693e', roughness: 1, flatShading: true }), 'fels', { m: 9, r: 1.8, natur: true, glanz: false }));
       arch.position.copy(ap);
       arch.rotation.y = r() * Math.PI;
       arch.castShadow = arch.receiveShadow = true;
@@ -1058,8 +1071,8 @@ export class Scenery {
       const p = this.spot(3, 220, 1);
       if (p) { const s = 0.4 + r() * 2.2; stones.push(mtx(p.x, s * 0.3, p.z, r() * 6, s, s * 0.6, s)); }
     }
-    if (this.ultra) this.instanced(ultraRock(3), rockMaterial('#a87a52'), stones);
-    else this.instanced(stone, new THREE.MeshStandardMaterial({ color: '#a77a55', roughness: 1, flatShading: true }), stones);
+    if (this.ultra || relief()) this.instanced(ultraRock(3, this.ultra ? 3 : 2), rockMaterial('#a87a52', 'fels', '#d9a273'), stones);
+    else this.instanced(stone, stoff(new THREE.MeshStandardMaterial({ color: '#a77a55', roughness: 1, flatShading: true }), 'fels', { m: 5 }), stones);
   }
 
   // ------------------------------------------------------------ Berge
@@ -1068,10 +1081,10 @@ export class Scenery {
     const r = this.r;
     // dichter Nadelwald
     const pine = mergeGeometries([
-      new THREE.CylinderGeometry(0.25, 0.35, 2.5, 5).translate(0, 1.25, 0).toNonIndexed(),
-      new THREE.ConeGeometry(2.4, 5, 7).translate(0, 4.5, 0).toNonIndexed(),
-      new THREE.ConeGeometry(1.8, 4, 7).translate(0, 7, 0).toNonIndexed(),
-      new THREE.ConeGeometry(1.1, 3, 7).translate(0, 9.2, 0).toNonIndexed(),
+      nr(new THREE.CylinderGeometry(0.25, 0.35, 2.5, 5).translate(0, 1.25, 0).toNonIndexed(), 'kiefer'),
+      nr(new THREE.ConeGeometry(2.4, 5, 7).translate(0, 4.5, 0).toNonIndexed(), 'gras'),
+      nr(new THREE.ConeGeometry(1.8, 4, 7).translate(0, 7, 0).toNonIndexed(), 'gras'),
+      nr(new THREE.ConeGeometry(1.1, 3, 7).translate(0, 9.2, 0).toNonIndexed(), 'gras'),
     ]);
     const pines = [], colors = [];
     const c = new THREE.Color();
@@ -1087,7 +1100,7 @@ export class Scenery {
       const pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), e = new THREE.Euler();
       const list = pines.map((m) => { m.decompose(pos, q, sc); e.setFromQuaternion(q); return { pos: pos.clone(), yaw: e.y, scale: sc.x * 1.05 }; });
       this.decor.instance('TreePine', list, { parts: ultraTreeParts().pine, cell: 160, tint: true });
-    } else this.instanced(pine, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9 }), pines, { colors });
+    } else this.instanced(pine, nadeln(), pines, { colors });
     // Felsen
     const rock = new THREE.DodecahedronGeometry(1, 0);
     const rocks = [];
@@ -1095,8 +1108,8 @@ export class Scenery {
       const p = this.spot(8, 300, 5);
       if (p) { const s = 2 + r() * 6; rocks.push(mtx(p.x, s * 0.2, p.z, r() * 6, s, s * 0.7, s)); }
     }
-    if (this.ultra) this.instanced(ultraRock(7, 4), rockMaterial('#74767c'), rocks);
-    else this.instanced(rock, new THREE.MeshStandardMaterial({ color: '#7d8088', roughness: 1, flatShading: true }), rocks);
+    if (this.ultra || relief()) this.instanced(ultraRock(7, this.ultra ? 4 : 3), rockMaterial('#74767c', 'felsmoos', '#bdb8ad'), rocks);
+    else this.instanced(rock, stoff(new THREE.MeshStandardMaterial({ color: '#7d8088', roughness: 1, flatShading: true }), 'felsmoos', { m: 6, natur: true }), rocks);
     // Berghütte mit Satteldach
     const hp = this.spot(30, 120, 12);
     if (hp && this.ultra) {
@@ -1106,9 +1119,9 @@ export class Scenery {
       this.group.add(hut);
     } else if (hp) {
       const hut = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.BoxGeometry(12, 6, 9), new THREE.MeshStandardMaterial({ color: '#7a4b2a', roughness: 0.9 }));
+      const body = new THREE.Mesh(new THREE.BoxGeometry(12, 6, 9), eben(new THREE.MeshStandardMaterial({ color: '#7a4b2a', roughness: 0.9 }), 'bretter', { m: 2.6, r: 1.3 }));
       body.position.y = 3;
-      const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 7.6, 4.5, 4, 1).rotateY(Math.PI / 4).scale(1.25, 1, 0.95), new THREE.MeshStandardMaterial({ color: '#3a3d45', roughness: 0.8 }));
+      const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 7.6, 4.5, 4, 1).rotateY(Math.PI / 4).scale(1.25, 1, 0.95), eben(new THREE.MeshStandardMaterial({ color: '#3a3d45', roughness: 0.8 }), 'dachgrau', { m: 3, eigen: 0.5 }));
       roof.position.y = 8.2;
       const snow = new THREE.Mesh(roof.geometry.clone().scale(1.02, 0.35, 1.02), new THREE.MeshStandardMaterial({ color: '#f4f8ff', roughness: 0.6 }));
       snow.position.y = 9.6;
@@ -1235,13 +1248,13 @@ export class Scenery {
 
   #polar(opts) {
     const r = this.r;
-    const snowMat = new THREE.MeshStandardMaterial({ color: '#f4f8ff', roughness: 0.75 });
+    const snowMat = stoff(new THREE.MeshStandardMaterial({ color: '#f4f8ff', roughness: 0.75 }), 'schnee', { m: 5, k: 0.5, r: 1.1, natur: true, glanz: false });
     // Verschneite Tannen: dunkelgrüner Baum + Schneekappen auf den Ästen
     const tree = mergeGeometries([
-      new THREE.CylinderGeometry(0.25, 0.35, 2.5, 5).translate(0, 1.25, 0).toNonIndexed(),
-      new THREE.ConeGeometry(2.4, 5, 7).translate(0, 4.5, 0).toNonIndexed(),
-      new THREE.ConeGeometry(1.8, 4, 7).translate(0, 7, 0).toNonIndexed(),
-      new THREE.ConeGeometry(1.1, 3, 7).translate(0, 9.2, 0).toNonIndexed(),
+      nr(new THREE.CylinderGeometry(0.25, 0.35, 2.5, 5).translate(0, 1.25, 0).toNonIndexed(), 'kiefer'),
+      nr(new THREE.ConeGeometry(2.4, 5, 7).translate(0, 4.5, 0).toNonIndexed(), 'gras'),
+      nr(new THREE.ConeGeometry(1.8, 4, 7).translate(0, 7, 0).toNonIndexed(), 'gras'),
+      nr(new THREE.ConeGeometry(1.1, 3, 7).translate(0, 9.2, 0).toNonIndexed(), 'gras'),
     ]);
     const caps = mergeGeometries([
       new THREE.ConeGeometry(2.0, 2.2, 7).translate(0, 5.9, 0).toNonIndexed(),
@@ -1263,7 +1276,7 @@ export class Scenery {
       const list = pines.map((m) => { m.decompose(pos, q, sc); e.setFromQuaternion(q); return { pos: pos.clone(), yaw: e.y, scale: sc.x * 1.05 }; });
       this.decor.instance('TreePineSnow', list, { parts: ultraTreeParts().pineSnow, cell: 160, tint: true });
     } else {
-      this.instanced(tree, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9 }), pines, { colors });
+      this.instanced(tree, nadeln(), pines, { colors });
       this.instanced(caps, snowMat, pines, { shadow: false });
     }
     // Schneehügel (weiche Haufen)
@@ -1502,7 +1515,7 @@ function ultraChalet() {
     for (let k = 0; k < 3; k++) { sc[(i + k) * 3] = v; sc[(i + k) * 3 + 1] = v * 0.97; sc[(i + k) * 3 + 2] = v * 0.92; }
   }
   stone.setAttribute('color', new THREE.BufferAttribute(sc, 3));
-  add(stone, mat('#ffffff', 0.95, { vertexColors: true }), 0, base / 2);
+  add(stone, eben(mat('#ffffff', 0.95, { vertexColors: true }), 'naturstein', { m: 2.6, r: 1.4, eigen: 0.6 }), 0, base / 2);
   // Holzwände: waagerechte Balken (abwechselnd etwas heller/dunkler)
   const logs = [], n = 10, lh = wall / n;
   for (let i = 0; i < n; i++) {
@@ -1524,10 +1537,10 @@ function ultraChalet() {
   gable.setAttribute('color', new THREE.Float32BufferAttribute(new Array(18).fill(0).map((_, i) => [0.16, 0.08, 0.035][i % 3]), 3));
   gable.computeVertexNormals();
   logs.push(gable);
-  add(mergeGeometries(logs.map((b) => { b.deleteAttribute('uv'); return b; })), mat('#ffffff', 0.85, { vertexColors: true, side: THREE.DoubleSide }));
+  add(mergeGeometries(logs.map((b) => { b.deleteAttribute('uv'); return b; })), stoff(mat('#ffffff', 0.85, { vertexColors: true, side: THREE.DoubleSide }), 'bretter', { m: 2.2, r: 1.2 }));
   // Satteldach: zwei Platten mit Überstand, dunkle Holzschindeln + Schneedecke obendrauf
   const slope = Math.atan2(ridge, W / 2), len = Math.hypot(W / 2, ridge) + over;
-  const roofM = mat('#3b2a20', 0.8);
+  const roofM = eben(mat('#3b2a20', 0.8), 'dachgrau', { m: 2.6, r: 1.3, eigen: 0.35 });
   for (const sgn of [1, -1]) {
     const cx = sgn * (len / 2 - over) * Math.cos(slope), cy = top + ridge - (len / 2 - over) * Math.sin(slope);
     const pl = add(new THREE.BoxGeometry(len, 0.35, D + over * 2), roofM, sgn * (W / 4 + over * 0.35), 0, 0);
@@ -1537,7 +1550,7 @@ function ultraChalet() {
   }
   // Fenster mit Läden + Blumenkasten (beide Längsseiten), warmes Licht innen
   const glass = mat('#1b2430', 0.1, { metalness: 0.3, emissive: '#ffb860', emissiveIntensity: 0.25 });
-  const frame = mat('#efe6d4', 0.7), shut = mat('#2f5a3a', 0.75), box = mat('#5a3a22', 0.9), flower = mat('#c8323a', 0.8);
+  const frame = mat('#efe6d4', 0.7), shut = mat('#2f5a3a', 0.75), box = stoff(mat('#5a3a22', 0.9), 'bretter', { m: 1.8 }), flower = mat('#c8323a', 0.8);
   for (const z of [D / 2 + 0.2, -D / 2 - 0.2]) for (const x of [-3.6, 0, 3.6]) {
     const y = base + wall * 0.55, zs = Math.sign(z);
     add(new THREE.BoxGeometry(1.5, 1.4, 0.1), frame, x, y, z);
@@ -1560,7 +1573,7 @@ function ultraChalet() {
   add(new THREE.BoxGeometry(0.1, 2.3, 1.3), mat('#3c2616', 0.8), -W / 2 - 0.22, base + 1.15, 1.6);
   add(new THREE.BoxGeometry(0.9, 0.12, 2.0), roofM, -W / 2 - 0.6, base + 2.7, 1.6);
   // Kamin (Stein) mit Schneehaube
-  add(new THREE.BoxGeometry(0.9, 2.4, 0.9), mat('#6d6862', 0.95), W * 0.22, top + ridge * 0.6 + 0.9, -D * 0.2);
+  add(new THREE.BoxGeometry(0.9, 2.4, 0.9), eben(mat('#6d6862', 0.95), 'naturstein', { m: 2.2, r: 1.3 }), W * 0.22, top + ridge * 0.6 + 0.9, -D * 0.2);
   add(new THREE.BoxGeometry(1.15, 0.18, 1.15), roofM, W * 0.22, top + ridge * 0.6 + 2.2, -D * 0.2, false);
   // Brennholz-Stapel an der Wand
   const wood = [];

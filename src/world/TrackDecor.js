@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261228103429';
-import { baueTribuenen, rasenLogos } from './Tribuene.js?v=20261228103429';
-import { Boxengasse, boxenPlatz } from './Boxengasse.js?v=20261228103429';
-import { buildUltraCrowd } from './UltraCrowd.js?v=20261228103429';
+import { ultraTreeParts } from './UltraTrees.js?v=20261228104715';
+import { baueTribuenen, rasenLogos } from './Tribuene.js?v=20261228104715';
+import { Boxengasse, boxenPlatz } from './Boxengasse.js?v=20261228104715';
+import { buildUltraCrowd } from './UltraCrowd.js?v=20261228104715';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadModel } from '../utils/models.js?v=20261228103429';
-import { gravelTexture, adTexture } from '../utils/textures.js?v=20261228103429';
+import { loadModel } from '../utils/models.js?v=20261228104715';
+import { gravelTexture, adTexture } from '../utils/textures.js?v=20261228104715';
+import { an, stoff, prop, gummi, randErde, strasse } from './F1Foto.js?v=20261228104715';
 
 // Streckenbauten aus blender/build_props.py automatisch entlang der Strecke platzieren:
 // Start-Brücke, Boxengebäude, Tribünen mit Publikum, Kiesbetten, Reifenstapel, Werbetafeln, Flutlicht, Bäume.
@@ -101,6 +102,7 @@ export class TrackDecor {
     }
     // Follower City: Inseln freihalten (dort stehen die Häuser aus Blender)
     for (const [x, z, r] of track.layout.islands || []) this.occupy(new THREE.Vector3(x, 0, z), r);
+    this.#fotos();
     this.#gantry();
     this.#pitBuilding();
     this.#grandstands();
@@ -113,6 +115,14 @@ export class TrackDecor {
 
   // ------------------------------------------------------------ Hilfen
 
+  // Echte Fotos auf Fahrbahn, Curbs und Mauern (Ultra hat eigenen Asphalt und eigene Curbs)
+  #fotos() {
+    if (!an()) return; const tr = this.track;
+    if (!this.ultra) { strasse(tr); stoff(tr.curbMat, 'beton', { m: 1.7, k: 0.6, r: 0.8, glanz: false }); }
+    stoff(tr.barrierMat, 'beton', { m: 3, k: 0.85, r: 0.9 });
+    if (!this.scenery || ['park', 'coast', 'mountain'].includes(this.scenery)) { const e = randErde(tr); if (e) this.group.add(e); }
+  }
+
   prop(name) {
     const src = props.getObjectByName(name);
     const o = src.clone(true);
@@ -120,6 +130,7 @@ export class TrackDecor {
       if (m.isMesh) {
         m.castShadow = true;
         m.receiveShadow = true;
+        if (!Array.isArray(m.material)) m.material = prop(m.material);
       }
     });
     return o;
@@ -178,7 +189,7 @@ export class TrackDecor {
       const src = props.getObjectByName(name);
       src.updateMatrixWorld(true);
       const inv = src.matrixWorld.clone().invert();
-      src.traverse((m) => { if (m.isMesh) meshes.push({ geometry: m.geometry, material: m.material, local: inv.clone().multiply(m.matrixWorld) }); });
+      src.traverse((m) => { if (m.isMesh) meshes.push({ geometry: m.geometry, material: prop(m.material), local: inv.clone().multiply(m.matrixWorld) }); });
       meshes.splice(0, meshes.length, ...mergeByMaterial(meshes));
     }
     const up = new THREE.Vector3(0, 1, 0);
@@ -268,7 +279,7 @@ export class TrackDecor {
     const idx = [];
     for (let s = 105; s <= 200; s += tr.ds) idx.push(Math.round(s / tr.ds));
     const geo = tr.ribbon(idx, (smp) => -(smp.wallMinus + 0.3), (smp) => -(smp.wallMinus + 10), 0.03, 14, false);
-    const lane = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#2b2d33', roughness: 0.9 }));
+    const lane = new THREE.Mesh(geo, stoff(new THREE.MeshStandardMaterial({ color: '#2b2d33', roughness: 0.9 }), 'asphaltAlt', { m: 6, natur: true, eigen: 0.4 }));
     lane.receiveShadow = true;
     this.group.add(lane);
   }
@@ -387,7 +398,7 @@ export class TrackDecor {
   #gravel() {
     const tr = this.track, tex = gravelTexture();
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 });
-    this.gravelMat = mat;
+    this.gravelMat = stoff(mat, 'kies', { m: 2.8, r: 1.5, natur: true, eigen: 0.7, glanz: false });
     for (const sign of [1, -1]) {
       let run = [];
       const flush = () => {
@@ -436,7 +447,7 @@ export class TrackDecor {
       return g;
     }));
     this.instance('TireStack', list, { cell: 260, parts: [
-      { geometry: tire, material: mats.Tire || new THREE.MeshStandardMaterial({ color: '#111', roughness: 0.9 }) },
+      { geometry: tire, material: gummi(mats.Tire || new THREE.MeshStandardMaterial({ color: '#111', roughness: 0.9 })) },
       { geometry: band, material: mats.TireBand || new THREE.MeshStandardMaterial({ color: '#eee', roughness: 0.7 }) },
     ] });
   }

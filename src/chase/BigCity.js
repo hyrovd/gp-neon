@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261228103429';
-import { buildingMaterial } from './City.js?v=20261228103429';
-import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261228103429';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261228103429';
-import { kranGeo, schiff } from './Hafen.js?v=20261228103429';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261228103429';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F } from '../utils/foto.js?v=20261228103429';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261228103429';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261228103429';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261228104715';
+import { buildingMaterial } from './City.js?v=20261228104715';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261228104715';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261228104715';
+import { kranGeo, schiff } from './Hafen.js?v=20261228104715';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261228104715';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F } from '../utils/foto.js?v=20261228104715';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261228104715';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261228104715';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.

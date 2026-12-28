@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { buildFigure, buildHelicopter } from './Figure.js?v=20261228103429';
-import { buildPlane, FlugFX } from './Flieger.js?v=20261228103429';
-import { makeStreetCar } from './StreetCar.js?v=20261228103429';
-import { Car } from '../car/Car.js?v=20261228103429';
-import { Boats } from './Boats.js?v=20261228103429';
-import { makeBike } from './Bike.js?v=20261228103429';
-import { Entry, doorOf } from './Entry.js?v=20261228103429';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261228103429';
+import { buildFigure, buildHelicopter } from './Figure.js?v=20261228104715';
+import { buildPlane, FlugFX } from './Flieger.js?v=20261228104715';
+import { makeStreetCar } from './StreetCar.js?v=20261228104715';
+import { Car } from '../car/Car.js?v=20261228104715';
+import { Boats } from './Boats.js?v=20261228104715';
+import { makeBike } from './Bike.js?v=20261228104715';
+import { Entry, doorOf } from './Entry.js?v=20261228104715';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261228104715';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -315,19 +315,19 @@ export class Crew {
 
   // ------------------------------------------------------------ Laufen
   #move(ph, dt, r, iters = 2) {   // Kreis gegen Häuser und Innenwände
-    const C = this.P.city, p = ph.position;
+    const C = this.P.city, p = ph.position; if (ph.hop && p.y === ph.hopY) p.y -= ph.hop; ph.hop = 0;   // Sprunghöhe abziehen, sonst gilt ein Sprung vom Tisch als Dach
     if (p.y > groundAt(C, p.x, p.z) + 1.5) {   // auf einem Dach: nicht herunterfallen
       const y = roofAt(C, p.x, p.z);
-      if (y < p.y - 1) { p.x = this.lastX; p.z = this.lastZ; } else p.y = y;
+      if (Math.abs(y - p.y) > 1) { p.x = this.lastX; p.z = this.lastZ; } else p.y = y;   // auch nicht auf höhere Dachteile hochspringen
     } else {
       for (let k = 0; k < iters; k++) { const h = this.P.indoor ? null : C.push(p.x, p.z, r); if (h) { p.x += h.nx * h.depth; p.z += h.nz * h.depth; } }
-      let top = 0; const y0 = this.jy || 0, me = ph === this.walker.physics;
+      let top = 0; const y0 = this.jy || 0, me = ph === this.walker.physics; if (me && y0 <= 0.05) this.offBox = null;
       for (const b of this.solids) {
-        if (me && b.low && !b.off && b.h && y0 > b.h - 0.32) { if (p.x > b.x0 - 0.12 && p.x < b.x1 + 0.12 && p.z > b.z0 - 0.12 && p.z < b.z1 + 0.12) top = Math.max(top, b.h); continue; }   // darüber springen / darauf stehen
+        if (me && b.low && !b.off && b.h && y0 > b.h - 0.32) { if (p.x > b.x0 - 0.12 && p.x < b.x1 + 0.12 && p.z > b.z0 - 0.12 && p.z < b.z1 + 0.12 && b.h >= top) { top = b.h; this.offBox = b; } continue; }   // darüber springen / darauf stehen
         if (b.off || p.x < b.x0 - r || p.x > b.x1 + r || p.z < b.z0 - r || p.z > b.z1 + r) continue;
         const qx = Math.max(b.x0, Math.min(p.x, b.x1)), qz = Math.max(b.z0, Math.min(p.z, b.z1)), dx = p.x - qx, dz = p.z - qz, d = Math.hypot(dx, dz);
         if (d > r) continue;
-        if (d > 1e-4) { p.x += dx / d * (r - d); p.z += dz / d * (r - d); }
+        if (d > 1e-4) { const q = me && this.offBox === b ? Math.min(1, dt * 10) : 1; p.x += dx / d * (r - d) * q; p.z += dz / d * (r - d) * q; }   // vom Tisch springen: sanft wegschieben
         else { const o = [p.x - b.x0, b.x1 - p.x, p.z - b.z0, b.z1 - p.z], m = Math.min(...o), i = o.indexOf(m); if (i < 2) p.x += (i ? 1 : -1) * (m + r); else p.z += (i === 3 ? 1 : -1) * (m + r); }
       }
       p.y = groundAt(C, p.x, p.z) + (this.P.indoor ? 0.12 : 0); if (me) this.standOn = top;
@@ -366,7 +366,7 @@ export class Crew {
     // Ducken (Shift antippen oder halten), Springen (Leertaste)
     const dk = !frozen && (inp.virtual.has('drs') || (inp.bindings.boost || []).some((c) => inp.keys.has(c))); if (dk && !this.dkWas) { this.duck = !this.duck; this.dkAt = w.t0; } if (!dk && this.dkWas && w.t0 - this.dkAt > 0.35) this.duck = false; this.dkWas = dk; w.t0 = (w.t0 || 0) + dt;
     const jp = !frozen && (inp.keys.has('Space') || inp.virtual.has('jump')), low0 = this.standOn || 0; if (jp && !this.jpWas && this.jy <= low0 + 0.02 && !(this.down > 0) && !this.tired) { this.vy = 5.5 - this.load * 0.12; this.jy = low0 + 0.03; this.duck = false; this.stamina = Math.max(0, this.stamina - 0.07); } this.jpWas = jp;
-    if (this.jy > low0 + 0.02 || this.vy > 0) { this.vy -= 13 * dt; this.jy += this.vy * dt; if (this.jy <= low0) { if (this.vy < -4.6) this.landT = 0.2; this.jy = low0; this.vy = 0; } } else { this.jy = low0; this.vy = 0; }
+    if (this.jy > low0 + 0.02 || this.vy > 0) { this.vy -= 13 * dt; this.jy += this.vy * dt; if (this.jy <= low0 && this.vy <= 0) { if (this.vy < -4.6) this.landT = 0.2; this.jy = Math.min(low0, Math.max(this.jy, low0 - 0.32) + 4 * dt); this.vy = 0; } } else { this.jy = this.jy < low0 ? Math.min(low0, Math.max(this.jy, low0 - 0.32) + 4 * dt) : low0; this.vy = 0; }   // auf den Tisch hoch: weich statt mit einem Ruck
     this.outT = Math.max(0, (this.outT || 0) - dt); this.landT = Math.max(0, (this.landT || 0) - dt); this.tripT = Math.max(0, (this.tripT || 0) - dt); const inAir = this.jy > low0 + 0.06;
     let mx = Math.sin(this.camYaw) * K.fwd - Math.cos(this.camYaw) * K.side, mz = Math.cos(this.camYaw) * K.fwd + Math.sin(this.camYaw) * K.side;
     const l = Math.hypot(mx, mz);
@@ -390,7 +390,7 @@ export class Crew {
     if (this.entering && this.P.over) { this.entering.e.cancel(); this.entering = null; }
     if (this.entering) { this.entering.done = this.entering.e.step(dt, ph); this.lastX = ph.position.x; this.lastZ = ph.position.z; }
     w.ers = this.stamina; w.ersActive = sprint;
-    ph.position.y += this.jy; w.object.position.copy(ph.position); w.object.rotation.y = ph.yaw;
+    ph.position.y += this.jy; ph.hop = this.jy; ph.hopY = ph.position.y; w.object.position.copy(ph.position); w.object.rotation.y = ph.yaw;
     const film = this.P.cine.locked;
     this.pose = this.down > 0.35 ? 'prone' : this.down > 0 ? 'land' : this.tripT > 0 ? 'land' : inAir ? (low0 > 0.3 || this.standOn > 0.3 ? 'vault' : 'jump') : this.landT > 0 ? 'land' : this.entering ? this.entering.e.pose : this.outT > 0 ? 'carIn' : this.busy ? this.busyPose || 'work' : this.duck ? 'crouch' : this.P.duo?.talk >= 0 && ph.speed < 0.6 ? 'talk' : null; if (this.P.duo?.cuffed) this.pose = 'kneelCuffed';
     w.fig.animate(dt, this.down > 0 || film && !this.P.over && ph.speed < 0.3 ? 0 : ph.speed, this.pose);
