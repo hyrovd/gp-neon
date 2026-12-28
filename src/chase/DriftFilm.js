@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildFigure, fotoNachFarbe, person } from './Figure.js?v=20261228113030';
-import { driftDeko } from './DriftDeko.js?v=20261228113030';
-import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228113030';
+import { buildFigure, fotoNachFarbe, person } from './Figure.js?v=20261228115527';
+import { driftDeko } from './DriftDeko.js?v=20261228115527';
+import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228115527';
 
 // Der Anfang von "Midnight Drift" (etwa 12 Sekunden): Parkhaus, Gegner, Startlinie, Fahne.
 const V = (x, y, z) => new THREE.Vector3(x, y, z), GX = 2600, HEX = (c, k) => new THREE.Color(c).multiplyScalar(k);

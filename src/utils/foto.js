@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { MITTEL } from './fotoListe.js?v=20261228113030';
+import { lade } from '../ui/Lade.js?v=20261228115527';
+import { MITTEL } from './fotoListe.js?v=20261228115527';
 
 // Foto-Topf: echte Fotos (Poly Haven, CC0) für Boden, Wände, Dächer … Ein Topf = ein Stapel Bilder in EINER Textur (Farbe) + EINER (Relief + Glanz).
 // Die Shader holen sich ihr Foto über die Weltposition. Bis der Topf geladen ist (uFA = 0), sieht alles aus wie ohne Fotos.
@@ -55,7 +56,7 @@ export function fotoLaden(name, quality) {
   if (T.laden && T.S === S && T.N === N) return T.laden;   // Farbe UND Relief müssen passen
   const nr = ++T.nr; T.S = S; T.N = N;   // nur das neueste Laden darf seine Bilder einsetzen
   const L = TOEPFE[name];
-  return (T.laden = (async () => {
+  return (T.laden = lade((async () => {
     const C = stapel(L.length, S, true), R = N ? stapel(L.length, N, false) : null;
     await Promise.all(L.map(async (n, i) => {
       const m = await import(`../../assets/tex/foto/${n}.js`); if (T.nr !== nr) return;
@@ -63,7 +64,7 @@ export function fotoLaden(name, quality) {
     }));
     if (T.nr !== nr) return;
     C.needsUpdate = true; T.uFC.value.dispose(); T.uFC.value = C; T.uFN.value.dispose(); if (R) R.needsUpdate = true; T.uFN.value = R || leer(128, 128, 200); T.uFA.value = 1;
-  })().catch((e) => { console.warn('Fotos nicht geladen', name, e); if (T.nr === nr) { T.laden = null; T.S = T.N = 0; } }));
+  })().catch((e) => { console.warn('Fotos nicht geladen', name, e); if (T.nr === nr) { T.laden = null; T.S = T.N = 0; } })));
 }
 // Topf ganz leeren (Speicher frei); alles sieht dann aus wie ohne Fotos, bis fotoLaden ihn wieder füllt
 function leeren(...namen) {

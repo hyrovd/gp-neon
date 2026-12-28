@@ -703,3 +703,9 @@ body.pu-ride #touch :is(.t-left, .t-right, .t-extra) { display: none; }
 body.pu-foot #touch .t-extra { order: 2; } body.pu-foot #touch .t-extra .t-drs { display: none; }
 body.pu-foot #touch .t-right { align-items: flex-end; gap: 16px; }
 body.pu-foot #touch .t-extra .t-jump { width: clamp(74px, 23vh, 104px); height: clamp(74px, 23vh, 104px); min-width: 0; min-height: 0; border-radius: 50%; clip-path: none; font-size: clamp(14px, 4vh, 19px); }
+
+/* Kleines Lade-Zeichen oben in der Mitte, unter der Leiste */
+#lade-zeichen { position: fixed; left: 50%; top: clamp(46px, 9.5vh, 72px); transform: translateX(-50%); z-index: 90; display: flex; align-items: center; gap: 9px; padding: 7px 15px 7px 11px; border-radius: 99px; background: rgba(8,11,22,.86); border: 1px solid rgba(255,255,255,.14); color: #fff; font: 700 14px/1 system-ui, sans-serif; opacity: 0; pointer-events: none; transition: opacity .2s; }
+#lade-zeichen.an { opacity: 1; }
+#lade-zeichen i { width: 16px; height: 16px; border-radius: 50%; border: 3px solid rgba(255,255,255,.2); border-top-color: #19e3ff; animation: lade-dreh .8s linear infinite; will-change: transform; }
+@keyframes lade-dreh { to { transform: rotate(360deg); } }

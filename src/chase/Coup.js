@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { buildBag, buildFigure } from './Figure.js?v=20261228113030';
-import { Flight } from './Flight.js?v=20261228113030';
-import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261228113030';
-import { halle } from './Halle.js?v=20261228113030';
-import { tresorDeko } from './Tresor.js?v=20261228113030';
-import { Passanten } from './Viertel.js?v=20261228113030';
-import { writeSave } from '../utils/storage.js?v=20261228113030';
-import { fotoAn, fotoLaden } from '../utils/foto.js?v=20261228113030';
-import { innenFertig, innenStoff } from './Raeume.js?v=20261228113030';
+import { buildBag, buildFigure } from './Figure.js?v=20261228115527';
+import { Flight } from './Flight.js?v=20261228115527';
+import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261228115527';
+import { halle } from './Halle.js?v=20261228115527';
+import { tresorDeko } from './Tresor.js?v=20261228115527';
+import { Passanten } from './Viertel.js?v=20261228115527';
+import { writeSave } from '../utils/storage.js?v=20261228115527';
+import { fotoAn, fotoLaden } from '../utils/foto.js?v=20261228115527';
+import { innenFertig, innenStoff } from './Raeume.js?v=20261228115527';
 
 // "Der große Coup": hinfahren, hineinlaufen, Kameras + Laser ausweichen, Tresor knacken, Taschen holen, mit dem Hubschrauber fliehen.
 // Die Räume liegen direkt im Gebäude (Außenhülle wird ausgeblendet, solange man drin ist). Keine Waffen, keine Verletzten.

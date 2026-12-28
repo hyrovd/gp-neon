@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SHAPES, buildShell, buildWheel, caliper, seam, path, section, lerpT, clean } from './CarLoft.js?v=20261228113030';
-import { lackZustand } from './Wetter.js?v=20261228113030';
-import { carbonStoff } from '../car/CarDetails.js?v=20261228113030';
-import { fotoAn, fotoKey, fotoNr, fotoStoff } from '../utils/foto.js?v=20261228113030';
+import { SHAPES, buildShell, buildWheel, caliper, seam, path, section, lerpT, clean } from './CarLoft.js?v=20261228115527';
+import { lackZustand } from './Wetter.js?v=20261228115527';
+import { carbonStoff } from '../car/CarDetails.js?v=20261228115527';
+import { fotoAn, fotoKey, fotoNr, fotoStoff } from '../utils/foto.js?v=20261228115527';
 
 // Straßenautos für die Verfolgungsjagd (eigene Formen, gewölbte Karosserie aus CarLoft.js):
 //  'gt' – "Neon GT" (Breitbau, Flügel, Neon, Nitro) · 'police' – Streifenwagen · 'interceptor' – Sport-Streifenwagen · 'swat' – Geländewagen

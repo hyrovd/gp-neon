@@ -641,6 +641,7 @@ export default {
   // Nachtrag: vorher in Englisch noch deutsch geblieben
   // Laden und Allgemein
   "wird geladen …": "is loading …",
+  "Lädt …": "Loading …",
   "Rennen mit Freunden wird geladen …": "Loading race with friends …",
   "Der große Coup wird geladen …": "Loading The Big Heist …",
   "Das Laden hat nicht geklappt. Zurück ins Menü …": "Loading didn't work. Back to the menu …",

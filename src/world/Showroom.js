@@ -1,14 +1,16 @@
-import { freeOld } from '../utils/free.js?v=20261228113030';
+import { freeOld } from '../utils/free.js?v=20261228115527';
 import * as THREE from 'three';
-import { makeXmas, isXmas } from './Xmas.js?v=20261228113030';
+import { vorwaermen } from '../utils/vorwaermen.js?v=20261228115527';
+import { lade } from '../ui/Lade.js?v=20261228115527';
+import { makeXmas, isXmas } from './Xmas.js?v=20261228115527';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { createCarModel } from '../car/CarModel.js?v=20261228113030';
-import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261228113030';
-import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261228113030';
-import { HomeStage } from './HomeStage.js?v=20261228113030';
-import { baueWerkstatt } from './Werkstatt.js?v=20261228113030';
-import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228113030';
+import { createCarModel } from '../car/CarModel.js?v=20261228115527';
+import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261228115527';
+import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261228115527';
+import { HomeStage } from './HomeStage.js?v=20261228115527';
+import { baueWerkstatt } from './Werkstatt.js?v=20261228115527';
+import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228115527';
 
 // Weicher Schatten direkt unter dem Auto (Reifen stehen auf dem Boden statt zu schweben)
 let contactTex = null;
@@ -419,8 +421,21 @@ export class Showroom {
     this.camera.updateProjectionMatrix();
   }
 
+  // Wird das Menü gerade gezeichnet? Sobald ein Spiel lädt oder läuft, hört das Vorbereiten auf
+  imBild() { return performance.now() - (this.bildZeit || 0) < 2000; }
+
+  // Garage schon vorbereiten, während man noch auf der Startseite ist
+  #warm() {
+    const k = `${this.quality}|${this.fotoStand}`; if (this.warmKey === k) return this.warmOk;
+    if (!this.car) return true;
+    this.warmKey = k; this.warmOk = false; lade(vorwaermen(this.renderer, this.scene, this.camera, { weiter: () => this.imBild() })).then((ok) => { if (this.warmKey !== k) return; if (ok) this.warmOk = true; else this.warmKey = ''; });
+    return false;
+  }
+
   render(dt) {
-    if (this.stageMode) return this.stage.render(dt);
+    this.bildZeit = performance.now();
+    if (this.stageMode) { this.stage.render(dt); if (this.stage.bereit) this.#warm(); return; }
+    if (!this.#warm()) return;   // kurz das letzte Bild stehen lassen statt alles anzuhalten
     if (this.lineup) {
       // Lobby: Kamera von vorne auf die ganze Reihe
       const n = this.lineup.pos?.length || 4, t = performance.now() / 1000;

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { Feuerwerk, Konfetti } from './Feuerwerk.js?v=20261228113030';
-import { Topf, box, cyl, ring } from '../world/Topf.js?v=20261228113030';
-import { belebt, neuUhr } from '../world/Leute.js?v=20261228113030';
-import { buildFigure, person } from '../chase/Figure.js?v=20261228113030';
+import { Feuerwerk, Konfetti } from './Feuerwerk.js?v=20261228115527';
+import { Topf, box, cyl, ring } from '../world/Topf.js?v=20261228115527';
+import { belebt, neuUhr } from '../world/Leute.js?v=20261228115527';
+import { buildFigure, person } from '../chase/Figure.js?v=20261228115527';
 
 // Siegerehrung nach dem Rennen (wenn der Spieler auf Platz 1–3 landet):
 // Treppchen neben Start/Ziel, die drei besten Autos darauf, Konfetti, Champagner-Spritzer,

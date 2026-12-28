@@ -1,11 +1,13 @@
-import { freeOld } from '../utils/free.js?v=20261228113030';
+import { freeOld } from '../utils/free.js?v=20261228115527';
 import * as THREE from 'three';
-import { buildStreetCar } from '../chase/StreetCar.js?v=20261228113030';
-import { buildHelicopter } from '../chase/Figure.js?v=20261228113030';
-import { buildingMaterial } from '../chase/City.js?v=20261228113030';
-import { createCarModel } from '../car/CarModel.js?v=20261228113030';
-import { isXmas, makeXmas } from './Xmas.js?v=20261228113030';
-import { fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228113030';
+import { vorwaermen, WEIT } from '../utils/vorwaermen.js?v=20261228115527';
+import { lade } from '../ui/Lade.js?v=20261228115527';
+import { buildStreetCar } from '../chase/StreetCar.js?v=20261228115527';
+import { buildHelicopter } from '../chase/Figure.js?v=20261228115527';
+import { buildingMaterial } from '../chase/City.js?v=20261228115527';
+import { createCarModel } from '../car/CarModel.js?v=20261228115527';
+import { isXmas, makeXmas } from './Xmas.js?v=20261228115527';
+import { fotoLaden, fotoStoff } from '../utils/foto.js?v=20261228115527';
 
 // Startseite: zwei laufende Filmszenen nebeneinander, getrennt durch eine schräge Kante.
 // Links F1 im Sonnenuntergang, rechts die Flucht vor der Polizei bei Nacht.
@@ -43,6 +45,7 @@ function inst(geo, mat, list, colors) {
   return m;
 }
 
+const DUNKEL = new THREE.Scene(); DUNKEL.background = new THREE.Color('#0b1020');   // ruhiger Hintergrund, bis die Startseite fertig ist
 export class HomeStage {
   constructor(show, gtColors) {
     this.show = show; this.gtColors = gtColors; this.r = show.renderer; this.t = 0; this.split = 0.5; this.to = 0.5; this.hover = null; this.mode = 'home';
@@ -242,11 +245,15 @@ export class HomeStage {
     }
   }
 
+  // beide Hälften im Hintergrund vorbereiten; so lange bleibt das letzte Bild stehen, die Knöpfe gehen trotzdem
+  async #warm() { for (const S of [this.left, this.right]) if (!await vorwaermen(this.r, S.scene, S.cam, { schnitt: true, malen: 900, weiter: () => this.show.imBild() })) { this.wartet = null; return; } this.bereit = true; this.drawn = ''; }
+
   // eine Hälfte zeichnen: Bildmitte in die Hälfte schieben und an der Kante abschneiden
   #half(S, left, first) {
     const r = this.r, W = innerWidth, H = innerHeight, c = S.cam, s = this.split, P = this.portrait, k = P ? 0.02 : SKEW, a = left ? 0 : s, b = left ? s : 1;
     const mid = (a + b) / 2, sx = P ? 0 : W * (0.5 - mid), sy = P ? H * (0.5 - mid) : 0, big = this.mode !== 'home', nudge = big ? (left ? -0.17 : -0.2) : P ? 0 : left ? -0.045 : 0.06;
     c.aspect = W / H; c.setViewOffset(W, H, sx + W * nudge, sy + H * (big ? 0 : 0.1), W, H); c.updateMatrixWorld();
+    r.clippingPlanes = WEIT;
     if (s > 0.001 && s < 0.999) {
       const n = s * 2 - 1, p = (x, y) => new THREE.Vector3(x, y, 0.5).unproject(c).sub(c.position);
       const A = P ? p(-1, -n - k * 2) : p(n + k * 2, 1), B = P ? p(1, -n + k * 2) : p(n - k * 2, -1), I = P ? p(0, 1 - mid * 2) : p(mid * 2 - 1, 0), N = A.cross(B).normalize(); if (N.dot(I) < 0) N.negate();
@@ -258,6 +265,7 @@ export class HomeStage {
   }
 
   render(dt) {
+    if (!this.bereit) { this.#own(); this.wartet ||= lade(this.#warm()); document.documentElement.style.setProperty('--s', `${this.split * 100}%`); const z = this.r.getRenderTarget(); this.r.setRenderTarget(null); this.r.render(DUNKEL, this.left.cam); this.r.setRenderTarget(z); return; }
     dt = Math.min(dt || 0.016, 0.05); this.portrait = innerHeight > innerWidth; this.#own();
     this.to = this.mode === 'f1' ? 1 : this.mode === 'police' ? 0 : this.hover === 'f1' ? 0.58 : this.hover === 'police' ? 0.42 : 0.5;
     const k = this.to - this.split, still = Math.abs(k) < 0.0006; this.split = still ? this.to : this.split + k * (1 - Math.exp(-dt * 7));
