@@ -1,19 +1,20 @@
-import { LAEDEN, Stadtteile } from './Stadtteile.js?v=20261229122943';
-import { Laden, angezogen, autohaus } from './Laden.js?v=20261229122943';
+import { LAEDEN, Stadtteile } from './Stadtteile.js?v=20261229130420';
+import { Laden, angezogen, autohaus } from './Laden.js?v=20261229130420';
 import * as THREE from 'three';
-import { Aufzuege } from './Hoehen.js?v=20261229122943';
-import { buildFigure, person, stillFigure } from './Figure.js?v=20261229122943';
-import { People } from './Venue.js?v=20261229122943';
-import { rng } from './NetCity.js?v=20261229122943';
-import { Ski, SKI_ORT, SKI_LEN } from './Ski.js?v=20261229122943';
-import { fein } from './Details.js?v=20261229122943';
-import { einrichten, wandBild } from './Raeume.js?v=20261229122943';
-import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad, festeTeile, startPunkt } from './Villa.js?v=20261229122943';
-import { writeSave } from '../utils/storage.js?v=20261229122943';
-import { Welt } from './Welt.js?v=20261229122943';
-import { vorwaermen } from '../utils/vorwaermen.js?v=20261229122943';
-import { lade } from '../ui/Lade.js?v=20261229122943';
-import { Tuer, blatt, tuerProbe } from './Tuer.js?v=20261229122943';
+import { Aufzuege } from './Hoehen.js?v=20261229130420';
+import { buildFigure, person, stillFigure } from './Figure.js?v=20261229130420';
+import { People } from './Venue.js?v=20261229130420';
+import { rng } from './NetCity.js?v=20261229130420';
+import { Ski, SKI_ORT, SKI_LEN } from './Ski.js?v=20261229130420';
+import { fein } from './Details.js?v=20261229130420';
+import { einrichten, wandBild } from './Raeume.js?v=20261229130420';
+import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad, festeTeile, startPunkt } from './Villa.js?v=20261229130420';
+import { writeSave } from '../utils/storage.js?v=20261229130420';
+import { Welt } from './Welt.js?v=20261229130420';
+import { vorwaermen } from '../utils/vorwaermen.js?v=20261229130420';
+import { lade } from '../ui/Lade.js?v=20261229130420';
+import { Tuer, blatt, tuerProbe } from './Tuer.js?v=20261229130420';
+import { Stadtleben } from './Stadtleben.js?v=20261229130420';
 
 // Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
 const T = THREE, ROOM_H = 3.4;
@@ -42,10 +43,11 @@ export class Life {
     if (P.big) this.viertel = new Stadtteile(this);
     if (this.look || Object.keys(sv.life?.an || {}).length) this.#dress();
     // Fußgänger auf den Gehwegen
-    const low = P.game.settings.data.graphics.quality === 'low'; this.folk = Array.from({ length: low ? 4 : 10 }, (_, k) => { const f = buildFigure(person(k * 3 + 2, 'draussen')); this.group.add(f.root); return { f, k, v: 1.1 + (k % 4) * 0.13, t: 0, off: 0 }; }); for (const q of this.folk) this.#place(q, 12, 90);
+    const low = P.game.settings.data.graphics.quality === 'low'; this.folk = Array.from({ length: low ? 4 : P.big ? 13 : 10 }, (_, k) => { const f = buildFigure(person(k * 3 + 2, 'draussen')); this.group.add(f.root); return { f, k, v: k > 9 ? 2.9 + (k % 3) * 0.25 : 1.1 + (k % 4) * 0.13, t: 0, off: 0 }; });   // ab 10: Jogger
+    for (const q of this.folk) this.#place(q, 12, 90);
     this.#spots(low ? 8 : 20); this.#vorab();
     if (P.big) this.welt = new Welt(this); if (P.duo) P.game.heimOrt = null;   // zu zweit trifft man sich vor der Villa
-    if (P.big) this.aufzug = new Aufzuege(this);
+    if (P.big) { this.aufzug = new Aufzuege(this); this.leben = new Stadtleben(this); }
     if (P.big && !P.duo) { this.welt.ankommen(P.game.heimOrt); P.game.heimOrt = null; if (this.inside) setTimeout(() => this.#stadtBereit(), 400); }   // eine Welt: Orte, Handy, Start im Haus
   }
   // Grafik-Programme für das Licht in den Zimmern vorher übersetzen, sonst ruckelt es beim ersten Betreten. Zu zweit entsteht das alles erst nach dem Laden, deshalb dann auch den Rest.
@@ -286,7 +288,7 @@ export class Life {
     if (this.ski?.on && this.ski.valley) return this.P.crew.walker.physics.speed < 3 ? { text: this.ski.welt ? 'Ski abschnallen' : 'Zurück in die Stadt', go: () => (this.ski.welt ? this.backFromSki() : this.fade(() => this.backFromSki())) } : { text: '', go() {} };
     if (this.ski?.on) return !this.ski.done && this.P.crew.walker.physics.speed < 3 && this.ski.t > 1 ? { text: 'Zurück in die Stadt', go: () => this.fade(() => this.backFromSki()) } : { text: '', go() {} };
     if (this.inside) { let b = null, bd = 1e9; for (const a of this.room.acts) { if (a.tuer && this.P.tuer?.aktiv) continue; const d = Math.hypot(p.x - this.room.place.x - a.x, p.z - a.z); if (d < a.r && d / a.r < bd) { bd = d / a.r; b = a; } } return b || { text: '', go() {} }; }
-    if (this.P.tuer?.aktiv) return null; { const a = this.aufzug?.action(p); if (a) return a; } for (const d of this.doors) if (Math.hypot(p.x - d.sx, p.z - d.sz) < 1.7) return d.kind === 'ski' ? this.ski.welt ? { text: 'Mit dem Skilift hoch', go: () => { this.back = d; this.ski.ride(); } } : { text: 'Zum Skipark', go: () => this.fade(() => { this.back = d; this.ski.park(); }) } : { text: 'Tür aufmachen', go: () => this.oeffnen(d) };
+    if (this.P.tuer?.aktiv) return null; { const a = this.aufzug?.action(p) || this.leben?.action(p); if (a) return a; } for (const d of this.doors) if (Math.hypot(p.x - d.sx, p.z - d.sz) < 1.7) return d.kind === 'ski' ? this.ski.welt ? { text: 'Mit dem Skilift hoch', go: () => { this.back = d; this.ski.ride(); } } : { text: 'Zum Skipark', go: () => this.fade(() => { this.back = d; this.ski.park(); }) } : { text: 'Tür aufmachen', go: () => this.oeffnen(d) };
     const ort = this.welt?.action(p); if (ort) return ort;
     if (this.near && !(this.near.stop > 0)) { const q = this.near; return { text: 'Reden', go: () => { q.stop = 4; this.talk(); } }; }
     return null;
@@ -340,7 +342,7 @@ export class Life {
   update(dt) {
     this.time += dt; const c = this.P.auge, pulse = 1 + Math.sin(this.time * 3) * 0.08; for (const d of this.doors) { d.g.visible = !this.away && Math.hypot(d.x - c.x, d.z - c.z) < 260; const ri = d.g.children[d.g.children.length - 1]; ri.scale.set(pulse, 1, pulse); ri.visible = !(this.P.tuer?.aktiv && this.back === d); }
     this.viertel?.update(c, this.away); if (this.padMesh) this.padMesh.visible = !this.away;
-    this.ski?.fern(dt, c); this.welt?.update(dt); this.laden.update(); this.aufzug?.update(c);
+    this.ski?.fern(dt, c); this.welt?.update(dt); this.laden.update(); this.aufzug?.update(c); if (!this.P.game.paused) this.leben?.update(dt, c, this.away);
     if (this.villa) this.villa.visible = !this.away && Math.hypot(this.site.x - c.x, this.site.z - c.z) < 520;
     const w = this.away; if (w !== this.awayWas) { this.awayWas = w; this.P.el.classList.toggle('away', w); }
     if (this.holdT > 0 && !this.P.game.paused && (this.holdT -= dt) <= 0) { const C = this.P.crew; C.busy = false; C.busyPose = null; const f = this.holdFn; this.holdFn = null; f?.(); }
@@ -352,10 +354,10 @@ export class Life {
       const cars = ['#e0243f', '#27c7ff', '#ffb01f']; cars.forEach((c2, i) => { const k = 0.25 + i * 0.24 + Math.sin(t * 0.9 + i * 2) * 0.05, y = 40 + k * 50, m = 80 + s * (1 - k) ** 2 + Math.sin(t + i * 2) * 14 * k, z = 4 + k * 15; x.fillStyle = '#111'; x.fillRect(m - z, y - z * 0.35, z * 2, z * 0.4); x.fillStyle = c2; x.fillRect(m - z * 0.55, y - z * 0.7, z * 1.1, z * 0.6); x.fillRect(m - z, y - z * 0.95, z * 2, z * 0.18); }); x.fillStyle = '#ff2e88'; x.fillRect(4, 4, 30, 11); x.fillStyle = '#fff'; x.font = '900 9px system-ui'; x.fillText('LIVE', 8, 13); R.tv.t.needsUpdate = true;
     }
   }
-  draw(x, H, k) { this.welt?.draw(x, H, k); for (const d of this.doors) { x.save(); x.translate((d.x + H) * k, (d.z + H) * k); x.rotate(-(Math.PI + this.P.mapYaw)); x.font = `${d.kind === 'home' || d.kind === 'ski' ? 10 : 7}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(d.kind === 'ski' ? '🎿' : KINDS[d.kind].icon, 0, 0); x.restore(); } }
+  draw(x, H, k) { this.welt?.draw(x, H, k); this.leben?.draw(x, H, k, this.P.mapYaw); for (const d of this.doors) { x.save(); x.translate((d.x + H) * k, (d.z + H) * k); x.rotate(-(Math.PI + this.P.mapYaw)); x.font = `${d.kind === 'home' || d.kind === 'ski' ? 10 : 7}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(d.kind === 'ski' ? '🎿' : KINDS[d.kind].icon, 0, 0); x.restore(); } }
   showAll(on) { for (const R of Object.values(this.rooms)) R.room.visible = on || R === this.room; if (this.ski) this.ski.group.visible = on || this.ski.on || this.ski.welt; }
   dispose() {   this.laden.dispose(); this.viertel?.dispose(); // alles freigeben, damit der Speicher beim Wechseln nicht voll läuft
-    this.gone = true; this.welt?.dispose(); this.unlift?.(); this.unpad?.(); this.unwall?.(); this.ski?.dispose(); this.group.removeFromParent();
+    this.gone = true; this.leben?.dispose(); this.welt?.dispose(); this.unlift?.(); this.unpad?.(); this.unwall?.(); this.ski?.dispose(); this.group.removeFromParent();
     this.group.traverse((o) => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.dispose(); } });
   }
 }

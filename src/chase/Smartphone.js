@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { EMOTES } from '../online/Friends.js?v=20261229122943';
-import { MUSIC_TRACKS } from '../audio/MusicTracks.js?v=20261229122943';
-import { writeSave } from '../utils/storage.js?v=20261229122943';
-import { fotoListe, fotoHolen, fotoWeg, fotoSichern, fotoKlein } from '../utils/fotos.js?v=20261229122943';
+import { EMOTES } from '../online/Friends.js?v=20261229130420';
+import { MUSIC_TRACKS } from '../audio/MusicTracks.js?v=20261229130420';
+import { writeSave } from '../utils/storage.js?v=20261229130420';
+import { fotoListe, fotoHolen, fotoWeg, fotoSichern, fotoKlein } from '../utils/fotos.js?v=20261229130420';
 
 // Smartphone im Freien Leben (Taste T): Startbildschirm mit Apps. W = Welt (kennt die Orte und das Springen).
 const SVG = '<svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.4 18.6h3.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';

@@ -15,6 +15,11 @@ function build(car, side) {
     A.set(side * 3, y0 + (y1 - y0) * j / NY, Z0 + (Z1 - Z0) * i / NZ).applyMatrix4(o.matrixWorld); ray.set(A, D); ray.far = 3; const h = ray.intersectObjects(list, false)[0]; if (!h) { P.push(null); K.push(null); continue; }
     const p = h.point.clone().applyMatrix4(inv), mt = h.object.material, vc = h.object.geometry.attributes.color; if (mt.transparent && mt.opacity < 0.95) C.set('#0e151c'); else if (mt.vertexColors && vc) { C.fromBufferAttribute(vc, h.face.a); if (Math.min(C.r, C.g, C.b) > 0.999 && h.object.instanceColor) h.object.getColorAt(0, C); } else C.copy(mt.color); P.push(p); K.push([C.r, C.g, C.b]);
   }
+  if (car.geklaut) {   // echte Automodelle: eine glatte Tür in Wagenfarbe, oben das Fenster. Einzelne Treffer im Innenraum werden ausgeglichen
+    const w = NZ + 1, farbe = car.farbe ? [car.farbe.r, car.farbe.g, car.farbe.b] : [0.5, 0.5, 0.5]; let vor = 0.85;
+    for (let j = 0; j <= NY; j++) { const R = P.slice(j * w, j * w + w), X = R.filter(Boolean).map((p) => p.x * side).sort((a, b) => a - b), m = X.length ? X[Math.floor(X.length * 0.7)] : vor, y = y0 + (y1 - y0) * j / NY; vor = m;
+      const oben = y > y0 + (y1 - y0) * 0.6; for (let i = 0; i <= NZ; i++) { const k = j * w + i, z = Z0 + (Z1 - Z0) * i / NZ, q = P[k], x = q && Math.abs(q.x * side - m) < 0.07 ? q.x * side : m; P[k] = new THREE.Vector3(side * x, y, z); K[k] = oben && i > 0 && i < NZ - 1 && j < NY ? [0.004, 0.006, 0.009] : farbe; } }
+  }
   o.visible = vis; const W = NZ + 1, x1 = Math.max(...P.filter((_, k) => k % W === NZ).map((p) => (p ? p.x * side : 0))) || 0.9, make = (off, hx, hz) => {
     const pos = [], col = []; for (let j = 0; j < NY; j++) for (let i = 0; i < NZ; i++) { const q = [j * W + i, j * W + i + 1, (j + 1) * W + i + 1, (j + 1) * W + i]; if (q.some((k) => !P[k] || P[k].x * side < 0.35)) continue; const c = K[q[0]]; for (const k of [q[0], q[1], q[2], q[0], q[2], q[3]]) { pos.push(P[k].x + side * off - hx, P[k].y, P[k].z - hz); col.push(...c); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;

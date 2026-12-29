@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { menschBauen, menschStill, menschWahl } from './Menschen.js?v=20261229122943';
+import { menschBauen, menschStill, menschWahl } from './Menschen.js?v=20261229130420';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TOEPFE, fotoKey, fotoNr, fotoStoff } from '../utils/foto.js?v=20261229122943';
+import { TOEPFE, fotoKey, fotoNr, fotoStoff } from '../utils/foto.js?v=20261229130420';
 
 // Figuren (Spieler, Polizisten, Wachleute) und Hubschrauber-Modell für die Verfolgungsjagd.
 // Jeder Körperteil ist EIN Mesh mit Farben in den Ecken -> eine Figur kostet nur 9 Zeichen-Aufträge.
@@ -248,6 +248,9 @@ export function buildFigure(look = {}) {
     skiTuck: () => ({ hy: 0.56, hx: 0.85, sp: 0.35, hd: -0.95, al: [-1.35, 0.05, -1.05, -0.3], ar: [-1.35, -0.05, -1.05, 0.3], ll: [-1.5, 1.6, 0.05], lr: [-1.5, 1.6, -0.05] }),
     skiAir: () => ({ hy: 0.8, hx: 0.3, sp: 0.1, hd: -0.3, al: [-0.7, 1.15, -0.35], ar: [-0.7, -1.15, -0.35], ll: [-0.85, 1.05, 0.05], lr: [-0.85, 1.05, -0.05] }),
     dance: (t) => ({ hy: 0.86 + Math.abs(Math.sin(t * 6.6)) * 0.06, hx: 0.05, sp: Math.sin(t * 3.3) * 0.08, sy: Math.sin(t * 3.3) * 0.4, hd: Math.sin(t * 6.6) * 0.1, al: [-1.5 + Math.sin(t * 6.6) * 0.8, 0.35, -1.3], ar: [-1.5 - Math.sin(t * 6.6) * 0.8, -0.35, -1.3], ll: [-0.25 - Math.max(0, Math.sin(t * 3.3)) * 0.4, 0.45 + Math.max(0, Math.sin(t * 3.3)) * 0.4, 0.09], lr: [-0.25 - Math.max(0, -Math.sin(t * 3.3)) * 0.4, 0.45 + Math.max(0, -Math.sin(t * 3.3)) * 0.4, -0.09] }),
+    gitarre: (t) => ({ hy: 0.915, sp: 0.03 + Math.sin(t * 2.2) * 0.02, hd: 0.16 + Math.sin(t * 1.1) * 0.08, sy: Math.sin(t * 1.1) * 0.05, al: [-0.85, 0.42, -1.25, 0.1], ar: [-0.12, -0.32, -1.3 + Math.sin(t * 13) * 0.1, 0.75], ll: [0.02, 0.05, 0.07], lr: [-0.05, 0.12 + Math.max(0, Math.sin(t * 6.5)) * 0.05, -0.07] }),
+    jongleur: (t) => ({ hy: 0.91, sp: -0.04, hd: -0.28, al: [-0.25, 0.1, -1.35 + Math.sin(t * 5.97) * 0.24, 0], ar: [-0.25, -0.1, -1.35 - Math.sin(t * 5.97) * 0.24, 0], ll: [0.02, 0.06, 0.08], lr: [-0.02, 0.06, -0.08] }),
+    schaufeln: (t) => { const k = Math.sin(t * 2.1), h = Math.max(0, k); return { hy: 0.82 + h * 0.06, hx: 0.38 - h * 0.25, sp: 0.2, sy: k * 0.35, hd: 0.15, al: [-0.95 + h * 0.2, 0.12, -0.5, -0.25], ar: [-0.6 + h * 0.2, -0.1, -0.85, 0.3], ll: [-0.6, 0.55, 0.12], lr: [-0.1, 0.4, -0.12] }; },
     cheer: (t) => ({ hy: 0.9 + Math.abs(Math.sin(t * 7)) * 0.1, hx: 0, sp: -0.1, hd: -0.2, al: [-2.7, 0.3, -0.3], ar: [-2.7, -0.3, -0.3 + Math.sin(t * 9) * 0.2] }),
   };
   let ph = Math.random() * 6, amp = 0, cr = 0, T0 = Math.random() * 20, v0 = 0, lean = 0, gz = 0, bl = Math.random() * 4;

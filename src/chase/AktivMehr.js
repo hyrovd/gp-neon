@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person } from './Figure.js?v=20261229122943';
-import { Tricks } from './Tricks.js?v=20261229122943';
-import { writeSave } from '../utils/storage.js?v=20261229122943';
+import { buildFigure, person } from './Figure.js?v=20261229130420';
+import { Tricks } from './Tricks.js?v=20261229130420';
+import { writeSave } from '../utils/storage.js?v=20261229130420';
 
 // Zweiter Teil der Aktivitäten: Pizza, Straßenrennen, Kart, Skatepark, Zipline, goldene Helme und Tagesaufträge.
 const T = THREE, V = new T.Vector3(), PI = Math.PI;

@@ -319,6 +319,7 @@ export class Audio {
   rev() { this.#burst(0.5, 260, 0.3); this.#tone(70, 0.75, { type: 'sawtooth', vol: 0.16, slide: 260 }); this.#tone(105, 0.75, { type: 'sawtooth', vol: 0.09, slide: 390 }); this.#burst(0.3, 900, 0.12, 'bandpass'); }   // Motor heult auf
   airBoost() { this.#burst(0.9, 700, 0.3, 'bandpass'); this.#burst(0.25, 160, 0.35); this.#tone(120, 0.8, { type: 'sawtooth', vol: 0.05, slide: 420 }); }
   knips() { this.#burst(0.04, 4200, 0.16, 'highpass'); this.#burst(0.05, 2600, 0.14, 'bandpass', null, 0.09); }   // Handy-Kamera
+  zupfen(f, k = 1) { this.#tone(f, 0.75, { type: 'triangle', vol: 0.07 * k }); this.#tone(f * 2, 0.3, { type: 'sine', vol: 0.02 * k }); }   // Gitarre vom Straßenmusiker
   atem(ein, k = 1) { this.#burst(ein ? 0.2 : 0.28, ein ? 1500 : 950, 0.035 + 0.05 * k, 'bandpass'); }   // Schnaufen beim Rennen
   wusch(sek = 3) { this.#burst(sek * 0.55, 420, 0.16); this.#burst(sek * 0.5, 900, 0.1, 'bandpass', null, sek * 0.45); }   // Flug über die Stadt
   alarmBell(hi, k = 1) { this.#tone(hi ? 920 : 690, 0.34, { type: 'square', vol: 0.045 * k }); }
