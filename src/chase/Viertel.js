@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person } from './Figure.js?v=20261229162054';
-import { echtAuto } from './Modelle.js?v=20261229162054';
-import { autoLack } from './Alltag.js?v=20261229162054';
-import { wagen, mitFoto, verbinde } from './Varianten.js?v=20261229162054';
-import { fotoAn, fotoStoff } from '../utils/foto.js?v=20261229162054';
+import { buildFigure, person } from './Figure.js?v=20261229171901';
+import { echtAuto } from './Modelle.js?v=20261229171901';
+import { autoLack } from './Alltag.js?v=20261229171901';
+import { wagen, mitFoto, verbinde } from './Varianten.js?v=20261229171901';
+import { fotoAn, fotoStoff } from '../utils/foto.js?v=20261229171901';
 
 // Umgebung von Bank, Juwelier und Casino: Läden nebenan, Vorplatz, Gasse mit Hinterausgang, Rollläden – und Passanten beim Coup.
 // Koordinaten wie im Gebäude: Tür bei x = 0, z = 0; +z zeigt zur Straße (Gehweg 8,6 m breit), -z ins Haus.

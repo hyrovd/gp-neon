@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { COUPS } from './Coup.js?v=20261229162054';
-import { writeSave } from '../utils/storage.js?v=20261229162054';
-import { Smartphone } from './Smartphone.js?v=20261229162054';
-import { Auswahl } from './Auswahl.js?v=20261229162054';
-import { F1Gelaende, f1Platz } from './F1Gelaende.js?v=20261229162054';
-import { StadionRennen, ST } from './Stadion.js?v=20261229162054';
-import { Aktiv, AKTIV } from './Aktiv.js?v=20261229162054';
+import { COUPS } from './Coup.js?v=20261229171901';
+import { writeSave } from '../utils/storage.js?v=20261229171901';
+import { Smartphone } from './Smartphone.js?v=20261229171901';
+import { Auswahl } from './Auswahl.js?v=20261229171901';
+import { F1Gelaende, f1Platz } from './F1Gelaende.js?v=20261229171901';
+import { StadionRennen, ST } from './Stadion.js?v=20261229171901';
+import { Aktiv, AKTIV } from './Aktiv.js?v=20261229171901';
 
 // Eine Welt: Orte in Apex City, an denen Rennen und Coups starten, und das Handy zum Springen (Taste T).
 const T = THREE;

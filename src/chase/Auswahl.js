@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { COUPS, DIFFS, moneyOf } from './Coup.js?v=20261229162054';
-import { RIVALS, BOSSES } from './StreetRace.js?v=20261229162054';
-import { writeSave } from '../utils/storage.js?v=20261229162054';
-import { kartenBilder } from '../ui/kartenBilder.js?v=20261229162054';
+import { COUPS, DIFFS, moneyOf } from './Coup.js?v=20261229171901';
+import { RIVALS, BOSSES } from './StreetRace.js?v=20261229171901';
+import { writeSave } from '../utils/storage.js?v=20261229171901';
+import { kartenBilder } from '../ui/kartenBilder.js?v=20261229171901';
 
 // "Was willst du machen?": das Menü über der echten Stadt. Karte antippen -> die Kamera fliegt hin und es geht los.
 const E = (tag, o = {}, ...k) => { const e = document.createElement(tag); if (tag === 'button') e.type = 'button'; for (const [n, v] of Object.entries(o)) { if (n === 'css') e.style.cssText = v; else if (n === 'text') e.textContent = v; else if (n === 'tu') e.addEventListener('click', v); else if (n === 'cls') e.className = v; else if (v != null && v !== false) e.setAttribute(n, v === true ? '' : v); } e.append(...k.filter((q) => q != null && q !== false)); return e; };
 const KARTEN = [
-  ['f1', '🏎️', 'F1-Rennen', 'Ab in die Box und einsteigen', 'race', '#ff2e55', 'f1'],
+  ['f1', '🏎️', 'F1-Rennen', 'Ab in die Box und einsteigen', 'stadion', '#ff2e55', 'f1'],
   ['coup', '💰', 'Überfall', 'Juwelier, Bank oder Casino', 'coup', '#ffd23a', 'bank'],
   ['leben', '🏡', 'Freies Leben', 'Villa, Läden und Leute', 'villa', '#5bffa0', 'home'],
   ['drift', '🌙', 'Midnight Drift', 'Straßenrennen 1 gegen 1', 'street', '#b45bff', 'drift'],

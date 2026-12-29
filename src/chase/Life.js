@@ -1,20 +1,20 @@
-import { LAEDEN, Stadtteile } from './Stadtteile.js?v=20261229162054';
-import { Laden, angezogen, autohaus } from './Laden.js?v=20261229162054';
+import { LAEDEN, Stadtteile } from './Stadtteile.js?v=20261229171901';
+import { Laden, angezogen, autohaus } from './Laden.js?v=20261229171901';
 import * as THREE from 'three';
-import { Aufzuege } from './Hoehen.js?v=20261229162054';
-import { buildFigure, person, stillFigure } from './Figure.js?v=20261229162054';
-import { People } from './Venue.js?v=20261229162054';
-import { rng } from './NetCity.js?v=20261229162054';
-import { Ski, SKI_ORT, SKI_LEN } from './Ski.js?v=20261229162054';
-import { fein } from './Details.js?v=20261229162054';
-import { einrichten, wandBild } from './Raeume.js?v=20261229162054';
-import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad, festeTeile, startPunkt } from './Villa.js?v=20261229162054';
-import { writeSave } from '../utils/storage.js?v=20261229162054';
-import { Welt } from './Welt.js?v=20261229162054';
-import { vorwaermen } from '../utils/vorwaermen.js?v=20261229162054';
-import { lade } from '../ui/Lade.js?v=20261229162054';
-import { Tuer, blatt, tuerProbe } from './Tuer.js?v=20261229162054';
-import { Stadtleben } from './Stadtleben.js?v=20261229162054';
+import { Aufzuege } from './Hoehen.js?v=20261229171901';
+import { buildFigure, person, stillFigure } from './Figure.js?v=20261229171901';
+import { People } from './Venue.js?v=20261229171901';
+import { rng } from './NetCity.js?v=20261229171901';
+import { Ski, SKI_ORT, SKI_LEN } from './Ski.js?v=20261229171901';
+import { fein } from './Details.js?v=20261229171901';
+import { einrichten, wandBild } from './Raeume.js?v=20261229171901';
+import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad, festeTeile, startPunkt } from './Villa.js?v=20261229171901';
+import { writeSave } from '../utils/storage.js?v=20261229171901';
+import { Welt } from './Welt.js?v=20261229171901';
+import { vorwaermen } from '../utils/vorwaermen.js?v=20261229171901';
+import { lade } from '../ui/Lade.js?v=20261229171901';
+import { Tuer, blatt, tuerProbe } from './Tuer.js?v=20261229171901';
+import { Stadtleben } from './Stadtleben.js?v=20261229171901';
 
 // Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
 const T = THREE, ROOM_H = 3.4;
@@ -61,7 +61,7 @@ export class Life {
   }
   // Man startet im Haus: die Stadt draußen in dieser Zeit im Hintergrund vorbereiten, ohne die Lampen vom Zimmer (draußen sind sie aus)
   #stadtBereit() {
-    if (this.gone) return; const g = this.P.game, L = [...this.lamps, this.hemi]; let an = null;
+    if (this.gone) return; const g = this.P.game, L = [...this.lamps, this.hemi]; let an = null; if (g.loadingNow) { setTimeout(() => this.#stadtBereit(), 200); return; }   // erst das Zimmer fertig laden
     lade(vorwaermen(g.renderer, g.scene, g.camera, { haeppchen: true, schirm: !g.postfx, ms: 25000, malen: 5000, weiter: () => !this.gone && !g.loadingNow, vorher: () => { an = L.map((l) => l.visible); for (const l of L) l.visible = false; }, nachher: () => { if (an) L.forEach((l, i) => { l.visible = an[i]; }); an = null; } })).then(() => { this.stadtFertig = true; });
   }
   // Deine Villa auf einem freien Platz; du startest zu Fuß davor
