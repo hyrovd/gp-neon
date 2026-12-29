@@ -1,6 +1,7 @@
 import * as T from 'three';
-import { vorwaermen } from '../utils/vorwaermen.js?v=20261229160220';
-import { lade } from '../ui/Lade.js?v=20261229160220';
+import { vorwaermen } from '../utils/vorwaermen.js?v=20261229162054';
+import { lade } from '../ui/Lade.js?v=20261229162054';
+import { innenStoff } from './Raeume.js?v=20261229162054';
 
 // Echte Türen: Die Tür schwingt auf, man sieht hindurch und läuft selbst hinein, ohne schwarzes Bild.
 // Zimmer und Straße liegen an verschiedenen Orten. In der offenen Tür hängt ein "Fenster", das live zeigt, was dahinter liegt.
@@ -15,7 +16,7 @@ export const hinueber = (von, nach, p, v = new T.Vector3()) => ort(nach, lage(vo
 
 // Türblatt mit Scharnier links (von draußen gesehen rechts/links egal, es schwingt immer vom Spieler weg)
 export function blatt(w, h, { farbe = '#6b3f22', glas = '#ffb45a', breit = 1 } = {}) {
-  const G = new T.Group(), holz = new T.MeshStandardMaterial({ color: farbe, roughness: 0.55 }), gold = new T.MeshStandardMaterial({ color: '#e8c34a', metalness: 0.9, roughness: 0.25 }), gl = new T.MeshStandardMaterial({ color: '#ffd9a0', emissive: glas, emissiveIntensity: 0.9, roughness: 0.2 }), n = breit > 1 ? 2 : 1, b = w / n;
+  const G = new T.Group(), holz = farbe === '#6b3f22' ? innenStoff(new T.MeshStandardMaterial({ color: farbe, roughness: 0.55 }), 'nussbaum') : new T.MeshStandardMaterial({ color: farbe, roughness: 0.55 }), gold = new T.MeshStandardMaterial({ color: '#e8c34a', metalness: 0.9, roughness: 0.25 }), gl = new T.MeshStandardMaterial({ color: '#ffd9a0', emissive: glas, emissiveIntensity: 0.9, roughness: 0.2 }), n = breit > 1 ? 2 : 1, b = w / n;
   for (let k = 0; k < n; k++) {
     const F = new T.Group(), sd = k ? -1 : 1, add = (bw, bh, bd, x, y, z, m) => { const q = new T.Mesh(new T.BoxGeometry(bw, bh, bd), m); q.position.set(x, y, z); q.castShadow = true; F.add(q); };
     F.position.x = -sd * w / 2; add(b - 0.01, h - 0.02, 0.07, sd * b / 2, h / 2, 0, holz); const f = b * 0.32; for (const s of [-1, 1]) add(f, h * 0.36, 0.085, sd * b / 2 + s * b * 0.23, h * 0.67, 0, gl);

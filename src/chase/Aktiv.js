@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person } from './Figure.js?v=20261229160220';
-import { writeSave } from '../utils/storage.js?v=20261229160220';
-import { MEHR, Pizza, Rennen, Kart, Skate, Zip, Helme, Auftraege } from './AktivMehr.js?v=20261229160220';
+import { buildFigure, person } from './Figure.js?v=20261229162054';
+import { writeSave } from '../utils/storage.js?v=20261229162054';
+import { MEHR, Pizza, Rennen, Kart, Skate, Zip, Helme, Auftraege } from './AktivMehr.js?v=20261229162054';
 
 // Aktivitäten in Apex City: Taxi fahren, Körbe werfen, Jetski-Rennen, Fallschirm. Jede hat einen Ort mit Ring, einen Rekord und ein paar Coins.
 const T = THREE, V = new T.Vector3();

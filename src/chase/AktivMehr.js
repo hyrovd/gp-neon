@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person } from './Figure.js?v=20261229160220';
-import { Tricks } from './Tricks.js?v=20261229160220';
-import { writeSave } from '../utils/storage.js?v=20261229160220';
+import { buildFigure, person, fotoNachFarbe } from './Figure.js?v=20261229162054';
+import { Tricks } from './Tricks.js?v=20261229162054';
+import { fotoStoff } from '../utils/foto.js?v=20261229162054';
+const ZIP_FOTO = { '#8a6a45': 'bretter', '#6f6a62': 'fels', '#3a3f4a': 'fabrikblech' };
+import { writeSave } from '../utils/storage.js?v=20261229162054';
 
 // Zweiter Teil der Aktivitäten: Pizza, Straßenrennen, Kart, Skatepark, Zipline, goldene Helme und Tagesaufträge.
 const T = THREE, V = new T.Vector3(), PI = Math.PI;
@@ -43,7 +45,7 @@ export function mehrPlan({ kept, free, solid, cells }, L, grid, roof) {
   if (b) { const [x, z] = L.skate = b; for (const k of ['trees', 'palms', 'umbrellas']) L[k] = (L[k] || []).filter((o) => Math.abs(o[0] - x) > 13 || Math.abs(o[1] - z) > 12); solid(x, z + 3, 14.6, SK.w, 0, 3.2); solid(x - 6, z - 6, 5, 0.6, 0, 0, 1); solid(x + 6, z - 6, 2.6, 2.6, 0, 0, 1); }
 }
 export function mehrBauen(city, L) {
-  const matt = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }), glatt = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, side: T.DoubleSide }), G = new T.Group(); G.name = 'Freizeit'; const an = (l, m, x, z, schatten = true) => { const q = new T.Mesh(mergeGeometries(l.map((g) => (g.index ? g.toNonIndexed() : g))), m); q.position.set(x, 0, z); q.castShadow = schatten; q.receiveShadow = true; G.add(q); return q; };
+  const matt = fotoStoff(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }), 'stadt', 'asphaltneu', { m: 3.4, k: 0.6, r: 0.8 }), glatt = fotoStoff(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, side: T.DoubleSide }), 'stadt', 'betonrissig', { m: 4, k: 0.5, r: 0.5 }), G = new T.Group(); G.name = 'Freizeit'; const an = (l, m, x, z, schatten = true) => { const q = new T.Mesh(mergeGeometries(l.map((g) => (g.index ? g.toNonIndexed() : g))), m); q.position.set(x, 0, z); q.castShadow = schatten; q.receiveShadow = true; G.add(q); return q; };
   const tafel = (t, bg, fg) => { const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, 1024, 160); x.fillStyle = fg; x.font = 'italic 900 112px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 512, 86, 980); const q = new T.CanvasTexture(c); q.colorSpace = T.SRGBColorSpace; q.anisotropy = 8; return new T.MeshBasicMaterial({ map: q }); };
   const band = (P, n, i0, i1, y, c, von = 0, bis = n) => { const p = []; for (let i = von; i < bis; i++) { const a = P[i % n], b = P[(i + 1) % n], q = (o, l) => [o.x - o.dz * l, y, o.z + o.dx * l]; p.push(...q(a, i0), ...q(b, i0), ...q(b, i1), ...q(a, i0), ...q(b, i1), ...q(a, i1)); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return bunt(g, c); };
   if (L.kart) {
@@ -188,7 +190,7 @@ export class Zip {
   #bau() {
     if (this.G) return; const k = this.k, G = this.G = new T.Group(), m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: T.DoubleSide }), w = Math.atan2(k.xx - k.x, k.zz - k.z), l = [bx(0, -0.2, 0, 7, 0.22, 6, '#8a6a45'), bx(0, -9, 0, 5.4, 8.8, 4.4, '#6f6a62'), bx(-1.6, 0, 1.9, 0.16, 4.5, 0.16, '#3a3f4a'), bx(1.6, 0, 1.9, 0.16, 4.5, 0.16, '#3a3f4a'), bx(0, 4.3, 1.9, 3.5, 0.18, 0.18, '#3a3f4a')];
     for (const [x, z, a, b] of [[-3.4, 0, 0.08, 6], [3.4, 0, 0.08, 6], [0, -2.9, 6.8, 0.08], [-2.5, 2.9, 1.8, 0.08], [2.5, 2.9, 1.8, 0.08]]) for (const y of [0.55, 1.05]) l.push(bx(x, y, z, a, 0.07, b, '#d8dce2')); for (const x of [-3.4, 0, 3.4]) l.push(bx(x, 0, -2.9, 0.09, 1.1, 0.09, '#d8dce2')); for (const x of [-3.4, 3.4]) l.push(bx(x, 0, 2.9, 0.09, 1.1, 0.09, '#d8dce2'));
-    l.push(cy(-2.6, 0, 1.6, 0.06, 0.09, 1.2, '#3a3f4a'), bunt(new T.CylinderGeometry(0.09, 0.13, 0.55, 14).rotateX(PI / 2).translate(-2.6, 1.32, 1.65), '#2a7fc9')); const o = new T.Mesh(mergeGeometries(l), m); o.position.set(k.x, k.h + 0.2, k.z); o.rotation.y = w; o.castShadow = true; G.add(o);
+    l.push(cy(-2.6, 0, 1.6, 0.06, 0.09, 1.2, '#3a3f4a'), bunt(new T.CylinderGeometry(0.09, 0.13, 0.55, 14).rotateX(PI / 2).translate(-2.6, 1.32, 1.65), '#2a7fc9')); const o = new T.Mesh(fotoNachFarbe(mergeGeometries(l), 'stadt', ZIP_FOTO), fotoStoff(m.clone(), 'stadt', null, { m: 2.2 })); o.position.set(k.x, k.h + 0.2, k.z); o.rotation.y = w; o.castShadow = true; G.add(o);
     const p = []; for (let i = 0; i <= 40; i++) p.push(this.punkt(i / 40).clone()); G.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(p), 80, 0.035, 5), new T.MeshStandardMaterial({ color: '#2a2f3b', roughness: 0.5 }))); const e = new T.Mesh(mergeGeometries([bx(-1.6, 0, 0, 0.18, 3.9, 0.18, '#3a3f4a'), bx(1.6, 0, 0, 0.18, 3.9, 0.18, '#3a3f4a'), bx(0, 3.6, 0, 3.5, 0.2, 0.2, '#3a3f4a'), bunt(new T.CylinderGeometry(2.6, 2.6, 0.04, 28).translate(0, 0.03, -4), '#5affa0')]), m); e.position.set(k.xx, 0, k.zz); e.rotation.y = w; e.castShadow = true; G.add(e);
     // Seilbahn: Station unten, Seil und Kabine
     { const o = this.A.W.orte.find((q) => q.id === 'zip'), ziel = new T.Vector3(k.x - Math.sin(w) * 4.4, k.h + 0.24, k.z - Math.cos(w) * 4.4), s = new T.Vector3(o.x, 0.25, o.z), C = this.P.city; let hoch = 6; for (; hoch < 90; hoch += 4) { let ok = true; for (let t = 0.06; t < 0.95 && ok; t += 0.03) if (C.roofAt(s.x + (ziel.x - s.x) * t, s.z + (ziel.z - s.z) * t) + 5 > s.y + (ziel.y - s.y) * t + Math.sin(t * PI) * hoch) ok = false; if (ok) break; }

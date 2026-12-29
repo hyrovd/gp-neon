@@ -1,5 +1,5 @@
-import { COMPOUNDS } from '../config.js?v=20261229160220';
-import { formatTime } from '../utils/format.js?v=20261229160220';
+import { COMPOUNDS } from '../config.js?v=20261229162054';
+import { formatTime } from '../utils/format.js?v=20261229162054';
 
 // Anzeige im Rennen: Runden/Zeiten, Startampel, Tacho mit Schaltlichtern, Meldungen.
 const $ = (sel) => document.querySelector(sel);

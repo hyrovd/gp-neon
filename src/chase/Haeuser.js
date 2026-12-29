@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { modellLader } from '../utils/foto.js?v=20261229160220';
-import { ABEND } from './Tageslicht.js?v=20261229160220';
+import { modellLader } from '../utils/foto.js?v=20261229162054';
+import { ABEND } from './Tageslicht.js?v=20261229162054';
 
 // Echte Hausmodelle (CC BY 4.0, Quellen in assets/models/haus/QUELLEN.txt). Je Turm der Stadt das Modell, das von der Größe am besten passt; nah genau, weit weg einfach.
 // Name -> [Meter je Einheit, Obergrenze der Höhe]

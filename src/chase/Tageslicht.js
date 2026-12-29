@@ -1,7 +1,7 @@
-import { BAHN, ST } from './Stadion.js?v=20261229160220';
+import { BAHN, ST } from './Stadion.js?v=20261229162054';
 import * as T from 'three';
-import { himmelFoto, himmelHdr } from '../world/Environment.js?v=20261229160220';
-import { LICHT, LICHTKARTE, SCHEINWERFER } from '../world/Wolkenschatten.js?v=20261229160220';
+import { himmelFoto, himmelHdr } from '../world/Environment.js?v=20261229162054';
+import { LICHT, LICHTKARTE, SCHEINWERFER } from '../world/Wolkenschatten.js?v=20261229162054';
 
 // Echtes Tageslicht in Apex City: Die Sonne wandert über den Himmel, Schatten, Farben und Spiegelungen wandern mit,
 // abends wird es golden, nachts leuchten Mond, Fenster, Laternen und Scheinwerfer.
@@ -24,7 +24,7 @@ void main() { vec3 d = normalize(vDir); float u = atan(d.z, d.x) * 0.15915494 + 
   #else
   float tv = clamp(((v < 0.5 ? v : 0.5 + pow((v - 0.5) * 2.0, 0.72) * 0.5) - 0.45) / 0.55, 0.002, 0.998);
   #endif
-  tg = textureLod(tTag, vec2(u - uDreh.x, tv), 0.0).rgb; ab = textureLod(tAbend, vec2(u - uDreh.y, tv), 0.0).rgb;
+  tg = textureLod(tTag, vec2(fract(u - uDreh.x), tv), 0.0).rgb; ab = textureLod(tAbend, vec2(fract(u - uDreh.y), tv), 0.0).rgb;
   float zur = max(dot(d, uSonne), 0.0), tief = 1.0 - smoothstep(0.0, 0.4, d.y);
   #ifndef HDR
   tg = mix(vec3(dot(tg, vec3(0.3, 0.59, 0.11))), tg, 1.12); l = dot(ab, vec3(0.3, 0.59, 0.11)); ab = mix(vec3(l), ab, 1.35);
