@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { COUPS } from './Coup.js?v=20261229095434';
-import { writeSave } from '../utils/storage.js?v=20261229095434';
-import { Smartphone } from './Smartphone.js?v=20261229095434';
-import { Auswahl } from './Auswahl.js?v=20261229095434';
-import { F1Gelaende, f1Platz } from './F1Gelaende.js?v=20261229095434';
-import { StadionRennen, ST } from './Stadion.js?v=20261229095434';
+import { COUPS } from './Coup.js?v=20261229100917';
+import { writeSave } from '../utils/storage.js?v=20261229100917';
+import { Smartphone } from './Smartphone.js?v=20261229100917';
+import { Auswahl } from './Auswahl.js?v=20261229100917';
+import { F1Gelaende, f1Platz } from './F1Gelaende.js?v=20261229100917';
+import { StadionRennen, ST } from './Stadion.js?v=20261229100917';
+import { Aktiv, AKTIV } from './Aktiv.js?v=20261229100917';
 
 // Eine Welt: Orte in Apex City, an denen Rennen und Coups starten, und das Handy zum Springen (Taste T).
 const T = THREE;
@@ -20,7 +21,8 @@ export class Welt {
   constructor(L) {
     this.L = L; this.P = L.P; this.g = L.P.game; this.group = new T.Group(); this.group.name = 'Orte'; L.group.add(this.group);
     const fp = this.P.city.stadion ? { x: ST.x, z: ST.z + 11, yaw: Math.PI } : f1Platz(this.P.city, -600, 60); if (fp) this.f1 = new F1Gelaende(L, fp);   // Boxengarage zum Reingehen
-    this.orte = ORTE.map((o) => ({ ...o, ...this.#stelle(o) })).filter((o) => o.x != null);
+    this.aktiv = this.P.big ? new Aktiv(this) : null;
+    this.orte = [...ORTE, ...(this.aktiv ? AKTIV.map((o) => ({ ...o, akt: true, los: () => this.aktiv.start(o.id) })) : [])].map((o) => ({ ...o, ...this.#stelle(o) })).filter((o) => o.x != null);
     for (const o of this.orte) if (o.los && !o.haus) this.#marke(o);
     if (this.P.city.stadion) this.arena = new StadionRennen(this);
     this.tel = new Smartphone(this); this.wahl = this.P.wahl = new Auswahl(this);
@@ -29,6 +31,7 @@ export class Welt {
   #stelle(o) {
     if (o.id === 'f1' && this.f1) return { ...this.f1.welt(0, 11.5), yaw: this.f1.v.yaw + Math.PI, haus: true };
     const C = this.P.city, ok = (x, z) => C.isFree(x, z, 0.8) && !C.waterAt(x, z);
+    if (o.fest) return { x: o.fest[0], z: o.fest[1], yaw: o.fest[2] }; if (o.id === 'jet') { const k = this.aktiv.spiele.jet.plan(); if (k) return { x: k.land[0], z: k.land[1] - 2, yaw: 0 }; o.weg = [90, 505]; }
     if (o.coup) { const p = C.places[o.id]; if (!p) return {}; for (const dz of [4.5, 6, 3, 8]) for (const dx of [0, 3, -3, 6, -6]) if (ok(p.x + dx, p.z + dz)) return { x: p.x + dx, z: p.z + dz, yaw: Math.PI }; return {}; }
     const q = C.nearest(o.weg[0], o.weg[1]); if (!q?.e) return {};
     for (let k = 0; k < 40; k++) for (const sd of [1, -1]) { const s = q.s + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 4; if (s < 6 || s > q.e.len - 6) continue; const a = C.net.at(q.e, s, sd * (q.e.w / 2 + 2.6)); if (ok(a.x, a.z)) return { x: a.x, z: a.z, yaw: a.yaw }; }
@@ -45,6 +48,7 @@ export class Welt {
   action(p, r = 2) {
     const a = r < 3 && this.f1?.action(p); if (a) return a;   // zu Fuß im F1-Gelände
     for (const o of this.orte) if (o.los && !o.haus && Math.hypot(o.x - p.x, o.z - p.z) < r) return { text: this.frei(o) ? o.text : 'Noch gesperrt', go: () => {
+      if (o.akt) { o.los(); return; }
       if (!this.frei(o)) { this.P.banner('NOCH GESPERRT', 'Schaffe zuerst den Überfall davor', 2.4); return; }
       if (this.g.treff?.zuzweit) { this.g.treff.vorschlagen(o.coup ? { art: 'coup', n: o.coup } : { art: 'street' }); return; } if (this.g.treff?.an) this.g.friends.leave();
       this.g.heimOrt = o.id; o.los(this.g);
@@ -57,7 +61,7 @@ export class Welt {
     const tuer = (k) => this.L.doors.find((d) => d.kind === k), L = [{ id: 'home', icon: '🏰', name: 'Meine Villa', tuer: tuer('home') }, ...this.orte, ...[['cafe', '☕', 'Café'], ['shop', '👟', 'VOLT Sports'], ['auto', '🚗', 'Autohaus'], ['disco', '🪩', 'Disco'], ['ski', '🎿', 'Skigebiet']].map(([id, icon, name]) => ({ id, icon, name, tuer: tuer(id) }))];
     return L.filter((o) => o.tuer || o.x != null);
   }
-  zeige(an) { this.tel.zeige(an); }
+  zeige(an) { if (an && this.aktiv?.an) { this.P.banner('GERADE NICHT', 'Mach zuerst hier fertig', 1.6); return; } this.tel.zeige(an); }
   zumFreund() {
     const D = this.P.duo, d = D?.d, C = this.P.crew, L = this.L; this.zeige(false); if (!d || L.fading) return;
     if (d.in || L.ski?.on || d.k?.[3] || !['foot', 'boat', 'car', 'ride'].includes(d.m) || !['foot', 'car'].includes(C.mode) || C.entering) { this.P.banner('GERADE NICHT', 'Ihr müsst beide draußen in der Stadt sein', 2.2); return; }
@@ -65,7 +69,7 @@ export class Welt {
   }
   // An einen Ort springen. Das Auto kommt mit, wenn man gerade fährt.
   spring(id) {
-    const o = this.ziele.find((q) => q.id === id), L = this.L, C = this.P.crew; if (!o || L.fading) return; this.zeige(false);
+    const o = this.ziele.find((q) => q.id === id), L = this.L, C = this.P.crew; if (!o || L.fading) return; this.zeige(false); this.aktiv?.ende();
     if (this.P.tuer?.aktiv && !L.inside) this.P.tuer.ende(); if (L.ski?.on || !['foot', 'car'].includes(C.mode) || C.entering) { this.P.banner('ERST AUSSTEIGEN', 'Zum Springen musst du zu Fuß sein oder Auto fahren', 2); return; }
     if (L.holdT > 0) return;
     if (id !== 'home') { const d = o.tuer; this.P.karte.fliegt({ x: d ? d.sx + Math.sin(d.yaw) * 0.6 : o.x, z: d ? d.sz + Math.cos(d.yaw) * 0.6 : o.z, yaw: (d ? d.yaw : o.yaw) || 0, name: o.name, o }); return; }
@@ -88,11 +92,11 @@ export class Welt {
   ankommen(id) { const o = this.ziele.find((q) => q.id === id) || this.ziele[0]; if (o) this.hin(o, id && id !== 'home'); }
 
   update(dt) {
-    this.f1?.update(dt, this.P.auge); this.arena?.update(dt);
+    this.f1?.update(dt, this.P.auge); this.arena?.update(dt); this.aktiv?.update(dt);
     const c = this.P.auge, k = 1 + Math.sin(this.L.time * 3) * 0.07; this.group.visible = !this.L.away;
     for (const o of this.orte) if (o.G) { const d = Math.hypot(o.x - c.x, o.z - c.z); o.G.visible = d < 260; o.ring.scale.set(k, 1, k); const q = Math.min(2.4, Math.max(1, d / 16)); o.schild.scale.set(2.8 * q, 0.7 * q, 1); o.schild.position.y = 3.2 + q * 0.4; o.schild.visible = d > 7; }
   }
-  draw(x, H, k) { for (const o of this.orte) { if (!o.los) continue; x.save(); x.translate((o.x + H) * k, (o.z + H) * k); x.rotate(-(Math.PI + this.P.mapYaw)); x.font = '10px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.icon, 0, 0); x.restore(); } }
-  dispose() { this.wahl.dispose(); this.P.wahl = null; this.tel.dispose(); this.arena?.dispose(); this.f1?.dispose(); }
+  draw(x, H, k) { for (const o of this.orte) { if (!o.los) continue; x.save(); x.translate((o.x + H) * k, (o.z + H) * k); x.rotate(-(Math.PI + this.P.mapYaw)); x.font = '10px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.icon, 0, 0); x.restore(); } this.aktiv?.draw(x, H, k); }
+  dispose() { this.wahl.dispose(); this.P.wahl = null; this.tel.dispose(); this.aktiv?.dispose(); this.arena?.dispose(); this.f1?.dispose(); }
 }
 const L_enter = (L, d) => L.enter(d);

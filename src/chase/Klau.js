@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { Car } from '../car/Car.js?v=20261229095434';
-import { TYPEN, sorteVon } from './Alltag.js?v=20261229095434';
-import { lerpT } from './CarLoft.js?v=20261229095434';
-import { buildFigure, person } from './Figure.js?v=20261229095434';
+import { Car } from '../car/Car.js?v=20261229100917';
+import { TYPEN, sorteVon } from './Alltag.js?v=20261229100917';
+import { lerpT } from './CarLoft.js?v=20261229100917';
+import { buildFigure, person } from './Figure.js?v=20261229100917';
 
 // Jedes Auto in der Stadt nehmen: fahrende (der Fahrer wird herausgezogen) und geparkte.
 // Verkehr und Parkplätze sind nur Bilder. Beim Klauen entsteht daraus ein echtes Auto mit gleicher Form und Farbe.
@@ -85,6 +85,7 @@ export class Klau {
     Object.assign(car, { niceName: this.name(typ), typ, farbe: farbe.clone(), frei: false, fahrer: besetzt, alarm: 0, ers: 1, ersActive: false, controller: idle, isPlayer: false, remote: false, curb: true, still: 0 });
     car.physics.reset(V.set(x, P.city.groundAt?.(x, z) || 0, z), yaw); car.object.visible = true; car.syncVisual(0); car.sleep = false; if (!g.cars.includes(car)) g.cars = [...g.cars, car]; this.#bildAuto(car, 0); return car;
   }
+  neu(typ, farbe, x, z, yaw) { const a = this.#auto(typ, farbe, x, z, yaw, false); this.#melden(a, -1, 0); return a; }   // z. B. das eigene Taxi
   #bildAuto(c, dt) {
     const w = c.parts, A = c.roll.array, cam = this.P.game.chase?.modeName === 'Cockpit' && c === this.C.car && this.C.mode === 'car', jemand = c.fahrer || c.remote || c === this.C.car && this.C.mode === 'car' && !cam;
     A[0] = w.Wheel_FL.rotation.x % 6.2832; A[1] = w.Wheel_FL.rotation.y; A[2] = jemand ? 0 : 1; c.roll.needsUpdate = true;

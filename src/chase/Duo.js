@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildFigure } from './Figure.js?v=20261229095434';
-import { nameTag } from '../online/Friends.js?v=20261229095434';
-import { validAvatar } from '../utils/avatar.js?v=20261229095434';
+import { buildFigure } from './Figure.js?v=20261229100917';
+import { nameTag } from '../online/Friends.js?v=20261229100917';
+import { validAvatar } from '../utils/avatar.js?v=20261229100917';
 
 // Der große Coup ZU ZWEIT. Läuft über denselben Raum wie die Freunde-Rennen:
 //  d  = mein Zustand (Position, Auto, Haltung …), ev = wichtige Ereignisse (werden wiederholt, bis sie angekommen sind),
@@ -13,7 +13,7 @@ const MODES = ['car', 'foot', 'ride', 'fly', 'plane', 'boat', 'cuffed', 'out'];
 const POSES = [null, 'crouch', 'jump', 'land', 'work', 'pickup', 'prone', 'door', 'carIn', 'sit', 'vault', 'talk', 'free', 'kneelCuffed', 'cheer', 'sit', 'dance', 'ski', 'skiTuck', 'skiAir', 'drink'];
 const FAR = 12000;   // Zimmer und Skipark liegen weit außerhalb der Stadt
 const OFF = ['off', 'run', 'back', 'late', 'watch', 'down'];
-const EVENTS = ['card', 'safe', 'bag', 'lose', 'dia', 'alarm', 'grab', 'talkend', 'reset', 'park', 'heli', 'fleet', 'course', 'win', 'lost', 'free', 'stars', 'esc', 'jam', 'left', 'noise', 'strom', 'laut', 'innen', 'hinten', 'klau', 'f1'];
+const EVENTS = ['card', 'safe', 'bag', 'lose', 'dia', 'alarm', 'grab', 'talkend', 'reset', 'park', 'heli', 'fleet', 'course', 'win', 'lost', 'free', 'stars', 'esc', 'jam', 'left', 'noise', 'strom', 'laut', 'innen', 'hinten', 'klau', 'f1', 'akt'];
 const SEND = 1 / 14, FREE_S = 45;
 export const LINES = ['Schöne Uhr haben Sie da!', 'Wie lange geht Ihre Schicht noch?', 'Wissen Sie, wo die Toilette ist?', 'Ist das hier immer so ruhig?', 'Mein Onkel war auch Wachmann!', 'Haben Sie das Spiel gestern gesehen?', 'Ganz schön warm hier drin, oder?', 'Welches Auto fahren Sie so?'];
 const ANSWERS = ['Hm, ja. Danke.', 'Noch drei Stunden …', 'Da hinten links.', 'Meistens schon.', 'Ach, wirklich?', 'Klar, was für ein Tor!', 'Kann man so sagen.', 'Einen alten Kombi.'];
@@ -64,6 +64,7 @@ export class Duo {
     const P = this.P, C = P.crew, K = P.coup, txt = (v) => String(v || '').slice(0, 80);
     if (t === 'fleet') { (a[0] || []).slice(0, 7).forEach((q, i) => { const c = this.cars[i + 1]; if (c && Array.isArray(q)) C.netPark(c, num(q[0]), num(q[1]), num(q[2], -10, 10)); }); return; }
     if (t === 'f1') { this.f1An = !!a[0]; if (!this.f1An && this.f1Auto) this.f1Auto.visible = false; return; }
+    if (t === 'akt') { P.life?.welt?.aktiv?.freund(a); return; }
     if (t === 'klau') { C.klau?.vonFreund(a); return; }
     if (t === 'park') { const c = this.cars[num(a[0], 0, 13)]; if (c && !(C.mode === 'car' && C.car === c)) { c.remote = false; C.netPark(c, num(a[1]), num(a[2]), num(a[3], -10, 10)); } return; }
     if (t === 'heli') { const q = a[0] || []; if (C.airKind !== 'fly') C.netHeli(num(q[0]), num(q[1], 0, 200), num(q[2]), num(q[3], -10, 10)); return; }

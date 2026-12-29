@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261229095434';
-import { buildingMaterial } from './City.js?v=20261229095434';
-import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261229095434';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261229095434';
-import { kranGeo, schiff } from './Hafen.js?v=20261229095434';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261229095434';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F } from '../utils/foto.js?v=20261229095434';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261229095434';
-import { stadionPlan, stadionBauen } from './Stadion.js?v=20261229095434';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261229095434';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261229100917';
+import { buildingMaterial } from './City.js?v=20261229100917';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261229100917';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261229100917';
+import { kranGeo, schiff } from './Hafen.js?v=20261229100917';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261229100917';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F } from '../utils/foto.js?v=20261229100917';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261229100917';
+import { stadionPlan, stadionBauen } from './Stadion.js?v=20261229100917';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261229100917';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -291,7 +291,7 @@ export class BigCity extends NetCity {
       const L = D.L, G = this.grid, nah = (x, z, l, r) => l.some(([a, b]) => Math.abs(a - x) < r && Math.abs(b - z) < r);
       this.gras = new Gras(this, { size: BIG_SIZE, st, n, hoehe: hs, ultra: this.quality === 'ultra', mask: (x, z) => {
         const o = Math.floor((z + H) / CELL) * NC + Math.floor((x + H) / CELL); if (z < -790 && Math.abs(x + 190) < 105 || G[o] || this.roadF[o] > -1.6 || this.edgeF[o] < 2) return false;
-        const zn = zone(x, z); if (zn === 'city') return L.parks.some(([a, b, w, d]) => Math.abs(a - x) < w / 2 && Math.abs(b - z) < d / 2);
+        const zn = zone(x, z); if (zn === 'city') return !L.park.some(([a, b, , art]) => art === 'korb' && Math.abs(a - x) < 7.6 && Math.abs(b - z) < 7.6) && L.parks.some(([a, b, w, d]) => Math.abs(a - x) < w / 2 && Math.abs(b - z) < d / 2);
         return (zn === 'mitte' || zn === 'villa' || zn === 'berg') && !nah(x, z, L.pads, 12) && !D.inTunnel(x, z, 6); } });
     }
     for (let tj = 0; tj < T; tj++) for (let ti = 0; ti < T; ti++) {

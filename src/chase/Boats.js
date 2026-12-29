@@ -27,15 +27,16 @@ export class Boats {
     this.active = null;
   }
   water(x, z, r = 0) { const C = this.P.city; return C.sample(C.edgeF, x, z) < -0.9 - r && Math.max(Math.abs(x), Math.abs(z)) < this.P.H + 420; }
+  jet(object) { const b = { isBoat: true, jet: true, physics: new this.crew.Body(), object, model: { wake: buildBoat().wake }, controls: { throttle: 0, brake: 0, steer: 0 }, ers: 1, ersActive: false, syncVisual() {}, lod() {}, update() {}, isPlayer: true }; object.add(b.model.wake); this.P.game.scene.add(object); return b; }   // Jetski: kleiner und wendiger
   nearest(p, r) { let b = null, d = r; for (const o of this.own) { const q = Math.hypot(o.physics.position.x - p.x, o.physics.position.z - p.z); if (q < d) { d = q; b = o; } } return b; }
   // nächste Stelle an Land zum Aussteigen
   land(p) { const C = this.P.city; for (let r = 2.5; r < 11; r += 1) for (let k = 0; k < 20; k++) { const x = p.x + Math.cos(k * 0.314) * r, z = p.z + Math.sin(k * 0.314) * r; if (C.isFree(x, z, 0.5)) return [x, z]; } return null; }
 
   #step(b, dt, gas, turn, top, acc) {
     const ph = b.physics, p = ph.position; ph.speed += (gas * (gas > 0 ? top : 9) - ph.speed) * (1 - Math.exp(-dt * acc));
-    ph.yawRate += (-turn * Math.min(1, Math.abs(ph.speed) / 9) * 1.25 * Math.sign(ph.speed || 1) - ph.yawRate) * Math.min(1, dt * 3.5); ph.yaw += ph.yawRate * dt;
+    ph.yawRate += (-turn * Math.min(1, Math.abs(ph.speed) / 9) * (b.jet ? 1.75 : 1.25) * Math.sign(ph.speed || 1) - ph.yawRate) * Math.min(1, dt * 3.5); ph.yaw += ph.yawRate * dt;
     const f = ph.forward, k = 1 - Math.exp(-dt * 2.4); ph.velocity.x += (f.x * ph.speed - ph.velocity.x) * k; ph.velocity.z += (f.z * ph.speed - ph.velocity.z) * k;
-    const nx = p.x + ph.velocity.x * dt, nz = p.z + ph.velocity.z * dt, ok = (x, z) => [2.8, 0, -2.8].every((o) => this.water(x + f.x * o, z + f.z * o, 0.7)); let hit = 0;
+    const nx = p.x + ph.velocity.x * dt, nz = p.z + ph.velocity.z * dt, ok = (x, z) => (b.jet ? [1.4, 0, -1.4] : [2.8, 0, -2.8]).every((o) => this.water(x + f.x * o, z + f.z * o, 0.7)); let hit = 0;
     if (ok(nx, nz)) { p.x = nx; p.z = nz; }
     else {   // Ufer: abprallen, vom Land wegdrehen
       hit = Math.abs(ph.speed); const C = this.P.city, e = 2, gx = C.sample(C.edgeF, p.x + e, p.z) - C.sample(C.edgeF, p.x - e, p.z), gz = C.sample(C.edgeF, p.x, p.z + e) - C.sample(C.edgeF, p.x, p.z - e), l = Math.hypot(gx, gz) || 1;
@@ -52,7 +53,7 @@ export class Boats {
   update(dt) {
     const P = this.P, C = this.crew, me = this.active;
     if (me) {
-      const K = P.over ? { fwd: 0, side: 0 } : C.keys(), boost = K.boost && me.ers > 0.02 && K.fwd > 0; me.ersActive = boost; me.ers = Math.max(0, Math.min(1, me.ers + dt * (boost ? -0.2 : 0.06)));
+      const K = P.over || this.sperre ? { fwd: 0, side: 0 } : C.keys(), boost = K.boost && me.ers > 0.02 && K.fwd > 0; me.ersActive = boost; me.ers = Math.max(0, Math.min(1, me.ers + dt * (boost ? -0.2 : 0.06)));
       const h = this.#step(me, dt, K.fwd, K.side, boost ? 38 : 29, boost ? 1.1 : 0.7); if (h > 6) { P.game.audio.crash(Math.min(0.8, h / 40)); P.sparks.emit(me.physics.position, me.physics.forward, 6, 0.4, '#dff4ff'); }
     }
     for (const b of this.own) if (b === me || b.object.position.distanceTo(P.player.physics.position) < 260) { if (b !== me) b.physics.speed *= Math.exp(-dt); this.#sync(b, dt); }

@@ -823,3 +823,10 @@ body.touch-mode #pursuit .sta { left: 41%; top: 10px; gap: 9px; padding: 5px 11p
 body.touch-mode #pursuit .sta b { font-size: 15px; }
 body.touch-mode #pursuit .sta small { font-size: 12px; min-width: 50px; }
 body.touch-mode #pursuit .ski-hud { left: 41%; right: auto; top: 8px; transform: none; }
+
+/* Aktivitäten: Wurf-Balken beim Basketball */
+#pursuit .akt-bar { position: absolute; left: 50%; bottom: 21%; width: min(340px, 40vw); height: 16px; margin-left: calc(min(340px, 40vw) / -2); display: none; border-radius: 9px; background: rgba(8, 11, 22, .78); border: 2px solid rgba(255, 255, 255, .55); }
+#pursuit .akt-bar.an { display: block; }
+#pursuit .akt-bar.aus { opacity: .35; }
+#pursuit .akt-bar i { position: absolute; top: 0; bottom: 0; background: #38e07b; border-radius: 4px; }
+#pursuit .akt-bar u { position: absolute; top: -6px; bottom: -6px; width: 5px; margin-left: -2.5px; background: #fff; border-radius: 3px; box-shadow: 0 0 6px rgba(0, 0, 0, .6); }
