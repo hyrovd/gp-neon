@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person } from './Figure.js?v=20261229100917';
-import { writeSave } from '../utils/storage.js?v=20261229100917';
+import { buildFigure, person } from './Figure.js?v=20261229103805';
+import { writeSave } from '../utils/storage.js?v=20261229103805';
+import { MEHR, Pizza, Rennen, Kart, Skate, Zip, Helme, Auftraege } from './AktivMehr.js?v=20261229103805';
 
 // Aktivitäten in Apex City: Taxi fahren, Körbe werfen, Jetski-Rennen, Fallschirm. Jede hat einen Ort mit Ring, einen Rekord und ein paar Coins.
 const T = THREE, V = new T.Vector3();
@@ -15,6 +16,7 @@ export const AKTIV = [
   { id: 'korb', icon: '🏀', name: 'Basketball', col: '#ff7a1a', fest: [75, -27.5, 0], text: 'Körbe werfen' },
   { id: 'jet', icon: '🌊', name: 'Jetski', col: '#19c3ff', text: 'Jetski-Rennen fahren' },
   { id: 'schirm', icon: '🪂', name: 'Fallschirm', col: '#7dff5a', weg: [-620, 120], text: 'Fallschirm springen' },
+  ...MEHR,
 ];
 
 export class Aktiv {
@@ -22,7 +24,7 @@ export class Aktiv {
     this.W = welt; this.P = welt.P; this.g = welt.g; this.an = null; this.group = new T.Group(); this.group.name = 'Aktiv'; welt.L.group.add(this.group);
     const e = this.el = document.createElement('div'); e.className = 'sta akt'; e.innerHTML = '<b></b><span></span><small></small>'; this.P.el.appendChild(e);
     const b = this.bar = document.createElement('div'); b.className = 'akt-bar'; b.innerHTML = '<i></i><u></u>'; this.P.el.appendChild(b);
-    this.spiele = { taxi: new Taxi(this), korb: new Korb(this), jet: new Jet(this), schirm: new Schirm(this) };
+    this.spiele = { taxi: new Taxi(this), korb: new Korb(this), jet: new Jet(this), schirm: new Schirm(this), pizza: new Pizza(this), rennen: new Rennen(this), kart: new Kart(this), skate: new Skate(this), zip: new Zip(this) }; this.auftraege = new Auftraege(this); this.helme = new Helme(this);
     // leuchtende Säule am Ziel und Pfeil über dem Kopf
     const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { k: { value: 1 }, c: { value: new T.Color('#ffd23a') } }, vertexShader: 'varying float h; void main(){ h = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float h; uniform vec3 c; uniform float k; void main(){ gl_FragColor = vec4(c * 1.6, 0.62 * k * pow(1.0 - h, 1.6)); }' });
     this.saeule = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 28, 1, true).translate(0, 0.5, 0), m); this.saeule.visible = false; this.group.add(this.saeule);
@@ -33,15 +35,16 @@ export class Aktiv {
   start(id) {
     const P = this.P, C = P.crew, S = this.spiele[id]; if (this.an || P.life.fading || !['foot', 'car'].includes(C.mode) || C.entering) return;
     if (id === 'jet' && P.duo) { P.banner('GERADE NUR ALLEIN', 'Jetski fährt man im Moment ohne Freund', 2.4); return; }
-    P.life.fade(() => { if (C.mode === 'car') C.exitCar(); this.punkte = 0; this.freundWert = null; this.t = 0; if (S.los() === false) return; this.an = S; this.id = id; P.el.classList.add('sta-an'); this.el.classList.add('an'); });
+    P.life.fade(() => { this.auto = C.mode === 'car' ? C.car : null; if (C.mode === 'car') C.exitCar(); this.punkte = 0; this.freundWert = null; this.t = 0; if (S.los() === false) return; this.an = S; this.id = id; P.el.classList.add('sta-an'); this.el.classList.add('an'); });
   }
   // Spiel vorbei: Rekord, Coins, Anzeige weg
   fertig(titel, text, wert, coins, klein = false) {
     const R = this.rekorde, neu = wert > 0 && (R[this.id] == null || (klein ? wert < R[this.id] : wert > R[this.id])); if (neu) R[this.id] = wert;
-    if (coins > 0) this.g.wallet.add(coins, AKTIV.find((a) => a.id === this.id).name); writeSave(this.g.save); this.melde(wert, 1);
+    if (coins > 0) this.g.wallet.add(coins, AKTIV.find((a) => a.id === this.id).name); writeSave(this.g.save); this.melde(wert, 1); if (!['taxi', 'pizza'].includes(this.id) && wert > 0) this.zaehl(this.id, wert);
     this.P.banner(titel, `${text}${coins > 0 ? ` · +${coins} Coins` : ''}${neu ? ' · REKORD' : ''}`, 4.2); if (neu) this.g.audio.fanfare?.(); this.ende();
   }
   ende() { if (!this.an) return; const S = this.an; this.an = null; this.el.classList.remove('an'); this.bar.classList.remove('an'); this.P.el.classList.remove('sta-an'); this.saeule.visible = this.pfeil.visible = false; this.punkt = null; S.weg?.(); }
+  zaehl(id, n = 1) { this.auftraege.zaehl(id, n); }
   zeig(a, b, c) { const E = this.el.children; [a, b, this.freundWert != null && this.P.duo ? `${this.P.duo.name}: ${this.freundWert}` : c].forEach((t, i) => { t = String(t ?? ''); if (E[i].textContent !== t) E[i].textContent = t; }); }
   melde(wert, fertig = 0) { this.P.duo?.send?.('akt', this.id, Math.round(wert * 10) / 10, fertig); }
   freund(a) { if (typeof a[0] !== 'string' || !Number.isFinite(+a[1])) return; const A = AKTIV.find((q) => q.id === a[0]); if (!A) return; if (this.an && this.id === a[0]) this.freundWert = klemm(+a[1], 0, 9999); else if (a[2]) this.P.banner(`${this.P.duo?.name || 'Freund'}: ${klemm(+a[1], 0, 9999)}`, A.name, 2.4); }
@@ -53,15 +56,15 @@ export class Aktiv {
     this.pfeil.visible = d > 7; this.pfeil.position.set(p.x, p.y + hoch + Math.sin(this.t * 4) * 0.08, p.z); const w = Math.atan2(x - p.x, z - p.z); this.pfeil.rotation.y += wrap(w - this.pfeil.rotation.y) * 0.2; return d;
   }
   action() { return this.an?.action?.() || null; }
-  get lenkt() { return this.an === this.spiele.schirm && this.an.oben; }
+  get lenkt() { return !!this.an?.oben; }
   update(dt) {
-    if (this.nachlauf) this.nachlauf = this.nachlauf.filter((f) => f(dt)); if (!this.an || !dt) return; if (this.P.over) { this.ende(); return; }
+    if (this.nachlauf) this.nachlauf = this.nachlauf.filter((f) => f(dt)); if (dt) this.helme.update(dt); if (!this.an || !dt) return; if (this.P.over) { this.ende(); return; }
     { const c = this.g.camera.position, s = this.saeule; s.material.uniforms.k.value = weich((Math.hypot(c.x - s.position.x, c.z - s.position.z) - s.scale.x * 1.2) / 9); }   // steht man davor, wird die Säule durchsichtig
     this.t += dt; this.an.update(dt); if (this.an && Math.floor(this.t) !== this.sek) { this.sek = Math.floor(this.t); if (this.P.duo) this.melde(this.punkte); }
   }
   spaeter(fn) { (this.nachlauf ||= []).push(fn); }
   draw(x, H, k) { const q = this.an && this.punkt; if (!q) return; x.fillStyle = '#ffd23a'; x.strokeStyle = '#1a1204'; x.lineWidth = 1.5; x.beginPath(); x.arc((q.x + H) * k, (q.z + H) * k, 5, 0, 7); x.fill(); x.stroke(); }
-  dispose() { this.ende(); this.el.remove(); this.bar.remove(); }
+  dispose() { this.auftraege.weg = true; this.ende(); this.el.remove(); this.bar.remove(); }
 }
 
 // ------------------------------------------------------------ Taxi: Leute abholen und pünktlich hinbringen
@@ -94,7 +97,7 @@ class Taxi {
       this.rest -= dt; if (stoss > 5 && this.zeitT > 1) { this.zorn++; this.zeitT = 0; P.banner('AUA!', 'Fahr vorsichtiger, sonst gibt es kein Trinkgeld', 1.4); }
       A.zeig(this.rest > 0 ? zeit(this.rest) : 'Zu spät', `Fahrten ${this.fahrten}`, `${Math.round(d)} m`);
       if (d < 10 && v < 2) {
-        const tip = (this.rest > 0 ? 3 : 0) + (this.zorn ? 0 : 2), c = 3 + Math.min(5, Math.round(this.weg / 130)) + tip; this.fahrten++; A.punkte = this.fahrten; this.coins += c; A.g.wallet.add(c, 'Taxi'); A.g.audio.coin?.();
+        const tip = (this.rest > 0 ? 3 : 0) + (this.zorn ? 0 : 2), c = 3 + Math.min(5, Math.round(this.weg / 130)) + tip; this.fahrten++; A.punkte = this.fahrten; this.coins += c; A.g.wallet.add(c, 'Taxi'); A.zaehl('taxi'); A.g.audio.coin?.();
         P.banner(tip === 5 ? 'PERFEKTE FAHRT' : tip ? 'DANKE!' : 'NA JA …', `+${c} Coins${tip ? ` · davon ${tip} Trinkgeld` : ''}`, 2.4); this.raus(); this.neu();
       }
     }

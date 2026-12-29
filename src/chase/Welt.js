@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { COUPS } from './Coup.js?v=20261229100917';
-import { writeSave } from '../utils/storage.js?v=20261229100917';
-import { Smartphone } from './Smartphone.js?v=20261229100917';
-import { Auswahl } from './Auswahl.js?v=20261229100917';
-import { F1Gelaende, f1Platz } from './F1Gelaende.js?v=20261229100917';
-import { StadionRennen, ST } from './Stadion.js?v=20261229100917';
-import { Aktiv, AKTIV } from './Aktiv.js?v=20261229100917';
+import { COUPS } from './Coup.js?v=20261229103805';
+import { writeSave } from '../utils/storage.js?v=20261229103805';
+import { Smartphone } from './Smartphone.js?v=20261229103805';
+import { Auswahl } from './Auswahl.js?v=20261229103805';
+import { F1Gelaende, f1Platz } from './F1Gelaende.js?v=20261229103805';
+import { StadionRennen, ST } from './Stadion.js?v=20261229103805';
+import { Aktiv, AKTIV } from './Aktiv.js?v=20261229103805';
 
 // Eine Welt: Orte in Apex City, an denen Rennen und Coups starten, und das Handy zum Springen (Taste T).
 const T = THREE;
@@ -32,6 +32,7 @@ export class Welt {
     if (o.id === 'f1' && this.f1) return { ...this.f1.welt(0, 11.5), yaw: this.f1.v.yaw + Math.PI, haus: true };
     const C = this.P.city, ok = (x, z) => C.isFree(x, z, 0.8) && !C.waterAt(x, z);
     if (o.fest) return { x: o.fest[0], z: o.fest[1], yaw: o.fest[2] }; if (o.id === 'jet') { const k = this.aktiv.spiele.jet.plan(); if (k) return { x: k.land[0], z: k.land[1] - 2, yaw: 0 }; o.weg = [90, 505]; }
+    if (o.id === 'kart') return C.freizeit?.kart ? { x: 746, z: 318, yaw: Math.PI / 2 } : {}; if (o.id === 'skate') { const s = C.freizeit?.skate; return s ? { x: s[0], z: s[1] - 6.5, yaw: 0 } : {}; }
     if (o.coup) { const p = C.places[o.id]; if (!p) return {}; for (const dz of [4.5, 6, 3, 8]) for (const dx of [0, 3, -3, 6, -6]) if (ok(p.x + dx, p.z + dz)) return { x: p.x + dx, z: p.z + dz, yaw: Math.PI }; return {}; }
     const q = C.nearest(o.weg[0], o.weg[1]); if (!q?.e) return {};
     for (let k = 0; k < 40; k++) for (const sd of [1, -1]) { const s = q.s + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 4; if (s < 6 || s > q.e.len - 6) continue; const a = C.net.at(q.e, s, sd * (q.e.w / 2 + 2.6)); if (ok(a.x, a.z)) return { x: a.x, z: a.z, yaw: a.yaw }; }

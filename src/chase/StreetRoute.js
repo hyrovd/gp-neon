@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { N, ROAD, BLOCK, roadLine } from './City.js?v=20261229100917';
+import { N, ROAD, BLOCK, roadLine } from './City.js?v=20261229103805';
 
 // Strecke für "Midnight Drift": jedes Mal neu gemischt, kreuz und quer durch das Neon-Viertel.
 // Gleiche Startzahl (seed) = gleiche Strecke -> beide Spieler fahren dasselbe Rennen.

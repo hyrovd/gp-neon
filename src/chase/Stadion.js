@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fotoStoff } from '../utils/foto.js?v=20261229100917';
-import { belebt, neuUhr } from '../world/Leute.js?v=20261229100917';
-import { Car } from '../car/Car.js?v=20261229100917';
-import { TEAMS } from '../config.js?v=20261229100917';
+import { fotoStoff } from '../utils/foto.js?v=20261229103805';
+import { belebt, neuUhr } from '../world/Leute.js?v=20261229103805';
+import { Car } from '../car/Car.js?v=20261229103805';
+import { TEAMS } from '../config.js?v=20261229103805';
 
 // Apex Arena: F1-Stadion mitten in Apex City. Tribünen rundherum, eine kurze Rennstrecke und die Boxengarage im Innenfeld.
 // Das Rennen läuft direkt in der Stadt, ohne Ladebild. Örtlich: x nach Osten, z nach Süden, Mitte = (0, 0).
@@ -175,7 +175,7 @@ export class StadionRennen {
   zurueck() { const q = stelle(this.i, 0), ph = this.car.physics; ph.reset(new T.Vector3(q.x, 0, q.z), q.yaw); this.aus = 0; this.P.crew.camFirst = true; this.P.banner('ZURÜCK AUF DIE STRECKE', '', 1.4); }
   #ziel() {
     const g = this.g, S = g.save.stadion ||= { best: 0, siege: 0 }; this.fertig = this.zeit; this.fertigT = this.t; const p = this.endPlatz = this.allein ? 1 : 1 + this.bots.filter((b) => b.da).length, neu = !S.best || this.best < S.best; if (neu) S.best = +this.best.toFixed(2); if (p === 1 && !this.allein) S.siege++;
-    const c = this.allein ? 5 : CO[p - 1]; g.wallet.add(c, 'Apex Arena'); this.P.banner(this.allein ? 'IM ZIEL' : p === 1 ? 'GEWONNEN!' : `PLATZ ${p}`, `+${c} Coins · Beste Runde ${mmss(this.best)}${neu ? ' · REKORD' : ''}`, 4.5); this.jubel(1.6); if (p <= 3) g.audio.fanfare?.(); this.P.city.stadion?.zeig(this.allein ? 'IM ZIEL' : `PLATZ ${p}`, mmss(this.best), `BESTE RUNDE · REKORD ${mmss(S.best)}`);
+    const c = this.allein ? 5 : CO[p - 1]; g.wallet.add(c, 'Apex Arena'); this.W.aktiv?.zaehl('f1'); this.P.banner(this.allein ? 'IM ZIEL' : p === 1 ? 'GEWONNEN!' : `PLATZ ${p}`, `+${c} Coins · Beste Runde ${mmss(this.best)}${neu ? ' · REKORD' : ''}`, 4.5); this.jubel(1.6); if (p <= 3) g.audio.fanfare?.(); this.P.city.stadion?.zeig(this.allein ? 'IM ZIEL' : `PLATZ ${p}`, mmss(this.best), `BESTE RUNDE · REKORD ${mmss(S.best)}`);
   }
   ende(sofort) {
     if (!this.an || this.geht) return; this.geht = true; const P = this.P, C = P.crew, weg = () => {

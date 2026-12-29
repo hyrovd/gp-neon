@@ -1,15 +1,16 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261229100917';
-import { buildingMaterial } from './City.js?v=20261229100917';
-import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261229100917';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261229100917';
-import { kranGeo, schiff } from './Hafen.js?v=20261229100917';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261229100917';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F } from '../utils/foto.js?v=20261229100917';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261229100917';
-import { stadionPlan, stadionBauen } from './Stadion.js?v=20261229100917';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261229100917';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261229103805';
+import { buildingMaterial } from './City.js?v=20261229103805';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261229103805';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261229103805';
+import { kranGeo, schiff } from './Hafen.js?v=20261229103805';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261229103805';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F } from '../utils/foto.js?v=20261229103805';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261229103805';
+import { stadionPlan, stadionBauen } from './Stadion.js?v=20261229103805';
+import { mehrPlan, mehrBauen } from './AktivMehr.js?v=20261229103805';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261229103805';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -153,7 +154,7 @@ function layout() {
   // niedrige Häuser bekommen eine von zehn Dachformen (gilt überall, damit Hubschrauber und Freunde dasselbe Dach sehen)
   for (const t of L.towers) { const [x, z, w, d, h, tag] = t; if (tag || h > 46 || L.pads.some(([a, b]) => Math.hypot(a - x, b - z) < 32)) continue; const n = Math.floor(hash(x * 0.71 + 5, z * 0.53) * 10); if (n === 9 && h > 34) continue; t[5] = null; t[6] = n; cells(x, z, w, d, 0, (o) => { roof[o] = Math.max(roof[o], h + DACH_H(n, Math.min(w, d))); }); }
   ortePlan({ shore, kept, free, solid, roadD }, L);
-  stadionPlan(L, grid, roof, cells, solid);
+  stadionPlan(L, grid, roof, cells, solid); mehrPlan({ kept, free, solid, cells }, L, grid, roof);
   for (const t of [L.trees, L.palms, L.pines]) for (const [x, z, , h] of t) if (!h) solid(x, z, 1.9, 1.9, 0, 0, 1);
   umlandPlan({ edges, walk, zone, kept, free, solid, height, inTunnel }, L);
   return { map: { w: NC, h: NC, cell: CELL, ox: -H, oz: -H, grid, nodes: R.nodes, edges, roads: edges.map((e) => [e[2], 0, e[5]]) }, L, roof, height, roadD, inTunnel, tunnel, zone };
@@ -195,7 +196,7 @@ export class BigCity extends NetCity {
     super(D.map, { quality, size: BIG_SIZE, banners: true });
     this.kind = 'big'; this.big = true;
     this.roofF = D.roof; this.rc = CELL; this.pads = D.L.pads; this.places = D.L.places; this.plan = D.L; this.station = D.L.station; this.runway = RUNWAY; this.tunnel = D.tunnel; this.inTunnel = D.inTunnel;
-    this.#ground(D); this.#towers(D.L); this.#villas(D.L); this.#harbour(D.L); this.#airfield(D.L); this.#plants(D.L); this.#tunnel(D.tunnel); this.#ramps(); umlandBauen(this, D, (...a) => this.#tiled(...a)); stadionBauen(this); orteBauen(this, D, (...a) => this.#tiled(...a));
+    this.#ground(D); this.#towers(D.L); this.#villas(D.L); this.#harbour(D.L); this.#airfield(D.L); this.#plants(D.L); this.#tunnel(D.tunnel); this.#ramps(); umlandBauen(this, D, (...a) => this.#tiled(...a)); stadionBauen(this); mehrBauen(this, D.L); orteBauen(this, D, (...a) => this.#tiled(...a));
     // Reihenfolge: erst Häuser, dann Straße, Boden, Meer – Verdecktes wird so gar nicht erst berechnet
     this.group.traverse((o) => { if (o.isMesh) o.renderOrder = o.name === 'Sea' ? 3 : o.name === 'CityGround' ? (o.material.vertexColors ? 2 : 1) : 0; });
   }

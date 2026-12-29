@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { N, ROAD, PITCH, roadLine } from './City.js?v=20261229100917';
+import { N, ROAD, PITCH, roadLine } from './City.js?v=20261229103805';
 
 // Mission: nacheinander Checkpoints anfahren und jeweils 1 Sekunde im Kreis bleiben.
 // Level L: 2 + L Checkpoints (max. 12). Ab Level 2 bist du schon von Anfang an gesucht.

@@ -1,15 +1,15 @@
-import { skiHoch } from './Ski.js?v=20261229100917';
-import { Sprint } from './Sprint.js?v=20261229100917';
+import { skiHoch } from './Ski.js?v=20261229103805';
+import { Sprint } from './Sprint.js?v=20261229103805';
 import * as THREE from 'three';
-import { buildFigure, buildHelicopter } from './Figure.js?v=20261229100917';
-import { buildPlane, FlugFX } from './Flieger.js?v=20261229100917';
-import { makeStreetCar } from './StreetCar.js?v=20261229100917';
-import { Car } from '../car/Car.js?v=20261229100917';
-import { Boats } from './Boats.js?v=20261229100917';
-import { Klau } from './Klau.js?v=20261229100917';
-import { makeBike } from './Bike.js?v=20261229100917';
-import { Entry, doorOf } from './Entry.js?v=20261229100917';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261229100917';
+import { buildFigure, buildHelicopter } from './Figure.js?v=20261229103805';
+import { buildPlane, FlugFX } from './Flieger.js?v=20261229103805';
+import { makeStreetCar } from './StreetCar.js?v=20261229103805';
+import { Car } from '../car/Car.js?v=20261229103805';
+import { Boats } from './Boats.js?v=20261229103805';
+import { Klau } from './Klau.js?v=20261229103805';
+import { makeBike } from './Bike.js?v=20261229103805';
+import { Entry, doorOf } from './Entry.js?v=20261229103805';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261229103805';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -654,7 +654,7 @@ export class Crew {
     const g = this.P.game, cam = g.camera, low = this.mode === 'ride' && this.ride.kind === 'car' || this.mode === 'spec' && !this.P.duo.air, boat = this.mode === 'boat' || low, fly = this.mode !== 'foot', ph = this.P.player.physics, C = this.P.city, first = this.camFirst;
     this.dragT += dt;
     if (this.dragT > 1.3 && (fly || ph.speed > 0.6)) { const k = 1 - Math.exp(-dt * (fly ? 2.6 : 1.7)); this.camYaw += wrap(ph.yaw - this.camYaw) * (fly || Math.abs(wrap(ph.yaw - this.camYaw)) < 2.6 ? k : 0); this.camPitch += ((fly ? 0.2 : 0.16) - this.camPitch) * k; }
-    const luft = this.P.life?.welt?.aktiv?.lenkt, ski = this.P.life?.ski?.on || luft, inside = this.P.indoor, plane = this.airKind === 'plane', tuer = !fly && this.P.tuer?.aktiv ? this.P.tuer : null, ziel = low ? 6.8 : boat ? 11 : plane ? 22 : fly ? 17 : inside ? 3.6 : luft ? 9 : ski ? 5.4 : 4.4, dist = this.camD = first || fly || !this.camD || Math.abs(this.camD - ziel) > 2 ? ziel : this.camD + (ziel - this.camD) * (1 - Math.exp(-dt * 3)), hy = low ? 1.4 : fly ? 2.6 : 1.55, cp = Math.cos(this.camPitch), sp = Math.sin(this.camPitch);
+    const luft = this.P.life?.welt?.aktiv?.lenkt, ski = this.P.life?.ski?.on || luft, inside = this.P.indoor, plane = this.airKind === 'plane', tuer = !fly && this.P.tuer?.aktiv ? this.P.tuer : null, ziel = low ? 6.8 : boat ? 11 : plane ? 22 : fly ? 17 : inside ? 3.6 : luft ? this.P.life.welt.aktiv.an.dist || 9 : ski ? 5.4 : 4.4, dist = this.camD = first || fly || !this.camD || Math.abs(this.camD - ziel) > 2 ? ziel : this.camD + (ziel - this.camD) * (1 - Math.exp(-dt * 3)), hy = low ? 1.4 : fly ? 2.6 : 1.55, cp = Math.cos(this.camPitch), sp = Math.sin(this.camPitch);
     const look = W.copy(ph.position); look.y += hy;
     this.camLook.lerp(look, first ? 1 : 1 - Math.exp(-dt * (fly ? 9 : 14)));
     const dx = -Math.sin(this.camYaw) * cp, dz = -Math.cos(this.camYaw) * cp;

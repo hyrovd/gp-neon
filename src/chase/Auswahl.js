@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { COUPS, DIFFS, moneyOf } from './Coup.js?v=20261229100917';
-import { RIVALS, BOSSES } from './StreetRace.js?v=20261229100917';
-import { writeSave } from '../utils/storage.js?v=20261229100917';
-import { kartenBilder } from '../ui/kartenBilder.js?v=20261229100917';
+import { COUPS, DIFFS, moneyOf } from './Coup.js?v=20261229103805';
+import { RIVALS, BOSSES } from './StreetRace.js?v=20261229103805';
+import { writeSave } from '../utils/storage.js?v=20261229103805';
+import { kartenBilder } from '../ui/kartenBilder.js?v=20261229103805';
 
 // "Was willst du machen?": das Menü über der echten Stadt. Karte antippen -> die Kamera fliegt hin und es geht los.
 const E = (tag, o = {}, ...k) => { const e = document.createElement(tag); if (tag === 'button') e.type = 'button'; for (const [n, v] of Object.entries(o)) { if (n === 'css') e.style.cssText = v; else if (n === 'text') e.textContent = v; else if (n === 'tu') e.addEventListener('click', v); else if (n === 'cls') e.className = v; else if (v != null && v !== false) e.setAttribute(n, v === true ? '' : v); } e.append(...k.filter((q) => q != null && q !== false)); return e; };
@@ -12,6 +12,7 @@ const KARTEN = [
   ['leben', '🏡', 'Freies Leben', 'Villa, Läden und Leute', 'villa', '#5bffa0', 'home'],
   ['drift', '🌙', 'Midnight Drift', 'Straßenrennen 1 gegen 1', 'street', '#b45bff', 'drift'],
   ['jagd', '🚓', 'Verfolgungsjagd', 'Häng die Polizei ab', 'mission', '#3b8bff', null],
+  ['spass', '🏀', 'Aktivitäten', 'Kart, Skaten, Fallschirm und mehr', 'spass', '#ff8a1e', 'kart'],
   ['ski', '🎿', 'Skifahren', 'Rauf auf den Berg', 'ski', '#7fd8ff', 'ski'],
   ['freunde', '👥', 'Freunde', 'Zusammen spielen', 'friends', '#2fd06f', null],
 ];
@@ -26,7 +27,7 @@ export class Auswahl {
     addEventListener('keydown', (e) => {
       if (!this.offen || this.g.settingsMenu?.isOpen || e.target?.tagName === 'INPUT') return; if (['Tab', 'Enter', 'Space'].includes(e.code)) { e.stopImmediatePropagation(); return; }
       e.stopImmediatePropagation(); if (e.repeat) return; if (e.code === 'Escape') { e.preventDefault(); if (this.seite) this.oeffne(null); else this.zurueck(); }
-      else if (/^Digit[1-7]$/.test(e.code) && !this.seite) this.waehle(KARTEN[+e.code[5] - 1][0]);
+      else if (/^Digit[1-8]$/.test(e.code) && !this.seite) this.waehle(KARTEN[+e.code[5] - 1][0]);
     }, { capture: true, signal: this.ab.signal });
   }
   get duo() { return !!this.g.treff?.zuzweit; }
@@ -71,7 +72,7 @@ export class Auswahl {
   }
   #hinweis(t) { this.hint.textContent = t; this.hint.classList.remove('an'); void this.hint.offsetWidth; this.hint.classList.add('an'); }
   oeffne(id) {
-    this.seite = id; const K = id && KARTEN.find((q) => q[0] === id), f = { leben: () => this.#leben(), coup: () => this.#coup(), drift: () => this.#drift(), jagd: () => this.#jagd() }[id];
+    this.seite = id; const K = id && KARTEN.find((q) => q[0] === id), f = { leben: () => this.#leben(), spass: () => this.#spass(), coup: () => this.#coup(), drift: () => this.#drift(), jagd: () => this.#jagd() }[id];
     this.el.classList.toggle('tief', !!id); this.hint = E('span', { cls: 'aw-hint' }); this.#zeigAuf(K?.[6]);
     this.kopf.replaceChildren(id ? E('button', { cls: 'aw-back', 'aria-label': 'Zurück', text: '‹', tu: () => this.oeffne(null) }) : '', E('h2', { text: K ? K[2] : 'Was willst du machen?' }), this.hint, E('button', { cls: 'aw-stadt', 'data-aw': 'stadt', tu: () => this.zurueck() }, E('b', { text: 'Zurück in die Stadt' }), E('kbd', { text: 'Esc' })));
     const pos = this.feld.scrollTop, teile = f ? f() : this.#start(), go = teile.at(-1).classList.contains('aw-go') ? teile.pop() : null; this.feld.replaceChildren(...teile); this.feld.scrollTop = this.letzte === id ? pos : 0; if (this.letzte !== id || !id) { this.feld.classList.remove('rein'); void this.feld.offsetWidth; this.feld.classList.add('rein'); } this.letzte = id;
@@ -84,6 +85,9 @@ export class Auswahl {
   #reihe(titel, liste, an, tu, gross = false) { return E('section', { cls: gross ? 'gross' : '' }, E('h3', { text: titel }), E('div', { cls: 'aw-reihe' }, ...liste.map(([v, ic, n, s, zu, bild]) => E('button', { cls: `${v === an ? 'an' : ''}${zu ? ' zu' : ''}`, 'data-wert': String(v), css: bild ? `--b:var(--b-${bild},none)` : '', disabled: !!zu, tu: () => { tu(v); this.oeffne(this.seite); } }, E('i', { text: zu ? '🔒' : ic }), E('span', {}, E('b', { text: n }), E('small', { text: zu || s })))))); }
   #go(text, tu) { return E('button', { cls: 'aw-go', 'data-aw': 'los', tu }, E('b', { text }), E('i', { text: '▶' })); }
 
+  #spass() {
+    const p = this.start, A = this.W.aktiv; return [E('section', { cls: 'gross' }, E('h3', { text: 'Such dir etwas aus' }), E('div', { cls: 'aw-reihe orte' }, ...this.W.ziele.filter((o) => o.akt).map((o) => { const b = E('button', { 'data-ort': o.id, tu: () => this.#hin(o.id, () => A.start(o.id)) }, E('i', { text: o.icon }), E('span', {}, E('b', { text: o.name }), E('small', { text: `${Math.round(Math.hypot(o.x - p.x, o.z - p.z))} m` }))); b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.#zeigAuf(o.id); }); return b; })))];
+  }
   #leben() {
     const p = this.start; return [E('section', { cls: 'gross' }, E('h3', { text: 'Wohin?' }), E('div', { cls: 'aw-reihe orte' }, ...this.W.ziele.filter((o) => !o.los).map((o) => { const x = o.tuer ? o.tuer.sx : o.x, z = o.tuer ? o.tuer.sz : o.z, b = E('button', { 'data-ort': o.id, tu: () => { if (o.id === 'home') { this.#zu(); this.L.enter(o.tuer); } else this.#hin(o.id); } }, E('i', { text: o.icon }), E('span', {}, E('b', { text: o.name }), E('small', { text: `${Math.round(Math.hypot(x - p.x, z - p.z))} m` }))); b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.#zeigAuf(o.id); }); return b; }), E('button', { 'data-ort': 'karte', tu: () => { this.zurueck(); setTimeout(() => this.P.karte.zeige(true), 60); } }, E('i', { text: '🗺️' }), E('span', {}, E('b', { text: 'Große Karte' }), E('small', { text: 'Selbst ein Ziel aussuchen' })))))];
   }

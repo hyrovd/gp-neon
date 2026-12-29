@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { EMOTES } from '../online/Friends.js?v=20261229100917';
-import { MUSIC_TRACKS } from '../audio/MusicTracks.js?v=20261229100917';
-import { writeSave } from '../utils/storage.js?v=20261229100917';
-import { fotoListe, fotoHolen, fotoWeg, fotoSichern, fotoKlein } from '../utils/fotos.js?v=20261229100917';
+import { EMOTES } from '../online/Friends.js?v=20261229103805';
+import { MUSIC_TRACKS } from '../audio/MusicTracks.js?v=20261229103805';
+import { writeSave } from '../utils/storage.js?v=20261229103805';
+import { fotoListe, fotoHolen, fotoWeg, fotoSichern, fotoKlein } from '../utils/fotos.js?v=20261229103805';
 
 // Smartphone im Freien Leben (Taste T): Startbildschirm mit Apps. W = Welt (kennt die Orte und das Springen).
 const SVG = '<svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.4 18.6h3.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-const APPS = [['karte', '🗺️', 'Karte', '#1fa463,#0b6e4f'], ['kamera', '📷', 'Kamera', '#5b6478,#252b3a'], ['fotos', '🖼️', 'Fotos', '#ff9d2e,#e0358b'], ['freunde', '👥', 'Freunde', '#2fd06f,#0f8f5a'], ['bank', '💰', 'Bank', '#ffc93a,#e08a00'], ['musik', '🎵', 'Musik', '#ff4f7b,#b01fd0'], ['stil', '🎨', 'Gestalten', '#8f6bff,#3d35d8'], ['menue', '🏁', 'Menü', '#ff5a3c,#c4122f']];
+const APPS = [['karte', '🗺️', 'Karte', '#1fa463,#0b6e4f'], ['kamera', '📷', 'Kamera', '#5b6478,#252b3a'], ['fotos', '🖼️', 'Fotos', '#ff9d2e,#e0358b'], ['freunde', '👥', 'Freunde', '#2fd06f,#0f8f5a'], ['bank', '💰', 'Bank', '#ffc93a,#e08a00'], ['musik', '🎵', 'Musik', '#ff4f7b,#b01fd0'], ['spass', '🏀', 'Aktivitäten', '#ff9d2e,#e0451f'], ['auftrag', '📋', 'Aufträge', '#19c3ff,#1553c8'], ['stil', '🎨', 'Gestalten', '#8f6bff,#3d35d8'], ['menue', '🏁', 'Menü', '#ff5a3c,#c4122f']];
 const HUELLEN = ['#1a1d26', '#e9ecf2', '#ff2e55', '#ff8a1e', '#ffd23a', '#1fbf74', '#0b84ff', '#9a4dff'];
 const BILDER = ['linear-gradient(160deg,#1b2a78,#7a2fb8 55%,#ff5f8f)', 'linear-gradient(170deg,#ff9a4a,#ff4f7b 45%,#3a1c71)', 'linear-gradient(170deg,#063b5c,#0fa3b1 60%,#b5e2c4)', 'linear-gradient(160deg,#0b0f1e,#26324f)', 'linear-gradient(170deg,#0a3d2a,#2f9e5b 60%,#d6e86b)', 'radial-gradient(circle at 30% 20%,#3a7bff,#0b1026 65%)'];
 const FILTER = [['Normal', 'none'], ['Kräftig', 'saturate(1.45) contrast(1.08)'], ['Warm', 'sepia(.35) saturate(1.35) brightness(1.04)'], ['Schwarz-Weiß', 'grayscale(1) contrast(1.2)']];
@@ -42,7 +42,7 @@ export class Smartphone {
     if (id === 'karte') { this.zeige(false); this.P.karte.zeige(true); return; }
     if (id === 'kamera') { this.kamera(true); return; }
     if (id === 'menue') { this.zeige(false); this.P.wahl.zeige(); return; }
-    this.app = id; this.#leer(); this.tel.classList.toggle('in-app', !!id); const f = { fotos: () => this.#fotos(), freunde: () => this.#freunde(), bank: () => this.#bank(), musik: () => this.#musik(), stil: () => this.#stil() }[id] || (() => this.#start());
+    this.app = id; this.#leer(); this.tel.classList.toggle('in-app', !!id); const f = { fotos: () => this.#fotos(), freunde: () => this.#freunde(), bank: () => this.#bank(), musik: () => this.#musik(), stil: () => this.#stil(), auftrag: () => this.#auftrag(), spass: () => [this.#titel('Aktivitäten'), E('div', { cls: 'hy-orte' }, ...this.W.ziele.filter((o) => o.akt).map((o) => this.#ortKnopf(o, this.P.karte.ort)))] }[id] || (() => this.#start());
     this.innen.replaceChildren(...f()); this.innen.scrollTop = 0; this.innen.classList.remove('rein'); void this.innen.offsetWidth; this.innen.classList.add('rein');
   }
   #titel(t) { return E('div', { cls: 'hy-titel' }, E('button', { 'aria-label': 'Zurück', text: '‹', tu: () => this.oeffne(null) }), E('h3', { text: t })); }
@@ -51,7 +51,7 @@ export class Smartphone {
   #start() {
     const p = this.P.karte.ort, t = this.g.treff, F = this.g.friendList, on = t?.zuzweit ? 1 : F?.onlineCount || 0, L = [];
     L.push(E('div', { cls: 'hy-gross' }, E('b', { text: this.uhr.textContent }), E('span', { cls: 'hy-geld' }, E('i'), zahl(this.g.save.coins || 0))));
-    L.push(E('div', { cls: 'hy-orte' }, ...this.W.ziele.map((o) => { const x = o.tuer ? o.tuer.sx : o.x, z = o.tuer ? o.tuer.sz : o.z; return E('button', { 'data-ort': o.id, cls: this.W.frei(o) ? '' : 'zu', tu: () => this.W.spring(o.id) }, E('i', { text: o.icon }), E('b', { text: o.name }), E('small', { text: `${Math.round(Math.hypot(x - p.x, z - p.z))} m` })); })));
+    L.push(E('div', { cls: 'hy-orte' }, ...this.W.ziele.filter((o) => !o.akt).map((o) => this.#ortKnopf(o, p))));
     L.push(E('div', { cls: 'hy-apps' }, ...APPS.map(([id, ic, name, f]) => E('button', { 'data-app': id, 'data-menue': id === 'menue', tu: () => this.oeffne(id) }, E('i', { text: ic, css: `background:linear-gradient(160deg,${f})` }), E('b', { text: name }), id === 'freunde' && on > 0 && E('u', { text: String(on) }))),
       this.g.daily?.available && E('button', { 'data-bonus': '', tu: () => { this.zeige(false); this.g.daily.show(); } }, E('i', { text: '🎁', css: 'background:linear-gradient(160deg,#ffd23a,#ff5a3c)' }), E('b', { text: 'Tagesbonus' }), E('u', { text: '1' })))); return L;
   }
@@ -74,6 +74,11 @@ export class Smartphone {
       const da = m.owned.includes(t.id), sp = an === t.id, geht = g.save.coins >= t.price;
       const b = E('button', { cls: 'hy-lied' + (sp ? ' an' : '') + (da ? '' : ' zu'), 'data-lied': t.id, tu: () => { if (da) { g.audio.unlock(); g.music.level = 1; if (sp) g.music.stop(); else g.music.play(t.id); neu(); } else if (geht && this.kauf === t.id) { this.kauf = null; g.wallet.add(-t.price, `Song: ${t.name}`); m.owned.push(t.id); writeSave(g.save); g.music.level = 1; g.music.play(t.id); neu(); } else if (geht) { this.kauf = t.id; preis.textContent = 'Kaufen?'; } } }, E('i', { css: `background:${t.color}`, text: sp ? '❚❚' : '▶' }), E('span', {}, E('b', { text: t.name }), E('small', { text: t.genre }))); const preis = E('em', { text: da ? '' : `${zahl(t.price)}` }); b.append(preis); return b;
     })];
+  }
+  #ortKnopf(o, p) { const x = o.tuer ? o.tuer.sx : o.x, z = o.tuer ? o.tuer.sz : o.z; return E('button', { 'data-ort': o.id, cls: this.W.frei(o) ? '' : 'zu', tu: () => this.W.spring(o.id) }, E('i', { text: o.icon }), E('b', { text: o.name }), E('small', { text: `${Math.round(Math.hypot(x - p.x, z - p.z))} m` })); }
+  #auftrag() {
+    const A = this.W.aktiv; if (!A) return [this.#titel('Aufträge')]; const L = A.auftraege.liste, H = A.helme;
+    return [this.#titel('Aufträge'), E('p', { cls: 'hy-text', text: 'Jeden Tag gibt es drei neue Aufträge.' }), ...L.map((q) => E('div', { cls: 'hy-zeile' }, E('span', {}, E('b', { text: `${q.icon} ${q.text}` }), E('small', { text: q.ok ? 'Geschafft!' : `${q.n} von ${q.ziel}` })), E('em', { text: q.ok ? '✓' : '+15' }))), E('div', { cls: 'hy-zeile' }, E('span', {}, E('b', { text: '🪖 Goldene Helme' }), E('small', { text: `${H.da.size} von ${H.L.length} gefunden` }))), E('h4', { text: 'Deine Rekorde' }), ...this.W.orte.filter((o) => o.akt && A.rekorde[o.id] != null).map((o) => E('div', { cls: 'hy-zeile' }, E('span', {}, E('b', { text: `${o.icon} ${o.name}` })), E('em', { text: ['jet', 'rennen', 'kart', 'zip'].includes(o.id) ? `${String(A.rekorde[o.id]).replace('.', ',')} s` : String(A.rekorde[o.id]) })))];
   }
   #stil() {
     const s = this.stil, neu = () => { writeSave(this.g.save); this.#aussehen(); this.oeffne('stil'); }, wahl = E('input', { type: 'file', accept: 'image/*', css: 'display:none' });

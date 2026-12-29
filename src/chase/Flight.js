@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { inselDeko } from './InselDeko.js?v=20261229100917';
+import { inselDeko } from './InselDeko.js?v=20261229103805';
 
 // Flucht durch die Luft: leuchtende Ringe zwischen Hochhäusern, über Berge und knapp übers Wasser, am Ende selbst landen.
 // Verpasste Ringe: Die Polizei-Hubschrauber holen auf. Hubschrauber und Flugzeug haben eigene Strecken.

@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure } from './Figure.js?v=20261229100917';
-import { rng } from './NetCity.js?v=20261229100917';
-import { Tricks } from './Tricks.js?v=20261229100917';
-import { skiDeko } from './SkiDeko.js?v=20261229100917';
-import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261229100917';
-import { writeSave } from '../utils/storage.js?v=20261229100917';
-import { festeTeile } from './Villa.js?v=20261229100917';
+import { buildFigure } from './Figure.js?v=20261229103805';
+import { rng } from './NetCity.js?v=20261229103805';
+import { Tricks } from './Tricks.js?v=20261229103805';
+import { skiDeko } from './SkiDeko.js?v=20261229103805';
+import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261229103805';
+import { writeSave } from '../utils/storage.js?v=20261229103805';
+import { festeTeile } from './Villa.js?v=20261229103805';
 
 // Der Skiberg. In Apex City steht er wirklich am Nordrand der Karte (SKI_ORT), in Follower City weit außerhalb. Unten steht der Sessellift, mit dem man wirklich hochfährt.
 // z läuft talwärts (0 = Start, LEN = Ziel), Höhe kommt aus hill(x, z).
@@ -201,7 +201,7 @@ export class Ski {
     // jedes verpasste Tor kostet 2 Sekunden
     const P = this.P, sv = P.game.save, miss = GATES - this.got, t = +(this.t + miss * 2).toFixed(1), rec = !this.best || t < this.best; this.run = false; this.done = true; if (rec) { this.best = t; sv.life = { ...(sv.life || {}), ski: t }; }
     const tb = this.pts > this.bestTrick; if (tb) { this.bestTrick = this.pts; sv.life = { ...(sv.life || {}), trick: this.pts }; writeSave(sv); }
-    P.earn(5 + Math.round(this.got * 0.8) + (rec ? 5 : 0) + Math.min(20, Math.round(this.pts / 150)), 'Skiabfahrt'); P.game.audio.fanfare?.(); const n = (v) => v.toFixed(1).replace('.', ',');
+    P.earn(5 + Math.round(this.got * 0.8) + (rec ? 5 : 0) + Math.min(20, Math.round(this.pts / 150)), 'Skiabfahrt'); P.life?.welt?.aktiv?.zaehl('ski'); P.game.audio.fanfare?.(); const n = (v) => v.toFixed(1).replace('.', ',');
     setTimeout(() => { if (!this.on || !this.done) return; P.result(`<h2>${rec ? 'NEUER REKORD!' : 'IM ZIEL!'}</h2><p class="pu-res-sub">${n(t)} s · Tore ${this.got}/${GATES}${miss ? ` (+${miss * 2} s Strafe)` : ' · fehlerfrei!'}${rec ? '' : ` · Rekord ${n(this.best)} s`}<br>Trick-Punkte ${this.pts}${tb && this.pts ? ' · neuer Trick-Rekord!' : this.bestTrick ? ` · Rekord ${this.bestTrick}` : ''}</p><div class="pu-res-btns"><button class="btn cyan" data-pu="again">Mit dem Lift hoch</button><button class="btn ghost" data-pu="stay">Im Skipark bleiben</button><button class="btn ghost" data-pu="city">${this.welt ? 'Ski abschnallen' : 'In die Stadt'}</button></div>`, { again: () => { P.hideResult(); this.L.fade(() => this.ride()); }, stay: () => { P.hideResult(); this.stay(); }, city: () => { P.hideResult(); this.L.fade(() => this.L.backFromSki()); } }); }, 1500);
   }
   #sync(dt) {
