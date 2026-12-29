@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { N, roadLine, PITCH } from './City.js?v=20261229103805';
-import { TYPEN, alltag, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261229103805';
+import { N, roadLine, PITCH } from './City.js?v=20261229122943';
+import { echtAn, echtAuto, echtRad } from './Modelle.js?v=20261229122943';
+import { TYPEN, alltag, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261229122943';
 
 // Stadtverkehr: einfache Autos (Kleinwagen, Taxis, Lieferwagen) fahren auf der LINKEN Spur (wie in Japan),
 // biegen an Kreuzungen zufällig ab und bremsen vor Hindernissen. Zwei Zeichen-Aufträge für alle
@@ -11,7 +12,8 @@ const R = 1.15;   // Kollisionskreis (2 pro Auto)
 
 // Wie oft welche Form fährt (Nummern aus Alltag.js); 't' = Taxi mit Schild
 const MIX = [[0, 5], [1, 3], [2, 5], [3, 4], [4, 2], [5, 2], [6, 2], [7, 5], [8, 3], ['t', 4]], MIX_LOW = [[0, 5], [2, 4], [7, 4], [8, 2]], G = new Map();
-function geo(k, fein, opt) { const n = `${k}-${fein}`; if (!G.has(n)) G.set(n, alltag(k === 't' ? 0 : k, fein, { ...opt, taxi: k === 't' })); return G.get(n); }
+const MIX_ECHT = [[0, 5], [1, 2], [2, 5], [3, 4], [4, 2], [5, 4], [6, 2], [7, 5], [8, 2], [9, 3], [10, 2], [11, 3], [12, 1], [13, 3], [14, 1], [15, 1], [16, 1], ['t', 4]];
+function geo(k, fein, opt) { const e = echtAuto(k, fein, opt); if (e) return e; const n = `${k}-${fein}`; if (!G.has(n)) G.set(n, alltag(k === 't' ? 0 : k, fein, { ...opt, taxi: k === 't' })); return G.get(n); }
 const teilen = (g) => { const n = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) n.setAttribute(k, a); if (g.index) n.setIndex(g.index); return n; };   // gleiche Daten, eigenes Rad-Attribut
 
 export class Traffic {
@@ -20,14 +22,14 @@ export class Traffic {
     this.group = new THREE.Group();
     this.cars = [];
     const low = city.quality === 'low', mat = autoLack(), matN = low ? mat : autoLack({ rollt: true }), lm = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), glas = low ? null : new THREE.MeshStandardMaterial({ color: '#0b1218', roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.62, envMapIntensity: 1.6 });
-    lm.onBeforeCompile = (q) => { q.vertexShader = q.vertexShader.replace('#include <color_vertex>', 'vColor = color;\n#ifdef USE_INSTANCING_COLOR\nif (color.b < 0.5) vColor *= instanceColor;\n#endif'); }; lm.customProgramCacheKey = () => 'bremslicht';   // nur rote Leuchten werden beim Bremsen heller
+    lm.onBeforeCompile = (q) => { q.vertexShader = q.vertexShader.replace('#include <color_vertex>', 'vColor = color;\n#ifdef USE_INSTANCING_COLOR\nif (color.b < 0.5) vColor *= instanceColor;\n#endif'); }; lm.customProgramCacheKey = () => 'bremslicht'; if (echtAn()) Object.assign(lm, { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });   // nur rote Leuchten werden beim Bremsen heller
     // je Form: genaues Modell (nah), einfaches (weit), Licht und Scheiben. Nur was gerade fährt, wird gezeichnet
-    const mix = low ? MIX_LOW : MIX, sum = mix.reduce((q, [, n]) => q + n, 0), sets = new Map(), inst = (g, m) => { const q = new THREE.InstancedMesh(g, m, count); q.frustumCulled = false; q.count = 0; this.group.add(q); return q; };
-    const setOf = (k) => { if (sets.has(k)) return sets.get(k); const f = geo(k, low || city.quality === 'medium' ? 1 : 2, { licht: true, innen: !low }), w = geo(k, 0, { licht: true }), g = teilen(f.auto), t = { R: TYPEN[k === 't' ? 0 : k].wheelR, n: 0, nb: 0, nl: 0 }; if (!low) g.setAttribute('aRoll', t.roll = new THREE.InstancedBufferAttribute(new Float32Array(count), 1)); t.body = inst(g, matN); t.low = inst(w.auto, mat); t.lights = inst(f.licht, lm); t.glas = f.glas ? inst(f.glas, glas) : null; if (t.glas) t.glas.renderOrder = 2; t.body.castShadow = true; sets.set(k, t); return t; };
+    const mix = low ? MIX_LOW : echtAn() ? MIX_ECHT : MIX, sum = mix.reduce((q, [, n]) => q + n, 0), sets = new Map(), inst = (g, m) => { const q = new THREE.InstancedMesh(g, m, count); q.frustumCulled = false; q.count = 0; this.group.add(q); return q; };
+    const setOf = (k) => { if (sets.has(k)) return sets.get(k); const f = geo(k, low || city.quality === 'medium' ? 1 : 2, { licht: true, innen: !low }), w = geo(k, 0, { licht: true }), g = teilen(f.auto), t = { R: echtRad(k) || TYPEN[k === 't' ? 0 : k].wheelR, n: 0, nb: 0, nl: 0 }; if (!low) g.setAttribute('aRoll', t.roll = new THREE.InstancedBufferAttribute(new Float32Array(count), 1)); t.body = inst(g, matN); t.low = inst(w.auto, mat); t.lights = inst(f.licht, lm); t.glas = f.glas ? inst(f.glas, glas) : null; if (t.glas) t.glas.renderOrder = 2; t.body.castShadow = true; sets.set(k, t); return t; };
     const col = new THREE.Color();
     for (let k = 0; k < count; k++) {
       let r = Math.random() * sum, typ = mix[0][0]; for (const [q, n] of mix) { if ((r -= n) < 0) { typ = q; break; } }
-      const set = setOf(typ), van = typ === 8, hue = col.set(typ === 't' ? '#f0b81a' : van && Math.random() < 0.6 ? '#eceef0' : ALLTAG_LACK[Math.floor(Math.random() * ALLTAG_LACK.length)]).clone();
+      const set = setOf(typ), van = [8, 14, 16].includes(typ), hue = col.set(typ === 't' ? '#f0b81a' : van && Math.random() < 0.6 ? '#eceef0' : ALLTAG_LACK[Math.floor(Math.random() * ALLTAG_LACK.length)]).clone();
       this.cars.push({ typ, hue, set, van, speed: 10 + Math.random() * 5, v: 0, pos: new THREE.Vector3(), yaw: 0, knock: null, sleep: false, roll: 0, brems: 1 });
     }
     this.sets = [...sets.values()]; this.teile = (k) => ({ ...geo(k, low || city.quality === 'medium' ? 1 : 2, { licht: true, innen: !low }), lack: matN, leuchte: lm, scheibe: glas });   // Form und Lack für ein einzelnes echtes Auto (Klau.js)

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, F } from '../utils/foto.js?v=20261229103805';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, F, Fw } from '../utils/foto.js?v=20261229122943';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { planeNeon, NeonLeben } from './NeonLeben.js?v=20261229103805';
-import { FC_SCALE, FC_OFFSET, FC_BOUNDS, G_MAX, fcSampler, groundTexture } from './FollowerChase.js?v=20261229103805';
+import { planeNeon, NeonLeben } from './NeonLeben.js?v=20261229122943';
+import { FC_SCALE, FC_OFFSET, FC_BOUNDS, G_MAX, fcSampler, groundTexture } from './FollowerChase.js?v=20261229122943';
 
 // Neon-Viertel: eine erfundene Großstadt bei Nacht (Tokio-Stimmung) für die Verfolgungsjagd.
 // Alles wird beim Start aus Zufallszahlen (fester Startwert) gebaut – wenige Zeichen-Aufträge:
@@ -157,8 +157,10 @@ vec3 room(vec2 p, vec2 size, float depth, vec3 v, float seed, float shop) {
     // Wand: Ziegel, Betonplatten oder Glasfassade (je Haus)
     float n = bN(vec2(a, y) * 0.35), n2 = bN(vec2(a, y) * 3.0); vec3 wall = diffuseColor.rgb;
     ${fo ? `if (uFA > 0.5) { float bk = fract(st * 31.0); float lw = dot(wall, vec3(0.333)); vec3 hue = mix(vec3(1.0), wall / max(lw, 0.05), 0.2) * mix(1.0, 0.5, uNight); wall = mix(vec3(lw) * vec3(1.06, 1.0, 0.9), wall, mix(0.3, 1.0, uNight));   // tags: Putz in echten Farben
-      bool zi = st < 0.38 || fract(st * 67.0) > 0.62 && st < 0.74; int nr = zi ? (bk < 0.3 ? ${F('stadt', 'ziegelrot')} : bk < 0.55 ? ${F('stadt', 'ziegelhell')} : bk < 0.75 ? ${F('stadt', 'naturstein')} : ${F('stadt', 'ziegelalt')}) : (bk < 0.6 ? ${F('stadt', 'putz')} : ${F('stadt', 'beton')});
-      wall = zi ? foto((bk < 0.3 ? vec3(0.33, 0.17, 0.125) : bk < 0.55 ? vec3(0.6, 0.47, 0.31) : bk < 0.75 ? vec3(0.42, 0.32, 0.23) : vec3(0.3, 0.15, 0.115)) * hue, nr, 2.6, 1.0, 1.25) : foto(wall * 1.25, nr, 4.5, 1.0, 1.1);
+      bool zi = st < 0.38 || fract(st * 67.0) > 0.62 && st < 0.74; int nr; if (zi) nr = ${Fw('stadt', ['ziegelrot', 'ziegelhell', 'naturstein', 'ziegelalt', 'ziegeldunkel', 'ziegelgelb', 'ziegelweiss', 'ziegelbraun', 'ziegelfabrik', 'ziegelmuster', 'sandblock', 'sandstein', 'schichtstein', 'klinker'], 'bk')}; else nr = ${Fw('stadt', ['putz', 'beton', 'putzgelb', 'putzblau', 'stuck', 'putzrot', 'betonschicht', 'putzalt', 'betonplatten', 'putz', 'betonrissig', 'stuck', 'betonfassade', 'putzgrob'], 'bk')};
+      vec3 mf = fMW[nr]; float ml = dot(mf, vec3(0.333));
+      wall = zi ? foto(mix(vec3(ml), mf, 1.15) / ml * clamp(ml * 1.7, 0.13, 0.46) * hue, nr, 2.6, 1.25, 1.7) : foto(wall * 1.25, nr, 4.0, 1.35, 1.6);
+      if (!zi && fract(st * 71.0) > 0.5 && far < 0.97) { float ab = smoothstep(0.5, 0.62, bN(vec2(a, y) * 0.23 + st * 90.0) * 0.8 + n2 * 0.2 - y * 0.012) * (1.0 - uNight * 0.5); if (ab > 0.01) { vec3 w0 = fWN; float r0f = fR; vec3 alt = foto(mix(wall * 0.8, fMW[${F('stadt', 'putzkaputt')}] * 1.5, 0.55), ${F('stadt', 'putzkaputt')}, 3.7, 1.0, 1.5); wall = mix(wall, alt, ab); fWN = mix(w0, fWN, ab); fR = mix(r0f, fR, ab); } }   // abgeplatzter Putz
       if (!zi) wall *= 1.0 - 0.45 * (1.0 - bandAA(fract(a / 3.4), 0.008, 0.992, pa / 3.4)) * (1.0 - far);
     } else` : ''}
     if (st < 0.38) { float r0 = floor(y / 0.16); vec2 b = vec2(fract(a / 0.46 + 0.5 * mod(r0, 2.0)), fract(y / 0.16)); float mo = 1.0 - bandAA(b.x, 0.04, 0.97, 0.03) * bandAA(b.y, 0.1, 0.95, 0.06); float bk = fract(st * 31.0); vec3 bd = bk < 0.3 ? vec3(0.36, 0.1, 0.065) : bk < 0.55 ? vec3(0.5, 0.29, 0.13) : bk < 0.75 ? vec3(0.58, 0.45, 0.3) : vec3(0.27, 0.14, 0.11); wall = mix(bd, mix(vec3(0.2, 0.085, 0.06), vec3(0.24, 0.15, 0.1), bk), uNight) * (0.75 + 0.5 * mix(bH(vec3(floor(a / 0.46 + 0.5 * mod(r0, 2.0)), r0, 1.0)), 0.5, far)); wall = mix(wall, vec3(0.17, 0.16, 0.15), mix(mo, 0.15, far)); }
@@ -218,14 +220,14 @@ vec3 room(vec2 p, vec2 size, float depth, vec3 v, float seed, float shop) {
     float rk = bH(vec3(vOrg.xz * 0.53, 2.0)); vec2 rg2 = abs(fract(vWp.xz / 1.2) - 0.5); vec3 rf = diffuseColor.rgb * 0.35;
     if (uNight < 0.5) rf = rk < 0.3 ? mix(vec3(0.1, 0.24, 0.05), vec3(0.24, 0.36, 0.09), bN(vWp.xz * 1.7)) : rk < 0.5 ? vec3(0.46, 0.19, 0.11) * (0.8 + 0.3 * step(0.25, fract(vWp.x * 1.6))) : rk < 0.7 ? vec3(0.62, 0.6, 0.55) * (1.0 - 0.3 * smoothstep(0.46, 0.49, max(rg2.x, rg2.y))) : rk < 0.8 ? vec3(0.1, 0.36, 0.5) : rf;
     diffuseColor.rgb = rf * (0.7 + 0.6 * bN(vWp.xz * 0.6));   // Dach: Garten, Ziegel, Platten, blau oder Kies
-    ${fo ? `if (uNight < 0.5) diffuseColor.rgb = foto(diffuseColor.rgb, rk < 0.3 ? ${F('stadt', 'gras')} : rk < 0.5 ? ${F('stadt', 'dachrot')} : rk < 0.7 ? ${F('stadt', 'gehweg')} : ${F('stadt', 'kies')}, 2.8, 1.0, 1.0);` : ''}
+    ${fo ? `if (uNight < 0.5) diffuseColor.rgb = foto(diffuseColor.rgb, rk < 0.2 ? ${F('stadt', 'gras')} : rk < 0.3 ? ${F('stadt', 'graswild')} : rk < 0.4 ? ${F('stadt', 'dachrot')} : rk < 0.5 ? ${F('stadt', 'terrakotta')} : rk < 0.6 ? ${F('stadt', 'gehweg')} : rk < 0.7 ? ${F('stadt', 'gehweghex')} : rk < 0.8 ? ${F('stadt', 'rasenstein')} : rk < 0.87 ? ${F('stadt', 'bitumen')} : rk < 0.94 ? ${F('stadt', 'kiesel')} : ${F('stadt', 'kies')}, 2.8, 1.0, 1.0);` : ''}
   }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.06, winGlass);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = mix(metalnessFactor, 0.5, winGlass);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += winLight;');
     if (fo) fotoEinbau(sh, 'stadt', { an: '1.0 - winGlass' });
   };
-  m.customProgramCacheKey = () => 'cityBuilding6' + fk + (night ? 'N' : 'D');
+  m.customProgramCacheKey = () => 'cityBuilding7' + fk + (night ? 'N' : 'D');
   return m;
 }
 

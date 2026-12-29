@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SHAPES, buildShell, buildWheel, caliper, seam, path, section, lerpT, clean } from './CarLoft.js?v=20261229103805';
-import { lackZustand } from './Wetter.js?v=20261229103805';
-import { carbonStoff } from '../car/CarDetails.js?v=20261229103805';
-import { fotoAn, fotoKey, fotoNr, fotoStoff } from '../utils/foto.js?v=20261229103805';
+import { SHAPES, buildShell, buildWheel, caliper, seam, path, section, lerpT, clean } from './CarLoft.js?v=20261229122943';
+import { lackZustand } from './Wetter.js?v=20261229122943';
+import { carbonStoff } from '../car/CarDetails.js?v=20261229122943';
+import { fotoAn, fotoKey, fotoNr, fotoStoff } from '../utils/foto.js?v=20261229122943';
 
 // Straßenautos für die Verfolgungsjagd (eigene Formen, gewölbte Karosserie aus CarLoft.js):
 //  'gt' – "Neon GT" (Breitbau, Flügel, Neon, Nitro) · 'police' – Streifenwagen · 'interceptor' – Sport-Streifenwagen · 'swat' – Geländewagen
@@ -222,7 +222,7 @@ function makeModel(kind = 'gt', colors = {}) {
   const GROUP = { boden: 'dull', drvD: 'driver', drvW: 'driver', drvB: 'driver', black: 'dull', hole: 'dull', seat: 'dull', dash: 'dull', plate: 'dull', white: 'dull', amber: 'dull', tailDark: 'dull', tyre: 'dull', caliper: 'dull', chrome: 'metal', rim: 'metal', cap: 'metal', disc: 'metal', head: 'light', neon: 'light', drl: 'light', tail: 'light', screen: 'driver' };
   M.dull = std({ vertexColors: true, roughness: 0.62, metalness: 0.05, side: THREE.DoubleSide }); M.driver = M.dull; M.drvD = M.dash; M.drvW = M.white; M.drvB = M.black; M.metal = std({ vertexColors: true, roughness: 0.2, metalness: 0.95, side: THREE.DoubleSide }); M.light = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
   // Fotos je Ecke: Gummi auf den Reifen, Leder auf Sitzen und Armaturenbrett, Teppich oder Riffelblech am Boden
-  const FOTO = { tyre: 'gummi', seat: 'leder', dash: 'leder', boden: gt || swat ? 'riffel' : 'teppich', drvD: 'jersey' }; fotoStoff(M.dull, 'figur', null, { m: 0.34, r: 1, lokal: true });
+  const FOTO = { tyre: 'gummi', seat: 'leder', dash: 'leder', boden: swat ? 'gummimatte' : gt ? 'riffel' : 'teppich', drvD: 'jersey', black: 'gummimatte' }; fotoStoff(M.dull, 'figur', null, { m: 0.34, r: 1, lokal: true });
   // Teile mit ähnlichem Material zusammenlegen, Farbe in die Ecken -> wenige Zeichen-Aufträge
   const pack = (src) => { const o = {}; for (const [m, l] of Object.entries(src)) { const k = GROUP[m] || m; for (const g of l) { if (GROUP[m]) { const c = M[m].color, a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); if (foto && (k === 'dull' || k === 'driver')) fotoNr(g, 'figur', FOTO[m] || null); } (o[k] ||= []).push(g); } } return o; };
   for (const [m, l] of Object.entries(pack(B))) { const mesh = new THREE.Mesh(mergeGeometries(l), M[m]); mesh.name = m; mesh.castShadow = !M[m].transparent && m !== 'light'; if (M[m].transparent) mesh.renderOrder = 2; root.add(mesh); }

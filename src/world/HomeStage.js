@@ -1,13 +1,12 @@
-import { freeOld } from '../utils/free.js?v=20261229103805';
+import { freeOld } from '../utils/free.js?v=20261229122943';
 import * as THREE from 'three';
-import { vorwaermen, WEIT } from '../utils/vorwaermen.js?v=20261229103805';
-import { lade } from '../ui/Lade.js?v=20261229103805';
-import { buildStreetCar } from '../chase/StreetCar.js?v=20261229103805';
-import { buildHelicopter } from '../chase/Figure.js?v=20261229103805';
-import { buildingMaterial } from '../chase/City.js?v=20261229103805';
-import { createCarModel } from '../car/CarModel.js?v=20261229103805';
-import { isXmas, makeXmas } from './Xmas.js?v=20261229103805';
-import { fotoLaden, fotoStoff } from '../utils/foto.js?v=20261229103805';
+import { vorwaermen, WEIT } from '../utils/vorwaermen.js?v=20261229122943';
+import { lade } from '../ui/Lade.js?v=20261229122943';
+import { buildStreetCar } from '../chase/StreetCar.js?v=20261229122943';
+import { buildHelicopter } from '../chase/Figure.js?v=20261229122943';
+import { buildingMaterial } from '../chase/City.js?v=20261229122943';
+import { createCarModel } from '../car/CarModel.js?v=20261229122943';
+import { fotoLaden, fotoStoff } from '../utils/foto.js?v=20261229122943';
 
 // Startseite: zwei laufende Filmszenen nebeneinander, getrennt durch eine schräge Kante.
 // Links F1 im Sonnenuntergang, rechts die Flucht vor der Polizei bei Nacht.
@@ -139,7 +138,6 @@ export class HomeStage {
     // Funken am Unterboden
     const N = 110, pos = new Float32Array(N * 3), sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); L.sp = Array.from({ length: N }, () => ({ l: 0, x: 0, y: -5, z: 0, vx: 0, vy: 0, vz: 0 }));
     L.sparks = new THREE.Points(sg, new THREE.PointsMaterial({ map: this.glow, color: new THREE.Color(4, 1.9, 0.6), size: 0.13, toneMapped: false, fog: false, ...add })); L.sparks.frustumCulled = false; sc.add(L.sparks);
-    if (isXmas()) { const x = L.xmas = makeXmas(); for (const o of [...x.group.children]) if (o !== x.tree && !o.isPoints) o.removeFromParent(); sc.add(x.group); x.tree.scale.setScalar(1.9); }
     // Kamera: [von, nach, Blick auf, Öffnung]
     L.shots = [
       [[3.1, 0.62, 6.6], [2.3, 0.5, 5.7], [0, 0.62, 0.2], 36], [[5.6, 0.95, 3.4], [5.7, 0.8, 0.4], [0, 0.55, 0], 36],
@@ -229,7 +227,6 @@ export class HomeStage {
       wheels(L.me, spin); L.own.position.set(Math.sin(t * 0.7) * 0.25, Math.sin(t * 43) * 0.004, Math.sin(t * 0.5) * 0.3); L.own.rotation.y = Math.cos(t * 0.7) * 0.012;
       for (const g of L.cars) { const u = g.userData; wheels(u.m, spin); g.position.set(u.x + Math.sin(t * 0.6 + u.z) * 0.6, Math.sin(t * 41 + u.z) * 0.004, u.z + Math.sin(t * 0.37 + u.x) * 1.6); }
       const p = L.sparks.geometry.attributes.position, on = Math.sin(t * 1.3) > 0.1; L.sp.forEach((s, i) => { s.l -= dt; if (s.l <= 0 && on && Math.random() < 0.3) { s.l = 0.25 + Math.random() * 0.45; s.x = L.own.position.x + (Math.random() - 0.5) * 0.7; s.y = 0.04; s.z = -1.6; s.vx = (Math.random() - 0.5) * 3; s.vy = 0.6 + Math.random() * 2.6; s.vz = -14 - Math.random() * 22; } if (s.l > 0) { s.vy -= 8 * dt; s.x += s.vx * dt; s.y = Math.max(0.02, s.y + s.vy * dt); s.z += s.vz * dt; } else s.y = -9; p.setXYZ(i, s.x, s.y, s.z); }); p.needsUpdate = true;
-      if (L.xmas) { L.xmas.tree.position.set(-8.9, 0, 210 - (L.d % 300)); L.xmas.update(Math.min(dt, 0.05), t); }
       this.#cut(L, dt, false);
     }
     if (this.split < 0.999) {

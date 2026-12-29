@@ -1,12 +1,13 @@
 import * as THREE from 'three';
-import { Car } from '../car/Car.js?v=20261229103805';
-import { TYPEN, sorteVon } from './Alltag.js?v=20261229103805';
-import { lerpT } from './CarLoft.js?v=20261229103805';
-import { buildFigure, person } from './Figure.js?v=20261229103805';
+import { echtHoch, echtSitz } from './Modelle.js?v=20261229122943';
+import { Car } from '../car/Car.js?v=20261229122943';
+import { TYPEN, sorteVon } from './Alltag.js?v=20261229122943';
+import { lerpT } from './CarLoft.js?v=20261229122943';
+import { buildFigure, person } from './Figure.js?v=20261229122943';
 
 // Jedes Auto in der Stadt nehmen: fahrende (der Fahrer wird herausgezogen) und geparkte.
 // Verkehr und Parkplätze sind nur Bilder. Beim Klauen entsteht daraus ein echtes Auto mit gleicher Form und Farbe.
-const WERTE = [[0.64, 0.72, 0.92], [0.62, 0.68, 0.92], [0.6, 0.7, 0.9], [0.54, 0.62, 0.9], [0.58, 0.7, 0.86], [0.55, 0.6, 0.86], [0.8, 0.92, 1.02], [0.6, 0.7, 0.94], [0.5, 0.52, 0.8]];   // Tempo, Anzug, Halt je Form
+const WERTE = [[0.64, 0.72, 0.92], [0.62, 0.68, 0.92], [0.6, 0.7, 0.9], [0.54, 0.62, 0.9], [0.58, 0.7, 0.86], [0.55, 0.6, 0.86], [0.8, 0.92, 1.02], [0.6, 0.7, 0.94], [0.5, 0.52, 0.8]]; for (const n of [0, 0, 0, 2, 4, 8, 1, 8]) WERTE.push(WERTE[n]);   // Nummern 9 bis 16 (Alltag.js)   // Tempo, Anzug, Halt je Form
 const idle = { update: () => ({ throttle: 0, brake: 1, steer: 0, hold: true }) };
 const V = new THREE.Vector3(), weich = (a) => a * a * (3 - 2 * a);
 
@@ -20,7 +21,7 @@ function heyBild() {
 export class Klau {
   constructor(crew) {
     this.C = crew; this.P = crew.P; this.autos = []; this.weg = new Set(); this.zurueck = [];
-    this.leute = [0, 1].map((n) => { const f = buildFigure(person(n * 4 + 2, 'guest', true)), hey = heyBild(); f.root.visible = false; f.root.add(hey); crew.group.add(f.root); return { f, hey, t: -1 }; });
+    this.leute = [0, 1].map((n) => { const f = buildFigure(person(n * 4 + 2, 'draussen', true)), hey = heyBild(); f.root.visible = false; f.root.add(hey); crew.group.add(f.root); return { f, hey, t: -1 }; });
   }
 
   // nächstes Auto zum Klauen: { d, text, go }
@@ -81,7 +82,7 @@ export class Klau {
     const geo = new THREE.BufferGeometry(); for (const [q, a] of Object.entries(T.auto.attributes)) geo.setAttribute(q, a); if (T.auto.index) geo.setIndex(T.auto.index); car.roll = new THREE.InstancedBufferAttribute(new Float32Array(3), 3); geo.setAttribute('aRoll', car.roll);
     car.lackBild = teil(geo, T.lack, true); car.licht = teil(T.licht, T.leuchte, false); car.licht.setColorAt(0, new THREE.Color(1, 1, 1)); if (T.glas) teil(T.glas, T.scheibe, false).renderOrder = 2;
     const [v, a, gr] = WERTE[n], q = car.physics.stats; q.maxSpeed = car.basis.maxSpeed * v; q.acceleration = car.basis.acceleration * a; q.grip = car.basis.grip * gr;
-    const sy = lerpT(S.hood, 0) - 0.24; car.eye = [0.36, sy + 0.65, S.cab.bpillar + 0.32]; car.roofY = Math.max(...S.cab.h.map((h) => h[1])); car.tuerZ = n === 8 ? 0.8 : n === 4 ? 0.3 : 0; car.sitz = [0.36, sy, S.cab.bpillar + 0.3];
+    const sy = lerpT(S.hood, 0) - 0.24; car.eye = [0.36, sy + 0.65, S.cab.bpillar + 0.32]; car.roofY = Math.max(...S.cab.h.map((h) => h[1])); car.tuerZ = n === 8 ? 0.8 : n === 4 ? 0.3 : 0; car.sitz = [0.36, sy, S.cab.bpillar + 0.3]; { const q = echtSitz(typ); if (q) { car.eye = [q[0], q[1] - 0.02, q[2] + 0.06]; car.roofY = echtHoch(typ) || car.roofY; car.sitz = [q[0], q[1] - 0.66, q[2]]; } }
     Object.assign(car, { niceName: this.name(typ), typ, farbe: farbe.clone(), frei: false, fahrer: besetzt, alarm: 0, ers: 1, ersActive: false, controller: idle, isPlayer: false, remote: false, curb: true, still: 0 });
     car.physics.reset(V.set(x, P.city.groundAt?.(x, z) || 0, z), yaw); car.object.visible = true; car.syncVisual(0); car.sleep = false; if (!g.cars.includes(car)) g.cars = [...g.cars, car]; this.#bildAuto(car, 0); return car;
   }

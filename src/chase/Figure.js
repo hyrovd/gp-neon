@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { menschBauen, menschStill, menschWahl } from './Menschen.js?v=20261229122943';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TOEPFE, fotoKey, fotoNr, fotoStoff } from '../utils/foto.js?v=20261229103805';
+import { TOEPFE, fotoKey, fotoNr, fotoStoff } from '../utils/foto.js?v=20261229122943';
 
 // Figuren (Spieler, Polizisten, Wachleute) und Hubschrauber-Modell für die Verfolgungsjagd.
 // Jeder Körperteil ist EIN Mesh mit Farben in den Ecken -> eine Figur kostet nur 9 Zeichen-Aufträge.
@@ -42,7 +43,7 @@ const mat = () => {
 // Verschmolzene Teile: Foto je Ecke nach ihrer Farbe. karte = { '#farbe': 'foto' }, alles andere bleibt ohne Foto
 export function fotoNachFarbe(geo, topf, karte) {
   const c = geo.attributes.color, n = geo.attributes.position.count, a = new Float32Array(n).fill(-1), K = new Map(), f = Math.fround, C = new THREE.Color();
-  for (const [h, foto] of Object.entries(karte)) { const l = TOEPFE[topf].indexOf(foto); if (l < 0) throw new Error(`Foto fehlt im Topf ${topf}: ${foto}`); C.set(h); K.set(`${f(C.r)},${f(C.g)},${f(C.b)}`, l); }
+  for (const [h, foto] of Object.entries(karte)) { const l = TOEPFE[topf].nr(foto); if (l < 0) throw new Error(`Foto fehlt im Topf ${topf}: ${foto}`); C.set(h); K.set(`${f(C.r)},${f(C.g)},${f(C.b)}`, l); }
   if (c) for (let i = 0; i < n; i++) a[i] = K.get(`${c.getX(i)},${c.getY(i)},${c.getZ(i)}`) ?? -1;
   geo.setAttribute('aFo', new THREE.BufferAttribute(a, 1)); return geo;
 }
@@ -90,22 +91,23 @@ const shared = (key, f) => { let g = shapes.get(key); if (!g) shapes.set(key, g 
 // look: { shirt, trim, pants, shoes, skin, hair, kind: 'driver' | 'police' | 'guard' | 'swat' }
 export function buildFigure(look = {}) {
   const L = { shirt: '#c22a4a', trim: '#ffffff', pants: '#23262e', shoes: '#111318', skin: '#d9a27c', hair: '#2b1c14', kind: 'driver', ...look };
-  const civ = ['guest', 'croupier', 'clerk'].includes(L.kind), suit = civ && L.top !== 'dress', skin2 = [1, 0.94, 0.72].map((k) => (k === 1 ? L.skin : shade(L.skin, k))), METAL = ['#e8c34a', '#c9a544', '#b9bfca', '#a9afb8', '#d6dae2'];
+  const civ = ['guest', 'croupier', 'clerk'].includes(L.kind), lose = civ && L.top === 'alltag', suit = civ && L.top !== 'dress' && !lose, skin2 = [1, 0.94, 0.72].map((k) => (k === 1 ? L.skin : shade(L.skin, k))), METAL = ['#e8c34a', '#c9a544', '#b9bfca', '#a9afb8', '#d6dae2'];
   const mund = '#' + new THREE.Color(L.skin).lerp(new THREE.Color('#9c2f2c'), 0.38).getHexString(), mund2 = shade(mund, 0.72), haut3 = shade(L.skin, 0.8), iris = ['#5a3a20', '#3f6f8f', '#4f7a4a', '#2f2015', '#6b5a34'][(L.hair.charCodeAt(2) + L.skin.charCodeAt(4) + L.shirt.charCodeAt(3)) % 5];
   const rough = (c) => (c === mund || c === mund2 ? 0.4 : c === iris || c === '#08080a' || c === '#fffffe' ? 0.1 : c === haut3 ? 0.5 : skin2.includes(c) ? 0.5 : c === L.hair ? 0.55 : c === L.shoes ? 0.3 : METAL.includes(c) ? 0.28 : c === '#f6f4ef' || c === '#3d2a1c' ? 0.12 : 0.9);
-  const K = L.kind, thief = K === 'driver', cop = K === 'police', swat = K === 'swat', guard = K === 'guard', key = JSON.stringify(L);
+  const K = L.kind, thief = K === 'driver', cop = K === 'police', swat = K === 'swat', guard = K === 'guard', key = JSON.stringify(L), art = [...key].reduce((q, z) => (q * 31 + z.charCodeAt(0)) >>> 0, 7);   // art: jeder trägt anderen Stoff
   // Welcher Stoff auf welcher Farbe liegt. Haut, Haare, Gesicht und Metall bleiben ohne Foto, am Kopf bekommt nur die Mütze Stoff
   const leder = [L.shoes, '#121317', '#0a0b0e', '#17191e', '#2b2e36', '#0b0c0f', '#0d0f13'], hemd = [0.72, 0.8, 0.82, 1.25].map((k) => shade(L.shirt, k)), weste = ['#23272f', '#14171c', '#10204d'].flatMap((v) => [v, shade(v, 1.5), shade(v, 1.35)]);
   const stoffe = (n) => (c) => {
     if (n === 'lids' || n === 'head') return n === 'head' && (c === '#1d2027' || c === '#0c1a45') ? 'wolle' : null;
     if (skin2.includes(c) || c === haut3 || c === L.hair || METAL.includes(c)) return null;
     if (leder.includes(c)) return 'leder'; if (n.startsWith('foot')) return null;
-    if (c === L.pants) return suit || cop || guard ? 'wolle' : swat ? 'jersey' : 'jeans';
-    if (L.top === 'dress' && c === L.shirt) return 'samt';
-    if (c === L.shirt || hemd.includes(c)) return suit || thief ? 'wolle' : 'jersey';
+    if (c === L.pants) return suit || cop || guard ? 'wolle' : swat ? 'jersey' : ['jeans', 'denimhell', 'jeans', 'cord', 'leinen'][art % 5];
+    if (L.top === 'dress' && c === L.shirt) return 'samt'; if (lose && c === L.trim && L.form === 'jacke') return ['denimhell', 'lederbraun', 'fleece', 'cord', 'popeline'][art % 5]; if (lose && c === L.shirt) return { hoodie: 'fleece', hemd: ['karo', 'leinen', 'karo', 'popeline'][art % 4], jacke: 'jersey' }[L.form] || ['jersey', 'melange'][art % 2]; if (c === L.ruck || c === L.schal || c === L.hutf) return c === L.ruck ? 'leinen' : 'strick';
+    if (c === L.shirt || hemd.includes(c)) return suit || thief ? 'wolle' : cop || guard || swat ? 'popeline' : ['jersey', 'melange', 'strick', 'karo', 'popeline', 'fleece', 'boucle'][(art >> 3) % 7];
     return weste.includes(c) || c === '#0c1d4a' || c === '#2a2e37' ? 'wolle' : c === L.trim || c === '#f3f1ec' ? 'jersey' : null;
   };
-  const P = (n, f) => shared(n + key, () => part(f(), rough, stoffe(n)));
+  const echt = menschWahl(L, art); let bein0 = 1;
+  const P = echt ? () => new THREE.Object3D() : (n, f) => shared(n + key, () => part(f(), rough, stoffe(n)));
   const root = new THREE.Group(); root.name = 'Figure';
   const hip = new THREE.Group(); hip.position.y = 0.92; hip.rotation.order = 'YXZ'; root.add(hip);
   // --- Becken + Gürtel
@@ -124,11 +126,19 @@ export function buildFigure(look = {}) {
       [box(0.012, 0.38, 0.012), '#d6dae2', 0, 0.19, 0.127], [box(0.13, 0.085, 0.012), shade(L.shirt, 0.8), 0.075, 0.075, 0.112, 0, 0], [box(0.13, 0.085, 0.012), shade(L.shirt, 0.8), -0.075, 0.075, 0.112], [cap(0.005, 0.12), '#eef0f4', 0.03, 0.335, 0.124], [cap(0.005, 0.1), '#eef0f4', -0.03, 0.345, 0.124],
       [box(0.022, 0.03, 0.012), L.trim, 0.1, 0.27, 0.117], [loft([[0.2, 0.187, 0.131, 0.004], [0.225, 0.19, 0.132, 0.003]], 22), L.trim]);
     else if (civ) {
-      const w = '#f3f1ec';
+      const w = '#f3f1ec', dk = shade(L.shirt, 0.78), hi = shade(L.shirt, 1.35);
+      if (lose) {
+        if (L.form === 'hoodie') o.push([new THREE.TorusGeometry(0.08, 0.032, 10, 20).rotateX(Math.PI / 2 - 0.35).scale(1.12, 1, 1), dk, 0, 0.42, -0.012], [ball(0.098, 1.05, 0.95, 0.6), dk, 0, 0.36, -0.115], [loft([[0.02, 0.118, 0.014, 0.112], [0.05, 0.122, 0.018, 0.113], [0.1, 0.105, 0.018, 0.118], [0.125, 0.085, 0.01, 0.121]], 16), dk], [cap(0.004, 0.11), w, 0.028, 0.335, 0.126], [cap(0.004, 0.09), w, -0.028, 0.345, 0.126], [loft([[-0.028, 0.15, 0.111], [0.0, 0.154, 0.114]], 20), dk]);
+        else if (L.form === 'jacke') o.push([loft([[-0.03, 0.158, 0.12], [0.05, 0.164, 0.124], [0.17, 0.186, 0.134, 0.003], [0.28, 0.2, 0.136, 0.001], [0.36, 0.203, 0.12, -0.007], [0.4, 0.17, 0.1, -0.011]], 22, 0.02), L.trim], [loft([[0.0, 0.05, 0.02, 0.112], [0.17, 0.055, 0.02, 0.122], [0.3, 0.06, 0.02, 0.122], [0.38, 0.05, 0.02, 0.09]], 12), L.shirt], ...[1, -1].flatMap((q) => [[box(0.012, 0.33, 0.012), '#c9ced6', q * 0.056, 0.185, 0.133, -0.02], [box(0.05, 0.1, 0.014), shade(L.trim, 0.8), q * 0.073, 0.35, 0.116, -0.35, q * -0.35], [box(0.055, 0.008, 0.012), shade(L.trim, 0.6), q * 0.115, 0.09, 0.112, 0, q * 0.5]]), [loft([[0.395, 0.078, 0.076, -0.01], [0.45, 0.074, 0.074, -0.006]], 18), shade(L.trim, 0.85)]);
+        else if (L.form === 'hemd') o.push([box(0.022, 0.37, 0.01), hi, 0, 0.2, 0.123, -0.01], ...[0, 1, 2, 3, 4].map((k) => [ball(0.0055), '#f6f4ef', 0, 0.05 + k * 0.075, 0.13]), ...[1, -1].map((q) => [box(0.055, 0.03, 0.012), hi, q * 0.036, 0.408, 0.07, -0.5, q * -0.5]), [box(0.06, 0.065, 0.008), dk, 0.095, 0.27, 0.122, 0, 0.03], [loft([[0.405, 0.068, 0.068, -0.004], [0.44, 0.062, 0.063, 0]], 16), hi]);
+        else o.push([loft([[0.408, 0.074, 0.07, -0.006], [0.424, 0.068, 0.066, -0.004]], 18), dk], ...(art % 3 === 0 ? [[loft([[0.2, 0.186, 0.13, 0.004], [0.262, 0.193, 0.133, 0.003]], 22), L.trim]] : art % 3 === 1 ? [[new THREE.CylinderGeometry(0.055, 0.055, 0.01, 22).rotateX(Math.PI / 2), L.trim, 0, 0.26, 0.127], [box(0.05, 0.016, 0.012), dk, 0, 0.26, 0.129]] : []));
+        if (L.ruck) { const c = L.ruck, d = shade(c, 0.7); o.push([loft([[0.0, 0.1, 0.055, -0.185], [0.03, 0.13, 0.075, -0.19], [0.2, 0.135, 0.08, -0.19], [0.33, 0.115, 0.065, -0.18], [0.38, 0.05, 0.03, -0.165]], 18), c], [loft([[0.04, 0.095, 0.03, -0.262], [0.06, 0.1, 0.034, -0.262], [0.16, 0.095, 0.03, -0.262], [0.175, 0.08, 0.02, -0.258]], 14), d], [new THREE.TorusGeometry(0.03, 0.007, 6, 14), d, 0, 0.395, -0.16]); for (const q of [1, -1]) o.push([new THREE.TorusGeometry(0.15, 0.017, 6, 20, 3.5).rotateY(Math.PI / 2).scale(1, 1.12, 0.92), d, q * 0.115, 0.255, -0.02]); }
+        if (L.schal) o.push([new THREE.TorusGeometry(0.07, 0.03, 8, 20).rotateX(Math.PI / 2), L.schal, 0, 0.44, 0], [loft([[0.18, 0.034, 0.012, 0.135], [0.3, 0.036, 0.014, 0.135], [0.42, 0.03, 0.014, 0.085]], 10), shade(L.schal, 0.85), 0.045, 0, 0]);
+      } else
       if (L.top === 'dress') o.push([loft([[0.4, 0.07, 0.07, -0.004], [0.413, 0.068, 0.068, -0.002]], 16), '#e8c34a'], [ball(0.014), '#d6dae2', 0, 0.385, 0.083]);
       else if (L.top === 'vest') o.push([wide(1.05, -0.02, 0.36), L.trim], [box(0.075, 0.16, 0.016), w, 0, 0.3, 0.128, -0.12], [box(0.07, 0.026, 0.018), '#b3182e', 0, 0.395, 0.09, -0.3], ...[0, 1, 2].map((k) => [ball(0.007), '#e8c34a', 0, 0.05 + k * 0.055, 0.128 + k * 0.004]), [box(0.05, 0.02, 0.008), '#e8c34a', 0.1, 0.27, 0.131]);
       else o.push([box(0.085, 0.2, 0.014), w, 0, 0.3, 0.121, -0.1], [box(0.026, 0.19, 0.012), L.trim, 0, 0.29, 0.131, -0.1], [box(0.034, 0.026, 0.016), L.trim, 0, 0.393, 0.103, -0.3], ...[1, -1].map((s) => [box(0.038, 0.24, 0.012), shade(L.shirt, 0.72), s * 0.052, 0.295, 0.126, -0.1, s * -0.2]), [box(0.035, 0.016, 0.01), w, 0.1, 0.28, 0.125], [ball(0.007), '#a9afb8', 0.012, 0.13, 0.128], ...(K === 'clerk' ? [[box(0.06, 0.035, 0.008), '#d6dae2', -0.1, 0.27, 0.127]] : []));
-      if (L.top !== 'dress') o.push([loft([[0.41, 0.066, 0.066, -0.004], [0.45, 0.06, 0.061, 0]], 16), w]);
+      if (L.top !== 'dress' && !lose) o.push([loft([[0.41, 0.066, 0.066, -0.004], [0.45, 0.06, 0.061, 0]], 16), w]);
     } else {
       const vest = guard ? '#23272f' : swat ? '#14171c' : '#10204d';
       o.push([wide(1.075, 0.05, 0.36), vest], [box(0.05, 0.05, 0.012), '#e8c34a', 0.095, 0.29, 0.135], [box(0.09, 0.055, 0.022), shade(vest, 1.5), -0.095, 0.27, 0.138], [box(0.1, 0.075, 0.03), shade(vest, 1.35), 0.085, 0.14, 0.138], [box(0.1, 0.075, 0.03), shade(vest, 1.35), -0.085, 0.14, 0.138], [box(0.03, 0.07, 0.028), '#08090b', 0.135, 0.36, 0.09], [box(0.24, 0.055, 0.012), '#e6ecf8', 0, 0.27, -0.141], [box(0.012, 0.31, 0.01), shade(vest, 0.5), 0, 0.2, 0.143]);
@@ -156,7 +166,11 @@ export function buildFigure(look = {}) {
       if (L.style === 'bun') o.push([ball(0.05, 1, 0.95, 0.9), L.hair, 0, 0.1, -0.12], [new THREE.TorusGeometry(0.026, 0.008, 6, 14), shade(L.hair, 0.6), 0, 0.092, -0.09]);
       if (L.style === 'beard') o.push([loft([[-0.118, 0.026, 0.024, 0.05], [-0.1, 0.05, 0.052, 0.036], [-0.07, 0.0675, 0.0805, 0.0185], [-0.045, 0.071, 0.06, 0.004]], 18, 0.02), L.hair]);
       if (L.glasses) for (const s of [1, -1]) o.push([new THREE.TorusGeometry(0.021, 0.0025, 6, 18), '#15171b', s * 0.031, 0.02, 0.1], [box(0.003, 0.004, 0.09), '#15171b', s * 0.077, 0.024, 0.05]);
-      if (thief || L.style === 'short') for (let k = 0; k < 9; k++) o.push([loft([[0, 0.013, 0.013], [0.03, 0.012, 0.011, 0.01], [0.055, 0.002, 0.002, 0.02]], 7), shade(L.hair, 0.9 + (k % 3) * 0.18), -0.056 + k * 0.014, 0.108 + Math.sin(k * 1.7) * 0.01, 0.055 + (k % 2) * 0.014, 0.75 + (k % 3) * 0.2, (k - 4) * -0.12]);
+      if (L.hut === 'muetze') o.push([loft([[0.05, 0.094, 0.108, -0.012], [0.085, 0.096, 0.111, -0.01], [0.09, 0.09, 0.105, -0.01], [0.135, 0.08, 0.095, -0.012], [0.175, 0.045, 0.055, -0.014], [0.185, 0.004, 0.004, -0.014]], 24, 0.012), L.hutf], [ball(0.026), shade(L.hutf, 1.4), 0, 0.2, -0.014]);
+      if (L.hut === 'cap') o.push([loft([[0.062, 0.093, 0.108, -0.008], [0.1, 0.094, 0.109, -0.008], [0.145, 0.074, 0.088, -0.01], [0.17, 0.035, 0.042, -0.01], [0.176, 0.003, 0.003, -0.01]], 24), L.hutf], [new THREE.CylinderGeometry(0.086, 0.092, 0.007, 22, 1, false, -Math.PI / 2, Math.PI).scale(0.95, 1, 0.95), shade(L.hutf, 0.7), 0, 0.066, 0.076, 0.16], [ball(0.007), shade(L.hutf, 0.7), 0, 0.178, -0.01]);
+      if (L.hut === 'phones') o.push([new THREE.TorusGeometry(0.098, 0.008, 8, 26, Math.PI), '#1a1c22', 0, 0.075, -0.012], ...[1, -1].map((q) => [new THREE.CylinderGeometry(0.031, 0.031, 0.024, 18).rotateZ(Math.PI / 2), L.hutf, q * 0.094, 0.012, -0.008]), ...[1, -1].map((q) => [box(0.01, 0.07, 0.016), '#1a1c22', q * 0.097, 0.045, -0.01]));
+      if (L.sonne) o.push(...[1, -1].map((q) => [loft([[0.002, 0.018, 0.004, 0.103], [0.012, 0.025, 0.005, 0.102], [0.034, 0.026, 0.005, 0.1]], 14), '#08080a', q * 0.031, 0, 0.002]), [box(0.02, 0.004, 0.005), '#15171b', 0, 0.031, 0.106], ...[1, -1].map((q) => [box(0.003, 0.006, 0.1), '#15171b', q * 0.081, 0.028, 0.05]));
+      if ((thief || L.style === 'short') && !['cap', 'muetze'].includes(L.hut)) for (let k = 0; k < 9; k++) o.push([loft([[0, 0.013, 0.013], [0.03, 0.012, 0.011, 0.01], [0.055, 0.002, 0.002, 0.02]], 7), shade(L.hair, 0.9 + (k % 3) * 0.18), -0.056 + k * 0.014, 0.108 + Math.sin(k * 1.7) * 0.01, 0.055 + (k % 2) * 0.014, 0.75 + (k % 3) * 0.2, (k - 4) * -0.12]);
       if (cop || guard) { const c = guard ? '#1d2027' : '#0c1a45'; o.push([loft([[0.075, 0.093, 0.106, -0.004], [0.115, 0.095, 0.108, -0.004]], 24), '#0a0b0e'], [loft([[0.112, 0.096, 0.109, -0.004], [0.142, 0.13, 0.142, 0.002], [0.166, 0.122, 0.134, 0.004], [0.176, 0.06, 0.07, 0], [0.177, 0.002, 0.002, 0]], 24), c], [new THREE.CylinderGeometry(0.1, 0.108, 0.008, 22, 1, false, -Math.PI / 2, Math.PI).scale(0.95, 1, 0.62), '#08090c', 0, 0.082, 0.082, 0.22], [new THREE.OctahedronGeometry(0.02).scale(1, 1.2, 0.4), '#e8c34a', 0, 0.135, 0.135]); }
     }
     return o;
@@ -170,19 +184,21 @@ export function buildFigure(look = {}) {
   const hand = (s) => { const o = [[loft([[0.01, 0.024, 0.027], [-0.02, 0.022, 0.036], [-0.06, 0.018, 0.043], [-0.085, 0.013, 0.038]], 12), hc]]; for (let k = 0; k < 4; k++) { const z = 0.029 - k * 0.0195, l = [0.032, 0.038, 0.035, 0.026][k]; o.push([cap(0.0088, l * 0.6), hc, -s * 0.002, -0.095, z, 0, -s * 0.16], [cap(0.008, l * 0.6), hc, -s * 0.011, -0.095 - l, z, 0, -s * 0.5]); } o.push([cap(0.0098, 0.028), hc, -s * 0.004, -0.048, 0.048, -0.55, 0]); if (glove) o.push([loft([[0.018, 0.031, 0.034], [-0.008, 0.029, 0.034]], 12), '#2b2e36']); return o; };
   // --- Arme und Beine mit Gelenken
   const limb = (parent, name, x, y, up, y2, low) => { const a = new THREE.Group(); a.position.set(x, y, 0); a.rotation.order = 'ZXY'; a.add(P(name + 'a', up)); const b = new THREE.Group(); b.position.y = y2; b.rotation.order = 'ZXY'; b.add(P(name + 'b', low)); a.add(b); parent.add(a); return { a, b }; };
+  const kurz = lose && (!L.form || L.form === 'shirt'), aermel = lose && L.form === 'jacke' ? L.trim : L.shirt, bein = lose && L.kurz ? L.skin : L.pants;
   const arm = (s) => {
-    const j = limb(chest, 'arm' + s, s * 0.187, 0.365, () => [[loft([[0.049, 0.001, 0.001], [0.046, 0.018, 0.022], [0.032, 0.041, 0.046], [0.004, 0.0545, 0.0585], [-0.04, 0.0565, 0.06], [-0.12, 0.0515, 0.0555], [-0.22, 0.045, 0.049], [-0.29, 0.044, 0.046]], 14, 0.03), L.shirt], ...(civ ? [] : thief ? [[loft([[-0.1, 0.055, 0.059], [-0.13, 0.0535, 0.0575]], 14), L.trim]] : [[loft([[-0.05, 0.061, 0.063], [-0.11, 0.055, 0.059]], 14), cop ? '#0c1d4a' : '#2a2e37'], [box(0.01, 0.045, 0.04), '#e8c34a', s * 0.06, -0.08, 0]])], -0.27,
-      () => [[loft([[0.03, 0.043, 0.045], [-0.03, 0.045, 0.047], [-0.12, 0.038, 0.041], [-0.22, 0.031, 0.034], [-0.245, 0.03, 0.033]], 14, 0.03), L.top === 'dress' ? L.skin : L.shirt], ...(suit ? [[loft([[-0.235, 0.0325, 0.0355], [-0.252, 0.032, 0.035]], 12), '#f3f1ec']] : []), ...(cop || guard ? [[loft([[-0.2, 0.0335, 0.0365], [-0.215, 0.0335, 0.0365]], 12), '#0a0b0e']] : [])]);
+    const j = limb(chest, 'arm' + s, s * 0.187, 0.365, () => [[loft([[0.049, 0.001, 0.001], [0.046, 0.018, 0.022], [0.032, 0.041, 0.046], [0.004, 0.0545, 0.0585], [-0.04, 0.0565, 0.06], [-0.12, 0.0515, 0.0555], [-0.22, 0.045, 0.049], [-0.29, 0.044, 0.046]], 14, kurz ? 0 : 0.03), kurz ? L.skin : aermel], ...(kurz ? [[loft([[0.051, 0.001, 0.001], [0.048, 0.02, 0.024], [0.032, 0.044, 0.049], [0.004, 0.0575, 0.0615], [-0.04, 0.061, 0.065], [-0.12, 0.06, 0.064], [-0.135, 0.057, 0.061]], 14, 0.03), aermel]] : []), ...(civ ? [] : thief ? [[loft([[-0.1, 0.055, 0.059], [-0.13, 0.0535, 0.0575]], 14), L.trim]] : [[loft([[-0.05, 0.061, 0.063], [-0.11, 0.055, 0.059]], 14), cop ? '#0c1d4a' : '#2a2e37'], [box(0.01, 0.045, 0.04), '#e8c34a', s * 0.06, -0.08, 0]])], -0.27,
+      () => [[loft([[0.03, 0.043, 0.045], [-0.03, 0.045, 0.047], [-0.12, 0.038, 0.041], [-0.22, 0.031, 0.034], [-0.245, 0.03, 0.033]], 14, 0.03), L.top === 'dress' || kurz ? L.skin : aermel], ...(kurz && art % 2 ? [[loft([[-0.215, 0.034, 0.037], [-0.235, 0.0335, 0.0365]], 12), '#15171b'], [new THREE.CylinderGeometry(0.016, 0.016, 0.008, 14).rotateZ(Math.PI / 2), '#c9ced6', s * 0.036, -0.225, 0]] : []), ...(lose && !kurz ? [[loft([[-0.222, 0.034, 0.037], [-0.25, 0.031, 0.034]], 12), shade(aermel, 0.78)]] : []), ...(suit ? [[loft([[-0.235, 0.0325, 0.0355], [-0.252, 0.032, 0.035]], 12), '#f3f1ec']] : []), ...(cop || guard ? [[loft([[-0.2, 0.0335, 0.0365], [-0.215, 0.0335, 0.0365]], 12), '#0a0b0e']] : [])]);
     const h = new THREE.Group(); h.position.y = -0.25; h.add(P('hand' + s, () => hand(s))); j.b.add(h); j.hand = h; return j;
   };
   const leg = (s) => {
     const j = limb(hip, 'leg' + s, s * 0.09, -0.03, () => [[loft([[0.06, 0.05, 0.06], [0.0, 0.083, 0.094], [-0.1, 0.082, 0.09], [-0.25, 0.066, 0.072], [-0.38, 0.056, 0.06], [-0.45, 0.054, 0.058]], 16, 0.02), L.pants], ...(swat ? [[box(0.03, 0.13, 0.1), '#0d0f13', s * 0.085, -0.2, 0]] : [])], -0.43,
-      () => [[loft([[0.03, 0.053, 0.056], [-0.02, 0.055, 0.058, -0.002], [-0.12, 0.054, 0.063, -0.012], [-0.26, 0.043, 0.048, -0.004], [-0.37, 0.044, 0.05], [-0.4, 0.047, 0.055, 0.004]], 16, 0.03), L.pants], ...(swat ? [[ball(0.058, 1, 1.2, 0.6), '#0d0f13', 0, 0.0, 0.032]] : [])]);
+      () => [[loft([[0.03, 0.053, 0.056], [-0.02, 0.055, 0.058, -0.002], [-0.12, 0.054, 0.063, -0.012], [-0.26, 0.043, 0.048, -0.004], [-0.37, bein === L.pants ? 0.044 : 0.034, bein === L.pants ? 0.05 : 0.038], [-0.4, bein === L.pants ? 0.047 : 0.034, bein === L.pants ? 0.055 : 0.038, 0.004]], 16, bein === L.pants ? 0.03 : 0), bein], ...(bein === L.pants ? [] : [[loft([[0.035, 0.062, 0.066], [-0.03, 0.066, 0.07], [-0.045, 0.064, 0.068]], 16, 0.02), L.pants], [loft([[-0.33, 0.038, 0.042], [-0.4, 0.038, 0.043]], 14), '#eceae4']]), ...(swat ? [[ball(0.058, 1, 1.2, 0.6), '#0d0f13', 0, 0.0, 0.032]] : [])]);
     const f = new THREE.Group(); f.position.y = -0.405; j.b.add(f); j.foot = f;
-    f.add(P('foot' + s, () => [[loft([[0.0, 0.036, 0.036], [0.045, 0.044, 0.05], [0.09, 0.04, 0.045]].map(([y, w, d]) => [y - 0.045, w, d]), 12), L.shoes], [new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.047, 0.07, 0.125), L.shoes, 0, -0.055, 0.045], [loft([[-0.055, 0.05, 0.128, 0.045], [-0.03, 0.05, 0.129, 0.045]], 18), thief ? '#f1f2f5' : '#08090b'], [loft([[-0.0552, 0.002, 0.004, 0.045], [-0.055, 0.05, 0.128, 0.045]], 18), '#0c0d10'], ...(thief ? [0, 1, 2].map((k) => [box(0.04, 0.005, 0.008), '#ffffff', 0, 0.004 - k * 0.011, 0.085 + k * 0.02, 0.45]) : [])]));
+    f.add(P('foot' + s, () => [[loft([[0.0, 0.036, 0.036], [0.045, 0.044, 0.05], [0.09, 0.04, 0.045]].map(([y, w, d]) => [y - 0.045, w, d]), 12), L.shoes], [new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.047, 0.07, 0.125), L.shoes, 0, -0.055, 0.045], [loft([[-0.055, 0.05, 0.128, 0.045], [-0.03, 0.05, 0.129, 0.045]], 18), thief || lose ? '#f1f2f5' : '#08090b'], [loft([[-0.0552, 0.002, 0.004, 0.045], [-0.055, 0.05, 0.128, 0.045]], 18), '#0c0d10'], ...(thief || lose ? [0, 1, 2].map((k) => [box(0.04, 0.005, 0.008), '#ffffff', 0, 0.004 - k * 0.011, 0.085 + k * 0.02, 0.45]) : [])]));
     return j;
   };
   const J = { armL: arm(1), armR: arm(-1), legL: leg(1), legR: leg(-1), chest };
+  if (echt) bein0 = menschBauen(echt, { root, hip, chest, head, J });
 
   // ------------------------------------------------------------ Bewegung: Zielhaltung pro Bild, alle Gelenke gleiten weich dorthin
   // Haltung: hy Hüfthöhe, hx Neigung, sp Rücken, sy Rücken drehen, hd Kopf, al/ar Arm [vor-, seit, Ellbogen, Ellbogen innen], ll/lr Bein [vor-, Knie, seit]
@@ -258,11 +274,11 @@ export function buildFigure(look = {}) {
     const k = dt ? 1 - Math.exp(-dt * (Q ? (pose === 'fly' || pose === 'tackle' ? 16 : 10) : 22)) : 1;
     for (const n of ['hy', 'hx', 'hr', 'sp', 'sy', 'hd']) cur[n] += ((g[n] || 0) - cur[n]) * k;
     for (const n of ['al', 'ar', 'll', 'lr']) for (let i = 0; i < cur[n].length; i++) cur[n][i] += ((g[n][i] || 0) - cur[n][i]) * k;
-    hip.position.y = cur.hy; hip.rotation.x = cur.hx; hip.rotation.y = -cur.sy * 0.35; chest.rotation.x = cur.sp; chest.rotation.y = cur.sy; head.rotation.x = cur.hd; gz += ((out.gaze || 0) - gz) * Math.min(1, dt * 5); head.rotation.y = Math.max(-1.25, Math.min(1.25, -cur.sy * 0.65 + cur.hr + gz)); bl -= dt; lids.visible = bl < 0.12; if (bl < 0) bl = 1.6 + Math.random() * 4; root.rotation.x = 0;
+    hip.position.y = cur.hy * bein0; hip.rotation.x = cur.hx; hip.rotation.y = -cur.sy * 0.35; chest.rotation.x = cur.sp; chest.rotation.y = cur.sy; head.rotation.x = cur.hd; gz += ((out.gaze || 0) - gz) * Math.min(1, dt * 5); head.rotation.y = Math.max(-1.25, Math.min(1.25, -cur.sy * 0.65 + cur.hr + gz)); bl -= dt; lids.visible = bl < 0.12; if (bl < 0) bl = 1.6 + Math.random() * 4; root.rotation.x = 0;
     for (const [j, v] of [[J.armL, cur.al], [J.armR, cur.ar]]) { j.a.rotation.set(v[0], 0, v[1]); j.b.rotation.set(v[2], 0, v[3]); }
     for (const [j, v] of [[J.legL, cur.ll], [J.legR, cur.lr]]) { j.a.rotation.set(v[0], 0, v[2] || 0); j.b.rotation.x = v[1]; j.foot.rotation.x = Math.max(-0.5, Math.min(0.75, -(v[0] + v[1]) * (cur.hx > 1 ? 0 : 0.75) - Math.min(0.9, cur.hx) * 0.75 + (cur.hx > 1 ? 0.7 : 0))); }
   };
-  const out = { root, hip, head, chest, animate, joints: J, gaze: 0 };
+  const out = { mensch: echt ? root.children.find((o) => o.isSkinnedMesh) : null, root, hip, head, chest, animate, joints: J, gaze: 0 };
   animate(0, 0);
   return out;
 }
@@ -271,16 +287,23 @@ export function buildFigure(look = {}) {
 const pick = (a, n) => a[((n % a.length) + a.length) % a.length];
 // Ganze Figur in ihrer jetzigen Haltung als ein einziges Teil (für die Ferne: 1 statt 15 Zeichen-Aufrufe)
 export function stillFigure(fig) {
+  if (fig.mensch) { const m = menschStill(fig.mensch); m.scale.copy(fig.root.scale); return m; }
   const r = fig.root, inv = new THREE.Matrix4(), L = []; r.updateMatrixWorld(true); inv.copy(r.matrixWorld).invert();
   r.traverse((o) => { if (!o.isMesh || !o.visible) return; const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color', 'aFo'].includes(k)) g.deleteAttribute(k); L.push(g.index ? g.toNonIndexed() : g); });
   const m = new THREE.Mesh(mergeGeometries(L), mat()); m.scale.copy(r.scale); L.forEach((g) => g.dispose()); return m;
 }
 export function person(n, kind = 'guest', seated = false) {
   const skin = pick(['#e3b18e', '#c98f68', '#8d5a3b', '#f0c6a6', '#6b4029', '#d9a27c', '#b87a50'], n * 5 + 1), hair = pick(['#2b1c14', '#0f0c0b', '#8a5a2c', '#c9a062', '#5a2a18', '#9a9a9c'], n * 7 + 2), style = pick(['short', 'long', 'bun', 'slick', 'beard', 'long', 'short'], n * 3 + 1), tall = 0.94 + ((n * 37) % 13) / 100;
-  const L = { kind, skin, hair, style, tall, glasses: n % 4 === 1, shoes: '#15120f' };
+  const L = { nr: n, kind, skin, hair, style, tall, glasses: n % 4 === 1, shoes: '#15120f' };
   if (kind === 'croupier') return { ...L, top: 'vest', shirt: '#f1efe9', trim: '#16181f', pants: '#14161b', tall: 1 };
   if (kind === 'clerk') return { ...L, top: 'suit', shirt: pick(['#24385c', '#3b3f4a', '#4a2c3c'], n), trim: pick(['#c22a4a', '#2f6db0', '#d8b25a'], n + 1), pants: '#20242e', tall: 1 };
   if (kind === 'guard') return { ...L, shirt: '#8fa0b8', pants: '#1a1d24', style: undefined, glasses: false };
+  if (kind === 'draussen') {
+    const form = pick(['shirt', 'hoodie', 'jacke', 'hemd', 'shirt', 'jacke', 'hoodie'], n * 3 + 2), frau = style === 'long' || style === 'bun', hut = pick([null, 'cap', null, 'phones', 'muetze', null, null, 'cap', null], n * 5 + 3);
+    if (frau && n % 5 === 0) return { ...L, kind: 'guest', top: 'dress', shirt: pick(['#c9584a', '#3d7f9c', '#d9a53a', '#5c7f4a', '#8a5a9a'], n * 3), pants: skin, shoes: '#f1f2f5' };
+    return { ...L, kind: 'guest', top: 'alltag', form, shirt: pick(['#e9e6df', '#2f4a6b', '#b5473c', '#5e7a52', '#d6a23e', '#23262d', '#8aa4b8', '#7a4a66', '#c9c3b4'], n * 5 + 2), trim: pick(['#3d4b5c', '#7a5236', '#2c3a2f', '#8a2f2f', '#c2a878', '#1f2329'], n * 7 + 1), pants: pick(['#3a4f70', '#23262e', '#5a6f8c', '#6b5f4c', '#2b3548', '#8a8578'], n * 3 + 4), shoes: pick(['#f1f2f5', '#23262e', '#b5473c', '#7a5236', '#e9e6df'], n + 1), kurz: form === 'shirt' && n % 3 === 0,
+      hut, hutf: pick(['#b5473c', '#23262d', '#2f5a8a', '#d6a23e', '#e9e6df'], n * 3 + 1), sonne: n % 5 === 2, glasses: n % 7 === 3, ruck: n % 3 === 1 ? pick(['#2f4a6b', '#4a4f45', '#8a3a30', '#23262d'], n) : null, schal: form === 'jacke' && n % 4 === 2 ? pick(['#b5473c', '#d6a23e', '#5e7a52'], n) : null };
+  }
   if (!seated && (style === 'long' || style === 'bun')) return { ...L, top: 'dress', shirt: pick(['#a3142f', '#123f63', '#1c5a43', '#5b2a78', '#c08a2a', '#1a1a20'], n * 3), pants: skin, shoes: '#1a1014' };
   return { ...L, top: 'suit', shirt: pick(['#1d2230', '#4b2330', '#2f4a43', '#6b5a43', '#5a6172', '#e4dfd3'], n * 5), trim: pick(['#c22a4a', '#d8b25a', '#2f6db0', '#5b2a78'], n), pants: pick(['#1a1d26', '#2b2a30', '#3a3227'], n) };
 }

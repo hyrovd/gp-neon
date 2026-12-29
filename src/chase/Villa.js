@@ -1,11 +1,11 @@
-import { villaInnen } from './VillaInnen.js?v=20261229103805';
-import { flaeche, laubwerk } from './Details.js?v=20261229103805';
+import { villaInnen } from './VillaInnen.js?v=20261229122943';
+import { flaeche, laubwerk } from './Details.js?v=20261229122943';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildStreetCar } from './StreetCar.js?v=20261229103805';
-import { gtLook } from '../progress/ChaseTuning.js?v=20261229103805';
-import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261229103805';
-import { einkleiden, innenFertig, innenNr, innenStoff, nachFarbe } from './Raeume.js?v=20261229103805';
+import { buildStreetCar } from './StreetCar.js?v=20261229122943';
+import { gtLook } from '../progress/ChaseTuning.js?v=20261229122943';
+import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261229122943';
+import { einkleiden, innenFertig, innenNr, innenStoff, nachFarbe } from './Raeume.js?v=20261229122943';
 
 // Deine Villa im Freien Leben: drei Stockwerke mit Säulen, Garage, Pool und Garten. Sie steht auf einem freien Platz an der Straße.
 const T = THREE, W = 26, D = 24, FRONT = 9.5;   // Grundstück und Abstand der Hauswand zur Straße
@@ -51,7 +51,7 @@ export function villaSite(P) {
 }
 
 // Wände in die Stadt eintragen (und beim Verlassen wieder herausnehmen)
-export function villaWalls(C, v, xmas) {
+export function villaWalls(C, v) {
   const zu = C.moebelWeg?.(v.x, v.z, 27);   // zuerst räumen, dann die Villa-Wände eintragen
   const F = C.sdf, c = Math.cos(v.yaw), s = Math.sin(v.yaw), cell = C.cell, undo = []; C.roofAt(v.x, v.z); const R = C.roofF, n = Math.round(Math.sqrt(R.length)), half = C.rc ? n * C.rc / 2 : null;
   const loc = (x, z) => { const dx = x - v.x, dz = z - v.z; return [dx * c - dz * s, dx * s + dz * c]; };
@@ -63,11 +63,11 @@ export function villaWalls(C, v, xmas) {
   }
   if (half) for (let x = -24; x <= 24; x++) for (let z = -24; z <= 24; z++) { const wx = v.x + x, wz = v.z + z, [a, b] = loc(wx, wz), i = Math.floor((wx + half) / C.rc), j = Math.floor((wz + half) / C.rc); if (i < 0 || j < 0 || i >= n || j >= n) continue; for (const q of RECTS) if (Math.abs(a - q[0]) <= q[2] && Math.abs(b - q[1]) <= q[3] && R[j * n + i] < q[4]) { undo.push([R, j * n + i, R[j * n + i]]); R[j * n + i] = q[4]; } }
   const gras = C.gras?.weg(v.x, v.z, 25);
-  const garten = festeTeile(C, v.x, v.z, v.yaw, xmas ? [...GARTEN, [10.2, 2.4, 0.9, 0.9]] : GARTEN);
+  const garten = festeTeile(C, v.x, v.z, v.yaw, GARTEN);
   return () => { garten(); gras?.(); for (let k = undo.length - 1; k >= 0; k--) undo[k][0][undo[k][1]] = undo[k][2]; zu?.(); };
 }
 
-export function buildVilla(xmas, hi = false) {
+export function buildVilla(hi = false) {
   const fo = fotoAn('innen'), G = new T.Group(), parts = {}, std = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: 0.75, ...o }), M = {
     wall: std('#f5f1ea'), dark: std('#2b2e35', { roughness: 0.45, metalness: 0.3 }), wood: std('#8a5a34', { roughness: 0.6 }), stone: std('#c9c2b4', { roughness: 0.9 }), lawn: std('#5fa044', { roughness: 1 }), hedge: std('#2f7a3c', { roughness: 1 }), gold: std('#e0b552', { metalness: 0.85, roughness: 0.25 }),
     glass: std('#ffdca6', { emissive: '#ffb765', emissiveIntensity: 0.75, roughness: 0.12, metalness: 0.2 }), rail: new T.MeshStandardMaterial({ color: '#bfe4ff', transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0.2 }), water: std('#23b4dc', { roughness: 0.06, metalness: 0.15, emissive: '#0c6f95', emissiveIntensity: 0.55 }), lamp: new T.MeshBasicMaterial({ color: new T.Color(2.4, 2, 1.3), toneMapped: false }), red: std('#c2303a', { roughness: 0.8 }) };
@@ -94,7 +94,6 @@ export function buildVilla(xmas, hi = false) {
   box('wall', 8.1, 12.3, 0.1, 0.42, -11.1, -1.7); box('water', 8.45, 11.95, 0.36, 0.45, -10.75, -2.05); for (const z of [-9.5, -6.4, -3.3]) for (const x of [8.27, 12.13]) cyl('lamp', 0.07, 0.07, 0.1, x, 0.42, z, 8);
   // Laternen, Büsche, Kugelbäume
   for (const x of [-2.2, 2.2]) for (const z of [4.4, 7.4]) { cyl('dark', 0.05, 0.07, 1.1, x, 0.1, z, 8); put('lamp', new T.SphereGeometry(0.17, 14, 10), x, 1.3, z); } for (const x of [-11.2, 7.4, 9.4, 11.3]) { cyl('wood', 0.09, 0.12, 1.5, x, 0, 5.4, 8); put('hedge', new T.IcosahedronGeometry(0.95, 2), x, 2.1, 5.4); } for (const x of [-3.2, 3.2]) { cyl('gold', 0.42, 0.3, 0.6, x, 0.1, 1, 16); put('hedge', new T.IcosahedronGeometry(0.55, 2), x, 1.05, 1); }
-  if (xmas) { const c = [['#ff3b5c', 'x1'], ['#ffd23a', 'x2'], ['#3b9bff', 'x3']]; c.forEach(([k, m]) => { M[m] = new T.MeshBasicMaterial({ color: new T.Color(k).multiplyScalar(1.8), toneMapped: false }); }); for (let k = 0; k < 36; k++) put(c[k % 3][1], new T.SphereGeometry(0.085, 8, 6), -11.3 + k * 0.53, 4.36 - Math.abs(Math.sin(k * 0.55)) * 0.16, 0.68); for (let k = 0; k < 3; k++) put('hedge', new T.ConeGeometry(1.25 - k * 0.33, 1.5, 16), 10.2, 1 + k * 0.95, 2.4); for (let k = 0; k < 26; k++) { const u = k / 26, r = 1.2 * (1 - u) + 0.08; put(c[k % 3][1], new T.SphereGeometry(0.08, 8, 6), 10.2 + Math.sin(k * 2.4) * r, 0.5 + u * 3, 2.4 + Math.cos(k * 2.4) * r); } }
   if (hi) {   // Marmor, Holz, Naturstein, echte Blätter und Halme
     M.wall.color.set('#f3eee4'); for (const [k, a] of [['wall', 'putz'], ['wood', 'holz'], ['stone', 'stein'], ['lawn', 'rasen'], ['hedge', 'laub']]) if (!fo || k === 'lawn' || k === 'hedge') flaeche(M[k], a); M.hedge.color.set('#3f8040'); M.marble = std('#f7f3ec', { roughness: 0.16 }); if (!fo) flaeche(M.marble, 'marmor');
     // Sockel aus Naturstein, Holzlamellen neben dem Eingang, Marmorstufen, Fensterbänke, Efeu
@@ -112,14 +111,14 @@ export function buildVilla(xmas, hi = false) {
 
 // Farbe -> Foto für die Möbel innen
 const VILLA_KARTE = {
-  wandputz: '#ece3d4 #e9e1d3 #ece7de', edelholz: '#6b4226 #7d5030 #7d4d2c #6b3f22', eiche: '#8a5e3a #c79f6c #e9e4da #dcd5c6', teppich: '#a3142f', naturstein: '#8d8a86', samt: '#7a5a8a #31486b #3a5680',
-  wolle: '#2f4f7a #d8cdb8 #2c3c66 #8f7fb0 #a08a5c #e9d8b8 #e9edf5 #1f7a4d #25935c #ffd23a', leder: '#c22a4a #e4dccb',
+  wandputz: '#ece3d4 #e9e1d3 #ece7de', edelholz: '#6b4226 #7d5030', rosenholz: '#7d4d2c #6b3f22', eiche: '#8a5e3a #e9e4da #dcd5c6', kirschholz: '#c79f6c', teppich: '#a3142f', naturstein: '#8d8a86', samt: '#7a5a8a #31486b #3a5680',
+  wolle: '#8f7fb0 #a08a5c #1f7a4d #25935c #ffd23a', boucle: '#d8cdb8 #e9d8b8 #e9edf5', cord: '#2f4f7a #2c3c66', leder: '#c22a4a', lederweiss: '#e4dccb',
 };
 
 // Innen: Marmorhalle mit Wohnbereich, Kamin, Küche, Schlafzimmer, Whirlpool, Pokalen und deinem Neon GT auf der Drehscheibe
 export function furnishVilla(L, R, { G, W, D, H, px, box, mat, glow, act, sofa, chair, table, plant, lamp, win }) {
   R.fotos = L.fotos = fotoLaden('innen', L.P.game.settings.data.graphics.quality); const fo = fotoAn('innen');
-  const gold = mat('#e0b552', { metalness: 0.85, roughness: 0.25 }), white = mat('#f6f3ee', { roughness: 0.3 }), black = mat('#14161b', { roughness: 0.35 }), weiss = fo ? innenStoff(mat('#f6f3ee', { roughness: 0.28 }), 'marmor', { g: 0.5 }) : white, granit = fo ? innenStoff(mat('#1c1f25', { roughness: 0.22 }), 'betonboden', { g: 0.5 }) : black, wood = mat('#6b4226', { roughness: 0.55 }), mesh = (g, m, x, y, z) => { const q = new T.Mesh(g, m); q.position.set(x, y, z); q.receiveShadow = true; G.add(q); return q; };
+  const gold = mat('#e0b552', { metalness: 0.85, roughness: 0.25 }), white = mat('#f6f3ee', { roughness: 0.3 }), black = mat('#14161b', { roughness: 0.35 }), weiss = fo ? innenStoff(mat('#f6f3ee', { roughness: 0.28 }), 'marmorhell', { g: 0.5 }) : white, granit = fo ? innenStoff(mat('#1c1f25', { roughness: 0.22 }), 'granit', { g: 0.5 }) : black, wood = mat('#6b4226', { roughness: 0.55 }), mesh = (g, m, x, y, z) => { const q = new T.Mesh(g, m); q.position.set(x, y, z); q.receiveShadow = true; G.add(q); return q; };
   for (const z of [-3.2, -6.6, -10, -15]) win(z, -1); for (const z of [-3, -6.4, -9.8]) win(z, 1); for (const x of [-7.5, 7.5]) for (const z of [-5, -14]) lamp(x, z);
   // Säulen, Kronleuchter, roter Teppich
   for (const x of [-2.6, 2.6]) for (const z of [-3.4, -8.4]) { mesh(new T.CylinderGeometry(0.24, 0.28, H, 20), weiss, x, H / 2, z); mesh(new T.CylinderGeometry(0.36, 0.36, 0.16, 20), gold, x, 0.08, z); mesh(new T.CylinderGeometry(0.34, 0.28, 0.16, 20), gold, x, H - 0.1, z); R.solids.push({ x0: x - 0.28 + px, x1: x + 0.28 + px, z0: z - 0.28, z1: z + 0.28, low: false }); }

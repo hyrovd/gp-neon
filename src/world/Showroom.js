@@ -1,16 +1,15 @@
-import { freeOld } from '../utils/free.js?v=20261229103805';
+import { freeOld } from '../utils/free.js?v=20261229122943';
 import * as THREE from 'three';
-import { vorwaermen } from '../utils/vorwaermen.js?v=20261229103805';
-import { lade } from '../ui/Lade.js?v=20261229103805';
-import { makeXmas, isXmas } from './Xmas.js?v=20261229103805';
+import { vorwaermen } from '../utils/vorwaermen.js?v=20261229122943';
+import { lade } from '../ui/Lade.js?v=20261229122943';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { createCarModel } from '../car/CarModel.js?v=20261229103805';
-import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261229103805';
-import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261229103805';
-import { HomeStage } from './HomeStage.js?v=20261229103805';
-import { baueWerkstatt } from './Werkstatt.js?v=20261229103805';
-import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261229103805';
+import { createCarModel } from '../car/CarModel.js?v=20261229122943';
+import { ultraPaint, ultraHelmet, tyreText } from '../car/UltraCar.js?v=20261229122943';
+import { addSponsorDecals } from '../car/SponsorDecals.js?v=20261229122943';
+import { HomeStage } from './HomeStage.js?v=20261229122943';
+import { baueWerkstatt } from './Werkstatt.js?v=20261229122943';
+import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261229122943';
 
 // Weicher Schatten direkt unter dem Auto (Reifen stehen auf dem Boden statt zu schweben)
 let contactTex = null;
@@ -199,18 +198,6 @@ export class Showroom {
 
     this.werkstatt = baueWerkstatt(); s.add(this.werkstatt); teile.push(...this.werkstatt.userData.foto);
 
-    // Weihnachten: Christbaum neben dem Auto, Socken am Boden, Schnee
-    if (isXmas()) { this.xmas = makeXmas(); s.add(this.xmas.group); }
-  }
-
-  #xmasFrame(dt) {
-    const x = this.xmas;
-    if (!x) return;
-    const n = this.lineup?.pos?.length || 0;
-    // neben der Auto-Reihe bzw. neben dem Drehteller (rechts hinten)
-    if (n) x.tree.position.set(((n - 1) / 2) * 3.1 + 1.9, 0, -3.4);
-    else x.tree.position.set(2.2, 0, -5.2);
-    x.update(Math.min(dt || 0.016, 0.05), performance.now() / 1000);
   }
 
   #controls() {
@@ -452,13 +439,11 @@ export class Showroom {
       this.camera.zoom = zoom;   // zoomen statt wegfahren, sonst verschwinden die Autos im Nebel
       this.camera.setViewOffset(innerWidth, innerHeight, -innerWidth * ox, innerHeight * this.offsetY, innerWidth, innerHeight);
       for (const r of this.lineup.rings) if (r.userData.empty) r.material.opacity = 0.35 + 0.3 * Math.sin(t * 3);
-      this.#xmasFrame(dt);
       (this.draw ? this.draw(this.scene, this.camera, dt) : this.renderer.render(this.scene, this.camera));
       this.#placeTags();
       return;
     }
     if (this.autoRotate) this.angle += dt * 0.25;
-    this.#xmasFrame(dt);
     this.turntable.rotation.y = this.angle;
     const dist = innerWidth < innerHeight ? 13 : 9.5;
     const t = performance.now() / 1000;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { Topf, box } from '../world/Topf.js?v=20261229103805';
-import { KRATZ } from './Wetter.js?v=20261229103805';
-import { Smoke, SkidMarks } from '../race/RaceFX.js?v=20261229103805';
+import { Topf, box } from '../world/Topf.js?v=20261229122943';
+import { KRATZ } from './Wetter.js?v=20261229122943';
+import { Smoke, SkidMarks } from '../race/RaceFX.js?v=20261229122943';
 
 // Effekte der Verfolgungsjagd: Lichtbalken mit Blitzmuster, Lichtschein auf der Straße, Reifenqualm und -spuren,
 // Funkenregen mit Streifen, Glassplitter und Dampf aus dem kaputten Auto.
@@ -58,9 +58,9 @@ export class JagdFX {
   // Räder: seitliches Rutschen, hartes Bremsen und Durchdrehen machen Qualm und Spuren
   #reifen(c, dt, ich) {
     const ph = c.physics, sp = Math.abs(ph.speed), seit = Math.abs(ph.velocity.dot(ph.right)), vor = this.letzt.get(c) || 0, brems = Math.max(0, (vor - sp) / Math.max(dt, 0.001)); this.letzt.set(c, sp); if (c.hop?.air) return;
-    const start = ich && c.controls?.throttle > 0.8 && sp < 9 && sp > 0.6 ? 0.5 : 0, k = Math.min(1, Math.max(0, (seit - 2.1) / 5) + (brems > 16 && sp > 7 ? 0.45 : 0) + start); if (k < 0.05 || sp < 0.8) { if (this.spur) for (const s of [0, 1]) this.spur.add(c.id * 2 + s, V.set(0, -9, 0), ph.right, 0); return; }
+    const start = ich && c.controls?.throttle > 0.8 && sp < 9 && sp > 0.6 ? 0.12 : 0, k = Math.min(1, Math.max(0, (seit - 2.1) / 5) + (brems > 16 && sp > 7 ? 0.45 : 0) + start), qualm = Math.max(0, k - 0.3) / 0.7; if (k < 0.05 || sp < 0.8) { if (this.spur) for (const s of [0, 1]) this.spur.add(c.id * 2 + s, V.set(0, -9, 0), ph.right, 0); return; }
     for (const s of [0, 1]) {
-      W.copy(ph.position).addScaledVector(ph.forward, -1.35).addScaledVector(ph.right, s ? 0.82 : -0.82); this.spur?.add(c.id * 2 + s, W, ph.right, Math.min(1, k + 0.2)); if (Math.random() < k * dt * (ich ? 75 : 26)) { this.rauch.emit(W, ph.velocity, Math.min(1, 0.55 + k * 0.6), this.nacht ? C.setRGB(0.66, 0.67, 0.74) : null); }
+      W.copy(ph.position).addScaledVector(ph.forward, -1.35).addScaledVector(ph.right, s ? 0.82 : -0.82); this.spur?.add(c.id * 2 + s, W, ph.right, Math.min(1, k + 0.2)); if (Math.random() < qualm * dt * (ich ? 26 : 9)) { this.rauch.emit(W, ph.velocity, 0.35 + qualm * 0.4, this.nacht ? C.setRGB(0.66, 0.67, 0.74) : null); }
     }
   }
   // Aufprall: Funken in Fahrtrichtung, Glas bei starken Treffern

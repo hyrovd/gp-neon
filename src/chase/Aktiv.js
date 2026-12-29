@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person } from './Figure.js?v=20261229103805';
-import { writeSave } from '../utils/storage.js?v=20261229103805';
-import { MEHR, Pizza, Rennen, Kart, Skate, Zip, Helme, Auftraege } from './AktivMehr.js?v=20261229103805';
+import { buildFigure, person } from './Figure.js?v=20261229122943';
+import { writeSave } from '../utils/storage.js?v=20261229122943';
+import { MEHR, Pizza, Rennen, Kart, Skate, Zip, Helme, Auftraege } from './AktivMehr.js?v=20261229122943';
 
 // Aktivitäten in Apex City: Taxi fahren, Körbe werfen, Jetski-Rennen, Fallschirm. Jede hat einen Ort mit Ring, einen Rekord und ein paar Coins.
 const T = THREE, V = new T.Vector3();
@@ -55,10 +55,10 @@ export class Aktiv {
     if (strasse && d > 45) { const f = this.P.player.physics.forward, r = this.P.city.net.route(p.x, p.z, q.x, q.z, 34, this.memo, f.x, f.z); x = r.x; z = r.z; }
     this.pfeil.visible = d > 7; this.pfeil.position.set(p.x, p.y + hoch + Math.sin(this.t * 4) * 0.08, p.z); const w = Math.atan2(x - p.x, z - p.z); this.pfeil.rotation.y += wrap(w - this.pfeil.rotation.y) * 0.2; return d;
   }
-  action() { return this.an?.action?.() || null; }
+  action() { return this.an ? this.an.action?.() || null : this.spiele.zip.nah(); }
   get lenkt() { return !!this.an?.oben; }
   update(dt) {
-    if (this.nachlauf) this.nachlauf = this.nachlauf.filter((f) => f(dt)); if (dt) this.helme.update(dt); if (!this.an || !dt) return; if (this.P.over) { this.ende(); return; }
+    this.spiele.zip.sicht(); if (this.nachlauf) this.nachlauf = this.nachlauf.filter((f) => f(dt)); if (dt) this.helme.update(dt); if (!this.an || !dt) return; if (this.P.over) { this.ende(); return; }
     { const c = this.g.camera.position, s = this.saeule; s.material.uniforms.k.value = weich((Math.hypot(c.x - s.position.x, c.z - s.position.z) - s.scale.x * 1.2) / 9); }   // steht man davor, wird die Säule durchsichtig
     this.t += dt; this.an.update(dt); if (this.an && Math.floor(this.t) !== this.sek) { this.sek = Math.floor(this.t); if (this.P.duo) this.melde(this.punkte); }
   }

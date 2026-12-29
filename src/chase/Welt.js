@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { COUPS } from './Coup.js?v=20261229103805';
-import { writeSave } from '../utils/storage.js?v=20261229103805';
-import { Smartphone } from './Smartphone.js?v=20261229103805';
-import { Auswahl } from './Auswahl.js?v=20261229103805';
-import { F1Gelaende, f1Platz } from './F1Gelaende.js?v=20261229103805';
-import { StadionRennen, ST } from './Stadion.js?v=20261229103805';
-import { Aktiv, AKTIV } from './Aktiv.js?v=20261229103805';
+import { COUPS } from './Coup.js?v=20261229122943';
+import { writeSave } from '../utils/storage.js?v=20261229122943';
+import { Smartphone } from './Smartphone.js?v=20261229122943';
+import { Auswahl } from './Auswahl.js?v=20261229122943';
+import { F1Gelaende, f1Platz } from './F1Gelaende.js?v=20261229122943';
+import { StadionRennen, ST } from './Stadion.js?v=20261229122943';
+import { Aktiv, AKTIV } from './Aktiv.js?v=20261229122943';
 
 // Eine Welt: Orte in Apex City, an denen Rennen und Coups starten, und das Handy zum Springen (Taste T).
 const T = THREE;
@@ -97,7 +97,7 @@ export class Welt {
     const c = this.P.auge, k = 1 + Math.sin(this.L.time * 3) * 0.07; this.group.visible = !this.L.away;
     for (const o of this.orte) if (o.G) { const d = Math.hypot(o.x - c.x, o.z - c.z); o.G.visible = d < 260; o.ring.scale.set(k, 1, k); const q = Math.min(2.4, Math.max(1, d / 16)); o.schild.scale.set(2.8 * q, 0.7 * q, 1); o.schild.position.y = 3.2 + q * 0.4; o.schild.visible = d > 7; }
   }
-  draw(x, H, k) { for (const o of this.orte) { if (!o.los) continue; x.save(); x.translate((o.x + H) * k, (o.z + H) * k); x.rotate(-(Math.PI + this.P.mapYaw)); x.font = '10px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.icon, 0, 0); x.restore(); } this.aktiv?.draw(x, H, k); }
+  draw(x, H, k) { for (const o of this.orte) { if (!o.los) continue; x.save(); x.translate((o.x + H) * k, (o.z + H) * k); x.rotate(-(Math.PI + this.P.mapYaw)); x.font = '10px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.icon, 0, 0); x.restore(); } this.aktiv?.draw(x, H, k); this.L.aufzug?.draw(x, H, k, this.P.mapYaw); }
   dispose() { this.wahl.dispose(); this.P.wahl = null; this.tel.dispose(); this.aktiv?.dispose(); this.arena?.dispose(); this.f1?.dispose(); }
 }
 const L_enter = (L, d) => L.enter(d);

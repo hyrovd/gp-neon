@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { festeTeile } from './Villa.js?v=20261229103805';
-import { buildFigure } from './Figure.js?v=20261229103805';
-import { TEAMS } from '../config.js?v=20261229103805';
-import { innenFertig, innenStoff } from './Raeume.js?v=20261229103805';
+import { festeTeile } from './Villa.js?v=20261229122943';
+import { buildFigure } from './Figure.js?v=20261229122943';
+import { TEAMS } from '../config.js?v=20261229122943';
+import { innenFertig, innenStoff } from './Raeume.js?v=20261229122943';
 
 // F1-Gelände in Apex City: Tor, Vorplatz und offene Boxengarage. Man läuft hinein und steigt ins eigene F1-Auto.
 // Örtlich: z zeigt zur Straße (0 = Garagentor), x nach rechts.
@@ -62,7 +62,7 @@ export class F1Gelaende {
     try { auto(0, -5.2, (q) => g.showroom.copyCar(q)); } catch (e) { console.warn('F1-Auto', e); }
     const andere = Object.values(TEAMS).filter((t) => t.colors?.primary !== haupt).slice(0, 2); andere.forEach((t, i) => { try { auto(i ? 8.2 : -8.2, -5.4, (q) => q.add(g.showroom.teamAuto(t.colors))); } catch (e) { console.warn('F1-Auto', e); } });
     // Mechaniker und Anmeldung
-    this.leute = [[-1.9, -7.3, 0.7, 'type'], [2.2, -3.4, -1.9, 'talk'], [-6.3, -3.8, -1.4, 'talk'], [6.4, -7, 1.8, 'type'], [14.5, 1.1, 0, 'talk']].map(([x, z, ry, pose], k) => { const f = buildFigure({ shirt: k === 4 ? '#ffffff' : haupt, trim: '#ffffff', pants: '#1b1e27', kind: 'driver' }); f.root.position.set(x, z < 0 ? 0.07 : 0.05, z); f.root.rotation.y = ry; G.add(f.root); return { f, pose, k }; });
+    this.leute = [[-1.9, -7.3, 0.7, 'type'], [2.2, -3.4, -1.9, 'talk'], [-6.3, -3.8, -1.4, 'talk'], [6.4, -7, 1.8, 'type'], [14.5, 1.1, 0, 'talk']].map(([x, z, ry, pose], k) => { const f = buildFigure({ shirt: k === 4 ? '#ffffff' : haupt, trim: '#ffffff', pants: '#1b1e27', kind: 'driver', mensch: ['Construction_Male_03', 'Male_Adult_01', 'Construction_Male_03', 'Business_Male_02', 'Business_Female_01'][k] }); f.root.position.set(x, z < 0 ? 0.07 : 0.05, z); f.root.rotation.y = ry; G.add(f.root); return { f, pose, k }; });
     innenFertig(G);
   }
   welt(x, z) { const s = Math.sin(this.v.yaw), c = Math.cos(this.v.yaw); return { x: this.v.x + x * c + z * s, z: this.v.z - x * s + z * c }; }

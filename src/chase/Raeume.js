@@ -1,7 +1,7 @@
 import * as T from 'three';
-import { Topf, box, cyl, kugel } from '../world/Topf.js?v=20261229103805';
-import { fest } from '../world/Leute.js?v=20261229103805';
-import { TOEPFE, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoLaden } from '../utils/foto.js?v=20261229103805';
+import { Topf, box, cyl, kugel } from '../world/Topf.js?v=20261229122943';
+import { fest } from '../world/Leute.js?v=20261229122943';
+import { TOEPFE, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoLaden } from '../utils/foto.js?v=20261229122943';
 
 // Einrichtung für die Zimmer im Freien Leben. Alles Kleine wird je Raum zu einem Mesh zusammengefasst (schnell).
 const PI = Math.PI, BUNT = ['#c22a4a', '#2f6db0', '#ffd23a', '#2f8a4a', '#7a3cff', '#ff7a1a', '#f6f4ef', '#22252c'];
@@ -16,9 +16,14 @@ const SORTE = {   //  m     k     r    e     g    b
   leder: [0.8, 1.1, 1.4, 0, 0.6, 0], wandputz: [1.6, 2.4, 2.4, 0, 0.5, 0.5], beton: [2.6, 1.9, 2.5, 0.15, 0.5, 0.6], betonboden: [2.2, 0.7, 1.8, 0, 0.5, 0.4],
   riffel: [0.9, 0.8, 1.6, 0, 0.5, 0], stahl: [2.2, 1, 2.5, 0, 0.4, 0], ziegelrot: [1.1, 0.9, 1.2, 0.3, 0.6, 0.8], naturstein: [1.9, 0.95, 1, 0.35, 0.6, 0.9],
   bretterhell: [1.3, 1, 1.3, 0.3, 0.6, 0.7], wolle: [0.55, 1.1, 2, 0, 0.6, 0.4],
+  marmorhell: [2.4, 1.5, 2.2, 0.15, 0.45, 0.8], marmorader: [2.4, 1.3, 2.2, 0.2, 0.45, 0.8], terrazzo: [1.8, 1, 1.6, 0.2, 0.45, 0.9], granit: [1.8, 1, 1.5, 0.2, 0.45, 0.7], fliesenblau: [1.6, 0.9, 2, 0.4, 0.45, 0.9], fliesenweiss: [1.6, 0.9, 2, 0.1, 0.45, 0.6],
+  fischparkett: [2, 1.2, 2.2, 0.35, 0.5, 0.8], diagparkett: [2, 1.2, 2.2, 0.35, 0.5, 0.8], laminat: [2, 1.1, 1.8, 0.35, 0.5, 0.8], dielendunkel: [2, 1.1, 2.2, 0.4, 0.5, 0.8], nussbaum: [1.3, 1, 2, 0.3, 0.5, 0.6], kirschholz: [1.3, 1, 2, 0.3, 0.5, 0.6], rosenholz: [1.3, 1, 2, 0.3, 0.5, 0.6], paneel: [1.8, 1, 1.8, 0.3, 0.5, 0.7],
+  tapetealt: [1.4, 0.9, 1.4, 0.2, 0.5, 0.7], decke: [2.4, 1, 1.6, 0, 0.5, 0.4], garagenboden: [2.6, 0.9, 1.4, 0.15, 0.5, 0.5], terrakotta: [1.8, 1, 1.8, 0.4, 0.5, 0.8], lederweiss: [0.8, 1.1, 1.4, 0, 0.6, 0], lederbraun: [0.8, 1.1, 1.4, 0.2, 0.6, 0.2],
+  blumenstoff: [1.3, 1.6, 2.2, 0, 0.6, 0.2], karo: [0.7, 1, 1.2, 0, 0.6, 0], boucle: [0.6, 1, 1.8, 0, 0.6, 0.3], cord: [0.6, 1, 1.8, 0, 0.6, 0.3], leinen: [0.6, 1, 1.4, 0, 0.6, 0.3], gummimatte: [1, 0.9, 1.4, 0, 0.5, 0.2],
+  blechplatte: [1.8, 0.9, 1.6, 0, 0.5, 0.3], blechblau: [1.8, 0.9, 1.6, 0, 0.5, 0.3], gitterrost: [1, 1, 1.6, 0.2, 0.5, 0.5], ziegeldunkel: [1.3, 1, 1.3, 0.35, 0.6, 0.9], ziegelweiss: [1.3, 1, 1.3, 0.2, 0.6, 0.8], sandstein: [1.6, 1, 1.2, 0.3, 0.6, 0.8], stuck: [1.6, 1.4, 1.8, 0, 0.5, 0.4], putzgrob: [1.6, 1.3, 1.6, 0, 0.5, 0.5], betonschicht: [2.4, 1.2, 1.8, 0.15, 0.5, 0.6], rolltor: [1.8, 1, 1.6, 0, 0.5, 0.4], klinker: [1.4, 1, 1.3, 0.3, 0.6, 0.8],
 };
-const FASER = { edelholz: 1, bretterhell: 1, parkett: 2, eiche: 2 };   // Maserung im Foto: 1 = waagrecht, 2 = senkrecht
-const INNEN = TOEPFE.innen, nr = (foto) => INNEN.indexOf(foto);
+const FASER = { edelholz: 1, bretterhell: 1, parkett: 2, eiche: 2, kirschholz: 1, laminat: 1, dielendunkel: 1, nussbaum: 2, rosenholz: 2 };   // Maserung im Foto: 1 = waagrecht, 2 = senkrecht
+const INNEN = TOEPFE.innen, nr = (foto) => INNEN.nr(foto);
 
 // Material für Fotos vorbereiten. foto = Name (die Geometrie bekommt ihre Nummer später von innenFertig) oder null (Nummern stehen schon in der Geometrie).
 //   m, k, r, g: Faktoren auf die Werte oben · ver: fester Versatz in Metern · still: false für Türen und alles, was sich bewegt
@@ -80,9 +85,9 @@ export function innenFertig(G) { if (fotoAn('innen')) G.traverse((o) => { const 
 
 // Farben der Möbel und Zimmer im Freien Leben
 const KARTE = {
-  eiche: '#7a5232 #8a5e3a #8a5a34 #7a4c2a #6b4a2f #8d6640 #c79f6c', edelholz: '#5a3a22 #2a1a10 #4a2c1c #3a2a1e #6b3f22 #2a1e16', wolle: '#d86a5a #c65a4c #f1e7d0 #5a6f9a #2b3a55', samt: '#b81a38 #8f1129 #5b2a78', leder: '#8a3f4a #3f6b5a', marmor: '#d9c7ab', wandputz: '#ece7de',
+  eiche: '#7a5232 #8a5e3a #7a4c2a', nussbaum: '#8a5a34 #8d6640', kirschholz: '#c79f6c', dielendunkel: '#6b4a2f', edelholz: '#5a3a22 #4a2c1c #6b3f22', rosenholz: '#2a1a10 #3a2a1e #2a1e16', wolle: '#c65a4c #2b3a55', boucle: '#d86a5a #f1e7d0', cord: '#5a6f9a', samt: '#b81a38 #8f1129 #5b2a78', leder: '#3f6b5a', lederbraun: '#8a3f4a', marmorhell: '#d9c7ab', wandputz: '#ece7de',
 };
-const BODEN = { flat: ['parkett', '#7d5637'], cafe: ['schach', '#d3c5b0'], shop: ['fliesen', '#d2d7dc'] };
+const BODEN = { flat: ['fischparkett', '#8a6240'], cafe: ['schach', '#d3c5b0'], shop: ['terrazzo', '#d2d7dc'] };
 
 // Wandmuster: Ziegel (Café), Tapete (Wohnung), Paneele (Laden), dunkle Platten (Disco)
 export function wandBild(kind) {
@@ -171,7 +176,7 @@ export function einrichten(kind, { G, W, D, H, px, R, glow, act, sofa, table, ch
   if (fo) {   // Boden, Wände, Möbel aus Life.js: echte Dielen, Fliesen und Ziegel statt gemalter
     const boden = G.children.find((o) => o.geometry?.type === 'PlaneGeometry' && o.material.map).material, wand = new Set(G.children.filter((o) => o.geometry?.type === 'BoxGeometry' && o.material.map).map((o) => o.material)), [bf, bc] = BODEN[kind] || [];
     if (bf) { boden.map.dispose(); boden.map = null; boden.color.set(bc); innenStoff(boden, bf, { g: 0.7 }); } else innenStoff(boden, 'fliesen', { k: 0.8, g: 0.4 });
-    for (const w of wand) if (kind === 'cafe') { w.map.dispose(); w.map = null; w.color.set('#7d4a37'); innenStoff(w, 'ziegelrot'); } else innenStoff(w, kind === 'disco' ? 'stahl' : 'wandputz', kind === 'disco' ? { k: 0.7 } : {});
+    for (const w of wand) if (kind === 'cafe') { w.map.dispose(); w.map = null; w.color.set('#7d4a37'); innenStoff(w, 'ziegelrot'); } else innenStoff(w, kind === 'disco' ? 'stahl' : kind === 'flat' ? 'blumenstoff' : 'stuck', kind === 'disco' ? { k: 0.7 } : kind === 'flat' ? { k: 0.7 } : {});
     einkleiden(G, kind === 'shop' ? { ...KARTE, samt: '#a3142f', eiche: '#e3d9c8', wolle: BUNT.join(' ') } : KARTE);
   }
   const a = nachFarbe(m.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, envMapIntensity: 0.3, side: T.DoubleSide })), kind === 'shop' ? { ...KARTE, wolle: '#e3d9c8' } : KARTE, stoffe); a.name = 'Einrichtung'; G.add(a); innenFertig(G); if (!l.leer) G.add(l.mesh(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new T.Color(1.25, 1.25, 1.25), side: T.DoubleSide })));

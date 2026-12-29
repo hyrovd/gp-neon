@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoNr, F, TOEPFE } from '../utils/foto.js?v=20261229103805';
-import { lineAttributes } from './UltraRoad.js?v=20261229103805';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoNr, F, TOEPFE } from '../utils/foto.js?v=20261229122943';
+import { lineAttributes } from './UltraRoad.js?v=20261229122943';
 
 // Echte Fotos auf Strecke, Boden, Bauten und Bäumen der F1-Strecken (Topf 'f1').
 // Alle Funktionen tun auf Niedrig nichts: dort bleibt alles wie gemalt.
@@ -57,6 +57,8 @@ export const eben = (mat, foto, opts) => stoff(mat, foto, { m: 3, ...opts, eben:
 const MASS = {
   asphalt: [5, 0.9, 0.8], asphaltAlt: [7, 0.9, 0.7], beton: [4, 1, 1], betonboden: [4, 0.9, 0.7], gehweg: [3, 1, 1], pflaster: [2.6, 1, 1], gras: [2.2, 1, 1.5], erde: [3, 1, 1.2], kies: [3, 1, 1.2], sand: [4, 1, 1], fels: [7, 1, 1.4], felsmoos: [5, 1, 1.5], schnee: [6, 0.6, 1],
   ziegelrot: [3.1, 1, 1.2], ziegelhell: [3.4, 1, 1.2], putz: [4, 1, 1], naturstein: [3, 1, 1.3], dachrot: [2.8, 1, 1.3], dachgrau: [3, 1, 1.2], bretter: [2.2, 1, 1.1], wellblech: [2.6, 1, 1.3], fabrikblech: [3, 0.8, 1.3], stahl: [3, 0.45, 0.6], riffel: [1.3, 0.8, 1.2], rinde: [1.6, 1, 1.4], kiefer: [1.6, 1, 1.4], palme: [1.4, 1, 1.2], gummi: [1, 1, 1.2],
+  asphaltbox: [5, 0.9, 0.8], asphaltneu: [5, 0.9, 0.8], asphaltflick: [6, 0.9, 0.8], betonplatten: [4, 1, 1], betonschicht: [4, 1, 1], garagenboden: [4, 0.9, 0.7], ziegelfabrik: [3.2, 1, 1.2], sandblock: [3.2, 1, 1.2], stuck: [4, 1, 1], graslang: [2.4, 1, 1.5], graswild: [2.6, 1, 1.5], grastrocken: [2.6, 1, 1.4], laub: [2.6, 1, 1.3], waldboden: [3, 1, 1.3], matsch: [3, 1, 1.3],
+  felsgrau: [6, 1, 1.4], felswand: [8, 1, 1.5], klippe: [8, 1, 1.5], moosfels: [5, 1, 1.4], schneefest: [5, 0.6, 1.1], schneefeld: [6, 0.6, 1], kiesel: [2.6, 1, 1.2], strandnass: [4, 1, 1], schiefer: [3, 1, 1.2], dachton: [2.8, 1, 1.3], rolltor: [2.6, 1, 1.3], blechplatte: [2.4, 0.8, 1.2], containerblech: [2.6, 1, 1.3], gummimatte: [1.4, 0.9, 1.1], rindetanne: [1.6, 1, 1.4], rindeeiche: [1.6, 1, 1.4],
 };
 export function teile(mat, { lokal = false } = {}) {
   if (!an() || mat.userData.foto) return mat; const glanz = !!mat.isMeshStandardMaterial;

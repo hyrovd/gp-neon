@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { fotoAn, TOEPFE } from '../utils/foto.js?v=20261229103805';
+import { fotoAn, TOEPFE } from '../utils/foto.js?v=20261229122943';
 
 // Sammelt viele gefärbte Einzelteile und macht daraus ein einziges Mesh (ein Zeichen-Aufruf)
 const M = new THREE.Matrix4(), W = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), C = new THREE.Color(), V = new THREE.Vector3(), N3 = new THREE.Matrix3();
@@ -8,7 +8,7 @@ export class Topf {
   // Ort für alle folgenden Teile
   ort(x = 0, y = 0, z = 0, ry = 0) { this.w.makeRotationY(ry).setPosition(x, y, z); return this; }
   // alle folgenden Teile mit diesem Foto aus dem F1-Topf belegen (null = ohne); wirkt nur mit einem Material aus F1Foto.teile()
-  mit(foto = null) { if (!fotoAn('f1')) return this; this.f ||= new Array(this.p.length / 3).fill(-1); this.fn = foto ? TOEPFE.f1.indexOf(foto) : -1; return this; }
+  mit(foto = null) { if (!fotoAn('f1')) return this; this.f ||= new Array(this.p.length / 3).fill(-1); this.fn = foto ? TOEPFE.f1.nr(foto) : -1; return this; }
   add(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
     M.compose(P.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), S).premultiply(this.w); this.#rein(geo, M, color); return this;
   }

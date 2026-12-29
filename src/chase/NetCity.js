@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, F } from '../utils/foto.js?v=20261229103805';
-import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261229103805';
-import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261229103805';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, F } from '../utils/foto.js?v=20261229122943';
+import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261229122943';
+import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261229122943';
 
 // Stadt mit freiem Straßen-Netz (Kreuzungen + Kanten statt Gitter): Grundlage für Follower City und die große Stadt.
 // map (alles in Metern): { w, h, cell, ox, oz, grid (0 frei, 1 niedrig, 2 hoch, 3 Wasser), nodes [[x, z]], edges [[a, b, breite, art, name, [x, z, …]]], roads [[breite, _, [x, z, …]]] }
@@ -384,7 +384,7 @@ float rdAt(vec2 q) { return texture2D(uMap, ${this.uvGlsl.replace('vWp.xz', 'q')
         float far = clamp(length(vViewPosition) / 90.0, 0.0, 1.0);
         float n1 = iN(p * 0.16), n2 = iN(p * 1.3), n3 = mix(iN(p * 19.0), 0.5, far), n4 = mix(iN(p * 47.0), 0.5, far);
         vec3 c = vec3(0.052, 0.054, 0.06) * (0.72 + n1 * 0.4 + n2 * 0.22) * (0.75 + n3 * 0.3 + n4 * 0.25);
-        ${fo ? `fotoWelt(vWp, vec3(0.0, 1.0, 0.0)); if (uFA > 0.5) c = max(fotoNatur(vec3(0.066, 0.065, 0.066) * (0.62 + n1 * 0.6 + n2 * 0.18), ${F('stadt', 'asphalt')}, 3.2, 1.55, 1.5), vec3(0.008));` : ''}
+        ${fo ? `fotoWelt(vWp, vec3(0.0, 1.0, 0.0)); float flk = step(0.8, iN(floor(p / vec2(3.1, 2.3)) * 3.7)), sth = iH(floor(p / 100.0 + 0.5) + 11.0); int fli = flk > 0.5 ? (sth < 0.5 ? ${F('stadt', 'asphaltneu')} : ${F('stadt', 'asphaltgrob')}) : sth < 0.55 ? ${F('stadt', 'asphalt')} : sth < 0.8 ? ${F('stadt', 'asphaltflick')} : ${F('stadt', 'asphaltbox')}; if (uFA > 0.5) c = max(fotoNatur(vec3(0.066, 0.065, 0.066) * (0.62 + n1 * 0.6 + n2 * 0.18), fli, 3.2, 1.55 - 0.4 * flk, 1.5), vec3(0.008));` : ''}
         float patchy = smoothstep(0.66, 0.68, iN(floor(p / vec2(5.0, 3.5)) * 3.7)); c *= 1.0 - patchy * 0.28;       // geflickte Stellen
         float cr = abs(iN(p * 0.42 + 9.0) - 0.5) + 0.03 * n2; c *= 1.0 - (1.0 - smoothstep(0.0, 0.012, cr)) * 0.5 * (1.0 - far);   // Risse
         float wear = 0.62 + 0.38 * smoothstep(0.25, 0.6, iN(p * 2.3) * 0.7 + n3 * 0.3);

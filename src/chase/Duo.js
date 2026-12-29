@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildFigure } from './Figure.js?v=20261229103805';
-import { nameTag } from '../online/Friends.js?v=20261229103805';
-import { validAvatar } from '../utils/avatar.js?v=20261229103805';
+import { buildFigure } from './Figure.js?v=20261229122943';
+import { nameTag } from '../online/Friends.js?v=20261229122943';
+import { validAvatar } from '../utils/avatar.js?v=20261229122943';
 
 // Der große Coup ZU ZWEIT. Läuft über denselben Raum wie die Freunde-Rennen:
 //  d  = mein Zustand (Position, Auto, Haltung …), ev = wichtige Ereignisse (werden wiederholt, bis sie angekommen sind),
@@ -10,7 +10,7 @@ import { validAvatar } from '../utils/avatar.js?v=20261229103805';
 const P0 = (d) => d.P.lifeMap, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
 const num = (v, lo = -3000, hi = 3000, d = 0) => (Number.isFinite(+v) && v !== null ? Math.max(lo, Math.min(hi, +v)) : d);
 const MODES = ['car', 'foot', 'ride', 'fly', 'plane', 'boat', 'cuffed', 'out'];
-const POSES = [null, 'crouch', 'jump', 'land', 'work', 'pickup', 'prone', 'door', 'carIn', 'sit', 'vault', 'talk', 'free', 'kneelCuffed', 'cheer', 'sit', 'dance', 'ski', 'skiTuck', 'skiAir', 'drink'];
+const POSES = [null, 'crouch', 'jump', 'land', 'work', 'pickup', 'prone', 'door', 'carIn', 'sit', 'vault', 'talk', 'free', 'kneelCuffed', 'cheer', 'sit', 'dance', 'ski', 'skiTuck', 'skiAir', 'drink', 'flail'];
 const FAR = 12000;   // Zimmer und Skipark liegen weit außerhalb der Stadt
 const OFF = ['off', 'run', 'back', 'late', 'watch', 'down'];
 const EVENTS = ['card', 'safe', 'bag', 'lose', 'dia', 'alarm', 'grab', 'talkend', 'reset', 'park', 'heli', 'fleet', 'course', 'win', 'lost', 'free', 'stars', 'esc', 'jam', 'left', 'noise', 'strom', 'laut', 'innen', 'hinten', 'klau', 'f1', 'akt'];
@@ -28,7 +28,7 @@ export class Duo {
   // nach dem Aufbau von Crew: feste Reihenfolge der Autos und die Figur des Freundes
   attach() {
     const P = this.P, C = P.crew, B = C.Body; this.cars = [C.car, ...C.fleet]; this.main = C.car; const b = this.body = new B(); this.actor = { isWalker: true, physics: b, controls: { throttle: 0, brake: 0, steer: 0 }, ers: 1, ersActive: false, syncVisual() {}, lod() {}, update() {} };
-    this.fig = buildFigure({ shirt: this.col.primary, trim: this.col.accent, kind: 'driver' }); this.fig.root.visible = false; C.group.add(this.fig.root);
+    this.fig = buildFigure({ shirt: this.col.primary, trim: this.col.accent, kind: 'driver', zivil: 2 }); this.fig.root.visible = false; C.group.add(this.fig.root);
     this.tag = nameTag(this.name, this.av, this.col.primary); this.tag.scale.multiplyScalar(0.36); this.tag.position.y = 2.25; this.fig.root.add(this.tag); this.bubble = this.#bubble();
     const e = this.el = document.createElement('div'); e.className = 'duo-box'; e.innerHTML = '<b></b><small></small>'; e.style.setProperty('--c', this.col.primary); e.querySelector('b').textContent = this.name; this.sub = e.querySelector('small'); P.el.appendChild(e);
     this.f.r?.presence({ duo: this.go, d: null, ev: null, w: null, av: null }).catch(() => {});

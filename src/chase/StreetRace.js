@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { Car } from '../car/Car.js?v=20261229103805';
-import { makeStreetCar } from './StreetCar.js?v=20261229103805';
-import { buildRoute, buildNetRoute } from './StreetRoute.js?v=20261229103805';
-import { DriftFilm } from './DriftFilm.js?v=20261229103805';
-import { ownSong } from '../audio/OwnSong.js?v=20261229103805';
-import { nameTag } from '../online/Friends.js?v=20261229103805';
-import { writeSave } from '../utils/storage.js?v=20261229103805';
+import { Car } from '../car/Car.js?v=20261229122943';
+import { makeStreetCar } from './StreetCar.js?v=20261229122943';
+import { buildRoute, buildNetRoute } from './StreetRoute.js?v=20261229122943';
+import { DriftFilm } from './DriftFilm.js?v=20261229122943';
+import { ownSong } from '../audio/OwnSong.js?v=20261229122943';
+import { nameTag } from '../online/Friends.js?v=20261229122943';
+import { writeSave } from '../utils/storage.js?v=20261229122943';
 
 // 🏁 Midnight Drift: Straßenrennen 1 gegen 1, nachts kreuz und quer durch die Stadt.
 //  type 'race' = wer zuerst im Ziel ist, 'drift' = wer mehr Drift-Punkte hat.
@@ -95,7 +95,7 @@ export class StreetRace {
     const map = new THREE.CanvasTexture(c), low = this.P.game.settings.data.graphics.quality === 'low'; this.puffs = Array.from({ length: low ? 18 : 40 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, opacity: 0, color: '#b9b4c8' })); s.visible = false; s.userData = { t: 9, v: new THREE.Vector3() }; this.group.add(s); return s; }); this.pn = 0;
   }
   puff(car, k = 1) { const ph = car.physics, f = ph.forward, r = ph.right; for (const s of [1, -1]) { const m = this.puffs[this.pn++ % this.puffs.length], u = m.userData, o = car.object.position; m.position.set(o.x - f.x * 1.5 + r.x * 0.8 * s, 0.35, o.z - f.z * 1.5 + r.z * 0.8 * s); u.t = 0; u.k = k; u.v.set(ph.velocity.x * 0.22 + (Math.random() - 0.5), 0.7 + Math.random() * 0.6, ph.velocity.z * 0.22 + (Math.random() - 0.5)); m.visible = true; } }
-  #puffs(dt) { for (const m of this.puffs) { const u = m.userData; if (!m.visible) continue; u.t += dt; if (u.t > 1.3) { m.visible = false; continue; } m.position.addScaledVector(u.v, dt); u.v.multiplyScalar(1 - dt * 1.4); m.scale.setScalar(0.9 + u.t * 3.4 * u.k); m.material.opacity = 0.34 * u.k * (1 - u.t / 1.3); } }
+  #puffs(dt) { for (const m of this.puffs) { const u = m.userData; if (!m.visible) continue; u.t += dt; if (u.t > 1.3) { m.visible = false; continue; } m.position.addScaledVector(u.v, dt); u.v.multiplyScalar(1 - dt * 1.4); m.scale.setScalar(0.9 + u.t * 3.4 * u.k); m.material.opacity = 0.24 * u.k * (1 - u.t / 1.3); } }
 
   // ------------------------------------------------------------ Anzeige
   #hud() {
@@ -179,7 +179,7 @@ export class StreetRace {
     const ph = this.me.physics, P = this.P, g = P.game; this.wallT = Math.max(0, (this.wallT || 0) - dt);
     if (ph.drifting && ph.kmh > 30) {
       const p = ph.position, near = !P.city.isFree(p.x, p.z, 2.7); if (near) this.wallT = 0.5; this.chainT += dt; this.offT = 0; this.mult = Math.min(5, 1 + Math.floor(this.chainT / 1.3)); this.chain += dt * (60 + Math.abs(ph.driftAngle) * 260) * (ph.kmh / 60) * (near ? 1.8 : 1) * (0.6 + this.mult * 0.4);
-      this.me.ers = Math.min(1, this.me.ers + dt * 0.17); g.music.level = Math.min(3, 1 + this.chainT * 0.9); if ((this.sm = (this.sm || 0) + dt) > 0.05) { this.sm = 0; this.puff(this.me); }
+      this.me.ers = Math.min(1, this.me.ers + dt * 0.17); g.music.level = Math.min(3, 1 + this.chainT * 0.9); if ((this.sm = (this.sm || 0) + dt) > 0.09) { this.sm = 0; this.puff(this.me); }
     } else if (this.chain) { this.offT += dt; if (this.offT > 0.75) this.#bank(); } else g.music.level += (1 - g.music.level) * Math.min(1, dt * 2);
     if (this.chain && P.lastImpact > 7) { this.chain = 0; this.chainT = 0; this.mult = 1; P.banner('KETTE WEG!', 'Nicht anstoßen', 1); }
   }

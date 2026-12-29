@@ -1,6 +1,8 @@
+import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey } from '../utils/foto.js?v=20261229122943';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildShell, buildWheel, section, lerpT, seam, path, clean } from './CarLoft.js?v=20261229103805';
+import { buildShell, buildWheel, section, lerpT, seam, path, clean } from './CarLoft.js?v=20261229122943';
+import { echtAn, echtAuto, uBild } from './Modelle.js?v=20261229122943';
 
 // Alltagsautos für Verkehr und Parkplätze: gewölbte Karosserie, eigene Scheinwerfer, Grill, Fugen, Räder.
 // Alles steckt in EINER Geometrie. Jede Ecke weiß, wie rau und wie metallisch sie ist (Lack, Glas, Gummi, Chrom) und ob sie zu einem Rad gehört.
@@ -25,6 +27,14 @@ export const TYPEN = [
   form({ n: 'Coupé', L: [-2.24, 2.28], W: 0.935, R: 0.345, A: [1.38, -1.32], sill: 0.17, haube: 0.8, g: 0.9, heck: 0.94, dach: 1.27, kab: [-1.88, -0.62, 0.08, 1.02], tw: 0.26, sport: 1, felge: 10, zwei: true }),
   form({ n: 'Kompakt', L: [-2.12, 2.1], W: 0.895, R: 0.325, A: [1.32, -1.3], sill: 0.2, haube: 0.92, g: 0.98, dach: 1.46, kab: [-2.05, -1.55, 0.2, 1.16], steil: 1, felge: 5 }),
   form({ n: 'Lieferwagen', L: [-2.72, 2.46], W: 1.0, R: 0.35, A: [1.6, -1.6], sill: 0.3, haube: 1.16, g: 1.24, dach: 2.02, kab: [0.12, 0.3, 0.98, 1.72], kasten: 2.42, felge: 0 }),
+  form({ n: 'Alte Limousine', L: [-2.38, 2.36], W: 0.915, R: 0.335, A: [1.43, -1.38], sill: 0.21, haube: 0.92, g: 0.99, heck: 1.02, dach: 1.45, kab: [-1.78, -0.92, 0.2, 1.18], felge: 5, zwei: true }),
+  form({ n: 'Klassiker', L: [-2.38, 2.36], W: 0.915, R: 0.335, A: [1.43, -1.38], sill: 0.21, haube: 0.92, g: 0.99, heck: 1.02, dach: 1.45, kab: [-1.78, -0.92, 0.2, 1.18], felge: 5, zwei: true }),
+  form({ n: 'Stufenheck', L: [-2.38, 2.36], W: 0.915, R: 0.335, A: [1.43, -1.38], sill: 0.21, haube: 0.92, g: 0.99, heck: 1.02, dach: 1.45, kab: [-1.78, -0.92, 0.2, 1.18], felge: 5, zwei: true }),
+  form({ n: 'Oldtimer-Jeep', L: [-2.32, 2.3], W: 0.96, R: 0.385, A: [1.42, -1.38], sill: 0.32, haube: 1.09, g: 1.16, dach: 1.73, kab: [-2.24, -1.86, 0.25, 1.12], steil: 1, tw: 0.25, reling: 1, schutz: 1, felge: 5, zwei: true }),
+  form({ n: 'Doppelkabine', L: [-2.68, 2.6], W: 0.98, R: 0.41, A: [1.68, -1.55], sill: 0.42, haube: 1.14, g: 1.2, heck: 1.19, dach: 1.83, kab: [-0.98, -0.74, 0.6, 1.36], tw: 0.27, schutz: 1, pritsche: 1, felge: 6 }),
+  form({ n: 'Koffer-Laster', L: [-2.72, 2.46], W: 1.0, R: 0.35, A: [1.6, -1.6], sill: 0.3, haube: 1.16, g: 1.24, dach: 2.02, kab: [0.12, 0.3, 0.98, 1.72], kasten: 2.42, felge: 0 }),
+  form({ n: 'Holz-Kombi', L: [-2.4, 2.36], W: 0.915, R: 0.335, A: [1.43, -1.38], sill: 0.21, haube: 0.92, g: 1.0, dach: 1.49, kab: [-2.3, -1.85, 0.2, 1.18], steil: 1, reling: 1, felge: 7 }),
+  form({ n: 'Croissant-Bus', L: [-2.72, 2.46], W: 1.0, R: 0.35, A: [1.6, -1.6], sill: 0.3, haube: 1.16, g: 1.24, dach: 2.02, kab: [0.12, 0.3, 0.98, 1.72], kasten: 2.42, felge: 0 }),
 ];
 // Farbe, Rauheit, Metall
 const STOFFE = {
@@ -107,20 +117,37 @@ export function alltag(k, fein = 2, { licht = false, innen = false, taxi = false
 
 // Lack: weiße Ecken bekommen die Wagenfarbe, unten setzt sich Straßenstaub ab. rollt = Räder drehen sich (aRoll je Auto)
 export function autoLack({ rollt = false, ...o } = {}) {
+  const echt = echtAn();
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: 1.25, ...o });
   m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aStoff;\nvarying vec3 vSt;\nvarying vec3 vOrt;\n${rollt ? 'attribute vec3 aRoll;\nvec3 lenk(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }\nvec3 dreh(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c); }' : ''}`)
-      .replace('#include <color_vertex>', 'vColor = color;\nvSt = vec3(aStoff.xy, 0.0);\n#ifdef USE_INSTANCING_COLOR\nif (min(color.r, min(color.g, color.b)) > 0.999) { vColor = instanceColor; vSt.z = 1.0; }\n#endif')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvOrt = position;${rollt ? '\nif (aStoff.w > 0.0) { vec3 q = vec3(0.0, aStoff.w, aStoff.z); transformed = dreh(transformed - q, aRoll.x); if (aStoff.z > 0.0) { vec3 m = vec3(sign(position.x) * 0.79, 0.0, 0.0); transformed = lenk(transformed - m, aRoll.y) + m; } transformed += q; }\nif (aStoff.w < 0.0 && aRoll.z > 0.5) transformed = vec3(0.0, 0.5, 0.0);' : ''}`);
+    const fo = fotoAn('stadt');
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aStoff;\nvarying vec3 vSt;\nvarying vec3 vOrt, vOrn;\n${echt ? 'varying vec2 vAU; flat varying float vAB;\n' : ''}${rollt ? 'attribute vec3 aRoll;\nvec3 lenk(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }\nvec3 dreh(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c); }' : ''}`)
+      .replace('#include <color_vertex>', 'vColor = color;\nvSt = vec3(fract(aStoff.x), aStoff.y, 0.0);\n' + (echt ? 'vAU = uv; vAB = floor(aStoff.x);\n' : '') + '#ifdef USE_INSTANCING_COLOR\nif (min(color.r, min(color.g, color.b)) > 0.999) { vColor = instanceColor; vSt.z = 1.0; }\n#endif')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvOrt = position; vOrn = normal;${rollt ? '\nif (aStoff.w > 0.0) { vec3 q = vec3(0.0, aStoff.w, aStoff.z); transformed = dreh(transformed - q, aRoll.x); if (aStoff.z > 0.0) { vec3 m = vec3(sign(position.x) * 0.79, 0.0, 0.0); transformed = lenk(transformed - m, aRoll.y) + m; } transformed += q; }\nif (aStoff.w < 0.0 && aRoll.z > 0.5) transformed = vec3(0.0, 0.5, 0.0);' : ''}`);
     if (rollt) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif (aStoff.w > 0.0) { objectNormal = dreh(objectNormal, aRoll.x); if (aStoff.z > 0.0) objectNormal = lenk(objectNormal, aRoll.y); }');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSt;\nvarying vec3 vOrt;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat staub = smoothstep(0.62, 0.2, vOrt.y + 0.07 * sin(vOrt.z * 5.0) * sin(vOrt.z * 13.0 + 1.0)) * 0.34 * step(vSt.x, 0.85);\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.14, 0.12), staub);')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vSt.x, 0.8, staub);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSt.y * (1.0 - staub);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vSt;\nvarying vec3 vOrt, vOrn;${echt ? '\nvarying vec2 vAU; flat varying float vAB; uniform sampler2DArray uAB;' : ''}${fo ? '\n' + fotoGlsl('stadt') : ''}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+${echt ? 'diffuseColor.rgb *= mix(vec3(1.0), texture(uAB, vec3(vAU, max(vAB - 1.0, 0.0))).rgb, step(0.5, vAB));' : ''}
+float staub = smoothstep(0.62, 0.2, vOrt.y + 0.07 * sin(vOrt.z * 5.0) * sin(vOrt.z * 13.0 + 1.0)) * 0.34 * step(vSt.x, 0.85), kratz = 0.0;
+${fo ? `if (uFA > 0.5) {   // ohne Verzweigung rechnen, sonst stürzt der Grafiktreiber beim Übersetzen ab
+    float la = step(0.5, vSt.z), gu = (1.0 - la) * step(${echt ? 0.82 : 0.7}, vSt.x), wv = length(vViewPosition), nahe = 1.0 - smoothstep(14.0, 34.0, wv), sch = 1.0 - smoothstep(3.0, 8.0, wv);
+    fotoWelt(vOrt, vOrn); int nr = la > 0.5 ? ${F('stadt', 'putzkaputt')} : ${F('stadt', 'gummimatte')}; vec3 d = foto(vec3(1.0), nr, la > 0.5 ? 1.7 : 0.42, 1.0, 1.0);
+    // Lack: Flocken, Dreck mit echtem Muster, feine Kratzer; jedes Auto verschieden sauber
+    float eig = fract(dot(vColor, vec3(17.3, 41.7, 23.9))), mu = clamp(1.6 - dot(d, vec3(0.42)), 0.0, 1.4), hoch = smoothstep(0.95, 0.18, vOrt.y);
+    staub = mix(staub, clamp((0.12 + 0.6 * eig * eig) * (0.03 + hoch * hoch) * (0.25 + mu), 0.0, 0.6), la); vec3 q = floor(vOrt * 330.0);
+    kratz = la * smoothstep(0.83, 0.9, fNs(vec2(fQ.x * 3.0, fQ.y * 95.0 + fQ.x * 4.0))) * smoothstep(0.55, 0.75, fNs(fQ * 3.3 + eig * 40.0)) * eig * nahe;
+    diffuseColor.rgb *= 1.0 + la * (fHs(q.xy + q.z * 7.1) - 0.5) * 0.1 * sch; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42), kratz * 0.5);
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb * d, vec3(0.13, 0.115, 0.095), 0.3 * smoothstep(0.5, 0.05, vOrt.y)), gu);   // Reifen und Kunststoff
+    fWN *= gu * nahe; fR = -1.0; }` : ''}
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.14, 0.12), staub);`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vSt.x * (1.0 - 0.45 * vSt.z), 0.8, max(staub, kratz * 0.6));').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSt.y * (1.0 - staub);');
+    if (echt) s.uniforms.uAB = uBild;
+    if (fo) fotoEinbau(s, 'stadt', { glanz: false, lokal: true });
   };
-  m.customProgramCacheKey = () => `alltag${rollt ? 1 : 0}`; return m;
+  m.customProgramCacheKey = () => `alltag${rollt ? 1 : 0}${echt ? 'E' : ''}${fotoAn('stadt') ? fotoKey('stadt') : ''}`; return m;
 }
 // alte Sortennummern der Parkplätze (Varianten.js) auf die neuen Formen: Cabrio und Oldtimer werden Coupé und Kompakt
-const VON = [0, 1, 2, 3, 4, 5, 6, 6, 7, 8], P1 = new Map();
+const VON = [0, 1, 2, 3, 13, 5, 6, 9, 7, 16], P1 = new Map();
 export const sorteVon = (n) => VON[n] ?? 0;
-export function parkauto(n, fein = 1) { const k = `${VON[n] ?? 0}-${fein}`; if (!P1.has(k)) P1.set(k, alltag(VON[n] ?? 0, fein).auto); return P1.get(k); }
+export function parkauto(n, fein = 1) { const e = echtAuto(VON[n] ?? 0, fein); if (e) return e.auto; const k = `${VON[n] ?? 0}-${fein}`; if (!P1.has(k)) P1.set(k, alltag(VON[n] ?? 0, fein).auto); return P1.get(k); }
 export const ALLTAG_LACK = ['#eceef0', '#eceef0', '#d9dcdf', '#aeb4ba', '#7f868e', '#50565e', '#50565e', '#16181c', '#16181c', '#1d3157', '#2b5c93', '#8f1a20', '#b8232a', '#24483a', '#5d4a3a', '#cdbf9f', '#c76a1c'];

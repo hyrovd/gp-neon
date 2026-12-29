@@ -26,13 +26,14 @@ float wH(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.
 float wN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(wH(i), wH(i + vec3(1,0,0)), f.x), mix(wH(i + vec3(0,1,0)), wH(i + vec3(1,1,0)), f.x), f.y), mix(mix(wH(i + vec3(0,0,1)), wH(i + vec3(1,0,1)), f.x), mix(wH(i + vec3(0,1,1)), wH(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
     .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
   gDreck = 0.0; gKratz = 0.0;
-  if (uDreck > 0.01) { float n = wN(vCarP * 5.0) * 0.55 + wN(vCarP * 19.0) * 0.3 + wN(vCarP * 70.0) * 0.15; float hoch = 1.0 - smoothstep(0.12, 0.42 + 0.4 * uDreck, vCarP.y);
-    gDreck = uDreck * clamp(smoothstep(0.32, 0.72, n * 0.62 + hoch * 0.52) * 0.9 + 0.08 * n, 0.0, 0.92);
+  float dre = max(uDreck, 0.13); { float n = wN(vCarP * 5.0) * 0.55 + wN(vCarP * 19.0) * 0.3 + wN(vCarP * 70.0) * 0.15; float hoch = 1.0 - smoothstep(0.12, 0.42 + 0.4 * dre, vCarP.y);
+    gDreck = dre * clamp(smoothstep(0.32, 0.72, n * 0.62 + hoch * 0.52) * 0.9 + 0.08 * n, 0.0, 0.92);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.082, 0.058) * (0.7 + n * 0.6), gDreck); roughnessFactor = mix(roughnessFactor, 0.95, gDreck); metalnessFactor *= 1.0 - gDreck; }
   if (uKratz > 0.01) { float wo = smoothstep(0.62 - 0.22 * uKratz, 0.72, wN(vCarP * vec3(2.4, 3.2, 1.7) + 11.0)) * smoothstep(0.75, 0.35, vCarP.y);
     float li = max(wN(vec3(vCarP.x * 120.0, vCarP.y * 120.0, vCarP.z * 3.1)), wN(vec3(vCarP.x * 74.0 + vCarP.z * 9.0, vCarP.y * 74.0 + vCarP.z * 5.0, vCarP.z * 2.0 + 5.0))); gKratz = wo * uKratz * smoothstep(0.76, 0.86, li);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.37, 0.39), gKratz * 0.85); roughnessFactor = mix(roughnessFactor, 0.6, gKratz); }`)
     .replace('#include <clearcoat_normal_fragment_maps>', `#include <clearcoat_normal_fragment_maps>
+  { float nh = 1.0 - smoothstep(2.0, 7.0, vViewPosition.z); if (nh > 0.0) { vec3 q = vCarP * 55.0; clearcoatNormal = normalize(clearcoatNormal + vCarN * (vec3(wN(q), wN(q + 31.0), wN(q + 67.0)) - 0.5) * 0.022 * nh); } }   // Orangenhaut im Klarlack
   if (uPerlen > 0.01) { float weit = 1.0 - smoothstep(3.0, 9.0, vViewPosition.z); if (weit > 0.0) { vec3 q = vCarP * 34.0, i = floor(q), d = fract(q) - 0.5 - 0.28 * (vec3(wH(i), wH(i + 4.0), wH(i + 9.0)) - 0.5); float r = 0.16 + 0.24 * wH(i + 2.0), l = length(d);
     if (wH(i + 6.0) < 0.55 * uPerlen && l < r) { vec3 g = vCarN * d; g -= dot(g, normal) * normal; float m = length(g); vec3 z = g * (0.75 * weit / r) * smoothstep(r, r * 0.8, l); normal = normalize(normal + z); clearcoatNormal = normalize(clearcoatNormal + z); } } }`)
     .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n  material.clearcoat *= (1.0 - gDreck) * (1.0 - 0.8 * gKratz);');

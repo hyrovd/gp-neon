@@ -1,5 +1,6 @@
-import { ownSong } from '../audio/OwnSong.js?v=20261229103805';
-import { ACTION_NAMES, keyName, DEFAULT_SETTINGS } from '../core/Settings.js?v=20261229103805';
+import { QUELLEN } from './quellen.js?v=20261229122943';
+import { ownSong } from '../audio/OwnSong.js?v=20261229122943';
+import { ACTION_NAMES, keyName, DEFAULT_SETTINGS } from '../core/Settings.js?v=20261229122943';
 
 // Einstellungs-Menü mit Reitern. Jede Zeile ist in TABS beschrieben – neue Einstellungen einfach dort ergänzen.
 const TABS = [
@@ -56,6 +57,7 @@ const TABS = [
     { type: 'toggle', path: 'race.racingLine', label: 'Ideallinie zeigen' },
     { type: 'toggle', path: 'race.flyover', label: 'Kameraflug vor dem Rennen' },
   ] },
+  { id: 'quellen', name: 'Mitwirkende', rows: [{ type: 'quellen' }] },
 ];
 
 export class SettingsMenu {
@@ -149,6 +151,10 @@ export class SettingsMenu {
       const v = s.data.device;
       const opt = [['auto', 'Automatisch'], ['pc', 'PC'], ['touch', 'Handy / Tablet']];
       return `<div class="row"><span class="row-label">${r.label}<small>${r.hint}</small></span><span class="row-ctl seg">${opt.map(([k, n]) => `<button class="${v === k ? 'on' : ''}" data-set="device" data-val="${k}">${n}</button>`).join('')}</span></div>`;
+    }
+    if (r.type === 'quellen') {
+      const art = (k, t) => `<h4>${t}</h4>${QUELLEN.filter((q) => q[0] === k).map((q) => `<p><a href="${q[3]}" target="_blank" rel="noopener" data-orig>${q[1]}</a> <span data-orig>${q[2]}</span></p>`).join('')}`;
+      return `<div class="quellen"><p>Danke an alle, deren Modelle und Fotos im Spiel sind. Für das Spiel wurden sie verkleinert und angepasst.</p>${art('auto', 'Autos (CC BY 4.0)')}${art('haus', 'Häuser (CC BY 4.0)')}<h4>Menschen (MIT)</h4><p><a href="https://github.com/microsoft/Microsoft-Rocketbox" target="_blank" rel="noopener">Microsoft Rocketbox Avatar Library</a> <span>© Microsoft Corporation</span></p><h4>Foto-Texturen (CC0)</h4><p><a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a></p><p><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="assets/models/leute/LICENSE.txt" target="_blank" rel="noopener">MIT</a></p></div>`;
     }
     if (r.type === 'song') {
       const n = document.createElement('i'); n.textContent = ownSong.name || '';

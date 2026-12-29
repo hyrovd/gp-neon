@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person } from './Figure.js?v=20261229103805';
-import { innenStoff } from './Raeume.js?v=20261229103805';
-import { fotoAn } from '../utils/foto.js?v=20261229103805';
+import { buildFigure, person } from './Figure.js?v=20261229122943';
+import { innenStoff } from './Raeume.js?v=20261229122943';
+import { fotoAn } from '../utils/foto.js?v=20261229122943';
 
 // Einrichtung und Leute für Bank und Casino (der Juwelier hat nachts zu und steht in Coup.js).
 // Alle Koordinaten sind Raum-Koordinaten: Tür bei z = 0, nach innen negativ.
@@ -55,7 +55,7 @@ const inst = (G, geo, mat, list, cols) => { if (!list.length) return null; const
 
 // ------------------------------------------------------------ Bank: Schalterhalle, Büro des Filialleiters, dahinter Laserflur + Tresor
 export function buildBank(C, { box, mat, gold, dark, W, zA }) {
-  const G = C.room, P = C.people = new People(C), L = () => C.solids[C.solids.length - 1], wood = innenStoff(mat('#4a2f1d', { roughness: 0.35 }), 'edelholz'), marble = innenStoff(mat('#ece7dc', { roughness: 0.18 }), 'marmor', { g: 0.5 }), wandM = () => innenStoff(mat(C.c.wall), C.wandF), glass = new T.MeshPhysicalMaterial({ color: '#d6ecf4', transparent: true, opacity: 0.16, roughness: 0.03, depthWrite: false });
+  const G = C.room, P = C.people = new People(C), L = () => C.solids[C.solids.length - 1], wood = innenStoff(mat('#4a2f1d', { roughness: 0.35 }), 'nussbaum'), marble = innenStoff(mat('#ece7dc', { roughness: 0.18 }), 'marmorader', { g: 0.5 }), wandM = () => innenStoff(mat(C.c.wall), C.wandF), glass = new T.MeshPhysicalMaterial({ color: '#d6ecf4', transparent: true, opacity: 0.16, roughness: 0.03, depthWrite: false });
   // Boden: helle Marmorplatten mit Messingfugen
   C.floor.material.map = canvas(512, 512, (x) => { for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#d9d2c3' : '#e9e4d8'; x.fillRect(i * 256, j * 256, 256, 256); for (let k = 0; k < 9; k++) { x.strokeStyle = `rgba(120,108,92,${0.05 + Math.random() * 0.13})`; x.lineWidth = 0.6 + Math.random() * 2; let a = i * 256 + Math.random() * 230, b = j * 256; x.beginPath(); x.moveTo(a, b); while (b < j * 256 + 256) { a = Math.max(i * 256, Math.min(i * 256 + 256, a + (Math.random() - 0.45) * 40)); b += 20; x.lineTo(a, b); } x.stroke(); } x.strokeStyle = 'rgba(170,132,60,.6)'; x.lineWidth = 3; x.strokeRect(i * 256, j * 256, 256, 256); } }, [C.place.w / 5, C.place.d / 5]); C.floor.material.roughness = 0.14; innenStoff(C.floor.material, 'schach', { m: 5 / 2.4, k: 0.42, g: 0.5, ver: [C.place.w / 2 + 0.02, 0, 0.355 - C.place.d / 2] });   // Fugen der Foto-Platten liegen genau auf den Messingfugen
   const c0 = -5.5, c1 = 14, cz = -9.8, X = W - 6.2;   // Schalter von … bis …, X = Wand des Büros
@@ -100,7 +100,7 @@ export function buildBank(C, { box, mat, gold, dark, W, zA }) {
 
 // ------------------------------------------------------------ Casino: Kartentische, Roulette, Automaten, Bar, Kasse -> Lagerraum
 export function buildCasino(C, { box, mat, gold, dark, W, zA }) {
-  const G = C.room, P = C.people = new People(C), S = C.solids, L = () => S[S.length - 1], X0 = C.place.x, Z0 = C.place.z, wood = innenStoff(mat('#3a1f14', { roughness: 0.28 }), 'edelholz'), felt = innenStoff(mat('#14603a', { roughness: 0.96 }), 'wolle'), leather = innenStoff(mat('#5a1020', { roughness: 0.5 }), 'leder'), neon = (r, g, b) => new T.MeshBasicMaterial({ color: new T.Color(r, g, b), toneMapped: false });
+  const G = C.room, P = C.people = new People(C), S = C.solids, L = () => S[S.length - 1], X0 = C.place.x, Z0 = C.place.z, wood = innenStoff(mat('#3a1f14', { roughness: 0.28 }), 'rosenholz'), felt = innenStoff(mat('#14603a', { roughness: 0.96 }), 'wolle'), leather = innenStoff(mat('#5a1020', { roughness: 0.5 }), 'leder'), neon = (r, g, b) => new T.MeshBasicMaterial({ color: new T.Color(r, g, b), toneMapped: false });
   C.floor.material.map = canvas(512, 512, (x) => { x.fillStyle = '#5c0f24'; x.fillRect(0, 0, 512, 512); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const a = i * 128 + 64 * (j % 2), b = j * 128 + 64; x.strokeStyle = 'rgba(230,180,80,.55)'; x.lineWidth = 5; x.beginPath(); x.ellipse(a, b, 44, 44, 0, 0, 7); x.stroke(); x.fillStyle = 'rgba(30,70,120,.55)'; for (let k = 0; k < 6; k++) { x.beginPath(); x.ellipse(a + Math.cos(k * 1.047) * 25, b + Math.sin(k * 1.047) * 25, 15, 7, k * 1.047, 0, 7); x.fill(); } x.fillStyle = '#e2b550'; x.beginPath(); x.arc(a, b, 8, 0, 7); x.fill(); } for (let k = 0; k < 9000; k++) { x.fillStyle = k % 2 ? 'rgba(0,0,0,.09)' : 'rgba(255,255,255,.04)'; x.fillRect(Math.random() * 512, Math.random() * 512, 2, 2); } }, [C.place.w / 6, C.place.d / 6]); C.floor.material.roughness = 0.95; C.floor.material.metalness = 0; innenStoff(C.floor.material, 'teppich', { k: 0.75, r: 1.2 });
   const stools = [], cards = [], chips = [], cc = ['#d7263d', '#2a57c9', '#22985a', '#15171c', '#e9e4da'];
   const chipPile = (x, y, z, n) => { for (let k = 0; k < n; k++) for (let h = 0; h < 2 + (k * 5) % 5; h++) chips.push([x + (k % 3) * 0.055, y + h * 0.0105, z + Math.floor(k / 3) * 0.055]); };
@@ -124,7 +124,7 @@ export function buildCasino(C, { box, mat, gold, dark, W, zA }) {
   C.slotM = fm; const slot = (x, z, a, k) => { const s = Math.sin(a), c = Math.cos(a), g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = a; const b = new T.Mesh(new T.BoxGeometry(0.82, 1.85, 0.62), dark), f = new T.Mesh(new T.PlaneGeometry(0.7, 1.15), fm[k % 3]), d = new T.Mesh(new T.BoxGeometry(0.8, 0.08, 0.3), gold), top = new T.Mesh(new T.CylinderGeometry(0.11, 0.11, 0.16, 14), neon(3, k % 2 ? 0.6 : 2, 0.4)); b.position.y = 0.925; f.position.set(0, 1.22, 0.315); d.position.set(0, 0.72, 0.4); top.position.y = 1.94; g.add(b, f, d, top); G.add(g); S.push({ x0: x - (Math.abs(c) * 0.42 + Math.abs(s) * 0.34) + X0, x1: x + (Math.abs(c) * 0.42 + Math.abs(s) * 0.34) + X0, z0: z - (Math.abs(s) * 0.42 + Math.abs(c) * 0.34) + Z0, z1: z + (Math.abs(s) * 0.42 + Math.abs(c) * 0.34) + Z0 }); const q = [x + s * 1.02, z + c * 1.02]; stools.push([q[0], 0.05, q[1]]); if (k % 3 !== 1) P.add(q[0], q[1], a + Math.PI, 'slot', 'guest'); };
   for (let k = 0; k < 7; k++) slot(-W + 0.45, -2.6 - k * 1.75, Math.PI / 2, k); for (let k = 0; k < 4; k++) { slot(12.4 + k * 1.05, -3.4, 0, k + 1); slot(12.4 + k * 1.05, -4.1, Math.PI, k + 2); }
   // Bar rechts
-  const bx = W - 4.6; box(bx, bx + 0.75, -13.2, -3, 1.08, wood); L().h = 1.1; box(bx - 0.12, bx + 0.87, -13.3, -2.9, 0.07, innenStoff(mat('#16171c', { roughness: 0.08, metalness: 0.3 }), 'betonboden', { g: 0.4 }), { y: 1.08, deco: true }); box(bx - 0.02, bx - 0.005, -13.2, -3, 0.06, neon(2.6, 0.4, 1.6), { y: 0.2, deco: true });
+  const bx = W - 4.6; box(bx, bx + 0.75, -13.2, -3, 1.08, wood); L().h = 1.1; box(bx - 0.12, bx + 0.87, -13.3, -2.9, 0.07, innenStoff(mat('#16171c', { roughness: 0.08, metalness: 0.3 }), 'granit', { g: 0.4 }), { y: 1.08, deco: true }); box(bx - 0.02, bx - 0.005, -13.2, -3, 0.06, neon(2.6, 0.4, 1.6), { y: 0.2, deco: true });
   const bot = [], bg = new T.CylinderGeometry(0.035, 0.045, 0.24, 10).translate(0, 0.12, 0); for (let r = 0; r < 3; r++) { box(W - 0.55, W - 0.05, -13, -3.2, 0.05, wood, { y: 1.15 + r * 0.55, deco: true }); box(W - 0.08, W - 0.05, -13, -3.2, 0.04, neon(0.5, 1.3, 2.6), { y: 1.12 + r * 0.55, deco: true }); for (let k = 0; k < 26; k++) bot.push([W - 0.3, 1.2 + r * 0.55, -12.8 + k * 0.37]); } inst(G, bg, new T.MeshPhysicalMaterial({ roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.85 }), bot, ['#1f6b3a', '#a8541a', '#c9d9e6', '#6a1428', '#d8a83a']);
   P.add(W - 1.9, -6.2, -Math.PI / 2, 'drink', 'croupier'); P.add(W - 1.9, -10.6, -Math.PI / 2, 'type', 'croupier'); for (let k = 0; k < 5; k++) P.add(bx - 0.62, -4.2 - k * 1.9, k % 2 ? Math.PI / 2 : 0.6, k % 2 ? 'drink' : 'talk', 'guest');
   // Kasse mit Gitter, dahinter liegt die Karte
@@ -146,7 +146,7 @@ export function buildStore(C, { box, mat, gold, dark, W, D, zA, zB }) {
   const hx = -C.place.w / 2 + 5, mz = (zA + zB) / 2;   // Notausgang hinten, Hintertür links im Gang: dort bleibt die Wand frei
   const G = C.room, casino = C.c.id === 'casino', M = [], H = [], fo = fotoAn('innen');
   if (fo) {   // Flur und hinterer Raum: Betonwände (hauchdünn vor der Saalwand), im Flur Riffelblech
-    const bt = innenStoff(mat('#9b9d9a', { roughness: 0.85 }), 'beton'), gx = C.gx; box(W - 0.006, W, -D, zA - 0.2, C.HI, bt, { deco: true }); for (const [a, b, y] of [[-D, mz - 0.65, 0], [mz + 0.65, zA - 0.2, 0], [mz - 0.65, mz + 0.65, 2.37]]) box(-W, -W + 0.006, a, b, C.HI - y, bt, { y, deco: true });
+    const bt = innenStoff(mat('#9b9d9a', { roughness: 0.85 }), 'betonschicht'), gx = C.gx; box(W - 0.006, W, -D, zA - 0.2, C.HI, bt, { deco: true }); for (const [a, b, y] of [[-D, mz - 0.65, 0], [mz + 0.65, zA - 0.2, 0], [mz - 0.65, mz + 0.65, 2.37]]) box(-W, -W + 0.006, a, b, C.HI - y, bt, { y, deco: true });
     for (const [a, b, y] of [[-W, hx - 0.7, 0], [hx + 0.7, W, 0], [hx - 0.7, hx + 0.7, 2.37]]) box(a, b, -D, -D + 0.006, C.HI - y, bt, { y, deco: true }); box(-W, gx - 1.5, zA - 0.206, zA - 0.2, C.HI, bt, { deco: true }); box(gx + 1.5, W, zA - 0.206, zA - 0.2, C.HI, bt, { deco: true }); box(gx - 1.5, gx + 1.5, zA - 0.206, zA - 0.2, C.HI - 3.6, bt, { y: 3.6, deco: true });
     const r = new T.Mesh(new T.PlaneGeometry(W * 2, zA - zB).rotateX(-Math.PI / 2), innenStoff(mat('#6a7078', { roughness: 0.5, metalness: 0.35 }), 'riffel')); r.position.set(0, 0.026, (zA + zB) / 2); r.receiveShadow = true; G.add(r);
   }
@@ -154,7 +154,7 @@ export function buildStore(C, { box, mat, gold, dark, W, D, zA, zB }) {
   if (C.open || fo) { const zF = fo ? zB : zA, t = canvas(256, 256, (x) => { x.fillStyle = '#6d7178'; x.fillRect(0, 0, 256, 256); for (let k = 0; k < 2600; k++) { x.fillStyle = `rgba(${k % 2 ? '255,255,255' : '0,0,0'},${Math.random() * 0.07})`; x.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 4, 1 + Math.random() * 3); } x.strokeStyle = 'rgba(30,32,36,.5)'; x.strokeRect(0, 0, 256, 256); }, [W / 2, (D + zF) / 4]), f = new T.Mesh(new T.PlaneGeometry(W * 2, D + zF).rotateX(-Math.PI / 2), innenStoff(new T.MeshStandardMaterial({ map: t, roughness: 0.42, metalness: 0.1 }), 'betonboden')); f.position.set(0, 0.026, (zF - D) / 2); G.add(f); }
   // Wände im Saal: Holzverkleidung, Goldleiste, Wandlampen und Bilder
   if (C.open) {
-    const pan = innenStoff(mat(casino ? '#3b1018' : '#5a3c26', { roughness: 0.45 }), 'edelholz'), lamp = new T.MeshBasicMaterial({ color: new T.Color(3.2, 2.4, 1.3), toneMapped: false }), lamps = [], frames = [], hh = casino ? 1.5 : 1.15, side = casino ? [1] : [-1];
+    const pan = innenStoff(mat(casino ? '#3b1018' : '#5a3c26', { roughness: 0.45 }), 'paneel'), lamp = new T.MeshBasicMaterial({ color: new T.Color(3.2, 2.4, 1.3), toneMapped: false }), lamps = [], frames = [], hh = casino ? 1.5 : 1.15, side = casino ? [1] : [-1];
     const strip = (x0, x1, z0, z1) => { box(x0, x1, z0, z1, hh, pan, { deco: true }); box(x0 - 0.015, x1 + 0.015, z0 - 0.015, z1 + 0.015, 0.07, gold, { y: hh, deco: true }); };
     for (const s of [-1, 1]) { strip(s > 0 ? W - 0.05 : -W, s > 0 ? W : -W + 0.05, zA + 0.2, 0); strip(s > 0 ? 2 : -W, s > 0 ? W : -2, -0.35, -0.3); }
     strip(C.gx + 1.6, casino ? 1.9 : W, zA + 0.2, zA + 0.25); if (casino) strip(8.4, W, zA + 0.2, zA + 0.25);
@@ -165,7 +165,7 @@ export function buildStore(C, { box, mat, gold, dark, W, D, zA, zB }) {
     frames.forEach((x, k) => { if (k === frames.length - 1 || casino && k < 2) return; const a = x + 1.35; if (casino && a > 0.6 && a < 9.6) return; box(a - 0.82, a + 0.82, zA + 0.2, zA + 0.26, 1.16, gold, { y: 2.0, deco: true }); const m = new T.Mesh(new T.PlaneGeometry(1.5, 1.02), art[k % 3]); m.position.set(a, 2.58, zA + 0.275); G.add(m); });
   }
   if (casino) {   // Lagerraum: Regale mit Kisten, Chip-Koffer, Getränke
-    const wood = innenStoff(mat('#9a6a3a', { roughness: 0.9 }), 'bretterhell'), rack = innenStoff(mat('#4c535d', { roughness: 0.5, metalness: 0.5 }), 'stahl');
+    const wood = innenStoff(mat('#9a6a3a', { roughness: 0.9 }), 'laminat'), rack = innenStoff(mat('#4c535d', { roughness: 0.5, metalness: 0.5 }), 'stahl');
     for (const s of [-1]) for (let k = 0; k < 3; k++) { const x = s * (W - 1.2), z = zB - 2.2 - k * 3.1; if (z < -D + 1.6) break; box(x - 0.55, x + 0.55, z - 1.3, z + 1.3, 2.3, rack); G.children[G.children.length - 1].visible = false; for (const y of [0.1, 0.85, 1.6, 2.3]) box(x - 0.55, x + 0.55, z - 1.3, z + 1.3, 0.05, rack, { y, deco: true }); for (const a of [-0.52, 0.52]) for (const b of [-1.27, 1.27]) box(x + a - 0.03, x + a + 0.03, z + b - 0.03, z + b + 0.03, 2.35, rack, { deco: true }); for (let q = 0; q < 9; q++) M.push([x, [0.36, 1.11, 1.86][Math.floor(q / 3)], z - 0.8 + (q % 3) * 0.8, (q * 1.7) % 0.3]); }
     for (const [a, b] of [[-6, zB - 3], [-5.1, zB - 3.2], [-5.5, zB - 2.2], [3.5, zB - 2.6]]) M.push([a, 0.27, b, a * 0.3], [a + 0.1, 0.78, b, a * 0.7]); C.solids.push({ x0: -6.5 + C.place.x, x1: -4.6 + C.place.x, z0: zB - 3.6 + C.place.z, z1: zB - 1.8 + C.place.z, low: true, h: 1.05 });
     inst(G, new T.BoxGeometry(0.62, 0.5, 0.56), wood, M, ['#b0804a', '#8f6236', '#c29560', '#7c6a58']);
@@ -185,7 +185,7 @@ export function buildStore(C, { box, mat, gold, dark, W, D, zA, zB }) {
       const weg = (x, r) => Math.abs(x - hx) < 0.9 + r; for (const y of [0.5, 1.15, 1.8, 2.45]) for (const [a, b] of [[-w, hx - 0.92], [hx + 0.92, w]]) if (b > a) box(a, b, -D + 0.02, -D + 0.42, 0.04, rack, { y, deco: true });
       for (let x = -w; x <= w; x += 2.2) if (!weg(x, 0.03)) box(x - 0.03, x + 0.03, -D + 0.02, -D + 0.42, 2.7, rack, { deco: true });
       let n = 0; for (const y of [0.54, 1.19, 1.84]) for (let x = -w + 0.45; x < w - 0.3; x += 0.62, n++) { if (weg(x, 0.27)) continue; const k = (n * 7) % 11; if (k < 6) { cases.push([x, y + 0.18, -D + 0.22, 0, 1]); cc.push(['#c0263c', '#1f7a4d', '#24559c', '#d8a43a', '#6b3fa0', '#b0804a'][k]); } else if (k < 10) for (const d of [-0.16, 0, 0.16]) { bottles.push([x + d, y + 0.17, -D + 0.22]); bc.push(['#2f6b3a', '#8a4a1c', '#c9d6dc', '#7a1f2c'][k - 6]); } }
-      inst(G, new T.BoxGeometry(0.5, 0.34, 0.32), innenStoff(mat('#ffffff', { roughness: 0.55 }), 'leder'), cases, cc); inst(G, new T.BoxGeometry(0.12, 0.05, 0.015), gold, cases.map(([x, y]) => [x, y + 0.05, -D + 0.39]));
+      inst(G, new T.BoxGeometry(0.5, 0.34, 0.32), innenStoff(mat('#ffffff', { roughness: 0.55 }), 'lederbraun'), cases, cc); inst(G, new T.BoxGeometry(0.12, 0.05, 0.015), gold, cases.map(([x, y]) => [x, y + 0.05, -D + 0.39]));
       inst(G, new T.CylinderGeometry(0.022, 0.05, 0.34, 10), mat('#ffffff', { roughness: 0.15 }), bottles, bc);
       sign('LAGER · NUR PERSONAL', '#7a1f2c', '#f4d58a', 0, 2.82, 3.4, 0.42);
     } else {

@@ -1,16 +1,17 @@
 import * as THREE from 'three';
+import { echteHaeuser } from './Haeuser.js?v=20261229122943';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261229103805';
-import { buildingMaterial } from './City.js?v=20261229103805';
-import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261229103805';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261229103805';
-import { kranGeo, schiff } from './Hafen.js?v=20261229103805';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261229103805';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F } from '../utils/foto.js?v=20261229103805';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261229103805';
-import { stadionPlan, stadionBauen } from './Stadion.js?v=20261229103805';
-import { mehrPlan, mehrBauen } from './AktivMehr.js?v=20261229103805';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261229103805';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261229122943';
+import { buildingMaterial } from './City.js?v=20261229122943';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261229122943';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261229122943';
+import { kranGeo, schiff } from './Hafen.js?v=20261229122943';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261229122943';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F, Fw, fotoSaat } from '../utils/foto.js?v=20261229122943';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261229122943';
+import { stadionPlan, stadionBauen } from './Stadion.js?v=20261229122943';
+import { mehrPlan, mehrBauen } from './AktivMehr.js?v=20261229122943';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261229122943';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -195,7 +196,7 @@ export class BigCity extends NetCity {
     const D = plan();
     super(D.map, { quality, size: BIG_SIZE, banners: true });
     this.kind = 'big'; this.big = true;
-    this.roofF = D.roof; this.rc = CELL; this.pads = D.L.pads; this.places = D.L.places; this.plan = D.L; this.station = D.L.station; this.runway = RUNWAY; this.tunnel = D.tunnel; this.inTunnel = D.inTunnel;
+    this.roofF = D.roof.slice(); this.rc = CELL; this.pads = D.L.pads; this.places = D.L.places; this.plan = D.L; this.station = D.L.station; this.runway = RUNWAY; this.tunnel = D.tunnel; this.inTunnel = D.inTunnel;
     this.#ground(D); this.#towers(D.L); this.#villas(D.L); this.#harbour(D.L); this.#airfield(D.L); this.#plants(D.L); this.#tunnel(D.tunnel); this.#ramps(); umlandBauen(this, D, (...a) => this.#tiled(...a)); stadionBauen(this); mehrBauen(this, D.L); orteBauen(this, D, (...a) => this.#tiled(...a));
     // Reihenfolge: erst Häuser, dann Straße, Boden, Meer – Verdecktes wird so gar nicht erst berechnet
     this.group.traverse((o) => { if (o.isMesh) o.renderOrder = o.name === 'Sea' ? 3 : o.name === 'CityGround' ? (o.material.vertexColors ? 2 : 1) : 0; });
@@ -222,6 +223,7 @@ export class BigCity extends NetCity {
   }
   rampAt(x, z) { for (const o of this.ramps) { const dx = x - o.x, dz = z - o.z; if (dx * dx + dz * dz > 140) continue; const a = dx * o.sx + dz * o.cz; if (a > 0 && a < o.l && Math.abs(dx * o.cz - dz * o.sx) < o.w / 2 + 0.4) return o.h * a / o.l; } return 0; }
 
+  dachHoch(x, z, w, d, h) { for (let j = Math.ceil((z - d / 2 + H) / CELL - 0.5); j <= Math.floor((z + d / 2 + H) / CELL - 0.5); j++) for (let i = Math.ceil((x - w / 2 + H) / CELL - 0.5); i <= Math.floor((x + w / 2 + H) / CELL - 0.5); i++) if (this.roofF[j * NC + i] > 0) this.roofF[j * NC + i] = h(((i + 0.5) * CELL - H - x) / w, ((j + 0.5) * CELL - H - z) / d); }
   roofAt(x, z) { const i = Math.floor((x + H) / CELL), j = Math.floor((z + H) / CELL); return i < 0 || j < 0 || i >= NC || j >= NC ? 0 : this.roofF[j * NC + i]; }
   underCover(x, z) { return this.inTunnel(x, z, 0.5); }
 
@@ -240,7 +242,7 @@ export class BigCity extends NetCity {
   // ------------------------------------------------------------ Gelände
   #ground(D) {
     const st = 8, n = BIG_SIZE / st, T = 5, q = n / T, hs = new Float32Array((n + 1) * (n + 1));
-    const X = (i) => i * st - H;
+    const X = (i) => i * st - H; this.hs = hs;
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) hs[j * (n + 1) + i] = X(j) < -320 ? D.height(X(i), X(j)) : 0;
     const col = new THREE.Color(), put = { city: '#8b8a86', mitte: '#78a04a', strand: '#e2cc98', hafen: '#85857f', flug: '#84a84e', villa: '#66a03c', berg: '#7a8a4e' };
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 6 });
@@ -278,12 +280,13 @@ export class BigCity extends NetCity {
             diffuseColor.rgb *= t1 * (0.93 + 0.14 * ck * (1.0 - f)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (zq < 0.5 ? vec3(0.82, 0.5, 0.4) : vec3(0.5, 0.68, 0.82)), min(bd, 1.0) * 0.75); vec2 g = abs(fract(p / 2.0) - 0.5); diffuseColor.rgb *= 1.0 - 0.22 * smoothstep(0.47, 0.49, max(g.x, g.y)) * (1.0 - f); }
           ${fo ? `if (uFA > 0.5) {   // echte Fotos statt gemalter Muster
             // erst wählen, dann höchstens drei Zugriffe
-            float zq = iN(floor(p / 64.0) * 3.3 + 7.0); bool haf = grey && p.x > 640.0 && p.y > -90.0, str = !grey && bas.r > bas.g; vec3 t = vec3(0.88 + 0.24 * a);
-            if (grey) diffuseColor.rgb = haf ? foto(diffuseColor.rgb, ${F('stadt', 'beton')}, 5.0, 0.9, 0.7) : foto((zq < 0.38 ? vec3(0.27, 0.235, 0.2) : zq < 0.5 ? vec3(0.3, 0.26, 0.2) : zq < 0.62 ? vec3(0.27, 0.265, 0.26) : vec3(0.27, 0.2, 0.165)) * t, zq < 0.38 ? ${F('stadt', 'gehweg')} : zq < 0.5 ? ${F('stadt', 'platten')} : zq < 0.62 ? ${F('stadt', 'kopfstein')} : ${F('stadt', 'pflaster')}, 2.8, 1.0, 1.1);
+            float zq = iN(floor(p / 64.0) * 3.3 + 7.0); bool haf = grey && p.x > 640.0 && p.y > -90.0, str = !grey && bas.r > bas.g; vec3 t = vec3(0.88 + 0.24 * a); float zh = iH(floor(p / 64.0) + 3.0); int gi = ${Fw('stadt', ['gehweg', 'platten', 'kopfstein', 'pflaster', 'klinker', 'fischgrat', 'gehwegalt', 'gehweghex', 'kopfbunt', 'rasenstein', 'betonplatten', 'kopfmoos'], 'zh')}; vec3 mg = fMW[gi]; float mgl = dot(mg, vec3(0.333));
+            if (grey) diffuseColor.rgb = haf ? foto(diffuseColor.rgb, ${F('stadt', 'beton')}, 5.0, 0.9, 0.7) : foto(mg / mgl * clamp(mgl * 1.35, 0.17, 0.3) * t, gi, 2.8, 1.0, 1.1);
             else {
               diffuseColor.rgb = fotoNatur(str ? vec3(0.62, 0.5, 0.33) * (0.85 + 0.3 * a) : diffuseColor.rgb * vec3(1.0, 0.95, 0.9), str ? ${F('stadt', 'sand')} : ${F('stadt', 'gras')}, 3.0, 1.0, 1.0);
-              float tr = str ? 0.0 : max(steep, smoothstep(0.56, 0.7, iN(p * 0.09 + 13.0) * 0.75 + 0.25 * b));
-              if (tr > 0.01) { bool fe = steep > 0.02; vec3 wn = fWN, e1 = fotoNatur(fe ? vec3(0.3, 0.27, 0.23) * (0.8 + 0.4 * a) : mix(vec3(0.13, 0.1, 0.06), bas, 0.35), fe ? ${F('stadt', 'fels')} : ${F('stadt', 'erde')}, fe ? 9.0 : 3.0, 1.0, fe ? 1.5 : 1.1); diffuseColor.rgb = mix(diffuseColor.rgb, e1, tr); fWN = mix(wn, fWN, tr); }
+              float zf = iN(p * 0.013 + 40.0) * 7.0, ze = fract(zf), rand = smoothstep(0.0, 0.1, ze) * smoothstep(1.0, 0.9, ze); int zi = int(zf);   // Flecken: je Gegend etwas anderes, am Übergang ausgeblendet
+              float tr = max(str ? 0.0 : steep, rand * smoothstep(0.5, 0.64, iN(p * 0.09 + 13.0) * 0.75 + 0.25 * b) * (str ? 0.85 : 1.0));
+              if (tr > 0.01) { bool fe = !str && steep > 0.02; vec3 wn = fWN, e1 = fotoNatur(fe ? vec3(0.3, 0.27, 0.23) * (0.8 + 0.4 * a) : str ? vec3(0.5, 0.42, 0.3) : zi == 1 || zi == 4 ? diffuseColor.rgb * vec3(0.9, 0.86, 0.72) : mix(vec3(0.15, 0.115, 0.07), bas, 0.35), fe ? (a > 0.5 ? ${F('stadt', 'fels')} : ${F('stadt', 'felswand')}) : str ? (zi < 3 ? ${F('stadt', 'kiesel')} : zi < 4 ? ${F('stadt', 'strandnass')} : ${F('stadt', 'sandwellen')}) : zi < 1 ? ${F('stadt', 'erde')} : zi < 2 ? ${F('stadt', 'graslang')} : zi < 3 ? ${F('stadt', 'laub')} : zi < 4 ? ${F('stadt', 'matsch')} : zi < 5 ? ${F('stadt', 'graswild')} : zi < 6 ? ${F('stadt', 'waldboden')} : ${F('stadt', 'trocken')}, fe ? 9.0 : 3.0, 1.0, fe ? 1.5 : 1.1); diffuseColor.rgb = mix(diffuseColor.rgb, e1, tr); fWN = mix(wn, fWN, tr); }
             }
           }` : ''} }`);
       if (fo) fotoEinbau(sh, 'stadt');
@@ -311,15 +314,16 @@ export class BigCity extends NetCity {
   // ------------------------------------------------------------ Häuser
   #towers(L) {
     const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), mat = buildingMaterial(false), pal = fotoAn('stadt') ? ['#efe4cd', '#dcb496', '#e6cf9c', '#b4c6c0', '#b7c5d0', '#d3a28f', '#f5f1e8', '#c5ccae', '#c2b6c0', '#cf9f78', '#9db1b8', '#ecdcbc'] : ['#e8dcc4', '#e9a07c', '#f0c669', '#8fc4bd', '#9cc0de', '#e58f8a', '#f3efe4', '#b7cf9a', '#c9a6cf', '#d98a55', '#6fa7b8', '#efd9b0'];
-    const all = [...L.towers.map((t) => [t[0], t[1], t[2], t[3], t[4], 0, t[5]]), ...L.tops.map((t) => [t[0], t[1], t[2], t[3], t[4] - t[5], t[5], null])];
+    const EH = this.echtHaus = echteHaeuser(this, L), tops = L.tops.filter((t) => !L.towers.some((q) => EH.weg.has(q) && q[0] === t[0] && q[1] === t[1])), towers = L.towers.filter((t) => !EH.weg.has(t));
+    const all = [...towers.map((t) => [t[0], t[1], t[2], t[3], t[4], 0, t[5]]), ...tops.map((t) => [t[0], t[1], t[2], t[3], t[4] - t[5], t[5], null])];
     this.#inst(box, mat, all.filter((t) => !t[6]), (o, P, E, Z) => { P.set(o[0], o[5] || -0.2, o[1]); Z.set(o[2], o[4], o[3]); }, { color: (o, C) => C.set(pal[Math.floor(hash(o[0], o[1]) * pal.length)]) });
     // Dachaufbauten + Brüstung
-    const kit = []; for (const [x, z, w, d, h, tag, form] of L.towers) if (!tag && form == null) for (let k = 0; k < 3; k++) kit.push([x + (hash(x + k, z) - 0.5) * w * 0.7, h, z + (hash(x, z + k) - 0.5) * d * 0.7, 2 + hash(k, x) * 3]);
+    const kit = []; for (const [x, z, w, d, h, tag, form] of towers) if (!tag && form == null) for (let k = 0; k < 3; k++) kit.push([x + (hash(x + k, z) - 0.5) * w * 0.7, h, z + (hash(x, z + k) - 0.5) * d * 0.7, 2 + hash(k, x) * 3]);
     const grey = new THREE.MeshStandardMaterial({ color: '#a7abb0', roughness: 0.7 });
     this.#inst(box, grey, kit, (o, P, E, Z) => { P.set(o[0], o[1], o[2]); Z.set(o[3], 1.6, o[3] * 0.8); }, { shadow: false });
-    this.#inst(new THREE.CylinderGeometry(0.12, 0.3, 1, 6).translate(0, 0.5, 0), grey, L.tops, (o, P, E, Z) => { P.set(o[0], o[4], o[1]); Z.set(1, 14, 1); }, { shadow: false });
-    if (fein(this.quality)) this.teile = hausTeile(L.towers, (...a) => this.#tiled(...a), L.pads);
-    { const T = new Map(), dm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }); for (const [x, z, w, d, h, , n] of L.towers) if (n != null) { const a = Math.floor(x / 250), b = Math.floor(z / 250), k = `${a},${b}`; if (!T.has(k)) T.set(k, { a, b, l: [] }); T.get(k).l.push(hausform(n, w, d, h, hash(x, z)).translate(x, 0, z)); }
+    this.#inst(new THREE.CylinderGeometry(0.12, 0.3, 1, 6).translate(0, 0.5, 0), grey, tops, (o, P, E, Z) => { P.set(o[0], o[4], o[1]); Z.set(1, 14, 1); }, { shadow: false });
+    if (fein(this.quality)) this.teile = hausTeile(towers, (...a) => this.#tiled(...a), L.pads);
+    { const T = new Map(), dm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }); for (const [x, z, w, d, h, , n] of towers) if (n != null) { const a = Math.floor(x / 250), b = Math.floor(z / 250), k = `${a},${b}`; if (!T.has(k)) T.set(k, { a, b, l: [] }); fotoSaat(hash(z, x) * 997); T.get(k).l.push(hausform(n, w, d, h, hash(x, z)).translate(x, 0, z)); fotoSaat(); }
       for (const { a, b, l } of T.values()) { const m = new THREE.Mesh(mergeGeometries(l), dm); m.castShadow = m.receiveShadow = true; m.name = 'Dachform'; this.group.add(m); (this.tiles ||= []).push({ m, x: (a + 0.5) * 250, z: (b + 0.5) * 250, far: this.quality === 'low' ? 420 : 900, shadow: true }); } }
     this.parker = L.parker; const t0 = (this.tiles ||= []).length; strassenLeben((...a) => this.#tiled(...a), L.parker, L.leer, fein(this.quality)); this.moebel = this.tiles.slice(t0).filter((t) => !t.m.material.metalness).map((t) => t.m);
     for (const [k, p] of Object.entries(L.places)) this.#landmark(k, p);
@@ -450,6 +454,7 @@ export class BigCity extends NetCity {
   update(dt, time, cam) {
     const cull = cam && this.cullT - dt <= 0;
     super.update(dt, time, cam); this.stadion?.update(dt, time, cam); if (this.gras) this.gras.uT.value = time % 1000; if (this.laubT) this.laubT.value = time % 1000;
+    if (cull) this.echtHaus?.cull(cam, this.umkreis ?? 1e9);
     if (cull) for (const t of this.tiles) { const d = Math.max(0, Math.hypot(t.x - cam.x, t.z - cam.z) - 177); t.m.visible = d < Math.min(t.far, this.umkreis ?? { low: 250, medium: 400 }[this.quality] ?? 1e9) && !(d < t.ab); t.m.castShadow = t.shadow && d < 90; }
   }
 }

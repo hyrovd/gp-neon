@@ -198,3 +198,9 @@ body.touch-mode .panel { backdrop-filter: none; }
 #tower .r.rival { box-shadow: inset 3px 0 0 #ff3b3b; }
 #tower .r.rival span:first-of-type::after { content: '⚔'; margin-left: 2px; color: #ff5a5a; font-size: 13px; }
 .icon-btn.off { opacity: .45; }
+
+.quellen { font-size: 13px; line-height: 1.45; }
+.quellen h4 { margin: 14px 0 4px; font-size: 14px; }
+.quellen p { margin: 3px 0; }
+.quellen a { color: #7fd0ff; }
+.quellen span { opacity: .7; }

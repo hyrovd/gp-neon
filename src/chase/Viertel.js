@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person } from './Figure.js?v=20261229103805';
-import { wagen, mitFoto, verbinde } from './Varianten.js?v=20261229103805';
-import { fotoAn, fotoStoff } from '../utils/foto.js?v=20261229103805';
+import { buildFigure, person } from './Figure.js?v=20261229122943';
+import { echtAuto } from './Modelle.js?v=20261229122943';
+import { autoLack } from './Alltag.js?v=20261229122943';
+import { wagen, mitFoto, verbinde } from './Varianten.js?v=20261229122943';
+import { fotoAn, fotoStoff } from '../utils/foto.js?v=20261229122943';
 
 // Umgebung von Bank, Juwelier und Casino: Läden nebenan, Vorplatz, Gasse mit Hinterausgang, Rollläden – und Passanten beim Coup.
 // Koordinaten wie im Gebäude: Tür bei x = 0, z = 0; +z zeigt zur Straße (Gehweg 8,6 m breit), -z ins Haus.
@@ -47,6 +49,7 @@ class Sammler {
 }
 
 function auto(S, GL, LI, x, z, kind, AU) {
+  const e = echtAuto({ taxi: 't', limo: 10, auto: 11, geld: 8 }[kind], 2); if (e) { (AU.echt ||= []).push([e.auto, { taxi: '#f2b21c', limo: '#17191f', auto: '#3d6f9e', geld: '#dfe4e0' }[kind], x, z]); return; }
   if (kind !== 'geld') {   // dieselben Autos wie am Straßenrand
     const [n, c] = { taxi: [0, '#f2b21c'], limo: [0, '#17191f'], auto: [1, '#3d6f9e'] }[kind], g = wagen(n); AU.put(g.lack, c, x, 0, z, Math.PI / 2); AU.l.push(g.rest.rotateY(Math.PI / 2).translate(x, 0, z));
     if (kind === 'taxi') LI.box(x - 0.3, 1.47, z, 0.28, 0.17, 0.62, '#ffe08a'); return;
@@ -102,6 +105,7 @@ export function baueViertel(k, p) {
   for (const [X, c] of [[-half + 10, '#2f6b4a'], [-half + 13, '#3a5f8a'], [half - 6, '#2f6b4a']]) S.box(X, 0.15, bz - 0.85, 2.1, 1.05, 1.15, c).box(X, 1.2, bz - 0.85, 2.2, 0.09, 1.25, '#23272e'); for (let i = 0; i < 5; i++) S.box(half - 10 - i * 0.95, i % 3 === 2 ? 0.62 : 0, bz - 0.6 - (i % 2) * 0.2, 0.8, 0.6, 0.7, i % 2 ? '#b0804a' : '#9a6a3a', i * 0.2);
   // --- Alarmlampen an der Schauseite
   const lampM = new T.MeshBasicMaterial({ color: '#5a1512', toneMapped: false }), lamps = new Sammler(); for (const s of [-1, 1]) lamps.put(new T.SphereGeometry(0.26, 12, 8), '#ffffff', s * 2.95, 4.75, 0.3);
+  if (AU.echt) { const m = autoLack(); for (const [g, c, x, z] of AU.echt) { const q = new T.InstancedMesh(g, m, 1); q.setMatrixAt(0, new T.Matrix4().makeRotationY(Math.PI / 2).setPosition(x, 0, z)); q.setColorAt(0, new T.Color(c)); q.castShadow = q.receiveShadow = true; G.add(q); } }
   G.add(S.mesh(fotoStoff(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 }), 'stadt', null, { m: 2.2, r: 1.2 })), GL.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.55, envMapIntensity: 1.4 }), false), AU.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.3, envMapIntensity: 1.2 })), LI.mesh(new T.MeshBasicMaterial({ vertexColors: true }), false), lamps.mesh(lampM, false));
   const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; G.add(new T.Mesh(mergeGeometries(quads), new T.MeshStandardMaterial({ map: t, roughness: 0.6, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.35 })));
   const sh = SH.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.4 }), false); sh.position.y = 4.4; sh.scale.y = 0.02; G.add(sh);
@@ -114,7 +118,7 @@ export function baueViertel(k, p) {
 export class Passanten {
   constructor(coup) {
     this.c = coup; const k = coup.c.id, low = coup.p.game.settings.data.graphics.quality === 'low', g = this.group = new T.Group(); g.position.set(coup.place.x, 0, coup.place.z); coup.group.add(g); this.list = []; this.frame = 0; this.zuK = 0;
-    const add = (x, z, yaw, pose, o = {}) => { const n = this.list.length, f = buildFigure(person(n * 4 + 1 + coup.level * 3, o.kind || 'guest', o.sit || n % 2 === 0)); f.root.position.set(x, o.y || 0, z); f.root.rotation.y = yaw; g.add(f.root); for (let i = 0; i < 12; i++) f.animate(0.05, 0, pose); this.list.push({ f, x, z, yaw, y: o.y || 0, pose, v: 0, walk: o.walk, wait: n * 0.7, sit: o.sit, kind: o.kind, n, acc: 0, st: 'da' }); };
+    const add = (x, z, yaw, pose, o = {}) => { const n = this.list.length, f = buildFigure(person(n * 4 + 1 + coup.level * 3, o.kind || 'draussen', o.sit || n % 2 === 0)); f.root.position.set(x, o.y || 0, z); f.root.rotation.y = yaw; g.add(f.root); for (let i = 0; i < 12; i++) f.animate(0.05, 0, pose); this.list.push({ f, x, z, yaw, y: o.y || 0, pose, v: 0, walk: o.walk, wait: n * 0.7, sit: o.sit, kind: o.kind, n, acc: 0, st: 'da' }); };
     add(3.1, 1.5, 0, null, { kind: 'guard' });   // Türsteher
     if (k === 'bank') { add(-14.4, 1.75, Math.PI, 'type'); add(-12.7, 2.9, Math.PI, null); add(-40.78, 3.1, Math.PI / 2, 'play', { sit: true, y: -0.03 }); add(-36.62, 3.1, -Math.PI / 2, 'play', { sit: true, y: -0.03 }); }
     if (k === 'juwelier') { add(-24, 1.3, Math.PI, 'point'); add(-22.9, 1.5, Math.PI + 0.3, 'talk'); }

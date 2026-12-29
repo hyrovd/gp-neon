@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { moebel, baum, AUTOS, BAEUME, mitFoto, verbinde } from './Varianten.js?v=20261229103805';
-import { parkauto, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261229103805';
-import { fotoAn, fotoStoff } from '../utils/foto.js?v=20261229103805';
+import { moebel, baum, AUTOS, BAEUME, mitFoto, verbinde } from './Varianten.js?v=20261229122943';
+import { parkauto, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261229122943';
+import { fotoAn, fotoStoff, fotoSaat } from '../utils/foto.js?v=20261229122943';
 
 // Feine Details für die Stadt: Straße (Pfützen, Gullys, Reifenspuren), Gras aus einzelnen Halmen, Teile an den Häusern.
 // Nur auf "Hoch" und "Ultra"; auf "Niedrig" und "Mittel" bleibt alles wie vorher (Handy).
@@ -179,7 +179,7 @@ export function baeume(tiled, liste, pos, ultra, zeit) {
   const holz = fotoStoff(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), 'stadt', null, { m: 1.6, r: 1.4 }), laub = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: T.DoubleSide });
   laub.onBeforeCompile = (s) => { s.uniforms.uT = zeit; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec4 q = instanceMatrix * vec4(position, 1.0); float w = sin(uT * 1.7 + q.x * 0.35 + q.z * 0.3) * 0.05 + sin(uT * 4.3 + q.x * 2.1 + q.y * 3.0) * 0.018; transformed.x += w * position.y * 0.3; transformed.z += w * position.y * 0.18; }'); }; laub.customProgramCacheKey = () => 'laubWind';
   const G = Array.from({ length: BAEUME }), nah = ultra ? 120 : 20;
-  for (const [n, l] of gruppen(liste, (o) => sorte(o[0], o[1], BAEUME))) { const g = (G[n] ||= baum(n)); tiled([[g.stamm, holz]], l, pos, 430); tiled([[g.blatt, laub]], l, pos, nah, { shadow: ultra }); tiled([[g.fern, holz, { ab: nah }]], l, pos, 430, { shadow: false }); }
+  for (const [n, l] of gruppen(liste, (o) => sorte(o[0], o[1], BAEUME))) { fotoSaat(n); const g = (G[n] ||= baum(n)); fotoSaat(); tiled([[g.stamm, holz]], l, pos, 430); tiled([[g.blatt, laub]], l, pos, nah, { shadow: ultra }); tiled([[g.fern, holz, { ab: nah }]], l, pos, 430, { shadow: false }); }
 }
 // Möbel: Foto am Möbel fest (lokal), damit die Bretter längs laufen und beim Umfahren nichts verrutscht. Relief 0, weil lokal die Drehung der Instanz nicht kennt.
 export function strassenLeben(tiled, autos, frei, hi = false) {
@@ -190,7 +190,7 @@ export function strassenLeben(tiled, autos, frei, hi = false) {
     if (h2(cx + s * 3, cz) < 0.3) { const a0 = (h2(cz, cx + s) - 0.5) * 36; for (let k = 0; k < 4; k++) { const [x, z, y] = at(a0 + k * 2.9, 38); if (frei(x, z, 1.2)) L.cafe.push([x, z, 0, y, Math.floor(h2(cx, s) * 4)]); } }
   } }
   const mat = fotoStoff(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, side: hi ? T.DoubleSide : T.FrontSide }), 'stadt', null, { m: 1.4, r: 0.8, lokal: true }), lack = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.35, envMapIntensity: 1.2 }), pos = (o, P, E) => { P.set(o[0], -0.08, o[1]); E.y = o[3]; };
-  if (hi) for (const k of K) for (const [n, l] of gruppen(L[k], (o) => sorte(o[0], o[1]))) tiled([[moebel(k, n), mat, { name: k }]], l, pos, k === 'cafe' ? 220 : 130);
+  if (hi) for (const k of K) for (const [n, l] of gruppen(L[k], (o) => sorte(o[0], o[1]))) { fotoSaat(n); const g = moebel(k, n); fotoSaat(); tiled([[g, mat, { name: k }]], l, pos, k === 'cafe' ? 220 : 130); }
   else for (const k of K) if (L[k].length) tiled([[verbinde(MOEBEL[k]()), mat, { name: k }]], L[k], pos, k === 'cafe' ? 220 : 130);
   if (hi) {
     // Lack und Rest in einem Netz: nur ganz weiße Eckpunkte (= Lack) bekommen die Wagenfarbe. Halbiert die Zeichenaufrufe.

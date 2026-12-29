@@ -1,18 +1,19 @@
-import { LAEDEN, Stadtteile } from './Stadtteile.js?v=20261229103805';
-import { Laden, angezogen, autohaus } from './Laden.js?v=20261229103805';
+import { LAEDEN, Stadtteile } from './Stadtteile.js?v=20261229122943';
+import { Laden, angezogen, autohaus } from './Laden.js?v=20261229122943';
 import * as THREE from 'three';
-import { buildFigure, person, stillFigure } from './Figure.js?v=20261229103805';
-import { People } from './Venue.js?v=20261229103805';
-import { rng } from './NetCity.js?v=20261229103805';
-import { Ski, SKI_ORT, SKI_LEN } from './Ski.js?v=20261229103805';
-import { fein } from './Details.js?v=20261229103805';
-import { einrichten, wandBild } from './Raeume.js?v=20261229103805';
-import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad, festeTeile, startPunkt } from './Villa.js?v=20261229103805';
-import { writeSave } from '../utils/storage.js?v=20261229103805';
-import { Welt } from './Welt.js?v=20261229103805';
-import { vorwaermen } from '../utils/vorwaermen.js?v=20261229103805';
-import { lade } from '../ui/Lade.js?v=20261229103805';
-import { Tuer, blatt, tuerProbe } from './Tuer.js?v=20261229103805';
+import { Aufzuege } from './Hoehen.js?v=20261229122943';
+import { buildFigure, person, stillFigure } from './Figure.js?v=20261229122943';
+import { People } from './Venue.js?v=20261229122943';
+import { rng } from './NetCity.js?v=20261229122943';
+import { Ski, SKI_ORT, SKI_LEN } from './Ski.js?v=20261229122943';
+import { fein } from './Details.js?v=20261229122943';
+import { einrichten, wandBild } from './Raeume.js?v=20261229122943';
+import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad, festeTeile, startPunkt } from './Villa.js?v=20261229122943';
+import { writeSave } from '../utils/storage.js?v=20261229122943';
+import { Welt } from './Welt.js?v=20261229122943';
+import { vorwaermen } from '../utils/vorwaermen.js?v=20261229122943';
+import { lade } from '../ui/Lade.js?v=20261229122943';
+import { Tuer, blatt, tuerProbe } from './Tuer.js?v=20261229122943';
 
 // Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
 const T = THREE, ROOM_H = 3.4;
@@ -25,10 +26,10 @@ const KINDS = {
   auto: { name: 'Autohaus', icon: '🚗', col: '#ff8a2a', wall: '#dfe3e9', floor: ['#8d939d', '#868c96'], w: 20, d: 18, h: 4.6 },
 };
 export const OUTFITS = [
-  { name: 'Rennanzug' }, { name: 'Schwarz-Gold', shirt: '#15161b', trim: '#e8c34a', pants: '#15161b' }, { name: 'Sommer', shirt: '#ffd23a', trim: '#ff5b7a', pants: '#3d6fb0' },
-  { name: 'Winter', shirt: '#d8dfe8', trim: '#c22a4a', pants: '#2b3a55' }, { name: 'Neon', shirt: '#27e7a0', trim: '#ff2e88', pants: '#1a1330' }, { name: 'Weihnachten', shirt: '#b3162d', trim: '#ffffff', pants: '#1d4a34' },
+  { name: 'Teamfarben' }, { name: 'Schwarz-Gold', shirt: '#15161b', trim: '#e8c34a', pants: '#15161b' }, { name: 'Sommer', shirt: '#ffd23a', trim: '#ff5b7a', pants: '#3d6fb0' },
+  { name: 'Winter', shirt: '#d8dfe8', trim: '#c22a4a', pants: '#2b3a55' }, { name: 'Neon', shirt: '#27e7a0', trim: '#ff2e88', pants: '#1a1330' }, { name: 'Rot und Grün', shirt: '#b3162d', trim: '#ffffff', pants: '#1d4a34' },
 ];
-const TALK = ['Schön, dass du vorbeikommst!', 'Bist du nicht der Star aus der Formel 1?', 'Heute ist ein guter Tag zum Skifahren.', 'Im Café gibt es den besten Kakao.', 'Hast du schon in der Disco getanzt?', 'Dein Auto ist ja richtig cool!', 'Frohe Weihnachten!'];
+const TALK = ['Schön, dass du vorbeikommst!', 'Bist du nicht der Star aus der Formel 1?', 'Heute ist ein guter Tag zum Skifahren.', 'Im Café gibt es den besten Kakao.', 'Hast du schon in der Disco getanzt?', 'Dein Auto ist ja richtig cool!'];
 
 export class Life {
   constructor(P) {
@@ -41,9 +42,10 @@ export class Life {
     if (P.big) this.viertel = new Stadtteile(this);
     if (this.look || Object.keys(sv.life?.an || {}).length) this.#dress();
     // Fußgänger auf den Gehwegen
-    const low = P.game.settings.data.graphics.quality === 'low'; this.folk = Array.from({ length: low ? 4 : 10 }, (_, k) => { const f = buildFigure(person(k * 3 + 2, 'guest', k % 3 === 0)); this.group.add(f.root); return { f, k, v: 1.1 + (k % 4) * 0.13, t: 0, off: 0 }; }); for (const q of this.folk) this.#place(q, 12, 90);
+    const low = P.game.settings.data.graphics.quality === 'low'; this.folk = Array.from({ length: low ? 4 : 10 }, (_, k) => { const f = buildFigure(person(k * 3 + 2, 'draussen')); this.group.add(f.root); return { f, k, v: 1.1 + (k % 4) * 0.13, t: 0, off: 0 }; }); for (const q of this.folk) this.#place(q, 12, 90);
     this.#spots(low ? 8 : 20); this.#vorab();
     if (P.big) this.welt = new Welt(this); if (P.duo) P.game.heimOrt = null;   // zu zweit trifft man sich vor der Villa
+    if (P.big) this.aufzug = new Aufzuege(this);
     if (P.big && !P.duo) { this.welt.ankommen(P.game.heimOrt); P.game.heimOrt = null; if (this.inside) setTimeout(() => this.#stadtBereit(), 400); }   // eine Welt: Orte, Handy, Start im Haus
   }
   // Grafik-Programme für das Licht in den Zimmern vorher übersetzen, sonst ruckelt es beim ersten Betreten. Zu zweit entsteht das alles erst nach dem Laden, deshalb dann auch den Rest.
@@ -62,7 +64,7 @@ export class Life {
   }
   // Deine Villa auf einem freien Platz; du startest zu Fuß davor
   #villa() {
-    const P = this.P, v = this.site = villaSite(P); if (!v) return; const d = new Date(), m = d.getMonth(); const xmas = m === 11 || (m === 0 && d.getDate() < 7); this.unwall = villaWalls(P.city, v, xmas); const g = this.villa = buildVilla(xmas, fein(P.game.settings.data.graphics.quality)); g.position.set(v.x, 0, v.z); g.rotation.y = v.yaw; this.group.add(g);
+    const P = this.P, v = this.site = villaSite(P); if (!v) return; this.unwall = villaWalls(P.city, v); const g = this.villa = buildVilla(fein(P.game.settings.data.graphics.quality)); g.position.set(v.x, 0, v.z); g.rotation.y = v.yaw; this.group.add(g);
     // Heliplatz neben der Villa, dein Hubschrauber steht dort
     const pad = this.pad = padSite(P, v); if (pad) { if (P.city.moebelWeg) { const a = P.city.moebelWeg(pad.x, pad.z, 10), b = P.city.gras?.weg?.(pad.x, pad.z, 8.5); this.unpad = () => { b?.(); a(); }; } const h = buildPad(); h.position.set(pad.x, 0, pad.z); h.rotation.y = v.yaw; this.group.add(h); this.padMesh = h; P.crew.netHeli(pad.x, 0, pad.z, v.yaw); P.duo?.helidrop(); }
     this.#platzMachen();
@@ -134,7 +136,7 @@ export class Life {
       if (!driving && d < 0.7 && d > 0.01) { const w = P.crew.walker.physics.position, m = (0.7 - d) / d; w.x += (w.x - q.x) * m; w.z += (w.z - q.z) * m; } if (!driving && d < nd && !q.flee) { nd = d; this.near = q; }
     }
   }
-  // Menschen auf dem Weihnachtsmarkt und den Plätzen: stehen in kleinen Gruppen, reden, winken; Verkäufer hinter den Ständen
+  // Menschen auf dem Markt und den Plätzen: stehen in kleinen Gruppen, reden, winken; Verkäufer hinter den Ständen
   #spots(n) {
     const E = this.P.city.extra; this.crowd = []; this.spots = []; if (!E) return; const C = this.P.city, left = E.people.map((p) => [...p]), r = rng(77);
     for (const [x, z, yaw] of E.stalls) {   // Verkäufer neben der Theke, davor Kunden
@@ -146,7 +148,7 @@ export class Life {
       const w = r() * 6.28; this.spots.push({ x: a[0], z: a[1], yaw: w, pose: bi >= 0 ? 'talk' : null }); if (bi < 0) continue; left.splice(bi, 1);
       const x = a[0] + Math.sin(w) * 1.15, z = a[1] + Math.cos(w) * 1.15; if (C.isFree(x, z, 0.3)) this.spots.push({ x, z, yaw: w + Math.PI, pose: 'talk' });
     }
-    this.crowd = Array.from({ length: n }, (_, k) => { const f = buildFigure(person(k * 5 + 1, 'guest', k % 2 === 0)); f.root.visible = false; this.group.add(f.root); return { f, k, x: 0, z: 0, yaw: 0, spot: null }; });
+    this.crowd = Array.from({ length: n }, (_, k) => { const f = buildFigure(person(k * 5 + 1, 'draussen')); f.root.visible = false; this.group.add(f.root); return { f, k, x: 0, z: 0, yaw: 0, spot: null }; });
   }
   #crowdTick(dt) {
     const P = this.P, pp = P.player.physics.position, sp = Math.abs(P.player.physics.speed), driving = P.driving; let nd = 2.1; if (!this.crowd.length) return;
@@ -244,7 +246,7 @@ export class Life {
     const table = (x, z, r, col) => { const q = new T.Mesh(new T.CylinderGeometry(r, r, 0.06, 26), mat(col, { roughness: 0.35 })); q.position.set(x, 0.74, z); G.add(q); box(x - 0.06, x + 0.06, z - 0.06, z + 0.06, 0.72, mat('#22252c'), { deco: true }); R.solids.push({ x0: x - r * 0.8 + px, x1: x + r * 0.8 + px, z0: z - r * 0.8, z1: z + r * 0.8, low: true, h: 0.78 }); };
     const plant = (x, z) => { box(x - 0.2, x + 0.2, z - 0.2, z + 0.2, 0.4, mat('#c9603a')); for (let k = 0; k < 7; k++) { const q = new T.Mesh(new T.SphereGeometry(0.26, 8, 6).scale(0.5, 1.5, 0.22), mat('#2f8a4a')); q.position.set(x + Math.sin(k * 0.9) * 0.2, 0.75 + (k % 3) * 0.14, z + Math.cos(k * 0.9) * 0.2); q.rotation.set(Math.cos(k * 0.9) * 0.5, 0, -Math.sin(k * 0.9) * 0.5); G.add(q); } };
     const people = R.people = new People(R); act(0, -0.6, 1.25, 'Tür aufmachen', () => this.oeffnen(this.back)); R.acts[R.acts.length - 1].tuer = true;
-    if (kind === 'home') { furnishVilla(this, R, { G, W, D, H: HI, px, box, mat, glow, act, sofa, chair, table, plant, lamp, win }); this.#tree(G, -3.4, -10.6, mat, glow); }
+    if (kind === 'home') { furnishVilla(this, R, { G, W, D, H: HI, px, box, mat, glow, act, sofa, chair, table, plant, lamp, win }); }
     else if (kind === 'flat') {
       const me = kind === 'home', cl = me ? '#2f5f8a' : '#8a3f4a'; win(-D * 0.35, -1); win(-D * 0.7, -1); lamp(-W * 0.4, -D * 0.4); lamp(W * 0.5, -D * 0.65);
       box(-W + 1.2, -W + 4.6, -D * 0.5 - 1.3, -D * 0.5 + 1.3, 0.025, mat(me ? '#c9b38a' : '#5a6f9a', { roughness: 1 }), { deco: true });
@@ -252,7 +254,7 @@ export class Life {
       const tv = new T.Mesh(new T.PlaneGeometry(1.7, 0.96), new T.MeshBasicMaterial({ map: R.tv.t })); tv.rotation.y = -Math.PI / 2; tv.position.set(tx - 0.05, 1.05, -D * 0.5); G.add(tv); box(tx - 0.04, tx + 0.02, -D * 0.5 - 0.9, -D * 0.5 + 0.9, 1.06, mat('#0c0d10'), { y: 0.52, deco: true });
       box(W - 0.7, W, -D + 0.1, -D + 3.6, 0.92, mat('#e9e4da')); box(W - 0.74, W, -D + 0.1, -D + 3.6, 0.05, mat('#3b3f47', { roughness: 0.25 }), { y: 0.92, deco: true }); for (const z of [-D + 0.8, -D + 1.6, -D + 2.4]) box(W - 0.45, W, z - 0.36, z + 0.36, 0.7, mat('#e9e4da'), { y: 1.7, deco: true });
       box(W - 0.75, W, -D + 3.7, -D + 4.5, 1.95, mat('#c9ced6', { metalness: 0.7, roughness: 0.3 })); act(W - 1.2, -D + 4.1, 1.1, 'Kühlschrank: etwas essen', () => this.#eat('LECKER!', 'Satt und fit'));
-      if (me) { box(-W + 0.2, -W + 2.3, -D + 0.1, -D + 1.8, 0.5, mat('#3a5f9a', { roughness: 1 })); box(-W + 0.2, -W + 0.8, -D + 0.25, -D + 1.65, 0.14, mat('#f6f4ef'), { y: 0.5, deco: true }); box(-W + 0.1, -W + 0.2, -D + 0.05, -D + 1.85, 1.1, mat('#5a3a22'), { deco: true }); act(-W + 2.7, -D + 1, 1.2, 'Schlafen', () => this.sleep()); box(0.2, 2, -D + 0.02, -D + 0.6, 2.1, mat('#6b4a30')); act(1.1, -D + 1.1, 1.1, 'Kleiderschrank: umziehen', () => this.outfit()); this.#tree(G, W - 1.3, -1.6, mat, glow); } else { people.add(1.2, -D * 0.5, -1.2, 'talk', 'guest'); people.add(0.3, -D * 0.5 - 0.5, 1.2, 'drink', 'guest'); }
+      if (me) { box(-W + 0.2, -W + 2.3, -D + 0.1, -D + 1.8, 0.5, mat('#3a5f9a', { roughness: 1 })); box(-W + 0.2, -W + 0.8, -D + 0.25, -D + 1.65, 0.14, mat('#f6f4ef'), { y: 0.5, deco: true }); box(-W + 0.1, -W + 0.2, -D + 0.05, -D + 1.85, 1.1, mat('#5a3a22'), { deco: true }); act(-W + 2.7, -D + 1, 1.2, 'Schlafen', () => this.sleep()); box(0.2, 2, -D + 0.02, -D + 0.6, 2.1, mat('#6b4a30')); act(1.1, -D + 1.1, 1.1, 'Kleiderschrank: umziehen', () => this.outfit()); } else { people.add(1.2, -D * 0.5, -1.2, 'talk', 'guest'); people.add(0.3, -D * 0.5 - 0.5, 1.2, 'drink', 'guest'); }
       table(W * 0.45, -D * 0.4, 0.7, '#8a5a34'); chair(W * 0.45 - 1, -D * 0.4, Math.PI / 2, '#5a3a22'); chair(W * 0.45 + 1, -D * 0.4, -Math.PI / 2, '#5a3a22'); plant(-W + 0.6, -0.8);
     } else if (kind === 'cafe') {
       for (const x of [-W * 0.55, 0, W * 0.55]) lamp(x, -D * 0.45); win(-D * 0.35, -1); win(-D * 0.7, 1); box(-W + 0.6, W - 2, -D + 2, -D + 2.7, 1.05, mat('#4a2c1c')); box(-W + 0.55, W - 1.95, -D + 1.95, -D + 2.75, 0.06, mat('#d9c7ab', { roughness: 0.25 }), { y: 1.05, deco: true });
@@ -271,17 +273,11 @@ export class Life {
       box(-1.5, 1.5, -4.6, -3.6, 0.8, mat('#e3d9c8')); for (let k = 0; k < 8; k++) box(-1.35 + (k % 4) * 0.7, -0.8 + (k % 4) * 0.7, -4.5 + Math.floor(k / 4) * 0.48, -4.12 + Math.floor(k / 4) * 0.48, 0.12, mat(cols[k]), { y: 0.8, deco: true }); box(1.6, 4, -D + 1.3, -D + 1.9, 1.05, mat('#3b3f47')); people.add(2.8, -D + 0.8, 0, 'type', 'clerk'); people.add(-2.6, -5, 1.5, null, 'guest', { walk: [[-2.6, -5.4], [-2.4, -2.2], [2.6, -2.2]] });
       box(-W + 0.6, -W + 2.6, -D + 0.02, -D + 0.12, 2.3, mat('#a3142f', { roughness: 1 }), { deco: true }); const mir = new T.Mesh(new T.PlaneGeometry(1, 2), new T.MeshStandardMaterial({ color: '#dfe9f5', metalness: 1, roughness: 0.05, envMapIntensity: 1.4 })); mir.position.set(-W + 3.4, 1.2, -D + 0.02); G.add(mir); act(-W + 2.2, -D + 1.1, 1.5, 'Neues Outfit anprobieren', () => this.outfit());
     }
-    if (kind === 'cafe' || kind === 'shop') this.#tree(G, -W + 1.1, -1.4, mat, glow);
     if (kind !== 'disco' && kind !== 'shop' && kind !== 'home' && kind !== 'auto') [[-W * 0.55, '#c9603a', '#f1c27b'], [-W * 0.1 - 1.3, '#2f6db0', '#bfe4ff'], [W * 0.25, '#2f8a4a', '#ffe08a']].forEach(([x, a, b], k) => { const z = -0.12, y = 1.45; box(x - 0.55 + (k > 1 ? 0.9 : 0), x + 0.55 + (k > 1 ? 0.9 : 0), z - 0.03, z, 0.8, mat('#2a1e16'), { y, deco: true }); box(x - 0.49 + (k > 1 ? 0.9 : 0), x + 0.49 + (k > 1 ? 0.9 : 0), z - 0.05, z - 0.02, 0.68, mat(b), { y: y + 0.06, deco: true }); box(x - 0.49 + (k > 1 ? 0.9 : 0), x + 0.49 + (k > 1 ? 0.9 : 0), z - 0.06, z - 0.04, 0.26, mat(a), { y: y + 0.06, deco: true }); });
     if (kind !== 'home' && kind !== 'auto') einrichten(kind, { G, W, D, H: HI, px, R, glow, act, sofa, table, chair, plant, eat: (a, b) => this.#eat(a, b) });
     if (kind === 'flat') act(0.8, -D * 0.5, 1.5, 'Reden', () => this.talk());
     G.traverse((o) => { if (o.isMesh && !o.castShadow) o.castShadow = false; }); return R;
   }
-  #tree(G, x, z, mat, glow) {   // kleiner Christbaum (nur in der Weihnachtszeit)
-    const d = new Date(), m = d.getMonth(); if (!(m === 11 || (m === 0 && d.getDate() < 7))) return; for (let k = 0; k < 4; k++) { const q = new T.Mesh(new T.ConeGeometry(0.72 - k * 0.15, 0.75, 14), mat('#1d5a38', { roughness: 1 })); q.position.set(x, 0.55 + k * 0.42, z); G.add(q); }
-    const cs = ['#ff3b5c', '#ffd23a', '#3b8bff', '#ff8a3a'].map((c) => glow(c, 1.6)); for (let k = 0; k < 22; k++) { const u = k / 22, a = k * 2.4, r = 0.7 * (1 - u) + 0.06, q = new T.Mesh(new T.SphereGeometry(0.045, 8, 6), cs[k % 4]); q.position.set(x + Math.sin(a) * r, 0.35 + u * 1.75, z + Math.cos(a) * r); G.add(q); } const s = new T.Mesh(new T.OctahedronGeometry(0.13), cs[1]); s.position.set(x, 2.25, z); G.add(s);
-  }
-
   // ------------------------------------------------------------ was kann ich hier tun? (F)
   action(p) {
     if (this.fading || (this.P.tuer?.aktiv && this.P.tuer.k < 1 && !this.P.tuer.schliesst)) return { text: '', go() {} }; if (this.seat) return { text: 'Aufstehen', go: () => this.stand() };
@@ -290,7 +286,7 @@ export class Life {
     if (this.ski?.on && this.ski.valley) return this.P.crew.walker.physics.speed < 3 ? { text: this.ski.welt ? 'Ski abschnallen' : 'Zurück in die Stadt', go: () => (this.ski.welt ? this.backFromSki() : this.fade(() => this.backFromSki())) } : { text: '', go() {} };
     if (this.ski?.on) return !this.ski.done && this.P.crew.walker.physics.speed < 3 && this.ski.t > 1 ? { text: 'Zurück in die Stadt', go: () => this.fade(() => this.backFromSki()) } : { text: '', go() {} };
     if (this.inside) { let b = null, bd = 1e9; for (const a of this.room.acts) { if (a.tuer && this.P.tuer?.aktiv) continue; const d = Math.hypot(p.x - this.room.place.x - a.x, p.z - a.z); if (d < a.r && d / a.r < bd) { bd = d / a.r; b = a; } } return b || { text: '', go() {} }; }
-    if (this.P.tuer?.aktiv) return null; for (const d of this.doors) if (Math.hypot(p.x - d.sx, p.z - d.sz) < 1.7) return d.kind === 'ski' ? this.ski.welt ? { text: 'Mit dem Skilift hoch', go: () => { this.back = d; this.ski.ride(); } } : { text: 'Zum Skipark', go: () => this.fade(() => { this.back = d; this.ski.park(); }) } : { text: 'Tür aufmachen', go: () => this.oeffnen(d) };
+    if (this.P.tuer?.aktiv) return null; { const a = this.aufzug?.action(p); if (a) return a; } for (const d of this.doors) if (Math.hypot(p.x - d.sx, p.z - d.sz) < 1.7) return d.kind === 'ski' ? this.ski.welt ? { text: 'Mit dem Skilift hoch', go: () => { this.back = d; this.ski.ride(); } } : { text: 'Zum Skipark', go: () => this.fade(() => { this.back = d; this.ski.park(); }) } : { text: 'Tür aufmachen', go: () => this.oeffnen(d) };
     const ort = this.welt?.action(p); if (ort) return ort;
     if (this.near && !(this.near.stop > 0)) { const q = this.near; return { text: 'Reden', go: () => { q.stop = 4; this.talk(); } }; }
     return null;
@@ -316,6 +312,11 @@ export class Life {
   }
   leave() { this.fade(() => this.raus()); }
   vor(d) { this.#out(d); }
+  // zu tief gefallen: das Bild wird dunkel, dann wacht man zu Hause wieder auf
+  umgekippt(nass, h) {
+    if (this.fading) return; this.fading = true; this.welt?.aktiv?.ende(); this.P.banner(nass ? 'PLATSCH!' : 'DAS WAR ZU HOCH!', `${Math.round(h)} Meter tief gefallen`, 2.2);
+    setTimeout(() => { if (this.gone) return; this.black.classList.add('on', 'lang'); setTimeout(() => { if (this.gone) return; const C = this.P.crew, d = this.doors.find((q) => q.kind === 'home') || this.doors[0]; if (C.mode === 'foot' && d) { this.vor(d); C.walker.object.rotation.set(0, d.yaw, 0); } C.down = 0; C.stamina = 1; C.camFirst = true; this.black.classList.remove('on', 'lang'); this.fading = false; this.P.banner('WIEDER FIT!', 'Du bist zu Hause aufgewacht', 2.6); }, 1900); }, 1500);
+  }
   raus() { this.P.tuer?.ende(); const d = this.back, C = this.P.crew; this.room.room.visible = false; this.inside = false; this.room = null; C.solids = []; for (const l of [...this.lamps, this.hemi]) { l.intensity = 0; l.visible = false; } this.#out(d); }
   #out(d) { const w = this.P.crew.walker.physics, ski = d.kind === 'ski', v = ski ? 1.1 : 0.6; w.reset(new T.Vector3(d.sx + Math.sin(d.yaw) * v, 0, d.sz + Math.cos(d.yaw) * v), d.yaw + (ski ? Math.PI : 0)); this.P.crew.lastX = w.position.x; this.P.crew.lastZ = w.position.z; }
   backFromSki() {
@@ -332,14 +333,14 @@ export class Life {
   outfit() { this.look = (this.look + 1) % OUTFITS.length; const g = this.P.game; g.save.life = { ...(g.save.life || {}), outfit: this.look, an: {} }; writeSave(g.save); this.#dress(); this.P.banner(OUTFITS[this.look].name.toUpperCase(), 'Nochmal drücken für das nächste Outfit', 1.8); }
   anziehen() { this.#dress(); }
   #dress() {
-    const C = this.P.crew, w = C.walker, c = this.P.game.playerCarInfo().colors || {}, o = OUTFITS[this.look], f = buildFigure({ shirt: c.primary || '#c22a4a', trim: c.accent || '#ffffff', kind: 'driver', ...(this.look ? { shirt: o.shirt, trim: o.trim, pants: o.pants } : {}), ...angezogen(this.P.game.save) });
+    const C = this.P.crew, w = C.walker, c = this.P.game.playerCarInfo().colors || {}, o = OUTFITS[this.look], f = buildFigure({ shirt: c.primary || '#c22a4a', trim: c.accent || '#ffffff', kind: 'driver', zivil: 1, ...(this.look ? { shirt: o.shirt, trim: o.trim, pants: o.pants } : {}), ...angezogen(this.P.game.save) });
     f.root.position.copy(w.fig.root.position); f.root.rotation.copy(w.fig.root.rotation); f.root.visible = w.fig.root.visible; w.fig.root.removeFromParent(); C.group.add(f.root); w.fig = f; w.object = f.root;
   }
 
   update(dt) {
     this.time += dt; const c = this.P.auge, pulse = 1 + Math.sin(this.time * 3) * 0.08; for (const d of this.doors) { d.g.visible = !this.away && Math.hypot(d.x - c.x, d.z - c.z) < 260; const ri = d.g.children[d.g.children.length - 1]; ri.scale.set(pulse, 1, pulse); ri.visible = !(this.P.tuer?.aktiv && this.back === d); }
     this.viertel?.update(c, this.away); if (this.padMesh) this.padMesh.visible = !this.away;
-    this.ski?.fern(dt, c); this.welt?.update(dt); this.laden.update();
+    this.ski?.fern(dt, c); this.welt?.update(dt); this.laden.update(); this.aufzug?.update(c);
     if (this.villa) this.villa.visible = !this.away && Math.hypot(this.site.x - c.x, this.site.z - c.z) < 520;
     const w = this.away; if (w !== this.awayWas) { this.awayWas = w; this.P.el.classList.toggle('away', w); }
     if (this.holdT > 0 && !this.P.game.paused && (this.holdT -= dt) <= 0) { const C = this.P.crew; C.busy = false; C.busyPose = null; const f = this.holdFn; this.holdFn = null; f?.(); }

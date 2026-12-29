@@ -1,15 +1,15 @@
-import { Tuer, blatt, zimmerBereit } from './Tuer.js?v=20261229103805';
+import { Tuer, blatt, zimmerBereit } from './Tuer.js?v=20261229122943';
 import * as THREE from 'three';
-import { buildBag, buildFigure } from './Figure.js?v=20261229103805';
-import { Flight } from './Flight.js?v=20261229103805';
-import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261229103805';
-import { halle } from './Halle.js?v=20261229103805';
-import { tresorDeko } from './Tresor.js?v=20261229103805';
-import { Passanten } from './Viertel.js?v=20261229103805';
-import { writeSave } from '../utils/storage.js?v=20261229103805';
-import { fotoAn, fotoLaden } from '../utils/foto.js?v=20261229103805';
-import { innenFertig, innenStoff } from './Raeume.js?v=20261229103805';
-import { Einbruch } from './Einbruch.js?v=20261229103805';
+import { buildBag, buildFigure } from './Figure.js?v=20261229122943';
+import { Flight } from './Flight.js?v=20261229122943';
+import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261229122943';
+import { halle } from './Halle.js?v=20261229122943';
+import { tresorDeko } from './Tresor.js?v=20261229122943';
+import { Passanten } from './Viertel.js?v=20261229122943';
+import { writeSave } from '../utils/storage.js?v=20261229122943';
+import { fotoAn, fotoLaden } from '../utils/foto.js?v=20261229122943';
+import { innenFertig, innenStoff } from './Raeume.js?v=20261229122943';
+import { Einbruch } from './Einbruch.js?v=20261229122943';
 
 // "Der große Coup": hinfahren, hineinlaufen, Kameras + Laser ausweichen, Tresor knacken, Taschen holen, mit dem Hubschrauber fliehen.
 // Die Räume liegen direkt im Gebäude (Außenhülle wird ausgeblendet, solange man drin ist). Keine Waffen, keine Verletzten.
@@ -95,14 +95,14 @@ export class Coup {
   #room() {
     const { w, d } = this.place, c = this.c, G = this.room = new THREE.Group(), W = w / 2 - 0.6, D = d - 0.6, zA = this.zA = -D * 0.46, zB = this.zB = -D * 0.7, gx = this.gx = -W * 0.62, vx = this.vx = W * 0.6;
     G.position.set(this.place.x, 0.1, this.place.z); G.visible = false; this.group.add(G);
-    this.fotos = fotoLaden('innen', this.p.game.settings.data.graphics.quality); this.wandF = { bank: 'marmor', juwelier: 'wandputz', casino: 'samt' }[c.id];   // Fotos für alle Oberflächen, Wände je Haus
+    this.fotos = fotoLaden('innen', this.p.game.settings.data.graphics.quality); this.wandF = { bank: 'marmorhell', juwelier: 'stuck', casino: 'blumenstoff' }[c.id];   // Fotos für alle Oberflächen, Wände je Haus
     const S = this.solids = [], mat = (col, o) => new THREE.MeshStandardMaterial({ color: col, roughness: 0.7, ...o }), wall = innenStoff(mat(c.wall), this.wandF), gold = mat('#d8b25a', { metalness: 0.8, roughness: 0.28 }), dark = innenStoff(mat('#2b2f38', { roughness: 0.4, metalness: 0.5 }), 'stahl');
     const box = (x0, x1, z0, z1, h, m, o = {}) => { const q = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, h, z1 - z0), m); q.position.set((x0 + x1) / 2, (o.y || 0) + h / 2, (z0 + z1) / 2); q.receiveShadow = true; G.add(q); if (!o.deco) { const s = { x0: x0 + this.place.x, x1: x1 + this.place.x, z0: z0 + this.place.z, z1: z1 + this.place.z, low: h < 2 }; S.push(s); q.userData.s = s; } return q; };
     // Boden mit Fliesen, Decke mit Lichtern
     const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d'); x.fillStyle = c.floor; x.fillRect(0, 0, 128, 128); x.fillStyle = 'rgba(255,255,255,.1)'; x.fillRect(0, 0, 64, 64); x.fillRect(64, 64, 64, 64);
     const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / 4, d / 4); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     const fl = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.25, metalness: 0.1 })); fl.position.set(0, 0.02, -d / 2); G.add(fl); this.floor = fl;
-    const ce = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(Math.PI / 2), innenStoff(mat('#d8d4cc', { emissive: '#8d8a84', emissiveIntensity: 0.12 }), 'wandputz')); ce.position.set(0, HI, -d / 2); ce.material.shadowSide = THREE.DoubleSide; G.add(ce);
+    const ce = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(Math.PI / 2), innenStoff(mat('#d8d4cc', { emissive: '#8d8a84', emissiveIntensity: 0.12 }), 'decke')); ce.position.set(0, HI, -d / 2); ce.material.shadowSide = THREE.DoubleSide; G.add(ce);
     const lampM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2, 1.7), toneMapped: false }); for (let a = -W + 4; a < W - 2; a += 7) for (const b of [-D * 0.12, -D * 0.33, -D * 0.58, -D * 0.86]) box(a - 1, a + 1, b - 0.25, b + 0.25, 0.06, lampM, { y: HI - 0.08, deco: true });
     const L = this.lights = [new THREE.PointLight('#ffe9c8', 90, 34, 1.6), new THREE.PointLight('#ffe9c8', 60, 26, 1.6)]; L[0].position.set(this.place.x, 4.4, this.place.z - D * 0.23); L[1].position.set(this.place.x + vx * 0.4, 4.4, this.place.z - D * 0.72);
     this.hemi = new THREE.HemisphereLight('#fff4e4', '#6a5c50', 0); this.group.add(...L, this.hemi); this.#lamps(false);   // Lampen bleiben in der Szene (nur dunkel), sonst ruckelt es beim Betreten
@@ -166,7 +166,7 @@ export class Coup {
     for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const z = -2 - k * 3.6, X = s * (W - 0.05); box(X - 0.04, X + 0.04, z - 1.5, z + 1.5, 3.2, panel, { y: 0.7, deco: true }); for (const q of [-1.5, 1.5]) box(X - 0.07, X + 0.07, z + q - 0.04, z + q + 0.04, 3.2, gold, { y: 0.7, deco: true }); for (const y of [0.66, 3.9]) box(X - 0.07, X + 0.07, z - 1.54, z + 1.54, 0.08, gold, { y, deco: true }); }
     box(-1.3, 1.3, -4.9, -0.4, 0.035, red, { deco: true }); for (const s of [-1.3, 1.3]) box(s - 0.05, s + 0.05, -4.9, -0.4, 0.045, gold, { deco: true });
     // Vitrinen (niedrig: geduckt kann man sich dahinter verstecken)
-    const glass = new T.MeshPhysicalMaterial({ color: '#cfeaff', transparent: true, opacity: 0.2, roughness: 0.02, metalness: 0.1, depthWrite: false }), velvet = innenStoff(mat('#15203f', { roughness: 0.95 }), 'samt'), korpus = fotoAn('innen') ? innenStoff(mat('#3a2415', { roughness: 0.35 }), 'edelholz') : dark, glow = new T.MeshBasicMaterial({ color: new T.Color(1.9, 1.75, 1.4), toneMapped: false }), gems = [], cols = ['#9fe0ff', '#ff4f7a', '#58ff9a', '#ffe08a', '#c89bff'];
+    const glass = new T.MeshPhysicalMaterial({ color: '#cfeaff', transparent: true, opacity: 0.2, roughness: 0.02, metalness: 0.1, depthWrite: false }), velvet = innenStoff(mat('#15203f', { roughness: 0.95 }), 'samt'), korpus = fotoAn('innen') ? innenStoff(mat('#3a2415', { roughness: 0.35 }), 'rosenholz') : dark, glow = new T.MeshBasicMaterial({ color: new T.Color(1.9, 1.75, 1.4), toneMapped: false }), gems = [], cols = ['#9fe0ff', '#ff4f7a', '#58ff9a', '#ffe08a', '#c89bff'];
     for (const [a, b] of [[-6.4, -3.9], [6.4, -3.9], [-6.4, -7.9], [6.4, -7.9]]) {
       box(a - 1.9, a + 1.9, b - 0.55, b + 0.55, 0.92, korpus); this.solids[this.solids.length - 1].h = 1.3; for (const y of [0.02, 0.86]) box(a - 1.95, a + 1.95, b - 0.6, b + 0.6, 0.07, gold, { y, deco: true });
       box(a - 1.8, a + 1.8, b - 0.46, b + 0.46, 0.05, velvet, { y: 0.93, deco: true }); const g = box(a - 1.88, a + 1.88, b - 0.53, b + 0.53, 0.38, glass, { y: 0.94, deco: true }); g.renderOrder = 5; box(a - 1.8, a + 1.8, b - 0.5, b - 0.45, 0.03, glow, { y: 1.26, deco: true });
@@ -175,7 +175,7 @@ export class Coup {
     // Säulen
     for (const [a, b] of [[-11.6, -5.9], [11.6, -5.9]]) { const c = new T.Mesh(new T.CylinderGeometry(0.42, 0.48, HI, 24), innenStoff(mat('#efe9df', { roughness: 0.25 }), 'marmor')); c.position.set(a, HI / 2, b); G.add(c); for (const y of [0.15, HI - 0.2]) { const r = new T.Mesh(new T.CylinderGeometry(0.6, 0.6, 0.3, 24), gold); r.position.set(a, y, b); G.add(r); } this.solids.push({ x0: a - 0.42 + X0, x1: a + 0.42 + X0, z0: b - 0.42 + Z0, z1: b + 0.42 + Z0 }); }
     // Tresen mit Schlüsselkarte und Bildschirm
-    box(8.6, 14, -10.5, -9.8, 1.05, innenStoff(mat('#3a2415', { roughness: 0.35 }), 'edelholz')); this.solids[this.solids.length - 1].h = 1.05; box(8.5, 14.1, -10.6, -9.7, 0.07, innenStoff(mat('#efe9df', { roughness: 0.15 }), 'marmor', { g: 0.5 }), { y: 1.05, deco: true }); box(8.6, 14, -9.79, -9.74, 0.08, gold, { y: 0.5, deco: true });
+    box(8.6, 14, -10.5, -9.8, 1.05, innenStoff(mat('#3a2415', { roughness: 0.35 }), 'rosenholz')); this.solids[this.solids.length - 1].h = 1.05; box(8.5, 14.1, -10.6, -9.7, 0.07, innenStoff(mat('#efe9df', { roughness: 0.15 }), 'marmorader', { g: 0.5 }), { y: 1.05, deco: true }); box(8.6, 14, -9.79, -9.74, 0.08, gold, { y: 0.5, deco: true });
     box(12.4, 13.2, -10.3, -10.25, 0.5, new T.MeshBasicMaterial({ color: new T.Color(0.3, 0.9, 1.3) }), { y: 1.16, deco: true }); this.cardAt = [10.4, -10.15]; this.cardY = 1.42;
     // Großer Diamant unter der Glasglocke
     box(-0.75, 0.75, -6.65, -5.15, 0.9, innenStoff(mat('#efe9df', { roughness: 0.18 }), 'marmor', { g: 0.5 })); this.solids[this.solids.length - 1].h = 1.7; box(-0.82, 0.82, -6.72, -5.08, 0.08, gold, { y: 0.88, deco: true });
