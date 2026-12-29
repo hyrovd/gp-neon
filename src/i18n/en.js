@@ -1293,4 +1293,5 @@ export default {
   "Das ist nett von dir.": "That is kind of you.",
   "Der Hund freut sich.": "The dog is happy.",
   "Zu wenig Coins": "Not enough coins",
+  "STADT WIRD GELADEN": "LOADING THE CITY", "Gleich geht der Flug los": "Your flight starts in a moment",
 };

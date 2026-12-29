@@ -1,11 +1,11 @@
 import * as T from 'three';
-import { tuerTeile } from './InselHaus.js?v=20261229130420';
+import { tuerTeile } from './InselHaus.js?v=20261229160220';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fein, Gras, baeume } from './Details.js?v=20261229130420';
-import { moebel, AUTOS, AUTO_L, mitFoto, verbinde, fotoFarben } from './Varianten.js?v=20261229130420';
-import { parkauto, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261229130420';
+import { fein, Gras, baeume } from './Details.js?v=20261229160220';
+import { moebel, AUTOS, AUTO_L, mitFoto, verbinde, fotoFarben } from './Varianten.js?v=20261229160220';
+import { parkauto, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261229160220';
 const autolack = autoLack();
-import { fotoStoff } from '../utils/foto.js?v=20261229130420';
+import { fotoStoff } from '../utils/foto.js?v=20261229160220';
 
 // Follower City zum Leben erwecken: parkende Autos, Bänke, Tonnen, Cafés, Bäume, Poller am Kai, Dachtechnik, Liegen am Strand und echtes Gras.
 // Alles steht nach festen Regeln (kein Zufall zur Laufzeit), damit bei Freunden dieselben Autos am selben Platz parken.

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { menschBauen, menschStill, menschWahl } from './Menschen.js?v=20261229130420';
+import { menschBauen, menschStill, menschWahl } from './Menschen.js?v=20261229160220';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TOEPFE, fotoKey, fotoNr, fotoStoff } from '../utils/foto.js?v=20261229130420';
+import { TOEPFE, fotoKey, fotoNr, fotoStoff } from '../utils/foto.js?v=20261229160220';
 
 // Figuren (Spieler, Polizisten, Wachleute) und Hubschrauber-Modell für die Verfolgungsjagd.
 // Jeder Körperteil ist EIN Mesh mit Farben in den Ecken -> eine Figur kostet nur 9 Zeichen-Aufträge.

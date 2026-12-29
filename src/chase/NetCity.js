@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, F } from '../utils/foto.js?v=20261229130420';
-import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261229130420';
-import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261229130420';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, F } from '../utils/foto.js?v=20261229160220';
+import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261229160220';
+import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261229160220';
 
 // Stadt mit freiem Straßen-Netz (Kreuzungen + Kanten statt Gitter): Grundlage für Follower City und die große Stadt.
 // map (alles in Metern): { w, h, cell, ox, oz, grid (0 frei, 1 niedrig, 2 hoch, 3 Wasser), nodes [[x, z]], edges [[a, b, breite, art, name, [x, z, …]]], roads [[breite, _, [x, z, …]]] }
@@ -324,10 +324,11 @@ export class NetCity {
       L.push({ x: p.x, z: p.z, yaw: p.yaw + (side > 0 ? Math.PI : 0) });
       this.marks.push({ x: p.x, z: p.z, yaw: 0, hw: 0.35, hl: 0.35 });
     }
+    this.lampen = L;
     const M = new THREE.Matrix4(), pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.12, 7, 7).translate(0, 3.5, 0), new THREE.MeshStandardMaterial({ color: '#2f333b', roughness: 0.45, metalness: 0.7 }), L.length);
     const arm = new THREE.InstancedMesh(new THREE.BoxGeometry(1.9, 0.09, 0.12).translate(-0.9, 7, 0), pole.material, L.length), head = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 0.1, 0.32).translate(-1.6, 6.92, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.85, 1.15), toneMapped: false }), L.length);
     L.forEach((o, i) => { M.makeRotationY(o.yaw).setPosition(o.x, 0, o.z); pole.setMatrixAt(i, M); arm.setMatrixAt(i, M); head.setMatrixAt(i, M); });
-    pole.castShadow = true;
+    pole.castShadow = true; this.lampKopf = head.material;
     for (const m of [pole, arm, head]) m.frustumCulled = false;
     this.group.add(pole, arm, head);
     if (this.banners && L.length) {   // bunte Stadtfahnen an den Laternen
@@ -400,6 +401,7 @@ float rdAt(vec2 q) { return texture2D(uMap, ${this.uvGlsl.replace('vWp.xz', 'q')
         diffuseColor.rgb = c;`)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + (hi ? STRASSE_KORN + STRASSE_RINGE : ''))
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = rRough;')
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>' + (this.quality === 'ultra' ? '\n  gl_FragColor.a = 1.0 - 0.9 * clamp(max(rNass, rWell), 0.0, 1.0);   // wie nass: für die Spiegelungen in PostFX' : ''))
         .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )\n  radiance *= 1.0 - ${hi ? '0.2' : '0.78'} * uNassW;\n#endif`);
       if (fo) fotoEinbau(sh, 'stadt', { an: '(1.0 - smoothstep(0.0, 0.25, rNass)) * (1.0 - min(1.0, uNassW * 0.8 + rWell))', glanz: false });
     };

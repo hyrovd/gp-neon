@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { moebel, baum, AUTOS, BAEUME, mitFoto, verbinde } from './Varianten.js?v=20261229130420';
-import { parkauto, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261229130420';
-import { fotoAn, fotoStoff, fotoSaat } from '../utils/foto.js?v=20261229130420';
+import { moebel, baum, AUTOS, BAEUME, mitFoto, verbinde } from './Varianten.js?v=20261229160220';
+import { parkauto, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261229160220';
+import { fotoAn, fotoStoff, fotoSaat } from '../utils/foto.js?v=20261229160220';
 
 // Feine Details für die Stadt: Straße (Pfützen, Gullys, Reifenspuren), Gras aus einzelnen Halmen, Teile an den Häusern.
 // Nur auf "Hoch" und "Ultra"; auf "Niedrig" und "Mittel" bleibt alles wie vorher (Handy).
@@ -51,7 +51,7 @@ export class Gras {
           float wi = sin(uT * 1.7 + w.x * 0.35 + w.y * 0.21) + 0.5 * sin(uT * 3.9 + w.x * 1.3); q.xz += aH * s * 0.035 * wi * vec2(1.0, 0.6);
           vec2 hu = ((w + ${H.toFixed(1)}) / ${st.toFixed(1)} + 0.5) / ${(n + 1).toFixed(1)}; float y = texture2D(uHo, hu).r;
           transformed = s > 0.02 ? vec3(w.x + q.x, y + q.y - 0.01, w.y + q.z) : vec3(0.0, -90.0, 0.0);
-          float bl = step(0.965, aO.z) * aH; vec3 gc = mix(vec3(0.15, 0.27, 0.05), vec3(0.42, 0.56, 0.17), aH * (0.45 + 0.55 * aO.w)); gc = mix(gc, vec3(0.55, 0.52, 0.22), step(0.86, fract(aO.w * 7.3)) * aH * 0.7);
+          float bl = step(0.965, aO.z) * aH; vec3 gc = mix(vec3(0.13, 0.2, 0.05), vec3(0.37, 0.43, 0.17), aH * (0.45 + 0.55 * aO.w)); gc = mix(gc, vec3(0.55, 0.52, 0.22), step(0.86, fract(aO.w * 7.3)) * aH * 0.7);
           vGr = mix(gc, aO.w < 0.34 ? vec3(0.85, 0.8, 0.75) : aO.w < 0.67 ? vec3(0.9, 0.6, 0.06) : vec3(0.65, 0.12, 0.2), bl); }`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGr;').replace('#include <color_fragment>', 'diffuseColor.rgb = vGr;')
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);');

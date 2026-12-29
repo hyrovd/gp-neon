@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { modellLader } from '../utils/foto.js?v=20261229130420';
+import { modellLader } from '../utils/foto.js?v=20261229160220';
 
 // Echte Menschen (Microsoft Rocketbox, MIT, siehe assets/models/leute/QUELLEN.txt): ein Netz je Mensch, 15 Gelenke wie in Figure.js, ohne Waffen
 const FRAUEN = ['Female_Adult_01', 'Female_Adult_05', 'Female_Adult_07', 'Female_Adult_08', 'Female_Adult_09', 'Female_Adult_13', 'Female_Adult_15', 'Female_Adult_17'], MAENNER = ['Male_Adult_01', 'Male_Adult_02', 'Male_Adult_03', 'Male_Adult_05', 'Male_Adult_06', 'Male_Adult_08', 'Male_Adult_12', 'Male_Adult_13', 'Male_Adult_15', 'Male_Adult_16', 'Male_Adult_17'];

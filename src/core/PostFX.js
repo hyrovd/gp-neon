@@ -208,10 +208,11 @@ export class PostFX {
     // Tag: nur die Sonne und sehr helle Stellen strahlen; Nacht: Neon und Lichter
     // Tag: der Himmel ist im HDR-Bild sehr hell – eine niedrige Schwelle legt sonst einen milchigen Schleier
     // über alles. Darum tagsüber nur die wirklich grellen Stellen (Sonne, Glanzlichter auf Lack/Chrom).
-    this.grade.uniforms.uStreak.value = night ? 1 : 0;
-    this.bloom.strength = night ? 0.55 : 0.16;
-    this.bloom.radius = night ? 0.5 : 0.2;
-    this.bloom.threshold = night ? 0.9 : 6.0;
+    const k = +night || 0;   // auch Zwischenwerte (Abenddämmerung)
+    this.grade.uniforms.uStreak.value = k;
+    this.bloom.strength = 0.16 + 0.39 * k;
+    this.bloom.radius = 0.2 + 0.3 * k;
+    this.bloom.threshold = 0.9 + 5.1 * (1 - k) ** 2;
   }
 
   resize() {
@@ -292,9 +293,32 @@ class MSAAScenePass extends Pass {
     this.rt.depthTexture = new THREE.DepthTexture(w, h);
     this.rt.depthTexture.type = THREE.UnsignedIntType;
     this.copy = new FullScreenQuad(new THREE.ShaderMaterial({
-      uniforms: { tSrc: { value: this.rt.texture } },
+      uniforms: { tSrc: { value: this.rt.texture }, tTief: { value: this.rt.depthTexture }, uP: { value: new THREE.Matrix4() }, uPi: { value: new THREE.Matrix4() }, uOben: { value: new THREE.Vector3(0, 1, 0) } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform sampler2D tSrc; varying vec2 vUv; void main() { gl_FragColor = texture2D(tSrc, vUv); }',
+      // Spiegelungen: Die Straße schreibt in den Alpha-Wert, wie nass sie ist (1 = trocken). Nur dort wird ein Strahl durchs Tiefenbild verfolgt.
+      fragmentShader: `uniform sampler2D tSrc, tTief; uniform mat4 uP, uPi; uniform vec3 uOben; varying vec2 vUv;
+        vec3 ort(vec2 uv, float d) { vec4 q = uPi * vec4(vec3(uv, d) * 2.0 - 1.0, 1.0); return q.xyz / q.w; }
+        vec3 bild(vec3 p) { vec4 q = uP * vec4(p, 1.0); return q.xyz / q.w * 0.5 + 0.5; }
+        void main() {
+          vec4 c = texture2D(tSrc, vUv); float nass = clamp((1.0 - c.a) / 0.9, 0.0, 1.0);
+          if (nass > 0.03) {
+            float d0 = texture2D(tTief, vUv).x;
+            if (d0 < 0.99999) {
+              vec3 p = ort(vUv, d0), v = normalize(p), r = reflect(v, uOben), h = p + uOben * 0.02, a = h; float t = 0.12, f = 0.02 + 0.98 * pow(1.0 - clamp(-dot(v, uOben), 0.0, 1.0), 5.0), k = 0.0; vec2 z = vec2(-1.0);
+              float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); t *= 0.8 + 0.4 * j;
+              for (int i = 0; i < 44; i++) {
+                vec3 q = h + r * t, s = bild(q); if (q.z > -0.1 || s.x < 0.0 || s.x > 1.0 || s.y < 0.0 || s.y > 1.0) break;
+                float ds = texture2D(tTief, s.xy).x;
+                if (ds >= 0.99999) z = s.xy;   // Himmel: gilt, wenn sonst nichts getroffen wird
+                else { z = vec2(-1.0); float sz = ort(s.xy, ds).z, u = sz - q.z; if (u > 0.0 && u < 0.6 + t * 0.35) {   // getroffen: genauer nachsuchen
+                  vec3 b = q; for (int m = 0; m < 5; m++) { vec3 n = (a + b) * 0.5, sn = bild(n); if (ort(sn.xy, texture2D(tTief, sn.xy).x).z > n.z) b = n; else a = n; } z = bild(b).xy; k = 1.0; break; } }
+                a = q; t *= 1.17;
+              }
+              if (z.x >= 0.0) { vec2 e = smoothstep(vec2(0.0), vec2(0.07), z) * smoothstep(vec2(0.0), vec2(0.07), 1.0 - z); vec3 s = min(texture2D(tSrc, z).rgb, vec3(6.0)); c.rgb = mix(c.rgb, s, nass * e.x * e.y * clamp(f * 1.25 + 0.06, 0.0, 0.88)); }
+            }
+          }
+          gl_FragColor = vec4(c.rgb, 1.0);
+        }`,
       depthTest: false, depthWrite: false,
     }));
   }
@@ -303,6 +327,7 @@ class MSAAScenePass extends Pass {
     renderer.setRenderTarget(this.rt);
     renderer.clear();
     renderer.render(this.scene, this.camera);
+    { const u = this.copy.material.uniforms, k = this.camera; u.uP.value.copy(k.projectionMatrix); u.uPi.value.copy(k.projectionMatrixInverse); u.uOben.value.set(0, 1, 0).transformDirection(k.matrixWorldInverse); }
     renderer.setRenderTarget(this.renderToScreen ? null : readBuffer);
     this.copy.render(renderer);
   }

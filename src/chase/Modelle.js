@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { modellLader } from '../utils/foto.js?v=20261229130420';
-import { menschenLaden } from './Menschen.js?v=20261229130420';
-import { haeuserLaden } from './Haeuser.js?v=20261229130420';
-import { alltag } from './Alltag.js?v=20261229130420';
+import { modellLader } from '../utils/foto.js?v=20261229160220';
+import { menschenLaden } from './Menschen.js?v=20261229160220';
+import { haeuserLaden } from './Haeuser.js?v=20261229160220';
+import { alltag } from './Alltag.js?v=20261229160220';
 
 // Echte Automodelle (CC BY 4.0, Quellen in assets/models/auto/QUELLEN.txt). Je Auto ein Netz in drei Feinheiten und ein Bild; alle Bilder liegen in EINEM Stapel,
 // damit alle Autos dasselbe Material benutzen. aStoff.x = Bildnummer + 1 + Rauheit (alte Formen ohne Bild bleiben unter 1).
@@ -12,7 +12,7 @@ const D = new Map(), G = new Map(); let stufe = 0;
 export const echtAn = () => stufe > 0;
 export const modelleLaden = (q) => Promise.all([menschenLaden(q), haeuserLaden(q), autosLaden(q)]);
 const AN = [...new Set(Object.values(ECHT))];
-const autosLaden = modellLader({ name: 'Autos', u: uBild, dateien: () => AN.map((n) => import(`../../assets/models/auto/${n}.js`)), bilder: (m) => [m.a], setz: (S) => { stufe = S; },
+const autosLaden = modellLader({ name: 'Autos', u: uBild, leer: [62, 61, 60], dateien: () => AN.map((n) => import(`../../assets/models/auto/${n}.js`)), bilder: (m) => [m.a], setz: (S) => { stufe = S; },
   auspacken: (R) => R.forEach((m, i) => { if (!D.has(AN[i])) D.set(AN[i], lies(Uint8Array.from(atob(m.b), (c) => c.charCodeAt(0)).buffer, i)); }) });
 function lies(b, bild) {
   const n = new DataView(b).getUint32(0, true), K = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); let o = 4 + n; const nimm = (A, k) => { const a = new A(b, o, k); o += a.byteLength + (4 - a.byteLength % 4) % 4; return a; };

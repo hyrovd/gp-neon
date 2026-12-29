@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { t as i18n } from '../i18n/i18n.js?v=20261229130420';
+import { t as i18n } from '../i18n/i18n.js?v=20261229160220';
 
 // Große Karte (Taste M oder Tipp auf die kleine Karte): Fadenkreuz in der Mitte, die Karte schiebt man darunter.
 // Im Freien Leben fliegt man von dort, wo man steht, zum gewählten Punkt. Beim Überfall und mit Sternen nur zum Ansehen.
@@ -124,7 +124,13 @@ export class Karte {
     if (t.yaw == null) { const e = P.city.nearest(t.x, t.z), a = e?.e && P.city.net.at(e.e, e.s, 0); t.yaw = a ? Math.atan2(a.x - t.x, a.z - t.z) : 0; t.name = q?.name || P.viertelName(t.x, t.z); }
     this.zeige(false); this.fliegt(t);
   }
-  fliegt(t) {
+  // Gleich nach dem Start ist die Stadt noch nicht vorbereitet: kurz im Haus warten (höchstens 30 s), sonst steht das Bild im Flug immer wieder
+  #wartet(t) {
+    const L = this.P.life, da = performance.now(); if (this.ziel) { this.ziel = t; return; } this.ziel = t; this.P.banner('STADT WIRD GELADEN', 'Gleich geht der Flug los', 3);
+    const pruef = () => { if (L.gone || !L.inside || this.P.cine.locked) { this.ziel = null; return; } if (!L.stadtFertig && performance.now() - da < 30000) { setTimeout(pruef, 120); return; } const z = this.ziel; this.ziel = null; this.fliegt(z, true); }; pruef();
+  }
+  fliegt(t, los = false) {
+    if (!los && this.P.life?.inside && !this.P.life.stadtFertig && !this.P.duo) { this.#wartet(t); return; }
     const P = this.P, C = P.crew, L = P.life, w = C.walker.physics, cam = this.g.camera, drin = L.inside, start = this.ort, auto = C.mode === 'car', wagen = C.car; L.welt?.aktiv?.ende(); if (L.seat) L.stand(); P.tuer?.ende(); if (drin) L.raus();
     const A = new THREE.Vector3(start.x, 0, start.z), B = new THREE.Vector3(t.x, 0, t.z), d = A.distanceTo(B), T = Math.max(2.2, Math.min(4, 2.1 + d / 560)), hoch = Math.max(26, Math.min(300, 40 + d * 0.32)), ya = drin ? start.yaw : C.mode === 'car' ? P.player.physics.yaw : C.camYaw, dy = wrap(t.yaw - ya), p0 = t.von || cam.position.clone(), l0 = cam.getWorldDirection(new THREE.Vector3()).multiplyScalar(8).add(p0), f0 = cam.fov, stadt = P.city, alt = stadt.umkreis, weit = { low: 520, medium: 800 }[stadt.quality];
     let da = false; const platz = () => { if (da) return; da = true; if (auto) { C.exitCar(); L.welt.autoHin(t.x, t.z); } w.reset(new THREE.Vector3(t.x, 0, t.z), t.yaw); C.lastX = t.x; C.lastZ = t.z; C.camYaw = t.yaw; C.camPitch = 0.16; C.duck = false; };

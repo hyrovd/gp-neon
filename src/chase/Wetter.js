@@ -45,14 +45,14 @@ export class Wetter {
     const g = P.game, G = this.G = new THREE.Group(); G.name = 'Wetter'; g.scene.add(G); this.hi = q === 'high' || q === 'ultra';
     DRECK.value = 0; KRATZ.value = 0; NASS.value = REGEN.value = PERLEN.value = 0;
     // graue Wolkendecke, die sich vor den Himmel schiebt
-    this.uK = { value: 0 }; this.uB = { value: 0 }; const R = Math.min(g.camera.far * 0.9, 2600);
-    this.decke = new THREE.Mesh(new THREE.SphereGeometry(R, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.56), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, uniforms: { uK: this.uK, uB: this.uB, uT: WZEIT },
+    this.uK = { value: 0 }; this.uB = { value: 0 }; this.uL = { value: 1 }; const R = Math.min(g.camera.far * 0.9, 2600);
+    this.decke = new THREE.Mesh(new THREE.SphereGeometry(R, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.56), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, uniforms: { uK: this.uK, uB: this.uB, uL: this.uL, uT: WZEIT },
       vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec3 vD; uniform float uK, uB, uT;
+      fragmentShader: `varying vec3 vD; uniform float uK, uB, uL, uT;
 float h2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
 void main() { vec3 d = normalize(vD); vec2 p = d.xz / (max(d.y, 0.0) + 0.16) * 1.5 + uT * 0.02; float n = n2(p) * 0.5 + n2(p * 2.3 + 4.0) * 0.27 + n2(p * 5.1 + 9.0) * 0.15 + n2(p * 11.0) * 0.08;
-  vec3 c = mix(vec3(0.115, 0.135, 0.165), vec3(0.34, 0.375, 0.42), smoothstep(0.25, 0.75, n)); c = mix(vec3(0.3, 0.34, 0.385), c, smoothstep(0.0, 0.25, d.y)); c += uB * vec3(0.5, 0.55, 0.7) * n;
+  vec3 c = mix(vec3(0.115, 0.135, 0.165), vec3(0.34, 0.375, 0.42), smoothstep(0.25, 0.75, n)); c = mix(vec3(0.3, 0.34, 0.385), c, smoothstep(0.0, 0.25, d.y)); c *= uL; c += uB * vec3(0.5, 0.55, 0.7) * n;
   gl_FragColor = vec4(c, uK * 0.96);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` }));
     this.decke.renderOrder = -1; this.decke.frustumCulled = false; this.decke.visible = false; G.add(this.decke);
     if (!this.hi) return;
@@ -100,7 +100,7 @@ void main() { vec3 d = normalize(vD); vec2 p = d.xz / (max(d.y, 0.0) + 0.16) * 1
     if (this.spritz) { this.uC.value.copy(cam); this.spritz.visible = k > 0.05 && cam.y < 30; this.tropfen.visible = k > 0.02 && !dach; }
     // fernes Wetterleuchten: selten und weich
     this.hell = Math.max(0, this.hell - dt * 1.6); if (k > 0.9 && (this.blitzT -= dt) <= 0) { this.blitzT = 14 + Math.random() * 16; this.hell = 1; g.audio.donner?.(1.2 + Math.random() * 1.6); } this.uB.value = this.hell * this.hell;
-    if (this.regenbogen) { this.bogen += Math.max(-dt / 12, Math.min(dt / 8, (!this.an && NASS.value > 0.12 ? 1 : 0) - this.bogen)); const b = this.regenbogen; b.visible = this.bogen > 0.01; b.material.uniforms.uB.value = this.bogen; b.position.set(cam.x + this.bw.x, -20, cam.z + this.bw.z); }
+    if (this.regenbogen) { this.bogen += Math.max(-dt / 12, Math.min(dt / 8, (!this.an && NASS.value > 0.12 ? 1 : 0) - this.bogen)); const b = this.regenbogen; { const s = e.sunDir, w = Math.atan2(-s.x, -s.z), l = this.bw.length(); this.bw.set(Math.sin(w) * l, 0, Math.cos(w) * l); b.rotation.y = w; } b.visible = this.bogen > 0.01 && !(e.nachtK > 0.4); b.material.uniforms.uB.value = this.bogen; b.position.set(cam.x + this.bw.x, -20, cam.z + this.bw.z); }
     // Auto: Staub beim Fahren, neben der Straße viel schneller, Regen wäscht
     const c = P.player, ph = c?.physics; if (!ph) return; const v = Math.abs(ph.speed || 0), off = ph.surface && ph.surface !== 'road' && ph.surface !== 'curb';
     DRECK.value = Math.max(0, Math.min(0.9, DRECK.value + v * dt * (off ? 0.0022 : 0.00016) - k * dt * 0.02));

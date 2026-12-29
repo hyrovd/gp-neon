@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { lade } from '../ui/Lade.js?v=20261229130420';
-import { MITTEL } from './fotoListe.js?v=20261229130420';
+import { lade } from '../ui/Lade.js?v=20261229160220';
+import { MITTEL } from './fotoListe.js?v=20261229160220';
 
 // Foto-Topf: echte Fotos (Poly Haven, CC0) für Boden, Wände, Dächer … Ein Topf = ein Stapel Bilder in EINER Textur (Farbe) + EINER (Relief + Glanz).
 // Die Shader holen sich ihr Foto über die Weltposition. Bis der Topf geladen ist (uFA = 0), sieht alles aus wie ohne Fotos.
@@ -90,14 +90,14 @@ export async function bildStapel(liste, S, vorab = [], frueh = null) {
 export const KLEINES_GERAET = KLEIN > 1;
 
 // Modelle laden: Formen sofort, auf die Bilder höchstens 1,5 s warten. Was dann fehlt, ist kurz grau und kommt von selbst nach.
-export function modellLader({ dateien, auspacken, bilder, u, setz, name, vorab = [], hoch = 512 }) {
+export function modellLader({ dateien, auspacken, bilder, u, setz, name, vorab = [], hoch = 512, leer = [128, 126, 122] }) {
   let S0 = 0, p = null, nr = 0;
   return (q) => {
     const S = q === 'low' ? 0 : q === 'medium' || KLEINES_GERAET ? 512 : q === 'ultra' ? 1024 : hoch; if (S === S0 && (p || !S)) return p || Promise.resolve();
     S0 = S; const n = ++nr; if (!S) { p = null; setz(0); return Promise.resolve(); }
     return (p = (async () => {
       const R = await Promise.all(dateien()); if (n !== nr) return; auspacken(R);
-      if (!u.value) { u.value = new THREE.DataArrayTexture(new Uint8Array([128, 126, 122, 255]), 1, 1, 1); u.value.needsUpdate = true; } setz(S);
+      if (!u.value) { u.value = new THREE.DataArrayTexture(new Uint8Array([...leer, 255]), 1, 1, 1); u.value.needsUpdate = true; } setz(S);
       const rein = (t) => { if (n !== nr) { if (u.value !== t) t.dispose(); return; } if (u.value !== t) { u.value.dispose(); u.value = t; } };
       let frueh; const da = new Promise((ok) => { frueh = (t) => { rein(t); ok(); }; });
       const T = lade(bildStapel(R.flatMap(bilder), S, vorab, frueh).then(rein).catch((e) => console.warn('Bilder nicht geladen', name, e)));

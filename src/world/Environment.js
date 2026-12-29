@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261229130420';
-import { RENDER } from '../config.js?v=20261229130420';
-import { ultraFog } from './UltraAtmosphere.js?v=20261229130420';
-import { fotoGlsl, fotoEinbau } from '../utils/foto.js?v=20261229130420';
-import { an, boden, relief, L } from './F1Foto.js?v=20261229130420';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261229160220';
+import { RENDER } from '../config.js?v=20261229160220';
+import { ultraFog } from './UltraAtmosphere.js?v=20261229160220';
+import { fotoGlsl, fotoEinbau } from '../utils/foto.js?v=20261229160220';
+import { an, boden, relief, L } from './F1Foto.js?v=20261229160220';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
 
@@ -22,7 +22,7 @@ const GROUND_NOISE = `
 const GRASS_PHOTO = { tex: { value: null }, on: { value: 0 } };
 let grassPhotoLoading = null;
 function loadGrassPhoto() {
-  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261229130420').then((m) => {
+  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261229160220').then((m) => {
     const img = new Image();
     img.onload = () => {
       const t = new THREE.Texture(img);
@@ -117,6 +117,18 @@ const SKY_PHOTO = {
   sunset: { sunU: 0.6457, sunV: 0.457, horizon: [0.58, 0.527, 0.48], bright: 1.0 },
 };
 const skyCache = {};
+// Himmelsfoto als Bild (auch für Tageslicht.js)
+export const himmelFoto = (which) => (skyCache[which] ||= import(`../../assets/hdri/${which}.sky.js`).then((m) => new Promise((res, rej) => {
+  const img = new Image();
+  img.onload = () => { const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; res(t); };
+  img.onerror = rej;
+  img.src = 'data:image/jpeg;base64,' + m.default;
+})));
+// dasselbe mit echten Helligkeiten: Quelle für Umgebungslicht und Spiegelungen
+export const himmelHdr = (which) => (hdriCache[which] ||= import(`../../assets/hdri/${which}.hdr.js`).then(async (m) => {
+  const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(m.default), (c) => c.charCodeAt(0))]));
+  try { return await new RGBELoader().loadAsync(url); } finally { URL.revokeObjectURL(url); }
+}));
 
 // Tageszeiten: Sonnenstand, Himmel, Licht, Nebel
 export const TIMES = {
@@ -196,13 +208,7 @@ export class Environment {
     const which = this.time === TIMES.sunset ? 'sunset' : 'day', meta = SKY_PHOTO[which];
     const fog = this.photoFog;
     const myScene = this.scene;
-    skyCache[which] ||= import(`../../assets/hdri/${which}.sky.js`).then((m) => new Promise((res, rej) => {
-      const img = new Image();
-      img.onload = () => { const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; res(t); };
-      img.onerror = rej;
-      img.src = 'data:image/jpeg;base64,' + m.default;
-    }));
-    skyCache[which].then((tex) => {
+    himmelFoto(which).then((tex) => {
       if (this.scene !== myScene || this.disposed) return;
       const mat = new THREE.ShaderMaterial({
         depthWrite: false, side: THREE.BackSide, fog: false,
@@ -261,12 +267,7 @@ export class Environment {
   #photoSky(renderer) {
     const T = this.time, which = T.night ? 'night' : T === TIMES.sunset ? 'sunset' : 'day';
     const myScene = this.scene;
-    hdriCache[which] ||= import(`../../assets/hdri/${which}.hdr.js`).then(async (m) => {
-      const bin = Uint8Array.from(atob(m.default), (c) => c.charCodeAt(0));
-      const url = URL.createObjectURL(new Blob([bin]));
-      try { return await new RGBELoader().loadAsync(url); } finally { URL.revokeObjectURL(url); }
-    });
-    hdriCache[which].then((tex) => {
+    himmelHdr(which).then((tex) => {
       if (this.scene !== myScene || this.disposed) return;
       tex.mapping = THREE.EquirectangularReflectionMapping;
       const pmrem = new THREE.PMREMGenerator(renderer);
