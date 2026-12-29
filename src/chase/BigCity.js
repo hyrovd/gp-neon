@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261228223500';
-import { buildingMaterial } from './City.js?v=20261228223500';
-import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261228223500';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261228223500';
-import { kranGeo, schiff } from './Hafen.js?v=20261228223500';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261228223500';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F } from '../utils/foto.js?v=20261228223500';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261228223500';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261228223500';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261229094501';
+import { buildingMaterial } from './City.js?v=20261229094501';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261229094501';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261229094501';
+import { kranGeo, schiff } from './Hafen.js?v=20261229094501';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261229094501';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F } from '../utils/foto.js?v=20261229094501';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261229094501';
+import { stadionPlan, stadionBauen } from './Stadion.js?v=20261229094501';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261229094501';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -151,6 +152,7 @@ function layout() {
   // niedrige Häuser bekommen eine von zehn Dachformen (gilt überall, damit Hubschrauber und Freunde dasselbe Dach sehen)
   for (const t of L.towers) { const [x, z, w, d, h, tag] = t; if (tag || h > 46 || L.pads.some(([a, b]) => Math.hypot(a - x, b - z) < 32)) continue; const n = Math.floor(hash(x * 0.71 + 5, z * 0.53) * 10); if (n === 9 && h > 34) continue; t[5] = null; t[6] = n; cells(x, z, w, d, 0, (o) => { roof[o] = Math.max(roof[o], h + DACH_H(n, Math.min(w, d))); }); }
   ortePlan({ shore, kept, free, solid, roadD }, L);
+  stadionPlan(L, grid, roof, cells, solid);
   for (const t of [L.trees, L.palms, L.pines]) for (const [x, z, , h] of t) if (!h) solid(x, z, 1.9, 1.9, 0, 0, 1);
   umlandPlan({ edges, walk, zone, kept, free, solid, height, inTunnel }, L);
   return { map: { w: NC, h: NC, cell: CELL, ox: -H, oz: -H, grid, nodes: R.nodes, edges, roads: edges.map((e) => [e[2], 0, e[5]]) }, L, roof, height, roadD, inTunnel, tunnel, zone };
@@ -192,7 +194,7 @@ export class BigCity extends NetCity {
     super(D.map, { quality, size: BIG_SIZE, banners: true });
     this.kind = 'big'; this.big = true;
     this.roofF = D.roof; this.rc = CELL; this.pads = D.L.pads; this.places = D.L.places; this.plan = D.L; this.station = D.L.station; this.runway = RUNWAY; this.tunnel = D.tunnel; this.inTunnel = D.inTunnel;
-    this.#ground(D); this.#towers(D.L); this.#villas(D.L); this.#harbour(D.L); this.#airfield(D.L); this.#plants(D.L); this.#tunnel(D.tunnel); this.#ramps(); umlandBauen(this, D, (...a) => this.#tiled(...a)); orteBauen(this, D, (...a) => this.#tiled(...a));
+    this.#ground(D); this.#towers(D.L); this.#villas(D.L); this.#harbour(D.L); this.#airfield(D.L); this.#plants(D.L); this.#tunnel(D.tunnel); this.#ramps(); umlandBauen(this, D, (...a) => this.#tiled(...a)); stadionBauen(this); orteBauen(this, D, (...a) => this.#tiled(...a));
     // Reihenfolge: erst Häuser, dann Straße, Boden, Meer – Verdecktes wird so gar nicht erst berechnet
     this.group.traverse((o) => { if (o.isMesh) o.renderOrder = o.name === 'Sea' ? 3 : o.name === 'CityGround' ? (o.material.vertexColors ? 2 : 1) : 0; });
   }
@@ -445,7 +447,7 @@ export class BigCity extends NetCity {
 
   update(dt, time, cam) {
     const cull = cam && this.cullT - dt <= 0;
-    super.update(dt, time, cam); if (this.gras) this.gras.uT.value = time % 1000; if (this.laubT) this.laubT.value = time % 1000;
+    super.update(dt, time, cam); this.stadion?.update(dt, time, cam); if (this.gras) this.gras.uT.value = time % 1000; if (this.laubT) this.laubT.value = time % 1000;
     if (cull) for (const t of this.tiles) { const d = Math.max(0, Math.hypot(t.x - cam.x, t.z - cam.z) - 177); t.m.visible = d < Math.min(t.far, this.umkreis ?? { low: 250, medium: 400 }[this.quality] ?? 1e9) && !(d < t.ab); t.m.castShadow = t.shadow && d < 90; }
   }
 }

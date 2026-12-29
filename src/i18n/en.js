@@ -1136,4 +1136,14 @@ export default {
   "Startbildschirm": "Home screen",
   // Menü über der Stadt
   "Was willst du machen?": "What do you want to do?", "Ab in die Box und einsteigen": "Head to the garage and jump in", "Juwelier, Bank oder Casino": "Jeweller, bank or casino", "Villa, Läden und Leute": "Villa, shops and people", "Rauf auf den Berg": "Up the mountain", "Skifahren": "Skiing", "Die Runde mit deinem Freund verlassen": "Leave the session with your friend", "Große Karte": "Big map", "Selbst ein Ziel aussuchen": "Pick any spot yourself", "Wie schwer?": "How hard?", "Flucht im Flugzeug": "Escape by plane", "Flucht im Hubschrauber": "Escape by helicopter", "Hinfliegen und starten": "Fly there and start", "Losfahren": "Drive off", "Jedes Mal neu": "New every time", "Enge Kurven": "Tight corners", "Zwischen Kränen": "Between cranes", "Alle geschlagen!": "All beaten!", "Wo?": "Where?", "Was?": "What?", "Große Stadt am Meer": "Big city by the sea", "Enge Gassen bei Nacht": "Narrow alleys at night", "Freie Flucht": "Free escape", "Mit Nitro": "With nitro", "Sehr schnell": "Very fast", "Das geht nur allein": "Only possible alone", "Danach kannst du etwas Neues aussuchen": "Then you can pick something new", "Wirklich abbrechen?": "Really quit?", "Füge sie im Menü unter Freunde mit ihrem Code hinzu.": "Add them in the menu under Friends with their code.",
+  // Apex Arena (F1-Stadion)
+  "Rennen im Stadion fahren": "Race in the stadium",
+  "Große F1-Strecken fahren": "Drive the big F1 tracks",
+  "Rennen abbrechen": "Quit race",
+  "Zurück in die Box": "Back to the garage",
+  "ZURÜCK AUF DIE STRECKE": "BACK ON TRACK",
+  "LETZTE RUNDE": "FINAL LAP",
+  "REKORD": "RECORD",
+  "3 RUNDEN · 6 AUTOS": "3 LAPS · 6 CARS",
+  "BESTE RUNDE": "BEST LAP",
 };

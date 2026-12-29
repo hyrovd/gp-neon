@@ -812,3 +812,13 @@ body.touch-mode #pursuit .hy-tel { right: auto; left: 50%; top: 6px; bottom: 6px
 body.wahl-auf :is(.touch, #touch, #top-buttons, #coin-feed, #horn-btn) { visibility: hidden; } body.wahl-auf #pursuit > *:not(.aw) { visibility: hidden; }
 @media (max-height: 500px) { .aw-kopf { padding-right: 118px; } .aw-karten { grid-auto-rows: 27vh; } .aw-karte span { bottom: 9px; left: 11px; } #pursuit .aw { gap: 7px; } .aw-kopf h2 { font-size: 21px; } #pursuit .aw .aw-fuss button:not(.aw-go) { padding: 0 11px; font-size: 13px; gap: 5px; } .aw-fuss { flex-wrap: nowrap; gap: 5px; } #pursuit .aw .aw-reihe button { min-height: 48px; padding: 5px 10px; } #pursuit .aw .aw-go { min-height: 46px; font-size: 16px; } .aw-reihe.orte { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); } }
 #pause .btn.sicher { background: #ff2e55; color: #fff; }
+
+/* Rennen in der Apex Arena */
+#pursuit .sta { position: absolute; top: 14px; left: 16px; display: none; gap: 14px; align-items: baseline; padding: 7px 18px; border-radius: 12px; background: rgba(8, 11, 22, .78); color: #fff; font: 700 15px system-ui; font-variant-numeric: tabular-nums; }
+#pursuit .sta.an { display: flex; }
+#pursuit .sta b { font: italic 900 21px system-ui; color: #ffd23a; }
+#pursuit .sta span:empty { display: none; }
+#pursuit .sta small { font: 700 15px system-ui; min-width: 62px; }
+body.touch-mode #pursuit .sta { left: 41%; top: 10px; gap: 9px; padding: 5px 11px; font-size: 12px; }
+body.touch-mode #pursuit .sta b { font-size: 15px; }
+body.touch-mode #pursuit .sta small { font-size: 12px; min-width: 50px; }

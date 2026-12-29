@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { COUPS } from './Coup.js?v=20261228223500';
-import { writeSave } from '../utils/storage.js?v=20261228223500';
-import { Smartphone } from './Smartphone.js?v=20261228223500';
-import { Auswahl } from './Auswahl.js?v=20261228223500';
-import { F1Gelaende, f1Platz } from './F1Gelaende.js?v=20261228223500';
+import { COUPS } from './Coup.js?v=20261229094501';
+import { writeSave } from '../utils/storage.js?v=20261229094501';
+import { Smartphone } from './Smartphone.js?v=20261229094501';
+import { Auswahl } from './Auswahl.js?v=20261229094501';
+import { F1Gelaende, f1Platz } from './F1Gelaende.js?v=20261229094501';
+import { StadionRennen, ST } from './Stadion.js?v=20261229094501';
 
 // Eine Welt: Orte in Apex City, an denen Rennen und Coups starten, und das Handy zum Springen (Taste T).
 const T = THREE;
@@ -18,9 +19,10 @@ function merke(g, o) { g.save.pursuit = { escapes: 0, best: 0, bestTime: 0, leve
 export class Welt {
   constructor(L) {
     this.L = L; this.P = L.P; this.g = L.P.game; this.group = new T.Group(); this.group.name = 'Orte'; L.group.add(this.group);
-    const fp = f1Platz(this.P.city, -600, 60); if (fp) this.f1 = new F1Gelaende(L, fp);   // Boxengarage zum Reingehen
+    const fp = this.P.city.stadion ? { x: ST.x, z: ST.z + 11, yaw: Math.PI } : f1Platz(this.P.city, -600, 60); if (fp) this.f1 = new F1Gelaende(L, fp);   // Boxengarage zum Reingehen
     this.orte = ORTE.map((o) => ({ ...o, ...this.#stelle(o) })).filter((o) => o.x != null);
     for (const o of this.orte) if (o.los && !o.haus) this.#marke(o);
+    if (this.P.city.stadion) this.arena = new StadionRennen(this);
     this.tel = new Smartphone(this); this.wahl = this.P.wahl = new Auswahl(this);
   }
   // freie Stelle: vor dem Gebäude oder am Straßenrand
@@ -74,7 +76,7 @@ export class Welt {
     if (auto) this.#auto(d ? d.sx : o.x, d ? d.sz : o.z);
     if (d?.kind === 'home') { L_enter(this.L, d); return; }
     if (d) this.L.vor(d); else { w.reset(new T.Vector3(o.x, 0, o.z), o.yaw || 0); C.lastX = o.x; C.lastZ = o.z; }
-    this.P.banner(o.haus ? 'F1 PADDOCK' : o.name.toUpperCase(), o.haus ? 'Dein Auto steht in der Garage. Lauf hin und steig ein' : o.los && this.frei(o) ? (document.body.classList.contains('touch-mode') ? 'Tipp auf den Knopf, dann geht es los' : 'Drück F, dann geht es los') : '', 2.4);
+    this.P.banner(o.haus ? 'APEX ARENA' : o.name.toUpperCase(), o.haus ? 'Dein Auto steht in der Garage. Lauf hin und steig ein' : o.los && this.frei(o) ? (document.body.classList.contains('touch-mode') ? 'Tipp auf den Knopf, dann geht es los' : 'Drück F, dann geht es los') : '', 2.4);
   }
   autoHin(x, z) { this.#auto(x, z); const D = this.P.duo, c = this.P.crew.car, p = c.physics; D?.send('park', D.cars.indexOf(c), +p.position.x.toFixed(1), +p.position.z.toFixed(1), +p.yaw.toFixed(2)); }
   angekommen(t) { if (t.dann) { t.dann(); return; } const o = t.o; this.P.banner((t.name || '').toUpperCase(), o?.los && !o.haus && this.frei(o) ? (document.body.classList.contains('touch-mode') ? 'Tipp auf den Knopf, dann geht es los' : 'Drück F, dann geht es los') : '', 2); }
@@ -86,11 +88,11 @@ export class Welt {
   ankommen(id) { const o = this.ziele.find((q) => q.id === id) || this.ziele[0]; if (o) this.hin(o, id && id !== 'home'); }
 
   update(dt) {
-    this.f1?.update(dt, this.P.auge);
+    this.f1?.update(dt, this.P.auge); this.arena?.update(dt);
     const c = this.P.auge, k = 1 + Math.sin(this.L.time * 3) * 0.07; this.group.visible = !this.L.away;
     for (const o of this.orte) if (o.G) { const d = Math.hypot(o.x - c.x, o.z - c.z); o.G.visible = d < 260; o.ring.scale.set(k, 1, k); const q = Math.min(2.4, Math.max(1, d / 16)); o.schild.scale.set(2.8 * q, 0.7 * q, 1); o.schild.position.y = 3.2 + q * 0.4; o.schild.visible = d > 7; }
   }
   draw(x, H, k) { for (const o of this.orte) { if (!o.los) continue; x.save(); x.translate((o.x + H) * k, (o.z + H) * k); x.rotate(-(Math.PI + this.P.mapYaw)); x.font = '10px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.icon, 0, 0); x.restore(); } }
-  dispose() { this.wahl.dispose(); this.P.wahl = null; this.tel.dispose(); this.f1?.dispose(); }
+  dispose() { this.wahl.dispose(); this.P.wahl = null; this.tel.dispose(); this.arena?.dispose(); this.f1?.dispose(); }
 }
 const L_enter = (L, d) => L.enter(d);

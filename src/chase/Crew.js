@@ -1,14 +1,14 @@
-import { Sprint } from './Sprint.js?v=20261228223500';
+import { Sprint } from './Sprint.js?v=20261229094501';
 import * as THREE from 'three';
-import { buildFigure, buildHelicopter } from './Figure.js?v=20261228223500';
-import { buildPlane, FlugFX } from './Flieger.js?v=20261228223500';
-import { makeStreetCar } from './StreetCar.js?v=20261228223500';
-import { Car } from '../car/Car.js?v=20261228223500';
-import { Boats } from './Boats.js?v=20261228223500';
-import { Klau } from './Klau.js?v=20261228223500';
-import { makeBike } from './Bike.js?v=20261228223500';
-import { Entry, doorOf } from './Entry.js?v=20261228223500';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261228223500';
+import { buildFigure, buildHelicopter } from './Figure.js?v=20261229094501';
+import { buildPlane, FlugFX } from './Flieger.js?v=20261229094501';
+import { makeStreetCar } from './StreetCar.js?v=20261229094501';
+import { Car } from '../car/Car.js?v=20261229094501';
+import { Boats } from './Boats.js?v=20261229094501';
+import { Klau } from './Klau.js?v=20261229094501';
+import { makeBike } from './Bike.js?v=20261229094501';
+import { Entry, doorOf } from './Entry.js?v=20261229094501';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261229094501';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -190,7 +190,7 @@ export class Crew {
 
   // ------------------------------------------------------------ Aus- und Einsteigen
   target() {   // was könnte man gerade tun? -> { text, go }
-    const P = this.P; if (P.race) return null;   // im Straßenrennen bleibt man im Auto
+    const P = this.P, AR = P.life?.welt?.arena; if (P.race) return null; if (AR?.an) return AR.action();   // im Straßenrennen bleibt man im Auto
     if (this.mode === 'car') return Math.abs(this.car.physics.speed) < 5 ? P.life?.welt?.action(this.car.physics.position, 5) || { text: 'Aussteigen', go: () => this.exitCar() } : null;
     if (this.mode === 'fly') return this.air < 0.7 && Math.hypot(this.heli.physics.velocity.x, this.heli.physics.velocity.z) < 4 ? { text: 'Aussteigen', go: () => this.exitHeli() } : null;
     if (this.mode === 'plane') return this.air < 0.5 && this.plane.physics.speed < 4 ? { text: 'Aussteigen', go: () => this.exitPlane() } : null;
@@ -220,7 +220,7 @@ export class Crew {
     if (this.P.race || this.P.karte?.offen || this.P.cine?.locked) return;   // im Flug und bei Filmszenen keine Türen öffnen
     const t = this.target();
     if (t) { this.P.game.audio.click(); t.go(); }
-    else if (this.mode === 'ride' || this.mode === 'spec') return;
+    else if (this.mode === 'ride' || this.mode === 'spec' || this.P.life?.welt?.arena?.an) return;
     else if (this.mode === 'car') { if (this.bail) { this.bail = null; this.car.controller = this.driver; } else { this.bail = this.car; this.car.controller = idle; this.car.ersActive = false; this.P.game.audio.click(); } }   // F beim Fahren: Vollbremsung und sofort raus (nochmal F = doch weiterfahren)
     else if (this.mode === 'boat') this.P.banner('ZU WEIT WEG', 'Fahr langsam ans Ufer', 1.4);
     else if (this.mode === 'plane') this.P.banner('ERST LANDEN', 'Runter auf die Landebahn und bremsen', 1.6);

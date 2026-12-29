@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { festeTeile } from './Villa.js?v=20261228223500';
-import { buildFigure } from './Figure.js?v=20261228223500';
-import { TEAMS } from '../config.js?v=20261228223500';
-import { innenFertig, innenStoff } from './Raeume.js?v=20261228223500';
+import { festeTeile } from './Villa.js?v=20261229094501';
+import { buildFigure } from './Figure.js?v=20261229094501';
+import { TEAMS } from '../config.js?v=20261229094501';
+import { innenFertig, innenStoff } from './Raeume.js?v=20261229094501';
 
 // F1-Gelände in Apex City: Tor, Vorplatz und offene Boxengarage. Man läuft hinein und steigt ins eigene F1-Auto.
 // Örtlich: z zeigt zur Straße (0 = Garagentor), x nach rechts.
@@ -70,8 +70,8 @@ export class F1Gelaende {
   // zu Fuß: ins Auto steigen oder an der Theke alle Rennarten
   action(p) {
     const [x, z] = this.lokal(p), g = this.P.game;
-    if (Math.abs(x) < 2.5 && z > -9 && z < -1.4) return { text: 'Ins F1-Auto steigen', go: () => { if (g.treff?.zuzweit) return g.treff.vorschlagen({ art: 'race' }); g.heimOrt = 'f1'; this.P.life.fade(() => { g.menueVonStadt('race'); }); } };
-    if (Math.hypot(x - 14.5, z - 3.6) < 1.9) return { text: 'Alle F1-Rennen ansehen', go: () => { if (g.treff?.zuzweit) return g.treff.vorschlagen({ art: 'race' }); g.heimOrt = 'f1'; g.menueVonStadt('play'); } };
+    if (Math.abs(x) < 2.5 && z > -9 && z < -1.4) return { text: this.P.city.stadion ? 'Rennen im Stadion fahren' : 'Ins F1-Auto steigen', go: () => { if (this.P.city.stadion) return this.P.life.welt.arena.start(); if (g.treff?.zuzweit) return g.treff.vorschlagen({ art: 'race' }); g.heimOrt = 'f1'; this.P.life.fade(() => { g.menueVonStadt('race'); }); } };
+    if (Math.hypot(x - 14.5, z - 3.6) < 1.9) return { text: 'Große F1-Strecken fahren', go: () => { if (g.treff?.zuzweit) return g.treff.vorschlagen({ art: 'race' }); g.heimOrt = 'f1'; g.menueVonStadt('play'); } };
     return null;
   }
   update(dt, cam) {

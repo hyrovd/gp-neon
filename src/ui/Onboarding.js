@@ -1,8 +1,8 @@
 // Erster Start: Steuerung -> Sprache -> Name -> Team. Danach geht's direkt ins Menü.
-import { TEAMS } from '../config.js?v=20261228223500';
-import { writeSave } from '../utils/storage.js?v=20261228223500';
-import { esc } from './Menu.js?v=20261228223500';
-import { icon } from './icons.js?v=20261228223500';
+import { TEAMS } from '../config.js?v=20261229094501';
+import { writeSave } from '../utils/storage.js?v=20261229094501';
+import { esc } from './Menu.js?v=20261229094501';
+import { icon } from './icons.js?v=20261229094501';
 
 const STEPS = ['device', 'lang', 'name', 'team'];
 

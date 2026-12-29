@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hausStil, mattShader } from '../chase/InselHaus.js?v=20261228223500';
-import { fotoGlsl, fotoEinbau, fotoKey } from '../utils/foto.js?v=20261228223500';
-import { an, stoff, eben, lage, L as F, LAGE } from './F1Foto.js?v=20261228223500';
+import { hausStil, mattShader } from '../chase/InselHaus.js?v=20261229094501';
+import { fotoGlsl, fotoEinbau, fotoKey } from '../utils/foto.js?v=20261229094501';
+import { an, stoff, eben, lage, L as F, LAGE } from './F1Foto.js?v=20261229094501';
 
 // Follower City: die Stadt aus der Insta-Serie (Blender, Stand Part 23) als Kulisse.
 // Die Datei wird einmal geladen und dann für jedes Rennen wiederverwendet.
@@ -15,7 +15,7 @@ export function preloadFollowerCity() {
     const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
     const loader = new GLTFLoader().setDRACOLoader(draco);
     // Stadt liegt als JS-Modul vor (funktioniert auf GitHub und claude.ai) und wird erst bei Bedarf geladen
-    cache = import('../../assets/follower/stadt.model.js?v=20261228223500')
+    cache = import('../../assets/follower/stadt.model.js?v=20261229094501')
       .then((m) => {
         const bin = atob(m.default);
         const buf = new Uint8Array(bin.length);

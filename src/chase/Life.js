@@ -1,18 +1,18 @@
-import { LAEDEN, Stadtteile } from './Stadtteile.js?v=20261228223500';
-import { Laden, angezogen, autohaus } from './Laden.js?v=20261228223500';
+import { LAEDEN, Stadtteile } from './Stadtteile.js?v=20261229094501';
+import { Laden, angezogen, autohaus } from './Laden.js?v=20261229094501';
 import * as THREE from 'three';
-import { buildFigure, person, stillFigure } from './Figure.js?v=20261228223500';
-import { People } from './Venue.js?v=20261228223500';
-import { rng } from './NetCity.js?v=20261228223500';
-import { Ski } from './Ski.js?v=20261228223500';
-import { fein } from './Details.js?v=20261228223500';
-import { einrichten, wandBild } from './Raeume.js?v=20261228223500';
-import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad, festeTeile, startPunkt } from './Villa.js?v=20261228223500';
-import { writeSave } from '../utils/storage.js?v=20261228223500';
-import { Welt } from './Welt.js?v=20261228223500';
-import { vorwaermen } from '../utils/vorwaermen.js?v=20261228223500';
-import { lade } from '../ui/Lade.js?v=20261228223500';
-import { Tuer, blatt, tuerProbe } from './Tuer.js?v=20261228223500';
+import { buildFigure, person, stillFigure } from './Figure.js?v=20261229094501';
+import { People } from './Venue.js?v=20261229094501';
+import { rng } from './NetCity.js?v=20261229094501';
+import { Ski } from './Ski.js?v=20261229094501';
+import { fein } from './Details.js?v=20261229094501';
+import { einrichten, wandBild } from './Raeume.js?v=20261229094501';
+import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad, festeTeile, startPunkt } from './Villa.js?v=20261229094501';
+import { writeSave } from '../utils/storage.js?v=20261229094501';
+import { Welt } from './Welt.js?v=20261229094501';
+import { vorwaermen } from '../utils/vorwaermen.js?v=20261229094501';
+import { lade } from '../ui/Lade.js?v=20261229094501';
+import { Tuer, blatt, tuerProbe } from './Tuer.js?v=20261229094501';
 
 // Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
 const T = THREE, ROOM_H = 3.4;

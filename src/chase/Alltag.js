@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildShell, buildWheel, section, lerpT, seam, path, clean } from './CarLoft.js?v=20261228223500';
+import { buildShell, buildWheel, section, lerpT, seam, path, clean } from './CarLoft.js?v=20261229094501';
 
 // Alltagsautos für Verkehr und Parkplätze: gewölbte Karosserie, eigene Scheinwerfer, Grill, Fugen, Räder.
 // Alles steckt in EINER Geometrie. Jede Ecke weiß, wie rau und wie metallisch sie ist (Lack, Glas, Gummi, Chrom) und ob sie zu einem Rad gehört.

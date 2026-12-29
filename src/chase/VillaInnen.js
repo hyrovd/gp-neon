@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261228223500';
+import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261229094501';
 
 // Einrichtung der eigenen Villa. Räume: Wohnen links vorn, Auto rechts vorn, Schlafzimmer links hinten, Whirlpool Mitte, Küche rechts hinten.
 const PI = Math.PI, BUNT = ['#c22a4a', '#2f6db0', '#ffd23a', '#2f8a4a', '#7a3cff', '#ff7a1a', '#f6f4ef', '#22252c'], h2 = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };

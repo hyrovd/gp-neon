@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildFigure } from './Figure.js?v=20261228223500';
-import { nameTag } from '../online/Friends.js?v=20261228223500';
-import { validAvatar } from '../utils/avatar.js?v=20261228223500';
+import { buildFigure } from './Figure.js?v=20261229094501';
+import { nameTag } from '../online/Friends.js?v=20261229094501';
+import { validAvatar } from '../utils/avatar.js?v=20261229094501';
 
 // Der große Coup ZU ZWEIT. Läuft über denselben Raum wie die Freunde-Rennen:
 //  d  = mein Zustand (Position, Auto, Haltung …), ev = wichtige Ereignisse (werden wiederholt, bis sie angekommen sind),
@@ -13,7 +13,7 @@ const MODES = ['car', 'foot', 'ride', 'fly', 'plane', 'boat', 'cuffed', 'out'];
 const POSES = [null, 'crouch', 'jump', 'land', 'work', 'pickup', 'prone', 'door', 'carIn', 'sit', 'vault', 'talk', 'free', 'kneelCuffed', 'cheer', 'sit', 'dance', 'ski', 'skiTuck', 'skiAir', 'drink'];
 const FAR = 12000;   // Zimmer und Skipark liegen weit außerhalb der Stadt
 const OFF = ['off', 'run', 'back', 'late', 'watch', 'down'];
-const EVENTS = ['card', 'safe', 'bag', 'lose', 'dia', 'alarm', 'grab', 'talkend', 'reset', 'park', 'heli', 'fleet', 'course', 'win', 'lost', 'free', 'stars', 'esc', 'jam', 'left', 'noise', 'strom', 'laut', 'innen', 'hinten', 'klau'];
+const EVENTS = ['card', 'safe', 'bag', 'lose', 'dia', 'alarm', 'grab', 'talkend', 'reset', 'park', 'heli', 'fleet', 'course', 'win', 'lost', 'free', 'stars', 'esc', 'jam', 'left', 'noise', 'strom', 'laut', 'innen', 'hinten', 'klau', 'f1'];
 const SEND = 1 / 14, FREE_S = 45;
 export const LINES = ['Schöne Uhr haben Sie da!', 'Wie lange geht Ihre Schicht noch?', 'Wissen Sie, wo die Toilette ist?', 'Ist das hier immer so ruhig?', 'Mein Onkel war auch Wachmann!', 'Haben Sie das Spiel gestern gesehen?', 'Ganz schön warm hier drin, oder?', 'Welches Auto fahren Sie so?'];
 const ANSWERS = ['Hm, ja. Danke.', 'Noch drei Stunden …', 'Da hinten links.', 'Meistens schon.', 'Ach, wirklich?', 'Klar, was für ein Tor!', 'Kann man so sagen.', 'Einen alten Kombi.'];
@@ -63,6 +63,7 @@ export class Duo {
   #event(t, a) {
     const P = this.P, C = P.crew, K = P.coup, txt = (v) => String(v || '').slice(0, 80);
     if (t === 'fleet') { (a[0] || []).slice(0, 7).forEach((q, i) => { const c = this.cars[i + 1]; if (c && Array.isArray(q)) C.netPark(c, num(q[0]), num(q[1]), num(q[2], -10, 10)); }); return; }
+    if (t === 'f1') { this.f1An = !!a[0]; if (!this.f1An && this.f1Auto) this.f1Auto.visible = false; return; }
     if (t === 'klau') { C.klau?.vonFreund(a); return; }
     if (t === 'park') { const c = this.cars[num(a[0], 0, 13)]; if (c && !(C.mode === 'car' && C.car === c)) { c.remote = false; C.netPark(c, num(a[1]), num(a[2]), num(a[3], -10, 10)); } return; }
     if (t === 'heli') { const q = a[0] || []; if (C.airKind !== 'fly') C.netHeli(num(q[0]), num(q[1], 0, 200), num(q[2]), num(q[3], -10, 10)); return; }
@@ -97,11 +98,13 @@ export class Duo {
   #moveMate(dt) {
     const d = this.d, C = this.P.crew, b = this.body, P = this.P; if (!d) return; if (this.left) { this.air = false; return; }
     // Beide gleichzeitig ans Steuer gesprungen: der Host fliegt/fährt, der andere rutscht auf den Beifahrersitz
-    if (!this.host && !this.left && d.m === C.mode && (d.m === 'fly' || d.m === 'plane' || (d.m === 'car' && this.cars[d.c] === C.car))) C.enterRide(d.m === 'car' ? 'car' : d.m === 'fly' ? 'heli' : 'plane', d.m === 'car' ? C.car : d.m === 'fly' ? C.heli : C.plane);
+    if (!this.f1An && !P.life?.welt?.arena?.an && !this.host && !this.left && d.m === C.mode && (d.m === 'fly' || d.m === 'plane' || (d.m === 'car' && this.cars[d.c] === C.car))) C.enterRide(d.m === 'car' ? 'car' : d.m === 'fly' ? 'heli' : 'plane', d.m === 'car' ? C.car : d.m === 'fly' ? C.heli : C.plane);
     const lead = Math.min(this.age, 0.3), k = this.snap ? 1 : 1 - Math.exp(-dt * 11), gx = d.x + d.vx * lead, gz = d.z + d.vz * lead, gy = d.y + d.vy * lead;
     b.position.x += (gx - b.position.x) * k; b.position.z += (gz - b.position.z) * k; b.position.y += (gy - b.position.y) * k; const dy = wrap(d.yaw - b.yaw) * (this.snap ? 1 : 1 - Math.exp(-dt * 10)); b.yaw += dy; b.yawRate = dy / Math.max(dt, 1e-3); b.velocity.set(d.vx, d.vy, d.vz); b.speed = d.s; this.snap = false;
     this.air = (d.m === 'fly' || d.m === 'plane' || d.m === 'ride' && typeof d.c === 'string') && b.position.y > 3;
-    if (d.m === 'car') { const c = this.cars[d.c]; if (c) c.netStunt = d.k; if (c && !(C.mode === 'car' && C.car === c)) C.netCar(c, b, d, dt); } else if (d.m === 'fly' || d.m === 'plane') C.netAir(d.m, b, dt);
+    if (d.m === 'car' && this.f1An) {   // der Freund dreht Runden im Stadion
+      const c = this.f1Auto ||= (() => { const g = new THREE.Group(); g.add(P.game.showroom.teamAuto(this.col)); C.group.add(g); return g; })(); c.visible = true; c.position.copy(b.position); c.rotation.y = b.yaw;
+    } else if (d.m === 'car') { const c = this.cars[d.c]; if (c) c.netStunt = d.k; if (c && !(C.mode === 'car' && C.car === c)) C.netCar(c, b, d, dt); } else if (d.m === 'fly' || d.m === 'plane') C.netAir(d.m, b, dt);
     // Figur: zu Fuß, gefesselt oder als Mitfahrer im selben Fahrzeug sichtbar
     const f = this.fig, foot = d.m === 'foot' || d.m === 'cuffed', mine = !!P.coup?.inside, vis = !this.left && !P.cine.puppet && (foot ? !!P.lifeMap || d.in === mine : d.m === 'ride'); if (this.party) return;
     f.root.visible = vis; if (!vis) return;

@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { vorwaermen } from '../utils/vorwaermen.js?v=20261228223500';
-import { lade } from '../ui/Lade.js?v=20261228223500';
+import { vorwaermen } from '../utils/vorwaermen.js?v=20261229094501';
+import { lade } from '../ui/Lade.js?v=20261229094501';
 
 // Echte Türen: Die Tür schwingt auf, man sieht hindurch und läuft selbst hinein, ohne schwarzes Bild.
 // Zimmer und Straße liegen an verschiedenen Orten. In der offenen Tür hängt ein "Fenster", das live zeigt, was dahinter liegt.
