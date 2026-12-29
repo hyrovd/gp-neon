@@ -1,7 +1,7 @@
 import * as T from 'three';
-import { Topf, box, cyl, ring } from '../world/Topf.js?v=20261229094501';
-import { fotoFarben } from './Varianten.js?v=20261229094501';
-import { fotoStoff } from '../utils/foto.js?v=20261229094501';
+import { Topf, box, cyl, ring } from '../world/Topf.js?v=20261229095434';
+import { fotoFarben } from './Varianten.js?v=20261229095434';
+import { fotoStoff } from '../utils/foto.js?v=20261229095434';
 
 // Hafen: Containerbrücken aus Stahlfachwerk und ein Frachtschiff mit Aufbau, Reling, Rettungsbooten und Festmacherleinen.
 const PI = Math.PI;

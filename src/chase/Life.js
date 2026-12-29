@@ -1,18 +1,18 @@
-import { LAEDEN, Stadtteile } from './Stadtteile.js?v=20261229094501';
-import { Laden, angezogen, autohaus } from './Laden.js?v=20261229094501';
+import { LAEDEN, Stadtteile } from './Stadtteile.js?v=20261229095434';
+import { Laden, angezogen, autohaus } from './Laden.js?v=20261229095434';
 import * as THREE from 'three';
-import { buildFigure, person, stillFigure } from './Figure.js?v=20261229094501';
-import { People } from './Venue.js?v=20261229094501';
-import { rng } from './NetCity.js?v=20261229094501';
-import { Ski } from './Ski.js?v=20261229094501';
-import { fein } from './Details.js?v=20261229094501';
-import { einrichten, wandBild } from './Raeume.js?v=20261229094501';
-import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad, festeTeile, startPunkt } from './Villa.js?v=20261229094501';
-import { writeSave } from '../utils/storage.js?v=20261229094501';
-import { Welt } from './Welt.js?v=20261229094501';
-import { vorwaermen } from '../utils/vorwaermen.js?v=20261229094501';
-import { lade } from '../ui/Lade.js?v=20261229094501';
-import { Tuer, blatt, tuerProbe } from './Tuer.js?v=20261229094501';
+import { buildFigure, person, stillFigure } from './Figure.js?v=20261229095434';
+import { People } from './Venue.js?v=20261229095434';
+import { rng } from './NetCity.js?v=20261229095434';
+import { Ski, SKI_ORT, SKI_LEN } from './Ski.js?v=20261229095434';
+import { fein } from './Details.js?v=20261229095434';
+import { einrichten, wandBild } from './Raeume.js?v=20261229095434';
+import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad, festeTeile, startPunkt } from './Villa.js?v=20261229095434';
+import { writeSave } from '../utils/storage.js?v=20261229095434';
+import { Welt } from './Welt.js?v=20261229095434';
+import { vorwaermen } from '../utils/vorwaermen.js?v=20261229095434';
+import { lade } from '../ui/Lade.js?v=20261229095434';
+import { Tuer, blatt, tuerProbe } from './Tuer.js?v=20261229095434';
 
 // Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
 const T = THREE, ROOM_H = 3.4;
@@ -37,7 +37,7 @@ export class Life {
     this.black = document.createElement('div'); this.black.className = 'life-fade'; P.el.appendChild(this.black);
     this.lamps = [new T.PointLight('#ffe2b8', 0, 26, 1.5), new T.PointLight('#ffe2b8', 0, 26, 1.5)]; this.hemi = new T.HemisphereLight('#fff4e4', '#6a5c50', 0); for (const l of [...this.lamps, this.hemi]) l.visible = false; this.group.add(...this.lamps, this.hemi);   // nur im Zimmer an, sonst rechnen sie in der ganzen Stadt mit
     this.laden = new Laden(this); this.rooms = {}; Object.keys(KINDS).forEach((k, i) => { this.rooms[k] = this.#build(k, 6000 + i * 60); });
-    this.#villa(); this.doors = this.#findDoors(); this.#doorMesh(); if (this.lift) this.unlift = festeTeile(P.city, this.lift.x, this.lift.z, this.lift.yaw, [[-1.9, 0, 0.13, 0.13], [1.9, 0, 0.13, 0.13], [0, 0, 0.95, 0.85]]); if (this.lift) this.ski = new Ski(this); if (this.ski) this.group.add(this.ski.group);
+    this.#villa(); this.doors = this.#findDoors(); this.#doorMesh(); if (this.lift) this.unlift = festeTeile(P.city, this.lift.x, this.lift.z, this.lift.yaw, [[-1.9, 0, 0.13, 0.13], [1.9, 0, 0.13, 0.13], [0, 0, 0.95, 0.85]]); if (this.lift || P.big) this.ski = new Ski(this); if (this.ski) this.group.add(this.ski.group);
     if (P.big) this.viertel = new Stadtteile(this);
     if (this.look || Object.keys(sv.life?.an || {}).length) this.#dress();
     // Fußgänger auf den Gehwegen
@@ -169,7 +169,7 @@ export class Life {
   }
   get solids() { return this.room?.solids || []; }
   get place() { return this.room?.place; }
-  get away() { return (this.inside && !this.P.tuer?.aktiv) || !!this.ski?.on; }   // bei offener Tür bleibt die Straße sichtbar
+  get away() { return (this.inside && !this.P.tuer?.aktiv) || !!(this.ski?.on && !this.ski.welt); }   // bei offener Tür bleibt die Straße sichtbar
   // Stufe vor der Haustür (auch wenn die Tür zu ist)
   stufe(p) { if (this.away || this.inside) return 0; for (const d of this.doors) if (d.kind !== 'ski' && Math.abs(p.x - d.x) < 3 && Math.abs(p.z - d.z) < 3) { const k = d.k || 1, S = Math.sin(d.yaw), C = Math.cos(d.yaw), s = (p.x - d.x) * S + (p.z - d.z) * C, t = (p.x - d.x) * C - (p.z - d.z) * S; if (Math.abs(t) < 1.3 * k && s > -1.4) return 0.14 * k * Math.max(0, Math.min(1, (1.1 * k + 0.3 - s) / 0.3)); } return 0; }
 
@@ -198,8 +198,8 @@ export class Life {
     if (this.site) { const v = this.site; for (let i = out.length - 1; i >= 0; i--) if (Math.hypot(out[i].x - v.x, out[i].z - v.z) < 22) out.splice(i, 1); out.unshift({ x: v.x, z: v.z, nx: Math.sin(v.yaw), nz: Math.cos(v.yaw), yaw: v.yaw, k: 1.25, kind: 'home' }); }
     // Skilift: freie Stelle direkt neben der Straße
     if (this.P.fc?.island) { let b = null; for (let t = 0; t < 900; t++) { const q = n.randomSpot(10, r), a = n.at(q.e, q.s, (r() < 0.5 ? -1 : 1) * (q.e.w / 2 + 4.6)), d = Math.hypot(a.x - pp.x, a.z - pp.z); if (d < 35 || !C.isFree(a.x, a.z, 3.1) || out.some((o) => Math.hypot(o.x - a.x, o.z - a.z) < 14)) continue; if (!b || d < b.d) b = { x: a.x, z: a.z, d, yaw: a.yaw }; } if (b) { this.lift = b; out.push({ ...b, nx: 0, nz: 0, kind: 'ski' }); } }
-    // Apex City: Talstation an der Straße in die Berge
-    if (this.P.big) { const q = C.nearest(180, -330); if (q?.e) for (let k = 0; k < 60 && !this.lift; k++) for (const sd of [1, -1]) { const s = q.s + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 4; if (s < 8 || s > q.e.len - 8 || q.e.name === 'tunnel') continue; const a = n.at(q.e, s, sd * (q.e.w / 2 + 5)); if (!C.isFree(a.x, a.z, 3.1) || C.waterAt(a.x, a.z) || Math.abs(hoch(a.x, a.z)) > 0.6 || out.some((o) => Math.hypot(o.x - a.x, o.z - a.z) < 14)) continue; this.lift = { x: a.x, z: a.z, yaw: a.yaw + (sd > 0 ? -Math.PI / 2 : Math.PI / 2) }; out.push({ ...this.lift, nx: 0, nz: 0, kind: 'ski' }); break; } }
+    // Apex City: der Skiberg am Nordrand. Die Tür ist der blaue Ring an der Talstation
+    if (this.P.big) out.push({ x: SKI_ORT.x + 40, z: SKI_ORT.z + SKI_LEN + 11, yaw: 0, nx: 0, nz: 0, kind: 'ski' });
     return out;
   }
   #sign(text, col) {
@@ -210,7 +210,7 @@ export class Life {
     const frame = new T.MeshStandardMaterial({ color: '#2a2f3a', roughness: 0.45, metalness: 0.3 }), wood = new T.MeshStandardMaterial({ color: '#6b3f22', roughness: 0.55 }), glass = new T.MeshStandardMaterial({ color: '#ffd9a0', emissive: '#ffb45a', emissiveIntensity: 0.9, roughness: 0.2 }), step = new T.MeshStandardMaterial({ color: '#8f949c', roughness: 0.9 }), signs = {}, rings = {};
     for (const d of this.doors) {
       const g = new T.Group(), K = KINDS[d.kind], col = K?.col || '#ffffff', add = (w, h, dp, x, y, z, m) => { const q = new T.Mesh(new T.BoxGeometry(w, h, dp), m); q.position.set(x, y, z); q.castShadow = true; g.add(q); return q; };
-      if (d.kind === 'ski') {
+      if (d.kind === 'ski' && this.P.big) { /* die Talstation steht schon da, siehe Ski.js */ } else if (d.kind === 'ski') {
         for (const s of [-1, 1]) add(0.25, 3.4, 0.25, s * 1.9, 1.7, 0, frame); add(4.6, 0.25, 2.6, 0, 3.5, 0, new T.MeshStandardMaterial({ color: '#eef4ff', roughness: 0.6 })); add(1.9, 2, 1.7, 0, 1.3, 0, new T.MeshStandardMaterial({ color: '#e0243f', roughness: 0.3, metalness: 0.3 })); add(1.94, 0.75, 1.5, 0, 1.75, 0, glass);
         const s = new T.Mesh(new T.PlaneGeometry(4.4, 0.95), this.#sign('🎿 SKIPARK', '#7fd8ff')); s.material.side = T.FrontSide; s.position.set(0, 4.15, 0.02); g.add(s); const s2 = s.clone(); s2.rotation.y = Math.PI; s2.position.z = -0.02; g.add(s2);
       } else {
@@ -287,10 +287,10 @@ export class Life {
     if (this.fading || (this.P.tuer?.aktiv && this.P.tuer.k < 1 && !this.P.tuer.schliesst)) return { text: '', go() {} }; if (this.seat) return { text: 'Aufstehen', go: () => this.stand() };
     if (this.ski?.lift) return { text: 'Überspringen', go: () => this.ski.top() };
     if (this.ski?.atLift) return { text: 'Mit dem Skilift hoch', go: () => this.fade(() => this.ski.ride()) };
-    if (this.ski?.valley) return this.P.crew.walker.physics.speed < 3 ? { text: 'Zurück in die Stadt', go: () => this.fade(() => this.backFromSki()) } : { text: '', go() {} };
+    if (this.ski?.on && this.ski.valley) return this.P.crew.walker.physics.speed < 3 ? { text: this.ski.welt ? 'Ski abschnallen' : 'Zurück in die Stadt', go: () => (this.ski.welt ? this.backFromSki() : this.fade(() => this.backFromSki())) } : { text: '', go() {} };
     if (this.ski?.on) return !this.ski.done && this.P.crew.walker.physics.speed < 3 && this.ski.t > 1 ? { text: 'Zurück in die Stadt', go: () => this.fade(() => this.backFromSki()) } : { text: '', go() {} };
     if (this.inside) { let b = null, bd = 1e9; for (const a of this.room.acts) { if (a.tuer && this.P.tuer?.aktiv) continue; const d = Math.hypot(p.x - this.room.place.x - a.x, p.z - a.z); if (d < a.r && d / a.r < bd) { bd = d / a.r; b = a; } } return b || { text: '', go() {} }; }
-    if (this.P.tuer?.aktiv) return null; for (const d of this.doors) if (Math.hypot(p.x - d.sx, p.z - d.sz) < 1.7) return d.kind === 'ski' ? { text: 'Zum Skipark', go: () => this.fade(() => { this.back = d; this.ski.park(); }) } : { text: 'Tür aufmachen', go: () => this.oeffnen(d) };
+    if (this.P.tuer?.aktiv) return null; for (const d of this.doors) if (Math.hypot(p.x - d.sx, p.z - d.sz) < 1.7) return d.kind === 'ski' ? this.ski.welt ? { text: 'Mit dem Skilift hoch', go: () => { this.back = d; this.ski.ride(); } } : { text: 'Zum Skipark', go: () => this.fade(() => { this.back = d; this.ski.park(); }) } : { text: 'Tür aufmachen', go: () => this.oeffnen(d) };
     const ort = this.welt?.action(p); if (ort) return ort;
     if (this.near && !(this.near.stop > 0)) { const q = this.near; return { text: 'Reden', go: () => { q.stop = 4; this.talk(); } }; }
     return null;
@@ -318,7 +318,10 @@ export class Life {
   vor(d) { this.#out(d); }
   raus() { this.P.tuer?.ende(); const d = this.back, C = this.P.crew; this.room.room.visible = false; this.inside = false; this.room = null; C.solids = []; for (const l of [...this.lamps, this.hemi]) { l.intensity = 0; l.visible = false; } this.#out(d); }
   #out(d) { const w = this.P.crew.walker.physics, ski = d.kind === 'ski', v = ski ? 1.1 : 0.6; w.reset(new T.Vector3(d.sx + Math.sin(d.yaw) * v, 0, d.sz + Math.cos(d.yaw) * v), d.yaw + (ski ? Math.PI : 0)); this.P.crew.lastX = w.position.x; this.P.crew.lastZ = w.position.z; }
-  backFromSki() { this.ski.stop(); this.#out(this.back); }
+  backFromSki() {
+    const S = this.ski, w = this.P.crew.walker.physics, x = w.position.x, z = w.position.z, yaw = w.yaw; S.stop();
+    if (S.welt && z > -930 && this.P.city.isFree(x, z, 0.5)) { w.reset(new T.Vector3(x, 0, z), yaw); this.P.crew.lastX = x; this.P.crew.lastZ = z; } else this.#out(this.back || this.doors.find((d) => d.kind === 'ski'));
+  }
   sit(x, z, yaw, s) { const C = this.P.crew, w = C.walker.physics; this.seat = { s, x: w.position.x, z: w.position.z }; if (s) s.off = true; C.busy = true; C.busyPose = 'sit'; w.velocity.set(0, 0, 0); w.position.x = this.room.place.x + x; w.position.z = z; w.yaw = yaw; C.duck = false; }
   stand() { const C = this.P.crew, w = C.walker.physics, t = this.seat; this.seat = null; if (t.s) t.s.off = false; C.busy = false; C.busyPose = null; w.position.x = t.x; w.position.z = t.z; }
   #hold(pose, sec, fn) { const C = this.P.crew; C.busy = true; C.busyPose = pose; this.holdT = sec; this.holdFn = fn; }
@@ -336,7 +339,7 @@ export class Life {
   update(dt) {
     this.time += dt; const c = this.P.auge, pulse = 1 + Math.sin(this.time * 3) * 0.08; for (const d of this.doors) { d.g.visible = !this.away && Math.hypot(d.x - c.x, d.z - c.z) < 260; const ri = d.g.children[d.g.children.length - 1]; ri.scale.set(pulse, 1, pulse); ri.visible = !(this.P.tuer?.aktiv && this.back === d); }
     this.viertel?.update(c, this.away); if (this.padMesh) this.padMesh.visible = !this.away;
-    this.welt?.update(dt); this.laden.update();
+    this.ski?.fern(dt, c); this.welt?.update(dt); this.laden.update();
     if (this.villa) this.villa.visible = !this.away && Math.hypot(this.site.x - c.x, this.site.z - c.z) < 520;
     const w = this.away; if (w !== this.awayWas) { this.awayWas = w; this.P.el.classList.toggle('away', w); }
     if (this.holdT > 0 && !this.P.game.paused && (this.holdT -= dt) <= 0) { const C = this.P.crew; C.busy = false; C.busyPose = null; const f = this.holdFn; this.holdFn = null; f?.(); }
@@ -349,7 +352,7 @@ export class Life {
     }
   }
   draw(x, H, k) { this.welt?.draw(x, H, k); for (const d of this.doors) { x.save(); x.translate((d.x + H) * k, (d.z + H) * k); x.rotate(-(Math.PI + this.P.mapYaw)); x.font = `${d.kind === 'home' || d.kind === 'ski' ? 10 : 7}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(d.kind === 'ski' ? '🎿' : KINDS[d.kind].icon, 0, 0); x.restore(); } }
-  showAll(on) { for (const R of Object.values(this.rooms)) R.room.visible = on || R === this.room; if (this.ski) this.ski.group.visible = on || this.ski.on; }
+  showAll(on) { for (const R of Object.values(this.rooms)) R.room.visible = on || R === this.room; if (this.ski) this.ski.group.visible = on || this.ski.on || this.ski.welt; }
   dispose() {   this.laden.dispose(); this.viertel?.dispose(); // alles freigeben, damit der Speicher beim Wechseln nicht voll läuft
     this.gone = true; this.welt?.dispose(); this.unlift?.(); this.unpad?.(); this.unwall?.(); this.ski?.dispose(); this.group.removeFromParent();
     this.group.traverse((o) => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.dispose(); } });

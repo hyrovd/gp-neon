@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261229094501';
-import { buildingMaterial } from './City.js?v=20261229094501';
-import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261229094501';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261229094501';
-import { kranGeo, schiff } from './Hafen.js?v=20261229094501';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261229094501';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F } from '../utils/foto.js?v=20261229094501';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261229094501';
-import { stadionPlan, stadionBauen } from './Stadion.js?v=20261229094501';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261229094501';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261229095434';
+import { buildingMaterial } from './City.js?v=20261229095434';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261229095434';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261229095434';
+import { kranGeo, schiff } from './Hafen.js?v=20261229095434';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261229095434';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F } from '../utils/foto.js?v=20261229095434';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261229095434';
+import { stadionPlan, stadionBauen } from './Stadion.js?v=20261229095434';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261229095434';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -48,14 +48,14 @@ function roads() {
   for (let j = 0; j < 5; j++) for (let i = 0; i < 7; i++) { if (i < 6) edge(`g${i}${j}`, `g${i + 1}${j}`, 12.8, 'road', i === 2 && j === 2 ? 'nord' : ''); if (j < 4) edge(`g${i}${j}`, `g${i}${j + 1}`, 12.8); }
   for (const [n, x, z] of [['RN', 0, -345], ['RNE', 500, -300], ['RE', 590, 0], ['RSE', 530, 310], ['RS', 0, 335], ['RSW', -470, 300], ['RW', -480, 0], ['RNW', -450, -310],
     ['P0', -560, 480], ['P1', -300, 492], ['P2', 0, 496], ['P3', 300, 490], ['P4', 560, 470], ['HA', 700, -40], ['HB', 710, 200], ['HC', 700, 420], ['AA', -620, -240], ['AM', -620, 0], ['AB', -620, 240],
-    ['V1', -560, -470], ['V2', -470, -600], ['V3', -270, -520], ['V4', -210, -680], ['V5', -340, -800], ['M1', 660, -470], ['M2', 560, -620], ['M3', 690, -770], ['M4', 420, -790], ['M5', 170, -640]]) node(n, x, z);
+    ['V1', -560, -470], ['V2', -470, -600], ['V3', -270, -520], ['V4', -210, -680], ['V5', -340, -800], ['M1', 660, -470], ['M2', 560, -620], ['M3', 690, -770], ['M4', 420, -790], ['M5', 170, -640], ['S0', -238, -764], ['S1', -202, -806]]) node(n, x, z);
   const A = (a, b, via) => edge(a, b, 17, 'motorway', '', via);
   A('RNW', 'RN', [[-230, -355]]); A('RN', 'RNE', [[260, -350]]); A('RNE', 'RE', [[575, -170]]); A('RE', 'RSE', [[590, 170]]); A('RSE', 'RS', [[290, 350]]); A('RS', 'RSW', [[-250, 345]]); A('RSW', 'RW', [[-505, 160]]); A('RW', 'RNW', [[-485, -170]]);
   for (const [a, b, v] of [['g30', 'RN'], ['g60', 'RNE'], ['g62', 'RE', [[450, 14]]], ['g64', 'RSE'], ['g34', 'RS'], ['g04', 'RSW'], ['g02', 'RW'], ['g00', 'RNW'],
     ['RS', 'P2'], ['RSW', 'P0', [[-530, 390]]], ['RSE', 'P4'], ['P0', 'P1'], ['P1', 'P2'], ['P2', 'P3'], ['P3', 'P4'], ['RE', 'HA'], ['HA', 'HB'], ['HB', 'HC'], ['HC', 'P4', [[640, 470]]], ['RSE', 'HB', [[630, 230]]],
     ['RW', 'AM'], ['AA', 'AM'], ['AM', 'AB'], ['AB', 'RSW', [[-560, 300]]], ['AA', 'RNW', [[-560, -310]]]]) edge(a, b, 11.5, 'road', '', v);
   const K = (a, b, v) => edge(a, b, 10, 'country', '', v);
-  K('RNW', 'V1', [[-500, -380], [-590, -400]]); K('V1', 'V2', [[-600, -540], [-540, -570]]); K('V2', 'V3', [[-400, -560], [-350, -600], [-300, -570]]); K('V3', 'RN', [[-200, -470], [-100, -440], [-40, -390]]); K('V3', 'V4', [[-180, -580]]); K('V4', 'V5', [[-230, -770]]); K('V5', 'V2', [[-430, -780], [-480, -700]]);
+  K('RNW', 'V1', [[-500, -380], [-590, -400]]); K('V1', 'V2', [[-600, -540], [-540, -570]]); K('V2', 'V3', [[-400, -560], [-350, -600], [-300, -570]]); K('V3', 'RN', [[-200, -470], [-100, -440], [-40, -390]]); K('V3', 'V4', [[-180, -580]]); K('V4', 'S0'); K('S0', 'V5'); K('S0', 'S1', [[-222, -795]]); K('S1', 'V4', [[-168, -782], [-158, -730]]); K('V5', 'V2', [[-430, -780], [-480, -700]]);
   K('RNE', 'M1', [[610, -330], [570, -400], [690, -400]]); K('M1', 'M2', [[620, -530], [500, -540]]); K('M2', 'M3', [[640, -640], [600, -710], [700, -700]]); K('M3', 'M4', [[640, -830], [560, -780], [490, -830]]); K('M4', 'M5', [[340, -740], [360, -690], [270, -720], [240, -640]]); K('M5', 'RN', [[120, -560], [180, -500], [60, -470], [40, -400]]); K('M5', 'V4', [[60, -690], [-60, -640], [-130, -700]]);
   edge('M5', 'RNE', 11, 'country', 'tunnel');
   return { nodes, edges };
@@ -78,7 +78,7 @@ function layout() {
   const roadD = dist(false), openD = dist(true);
   const height = (x, z) => {
     let h = 0; for (const [px, pz, ph, pr] of PEAKS) { const q = Math.hypot(x - px, z - pz) / pr; if (q < 1.25) h = Math.max(h, ph * (1 - sm(0, 1.25, q))); }
-    if (h > 0) h *= (0.55 + 0.9 * fbm(x * 0.013, z * 0.013)) * sm(8, 75, openD(x, z)) * sm(4, 60, shore(x, z));
+    if (h > 0) h *= sm(4, 60, Math.hypot(Math.max(0, Math.abs(x + 190) - 88), Math.max(0, -806 - z < 0 ? z + 806 : 0))) * (0.55 + 0.9 * fbm(x * 0.013, z * 0.013)) * sm(8, 75, openD(x, z)) * sm(4, 60, shore(x, z));
     if (inTunnel(x, z, 5)) h = Math.max(h, 9.5);
     return h < 0.35 ? 0 : h;
   };
@@ -92,6 +92,7 @@ function layout() {
   const solid = (x, z, w, d, yaw, h, v = 2) => { cells(x, z, w, d, yaw, (o) => { grid[o] = v; roof[o] = Math.max(roof[o], h); }); };
   const keep = [];   // freie Plätze: Landeplätze, Vorplätze
   const L = { towers: [], tops: [], villas: [], sheds: [], boxes: [], palms: [], pines: [], trees: [], umbrellas: [], pads: [], parks: [], places: {}, hangars: [], planes: [], cranes: [] };
+  keep.push([-190, -872, 98]);   // Skidorf
   const pad = (x, z) => { L.pads.push([x, z]); keep.push([x, z, 11]); };
   const kept = (x, z, q) => keep.some(([a, b, c]) => Math.hypot(a - x, b - z) < c + q);
   for (const [x, z] of [[50, -50], [-690, -120], [-690, 130], [790, 120], [150, 528], [-420, 528], [350, 270], [-390, -250]]) pad(x, z);
@@ -289,7 +290,7 @@ export class BigCity extends NetCity {
     if (fein(this.quality)) {
       const L = D.L, G = this.grid, nah = (x, z, l, r) => l.some(([a, b]) => Math.abs(a - x) < r && Math.abs(b - z) < r);
       this.gras = new Gras(this, { size: BIG_SIZE, st, n, hoehe: hs, ultra: this.quality === 'ultra', mask: (x, z) => {
-        const o = Math.floor((z + H) / CELL) * NC + Math.floor((x + H) / CELL); if (G[o] || this.roadF[o] > -1.6 || this.edgeF[o] < 2) return false;
+        const o = Math.floor((z + H) / CELL) * NC + Math.floor((x + H) / CELL); if (z < -790 && Math.abs(x + 190) < 105 || G[o] || this.roadF[o] > -1.6 || this.edgeF[o] < 2) return false;
         const zn = zone(x, z); if (zn === 'city') return L.parks.some(([a, b, w, d]) => Math.abs(a - x) < w / 2 && Math.abs(b - z) < d / 2);
         return (zn === 'mitte' || zn === 'villa' || zn === 'berg') && !nah(x, z, L.pads, 12) && !D.inTunnel(x, z, 6); } });
     }

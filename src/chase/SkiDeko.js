@@ -1,8 +1,8 @@
 import * as T from 'three';
-import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261229094501';
-import { belebt, neuUhr } from '../world/Leute.js?v=20261229094501';
-import { fotoNachFarbe } from './Figure.js?v=20261229094501';
-import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoStoff } from '../utils/foto.js?v=20261229094501';
+import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261229095434';
+import { belebt, neuUhr } from '../world/Leute.js?v=20261229095434';
+import { fotoNachFarbe } from './Figure.js?v=20261229095434';
+import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoStoff } from '../utils/foto.js?v=20261229095434';
 
 // Farbe -> Foto für Hütten, Terrasse, Zäune und Felsen
 const BRETT = 'bretterhell', ALT = 'bretter', SKI_FOTO = { '#8a5a34': BRETT, '#9a6a40': BRETT, '#80502c': BRETT, '#a27245': BRETT, '#94623a': BRETT, '#b07a45': BRETT, '#8a5830': ALT, '#7a4a28': ALT, '#4c2d19': ALT, '#a5713f': 'rinde', '#8a5a30': 'rinde', '#8b8780': 'bruchstein', '#6d747f': 'fels', '#7b828d': 'fels', '#5e656f': 'fels', '#a8322f': ALT };
@@ -27,7 +27,7 @@ export function skiDeko({ G, hill, middle, LEN, LX, r, low, snow, gipfel }) {
     if (schild) schilder.push([schild, x + s * (d / 2 + (st > 1 ? 1.24 : 0.2)), gy + (st > 1 ? 3.72 : 2.95), z + c * (d / 2 + (st > 1 ? 1.24 : 0.2)), ry, Math.min(w * 0.8, 7)]);
   }, schilder = [];
   const E = LEN;
-  haus(-40, E + 34, 1.15, 11, 8, 2, '#8a5a34', 'SKI-VERLEIH'); haus(-42, E + 60, 1.45, 9, 8, 2, '#9a6a40'); haus(-38, E + 90, 2.0, 13, 9, 3, '#80502c', 'HOTEL ALPENGLÜHEN'); haus(-14, E + 112, 2.75, 10, 8, 2, '#a27245'); haus(16, E + 116, PI + 0.1, 12, 8, 2, '#8a5a34', 'APRÈS-SKI'); haus(44, E + 108, -2.6, 10, 8, 3, '#94623a'); haus(64, E + 78, -1.8, 11, 8, 2, '#80502c', 'KAKAO-STUBE'); if (!low) { haus(-66, E + 48, 1.3, 9, 8, 2, '#8a5a34'); haus(-64, E + 80, 1.6, 10, 8, 2, '#a27245'); }
+  haus(-40, E + 34, 1.15, 11, 8, 2, '#8a5a34', 'SKI-VERLEIH'); haus(-42, E + 60, 1.45, 9, 8, 2, '#9a6a40'); haus(-38, E + 90, 2.0, 13, 9, 3, '#80502c', 'HOTEL ALPENGLÜHEN'); haus(16, E + 116, PI + 0.1, 12, 8, 2, '#8a5a34', 'APRÈS-SKI'); haus(44, E + 108, -2.6, 10, 8, 3, '#94623a'); haus(64, E + 78, -1.8, 11, 8, 2, '#80502c', 'KAKAO-STUBE'); if (!low) { haus(-66, E + 48, 1.3, 9, 8, 2, '#8a5a34'); haus(-64, E + 80, 1.6, 10, 8, 2, '#a27245'); }
   // Terrasse: Tische, Bänke, Schirme, Feuerschale, Skiständer
   for (const [x, z] of [[8, E + 96], [16, E + 98], [24, E + 96], [50, E + 74], [51, E + 83]]) { ort(x, z, r() * 0.6); B(0, 0.68, 0, 1.9, 0.08, 0.8, '#b07a45'); for (const s of [-1, 1]) { B(0, 0.4, s * 0.75, 1.9, 0.07, 0.32, '#b07a45'); B(s * 0.7, 0, 0, 0.1, 0.68, 1.6, dunkel); } Z(0, 0, 0, 0.035, 0.035, 2.5, '#d9dde4'); m.add(new T.ConeGeometry(1.7, 0.6, 8), BUNT[(x + z | 0) % 8], 0, 2.6, 0); m.add(new T.ConeGeometry(1.5, 0.45, 8), schnee, 0, 2.78, 0); for (let k = 0; k < 4; k++) { Z(-0.6 + k * 0.4, 0.76, k % 2 ? 0.22 : -0.22, 0.05, 0.04, 0.12, k % 2 ? '#d3202a' : '#ffffff'); K(-0.6 + k * 0.4, 0.89, k % 2 ? 0.22 : -0.22, 0.05, '#fff4e0', 1, 0.6, 1); } fest.push([x, z, 1.3]); }
   ort(33, E + 92); Z(0, 0, 0, 0.75, 0.5, 0.45, '#3a3d44', 12); for (let k = 0; k < 7; k++) l.add(new T.ConeGeometry(0.16, 0.6 + (k % 3) * 0.25, 6), k % 2 ? '#ff7a1a' : '#ffc23a', Math.cos(k) * 0.3, 0.75, Math.sin(k) * 0.3); fest.push([33, E + 92, 0.9]);

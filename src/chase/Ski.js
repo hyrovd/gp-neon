@@ -1,26 +1,44 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure } from './Figure.js?v=20261229094501';
-import { rng } from './NetCity.js?v=20261229094501';
-import { Tricks } from './Tricks.js?v=20261229094501';
-import { skiDeko } from './SkiDeko.js?v=20261229094501';
-import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261229094501';
-import { writeSave } from '../utils/storage.js?v=20261229094501';
+import { buildFigure } from './Figure.js?v=20261229095434';
+import { rng } from './NetCity.js?v=20261229095434';
+import { Tricks } from './Tricks.js?v=20261229095434';
+import { skiDeko } from './SkiDeko.js?v=20261229095434';
+import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261229095434';
+import { writeSave } from '../utils/storage.js?v=20261229095434';
+import { festeTeile } from './Villa.js?v=20261229095434';
 
-// Skipark von Follower City: eigene Piste weit außerhalb der Stadt. Unten steht der Sessellift, mit dem man wirklich hochfährt.
+// Der Skiberg. In Apex City steht er wirklich am Nordrand der Karte (SKI_ORT), in Follower City weit außerhalb. Unten steht der Sessellift, mit dem man wirklich hochfährt.
 // z läuft talwärts (0 = Start, LEN = Ziel), Höhe kommt aus hill(x, z).
-const LEN = 1150, TOP = 262, HALF = 260, NX = 84, NZ = 460, Z0 = -70, Z1 = LEN + 150, GATES = 18;
+const LEN = 1150, TOP = 262, HALF = 420, NX = 92, NZ = 470, Z0 = -400, Z1 = LEN + 150, GATES = 18;
 const KICK = [190, 345, 520, 690, 860, 1000], LX = 40, RIDE = 26;   // Seite der Liftbahn, Schanzen, Seite der Liftbahn, Fahrzeit in s
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// Rauschen für Grate und Rinnen
+const hs = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
+const rau = (x, z) => { const i = Math.floor(x), j = Math.floor(z); let u = x - i, v = z - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return (hs(i, j) * (1 - u) + hs(i + 1, j) * u) * (1 - v) + (hs(i, j + 1) * (1 - u) + hs(i + 1, j + 1) * u) * v; };
+const grat = (x, z) => 1 - Math.abs(2 * rau(x, z) - 1);
 export const middle = (z) => (Math.sin(z / 118) * 30 + Math.sin(z / 51) * 7) * smooth(20, 140, z) * (1 - smooth(LEN - 120, LEN, z));
 export function hill(x, z) {
   const u = Math.max(0, Math.min(1, z / LEN)), m = x - middle(z), a = Math.abs(m);
-  let y = TOP * (1 - u) + Math.sin(u * Math.PI * 7) * 4.5 * smooth(0, 0.08, u) * (1 - smooth(0.9, 1, u)) + 3;
-  y += Math.sin(m * 0.21 + z * 0.05) * 0.22 + Math.sin(z * 0.16) * 0.25;
-  if (a > 24) y += (a - 24) ** 1.35 * 0.16 * (0.75 + 0.35 * Math.sin(z * 0.021 + (m > 0 ? 2 : 0))) * (1 - 0.96 * smooth(LEN - 60, LEN - 8, z) * (1 - smooth(60, 100, a)));   // unten flacher Platz für Lift und Hütte
+  if (z > LEN) return 0.03 - 0.8 * smooth(0, 16, Math.max(Math.abs(x) - 84, z - LEN - 122) + 5 * Math.sin(x * 0.13) + 4 * Math.sin(z * 0.17 + x * 0.05));   // Tal: eben wie die Stadt, am Rand läuft der Schnee aus
+  const flach = 1 - smooth(LEN - 50, LEN, z); let y = TOP * (1 - u) + Math.sin(u * Math.PI * 7) * 4.5 * smooth(0, 0.08, u) * (1 - smooth(0.9, 1, u)) + 0.03 + 3 * (1 - smooth(0.9, 1, u));
+  y += (Math.sin(m * 0.21 + z * 0.05) * 0.22 + Math.sin(z * 0.16) * 0.25) * flach;
+  if (a > 24) y += (a - 24) ** 1.35 * 0.16 * (0.8 + 0.3 * Math.sin(z * 0.021 + (m > 0 ? 2 : 0)) * (1 - smooth(50, 110, a))) * (1 - smooth(LEN - 190, LEN - 6, z)) * 1;
+  if (a > 60) { const w = smooth(60, 135, a) * (1 - smooth(LEN - 260, LEN - 40, z)), g = grat(x / 128 + 3.7, z / 128); y += w * ((g * g * 1.25 - 0.62) * 105 + (grat(x / 47, z / 47 + 9) - 0.5) * 34 + (rau(x / 17, z / 17) - 0.5) * 13); }   // Grate, Rinnen, Felsnasen
   for (const k of KICK) { const d = z - k; if (d > -17 && d < 0 && a < 7) y += 3.4 * ((d + 17) / 17) ** 1.8 * (1 - smooth(5, 7, a)); }
+  if (a > 120 || z < -20) { const k = (1 - smooth(120, 400 + 25 * Math.sin(z * 0.02), a)) * smooth(-380, -20, z); y = (y + 6) * k - 6; }   // außen fällt der Berg zum Meer ab
   return y;
 }
+export const SKI_LEN = LEN;
+// Die gemalten Hügel am Horizont machen dem echten Berg Platz
+export function bergPlatz(scene) {
+  scene.traverse((o) => {
+    if (o.name !== 'Hills' || !o.geometry) return; const p = o.geometry.attributes.position, v = new THREE.Vector3(); o.updateWorldMatrix(true, false); const inv = o.matrixWorld.clone().invert();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); const d = Math.hypot(Math.max(0, Math.abs(v.x + 190) - 460), Math.max(0, v.z + 940, -2750 - v.z)), k = smooth(0, 260, d); if (k >= 1) continue; v.y = (v.y + 45) * k - 45; v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z); } p.needsUpdate = true;
+  });
+}
+export const SKI_ORT = { x: -190, z: -935 - LEN };
+export const skiHoch = (x, z) => (z > -935 ? 0 : Math.max(0, hill(x - SKI_ORT.x, z - SKI_ORT.z)));
 const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -30,21 +48,22 @@ export class Ski {
   constructor(life) {
     this.L = life; const P = this.P = life.P, G = this.group = new THREE.Group(), r = rng(77), low = P.game.settings.data.graphics.quality === 'low';
     for (const t of ['stadt', 'figur']) fotoLaden(t, P.game.settings.data.graphics.quality);
-    this.at = new THREE.Vector3(0, 0, P.H + 1500); G.position.copy(this.at); G.visible = false; G.name = 'Skiberg'; this.on = false;
+    this.welt = P.big; this.at = this.welt ? new THREE.Vector3(SKI_ORT.x, 0, SKI_ORT.z) : new THREE.Vector3(0, 0, P.H + 1500); G.position.copy(this.at); G.visible = this.welt; G.name = 'Skiberg'; this.on = false;
     this.best = P.game.save.life?.ski || 0;
     // Schnee: feines Gitter in der Mitte, nach außen gröber
     const pos = [], col = [], idx = [], c = new THREE.Color(), A = new THREE.Color('#eef4ff'), B = new THREE.Color('#c3d3ee');
     for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
-      const s = i / NX * 2 - 1, z = Z0 + (Z1 - Z0) * j / NZ, x = Math.sign(s) * Math.abs(s) ** 1.9 * HALF + middle(z), y = hill(x, z), m = Math.abs(x - middle(z));
+      const s = i / NX * 2 - 1, z = j < 16 ? Z0 + (j / 16) * (-12 - Z0) : -12 + (Z1 + 12) * (j - 16) / (NZ - 16), x = Math.sign(s) * Math.abs(s) ** 2.05 * HALF + middle(z), y = hill(x, z), m = Math.abs(x - middle(z));
       pos.push(x, y, z); c.copy(A).lerp(B, m < 23 ? 0.18 + 0.16 * Math.sin(m * 6) : 0.25 + 0.4 * r() * smooth(30, 90, m)); col.push(c.r, c.g, c.b);
       if (i < NX && j < NZ) { const o = j * (NX + 1) + i, q = o + NX + 1; idx.push(o, q, o + 1, o + 1, q, q + 1); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const snow = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 })); snow.receiveShadow = true; G.add(snow);
+    { const N = g.attributes.normal, K = g.attributes.color, F = new THREE.Color('#5d6470'); for (let i = 0; i < N.count; i++) { const m = Math.abs(pos[i * 3] - middle(pos[i * 3 + 2])), f = smooth(0.8, 0.62, N.getY(i) + (rau(pos[i * 3] / 9, pos[i * 3 + 2] / 9) - 0.5) * 0.16) * smooth(56, 80, m); if (f > 0) { c.fromBufferAttribute(K, i).lerp(F, f); K.setXYZ(i, c.r, c.g, c.b); } } }   // steile Wände: Fels
+    const snow = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 })); snow.receiveShadow = true; G.add(snow);
     // Gipfel ringsum
     const peak = new THREE.ConeGeometry(1, 1, 9, 5), pp = peak.attributes.position; for (let i = 0; i < pp.count; i++) { const y = pp.getY(i); if (y < 0.49) { const a = Math.atan2(pp.getZ(i), pp.getX(i)), k = 1 + 0.2 * Math.sin(a * 3 + y * 9) + 0.12 * Math.sin(a * 5); pp.setX(i, pp.getX(i) * k); pp.setZ(i, pp.getZ(i) * k); } }
     const pg = peak.toNonIndexed(), pc = [], q = pg.attributes.position; for (let i = 0; i < q.count; i += 3) { const y = (q.getY(i) + q.getY(i + 1) + q.getY(i + 2)) / 3; c.set(y > -0.18 + 0.2 * r() ? '#f3f7ff' : '#7d8798'); for (let k = 0; k < 3; k++) pc.push(c.r, c.g, c.b); } pg.setAttribute('color', new THREE.Float32BufferAttribute(pc, 3)); pg.computeVertexNormals();
-    this.#inst(pg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), Array.from({ length: 26 }, (_, k) => { const s = k % 2 ? 1 : -1, h = 220 + r() * 260; return [s * (330 + r() * 170), h * 0.3, -160 + k * 58, h * (0.75 + r() * 0.4), h, r() * 6]; }), false);
+    this.#inst(pg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), Array.from({ length: 26 }, (_, k) => { const s = k % 2 ? 1 : -1, h = 220 + r() * 260; return [s * (360 + r() * 190), h * 0.3 - 12, -330 + k * (this.welt ? 38 : 58), h * (0.75 + r() * 0.4), h, r() * 6]; }), false);
     // Tannen mit Schnee am Rand und ein paar auf der Piste
     const tree = [], leaf = (h, w, y, cc) => { const t = new THREE.ConeGeometry(w, h, 8).translate(0, y, 0), n = t.attributes.position, a = []; for (let i = 0; i < n.count; i++) { c.set(cc).lerp(A, n.getY(i) > y ? 0.75 : 0.1); a.push(c.r, c.g, c.b); } t.setAttribute('color', new THREE.Float32BufferAttribute(a, 3)); return t; }, stem = new THREE.CylinderGeometry(0.2, 0.26, 1.4, 6).translate(0, 0.5, 0), sc = []; for (let i = 0; i < stem.attributes.position.count; i++) sc.push(0.24, 0.15, 0.09); stem.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
     this.trees = []; for (let k = 0; k < (low ? 260 : 620); k++) { const z = -40 + r() * (LEN + 60), on = k % 26 === 0 && z > 120 && z < LEN - 120, m = on ? (r() * 2 - 1) * 20 : (r() < 0.5 ? -1 : 1) * (27 + r() ** 1.5 * 120); if (on && KICK.some((q) => z > q - 30 && z < q + 60 && Math.abs(m) < 11)) continue; if (z > LEN - 45 && m > 18 && m < 80) continue; const x = middle(z) + m, s = 0.8 + r() * 0.9; tree.push([x, hill(x, z) - 0.15, z, s, s * (0.9 + r() * 0.4), r() * 6]); if (Math.abs(m) < 40) this.trees.push([x, z, 0.42 * s]); }
@@ -60,7 +79,8 @@ export class Ski {
     this.#inst(mergeGeometries([new THREE.CylinderGeometry(0.28, 0.42, 15, 8).translate(0, 6.2, 0), box(5, 0.35, 0.4, 0, 13.5, 0)]), new THREE.MeshStandardMaterial({ color: '#59626e', metalness: 0.5, roughness: 0.45 }), Array.from({ length: 13 }, (_, k) => { const z = k * LEN / 12, x = lx + middle(z); return [x, lineY(z) - 13.6, z, 1, 1, 0]; }), true);
     for (const s of [-2.2, 2.2]) { const pts = []; for (let z = 0; z <= LEN; z += 24) { const [x, y] = this.cab(z); pts.push(new THREE.Vector3(x + s, y, z)); } G.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#20242c' }))); }
     this.cabs = new THREE.InstancedMesh(mergeGeometries([box(2.1, 0.12, 0.6, 0, -2.6, 0), box(2.1, 0.75, 0.09, 0, -2.2, 0.33), box(0.09, 2.7, 0.09, 1.12, -1.3, 0.36), box(1.2, 0.09, 0.09, 0.56, 0, 0.36), box(0.07, 0.07, 0.8, 1.06, -2.25, -0.05), box(0.07, 0.07, 0.8, -1.06, -2.25, -0.05), box(1.9, 0.06, 0.06, 0, -3.15, -0.42)]), new THREE.MeshStandardMaterial({ color: '#e0243f', roughness: 0.3, metalness: 0.3 }), 16); this.cabs.frustumCulled = false; G.add(this.cabs);
-    this.#park(); this.deko = skiDeko({ G, hill, middle, LEN, LX, r: rng(41), low, snow, gipfel: G.children[1] });
+    this.#park(); const grob = G.children.slice(); this.deko = skiDeko({ G, hill, middle, LEN, LX, r: rng(41), low, snow, gipfel: G.children[1] }); this.grob = new Set(grob.filter((o) => o !== this.cabs));
+    if (this.welt) { const X = this.at.x, Z = this.at.z + LEN, b = this.base; this.unfest = festeTeile(P.city, X, Z, 0, [...this.deko.fest.filter(([, z]) => z > LEN - 6).map(([x, z, q]) => [x, z - LEN, q * 0.8, q * 0.8]), [b[0] + 17, 16, 4.5, 3.5], ...[-4.6, 4.6].flatMap((x) => [4, 13].map((z) => [b[0] + x, z, 0.3, 0.3]))]); }
     // andere Skifahrer
     this.others = Array.from({ length: low ? 2 : 5 }, (_, k) => { const f = buildFigure({ shirt: ['#ff7a1a', '#7a3cff', '#19b36b', '#ffd23a', '#e0409a'][k], trim: '#ffffff', kind: 'driver' }); this.gear(f, ['#19b36b', '#ffd23a', '#ff2e88', '#1f7bff', '#ff7a1a'][k]); G.add(f.root); return { f, z: 90 + k * 190, v: 9 + k * 1.3, w: k * 1.7, off: (k - 2) * 5 }; });
     // Schneeflocken rund um die Kamera
@@ -70,7 +90,7 @@ export class Ski {
     this.dust = Array.from({ length: 70 }, () => ({ t: 0, p: new THREE.Vector3(), v: new THREE.Vector3() })); this.dustM = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.16, 0), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, transparent: true, opacity: 0.8 }), 70); this.dustM.frustumCulled = false; G.add(this.dustM); this.di = 0;
     this.ui = document.createElement('div'); this.ui.className = 'ski-hud hidden'; this.ui.innerHTML = '<b>0,0</b><span></span>'; P.el.appendChild(this.ui);
     this.tricks = new Tricks(); this.bestTrick = P.game.save.life?.trick || 0; this.lp = 0; this.rate = 0.0045;
-    this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(); this.#cabs(0);
+    this.nah = true; this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.E = new THREE.Euler(); this.#cabs(0);
   }
   #inst(geo, mat, list, shadow) {
     if (!list.length) return; const m = new THREE.InstancedMesh(geo, mat, list.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
@@ -98,9 +118,16 @@ export class Ski {
     const A = -LX + 2; for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.35, 0.4, 7.6, 12), wood, A + s * 9, 3.6, 46); sign('SKIPARK', '#1f7bff', 17, 3.3).position.set(A, 6.4, 45.8); const b = sign('SKIPARK', '#1f7bff', 17, 3.3); b.position.set(A, 6.4, 46.2); G.children[G.children.length - 2].rotation.y = Math.PI;
     this.ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.9, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7fd8ff', transparent: true, opacity: 0.9, depthWrite: false })); this.ring.position.set(0, 0.16, 9); G.add(this.ring);
   }
+  // Der Berg gehört zur Stadt: aus der Ferne nur Schnee, Gipfel und Wald, nah dran fahren Lift und Skifahrer
+  fern(dt, c) {
+    if (!this.welt) return; if (this.on) { if (!this.nah) this.#zeig(true); return; } const d = Math.hypot(Math.max(0, Math.abs(c.x - this.at.x) - 90), Math.max(0, c.z - this.at.z - LEN - 120)), nah = d < 420; if (nah !== this.nah) this.#zeig(nah); if (nah && dt) { this.valley = true; this.z ??= LEN; this.#world(Math.min(dt, 0.05)); this.valley = false; }
+  }
+  #zeig(nah) { this.nah = nah; for (const o of this.group.children) if (!this.grob.has(o) && o !== this.flakes) o.visible = nah; }
+  // zu Fuß am blauen Ring
+  get ring3() { return { x: this.at.x + this.base[0], z: this.at.z + this.base[1] + 9 }; }
   get atLift() { return this.valley && Math.hypot(this.x - this.base[0], this.z - this.base[1] - 9) < 4.2; }
   #ready() {
-    const w = this.P.crew.walker; this.on = true; this.group.visible = true; this.t = 0; this.run = false; this.done = false; this.lift = null; this.v = 0; this.vy = 0; this.vx = 0; this.vz = 0; this.turn = 0; this.air = false; this.airT = 0; this.fall = 0; this.next = GATES; this.got = 0; this.pts = 0; this.tricks.reset(); this.valley = false; this.off ||= this.gear(w.fig, '#ff2e88'); w.object.rotation.order = 'YXZ'; this.ui.classList.remove('hidden'); document.body.classList.add('pu-ski');
+    const w = this.P.crew.walker; this.on = true; this.group.visible = true; this.flakes.visible = true; this.t = 0; this.run = false; this.done = false; this.lift = null; this.v = 0; this.vy = 0; this.vx = 0; this.vz = 0; this.turn = 0; this.air = false; this.airT = 0; this.fall = 0; this.next = GATES; this.got = 0; this.pts = 0; this.tricks.reset(); this.valley = false; this.off ||= this.gear(w.fig, '#ff2e88'); w.object.rotation.order = 'YXZ'; this.ui.classList.remove('hidden'); document.body.classList.add('pu-ski');
   }
   #place(x, z, yaw) { this.x = x; this.z = z; this.yaw = yaw; this.y = hill(x, z); this.P.crew.walker.physics.reset(new THREE.Vector3(0, 0, 0), yaw); this.#sync(0.016); }
   // Ankunft unten im Skipark
@@ -133,7 +160,7 @@ export class Ski {
     C.camYaw = 0; C.camPitch = 0.2; C.camFirst = true; P_help(C, [['A/D', 'lenken · Luft: 360'], ['W', 'schneller · Luft: Frontflip'], ['S', 'bremsen · Luft: Backflip'], ['Leertaste', 'springen']]);
     this.P.banner('AB AUF DIE PISTE!', C.touch ? 'Über die Schanzen! In der Luft: Joystick zurück = Backflip, nach vorn = Frontflip, zur Seite = 360' : 'Über die Schanzen! In der Luft: S = Backflip, W = Frontflip, A/D = 360', 5);
   }
-  stop() { if (!this.on) return; P_help(this.P.crew, [['E', 'sprinten'], ['Shift', 'ducken'], ['Leertaste', 'springen']]); document.body.classList.remove('pu-ski'); const w = this.P.crew.walker; this.on = false; this.group.visible = false; this.ui.classList.add('hidden'); this.off?.(); this.off = null; w.object.rotation.set(0, 0, 0); w.object.rotation.order = 'XYZ'; }
+  stop() { if (!this.on) return; P_help(this.P.crew, [['E', 'sprinten'], ['Shift', 'ducken'], ['Leertaste', 'springen']]); document.body.classList.remove('pu-ski'); const w = this.P.crew.walker; this.on = false; this.group.visible = this.welt; this.flakes.visible = !this.welt; this.lift = null; this.valley = false; this.ui.classList.add('hidden'); this.off?.(); this.off = null; w.object.rotation.set(0, 0, 0); w.object.rotation.order = 'XYZ'; }
 
   tick(dt) {
     if (!dt) return; dt = Math.min(dt, 0.05);
@@ -175,7 +202,7 @@ export class Ski {
     const P = this.P, sv = P.game.save, miss = GATES - this.got, t = +(this.t + miss * 2).toFixed(1), rec = !this.best || t < this.best; this.run = false; this.done = true; if (rec) { this.best = t; sv.life = { ...(sv.life || {}), ski: t }; }
     const tb = this.pts > this.bestTrick; if (tb) { this.bestTrick = this.pts; sv.life = { ...(sv.life || {}), trick: this.pts }; writeSave(sv); }
     P.earn(5 + Math.round(this.got * 0.8) + (rec ? 5 : 0) + Math.min(20, Math.round(this.pts / 150)), 'Skiabfahrt'); P.game.audio.fanfare?.(); const n = (v) => v.toFixed(1).replace('.', ',');
-    setTimeout(() => { if (!this.on || !this.done) return; P.result(`<h2>${rec ? 'NEUER REKORD!' : 'IM ZIEL!'}</h2><p class="pu-res-sub">${n(t)} s · Tore ${this.got}/${GATES}${miss ? ` (+${miss * 2} s Strafe)` : ' · fehlerfrei!'}${rec ? '' : ` · Rekord ${n(this.best)} s`}<br>Trick-Punkte ${this.pts}${tb && this.pts ? ' · neuer Trick-Rekord!' : this.bestTrick ? ` · Rekord ${this.bestTrick}` : ''}</p><div class="pu-res-btns"><button class="btn cyan" data-pu="again">Mit dem Lift hoch</button><button class="btn ghost" data-pu="stay">Im Skipark bleiben</button><button class="btn ghost" data-pu="city">In die Stadt</button></div>`, { again: () => { P.hideResult(); this.L.fade(() => this.ride()); }, stay: () => { P.hideResult(); this.stay(); }, city: () => { P.hideResult(); this.L.fade(() => this.L.backFromSki()); } }); }, 1500);
+    setTimeout(() => { if (!this.on || !this.done) return; P.result(`<h2>${rec ? 'NEUER REKORD!' : 'IM ZIEL!'}</h2><p class="pu-res-sub">${n(t)} s · Tore ${this.got}/${GATES}${miss ? ` (+${miss * 2} s Strafe)` : ' · fehlerfrei!'}${rec ? '' : ` · Rekord ${n(this.best)} s`}<br>Trick-Punkte ${this.pts}${tb && this.pts ? ' · neuer Trick-Rekord!' : this.bestTrick ? ` · Rekord ${this.bestTrick}` : ''}</p><div class="pu-res-btns"><button class="btn cyan" data-pu="again">Mit dem Lift hoch</button><button class="btn ghost" data-pu="stay">Im Skipark bleiben</button><button class="btn ghost" data-pu="city">${this.welt ? 'Ski abschnallen' : 'In die Stadt'}</button></div>`, { again: () => { P.hideResult(); this.L.fade(() => this.ride()); }, stay: () => { P.hideResult(); this.stay(); }, city: () => { P.hideResult(); this.L.fade(() => this.L.backFromSki()); } }); }, 1500);
   }
   #sync(dt) {
     const w = this.P.crew.walker, ph = w.physics, o = w.object, sp = Math.hypot(this.vx, this.vz), e = 0.7, fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), pitch = this.air ? Math.atan2(-this.vy, 14) * 0.6 : -Math.atan2(hill(this.x + fx * e, this.z + fz * e) - hill(this.x - fx * e, this.z - fz * e), 2 * e);
@@ -194,5 +221,5 @@ export class Ski {
     this.dust.forEach((d, i) => { d.t = Math.max(0, d.t - dt); d.v.y -= 7 * dt; d.p.addScaledVector(d.v, dt); const s = d.t > 0 ? 0.5 + (0.5 - d.t) * 3 : 0; this.dustM.setMatrixAt(i, this.M.makeScale(s, s, s).setPosition(d.p)); }); this.dustM.instanceMatrix.needsUpdate = true;
   }
   // die Gruppe bleibt bei Life hängen: Life.dispose gibt danach Farben und Schilder frei
-  dispose() { this.stop(); this.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.name !== 'Figure' && o.geometry && !o.parent?.name?.includes('Figure')) o.geometry.dispose(); }); }
+  dispose() { this.stop(); this.unfest?.(); this.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.name !== 'Figure' && o.geometry && !o.parent?.name?.includes('Figure')) o.geometry.dispose(); }); }
 }

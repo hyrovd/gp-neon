@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { festeTeile } from './Villa.js?v=20261229094501';
+import { festeTeile } from './Villa.js?v=20261229095434';
 
 // Klare Viertel in Apex City: Namen, Tore, Lichterketten, Fahnen und Wegweiser. Wo welcher Laden steht, sagt LAEDEN.
 const T = THREE;
 export const LAEDEN = [['shop', -178, 0], ['cafe', -128, 0], ['auto', -225, 0], ['disco', 178, 100], ['cafe', 40, 480], ['shop', 110, 200]];   // Art, Wunschort
 export function stadtteil(x, z) {
-  if (x > 640 && z > -90) return 'Hafen'; if (x < -545 && Math.abs(z) < 420) return 'F1 und Flugplatz'; if (z > 400) return 'Strand'; if (z < -300 && x < -70) return 'Villenviertel'; if (z < -300) return 'Berge';
+  if (x > 640 && z > -90) return 'Hafen'; if (x < -545 && Math.abs(z) < 420) return 'F1 und Flugplatz'; if (z > 400) return 'Strand'; if (z < -775 && Math.abs(x + 190) < 170) return 'Skigebiet'; if (z < -300 && x < -70) return 'Villenviertel'; if (z < -300) return 'Berge';
   if (x > -245 && x < -103 && Math.abs(z) < 62) return 'Einkaufsstraße'; if (x >= -103 && x < 10 && z > -110 && z < 62) return 'Bankenviertel'; if (x > 95 && x < 260 && z > 30 && z < 165) return 'Casino-Meile';
   return Math.abs(x) < 310 && Math.abs(z) < 215 ? 'Innenstadt' : 'Vorstadt';
 }

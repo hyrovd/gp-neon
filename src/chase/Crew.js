@@ -1,14 +1,15 @@
-import { Sprint } from './Sprint.js?v=20261229094501';
+import { skiHoch } from './Ski.js?v=20261229095434';
+import { Sprint } from './Sprint.js?v=20261229095434';
 import * as THREE from 'three';
-import { buildFigure, buildHelicopter } from './Figure.js?v=20261229094501';
-import { buildPlane, FlugFX } from './Flieger.js?v=20261229094501';
-import { makeStreetCar } from './StreetCar.js?v=20261229094501';
-import { Car } from '../car/Car.js?v=20261229094501';
-import { Boats } from './Boats.js?v=20261229094501';
-import { Klau } from './Klau.js?v=20261229094501';
-import { makeBike } from './Bike.js?v=20261229094501';
-import { Entry, doorOf } from './Entry.js?v=20261229094501';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261229094501';
+import { buildFigure, buildHelicopter } from './Figure.js?v=20261229095434';
+import { buildPlane, FlugFX } from './Flieger.js?v=20261229095434';
+import { makeStreetCar } from './StreetCar.js?v=20261229095434';
+import { Car } from '../car/Car.js?v=20261229095434';
+import { Boats } from './Boats.js?v=20261229095434';
+import { Klau } from './Klau.js?v=20261229095434';
+import { makeBike } from './Bike.js?v=20261229095434';
+import { Entry, doorOf } from './Entry.js?v=20261229095434';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261229095434';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -16,7 +17,7 @@ import { N, roadLine, PITCH, ROAD } from './City.js?v=20261229094501';
 
 const V = new THREE.Vector3(), W = new THREE.Vector3();
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-export const roofAt = (city, x, z) => (city.roofAt ? city.roofAt(x, z) : city.isFree(x, z, 0) ? 0 : 30);
+export const roofAt = (city, x, z) => (z < -935 && city.stadion ? skiHoch(x, z) : city.roofAt ? city.roofAt(x, z) : city.isFree(x, z, 0) ? 0 : 30);
 export const groundAt = (city, x, z) => (city.groundAt ? city.groundAt(x, z) : 0);
 
 class Body {
@@ -703,7 +704,7 @@ export class Crew {
   }
   labels() { this.#labels(); }
   #hud() {
-    const t = this.P.over ? null : this.target(), txt = t?.text || (this.touch && this.mode === 'car' && !this.P.over && !this.P.street ? 'Aussteigen' : '');   // am Handy bleibt der Knopf auch beim Fahren da (Vollbremsung und raus)
+    const t = this.P.over ? null : this.target(), txt = t ? t.text : (this.touch && this.mode === 'car' && !this.P.over && !this.P.street ? 'Aussteigen' : '');   // am Handy bleibt der Knopf auch beim Fahren da (Vollbremsung und raus)
     if (txt !== this.useTxt) { this.useTxt = txt; this.useT.textContent = txt; this.use.classList.toggle('hidden', !txt); if (this.hand) { this.hand.querySelector('em').textContent = txt; this.hand.classList.toggle('ready', !!txt); } }
     this.use.classList.toggle('dim', this.mode === 'car');
   }

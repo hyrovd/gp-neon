@@ -1146,4 +1146,5 @@ export default {
   "REKORD": "RECORD",
   "3 RUNDEN · 6 AUTOS": "3 LAPS · 6 CARS",
   "BESTE RUNDE": "BEST LAP",
+  "Ski abschnallen": "Take off skis",
 };

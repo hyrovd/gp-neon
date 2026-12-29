@@ -822,3 +822,4 @@ body.wahl-auf :is(.touch, #touch, #top-buttons, #coin-feed, #horn-btn) { visibil
 body.touch-mode #pursuit .sta { left: 41%; top: 10px; gap: 9px; padding: 5px 11px; font-size: 12px; }
 body.touch-mode #pursuit .sta b { font-size: 15px; }
 body.touch-mode #pursuit .sta small { font-size: 12px; min-width: 50px; }
+body.touch-mode #pursuit .ski-hud { left: 41%; right: auto; top: 8px; transform: none; }
