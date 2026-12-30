@@ -1,21 +1,21 @@
-import { LAEDEN, Stadtteile } from './Stadtteile.js?v=20261230134202';
-import { Laden, angezogen, autohaus } from './Laden.js?v=20261230134202';
+import { LAEDEN, Stadtteile } from './Stadtteile.js?v=20261230143950';
+import { Laden, angezogen, autohaus } from './Laden.js?v=20261230143950';
 import * as THREE from 'three';
-import { Aufzuege } from './Hoehen.js?v=20261230134202';
-import { buildFigure, person, stillFigure } from './Figure.js?v=20261230134202';
-import { People } from './Venue.js?v=20261230134202';
-import { rng } from './NetCity.js?v=20261230134202';
-import { Ski, SKI_ORT, SKI_LEN } from './Ski.js?v=20261230134202';
-import { fein } from './Details.js?v=20261230134202';
-import { einrichten, wandBild } from './Raeume.js?v=20261230134202';
-import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad, festeTeile, startPunkt } from './Villa.js?v=20261230134202';
-import { writeSave } from '../utils/storage.js?v=20261230134202';
-import { Welt } from './Welt.js?v=20261230134202';
-import { vorwaermen } from '../utils/vorwaermen.js?v=20261230134202';
-import { lade } from '../ui/Lade.js?v=20261230134202';
-import { Tuer, blatt, tuerProbe } from './Tuer.js?v=20261230134202';
-import { Stadtleben } from './Stadtleben.js?v=20261230134202';
-import { NACHBARN } from './Viertel.js?v=20261230134202';
+import { Aufzuege } from './Hoehen.js?v=20261230143950';
+import { buildFigure, person, stillFigure } from './Figure.js?v=20261230143950';
+import { People } from './Venue.js?v=20261230143950';
+import { rng } from './NetCity.js?v=20261230143950';
+import { Ski, SKI_ORT, SKI_LEN } from './Ski.js?v=20261230143950';
+import { fein } from './Details.js?v=20261230143950';
+import { einrichten, wandBild } from './Raeume.js?v=20261230143950';
+import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad, festeTeile, startPunkt } from './Villa.js?v=20261230143950';
+import { writeSave } from '../utils/storage.js?v=20261230143950';
+import { Welt } from './Welt.js?v=20261230143950';
+import { vorwaermen } from '../utils/vorwaermen.js?v=20261230143950';
+import { lade } from '../ui/Lade.js?v=20261230143950';
+import { Tuer, blatt, tuerProbe } from './Tuer.js?v=20261230143950';
+import { Stadtleben } from './Stadtleben.js?v=20261230143950';
+import { NACHBARN } from './Viertel.js?v=20261230143950';
 
 // Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
 const T = THREE, ROOM_H = 3.4;
@@ -46,7 +46,7 @@ export class Life {
     if (P.big) this.viertel = new Stadtteile(this);
     if (this.look || Object.keys(sv.life?.an || {}).length) this.#dress();
     // Fußgänger auf den Gehwegen
-    const low = P.game.settings.data.graphics.quality === 'low'; this.folk = Array.from({ length: low ? 4 : P.big ? 13 : 10 }, (_, k) => { const f = buildFigure(person(k * 3 + 2, 'draussen')); this.group.add(f.root); return { f, k, v: k > 9 ? 2.9 + (k % 3) * 0.25 : 1.1 + (k % 4) * 0.13, t: 0, off: 0 }; });   // ab 10: Jogger
+    const low = P.game.settings.data.graphics.quality === 'low'; const viele = !P.big ? (low ? 4 : 10) : { low: 8, medium: 18, high: 26 }[P.game.settings.data.graphics.quality] || 30; this.folk = Array.from({ length: viele }, (_, k) => { const f = buildFigure(person(k * 3 + 2, 'draussen')); this.group.add(f.root); return { f, k, v: k % 9 === 7 ? 2.9 + (k % 3) * 0.25 : 1.1 + (k % 4) * 0.13, t: 0, off: 0 }; });   // jeder neunte: Jogger
     for (const q of this.folk) this.#place(q, 12, 90);
     this.#spots(low ? 8 : 20); this.#vorab();
     if (P.big) this.welt = new Welt(this); if (P.duo) P.game.heimOrt = null;   // zu zweit trifft man sich vor der Villa
@@ -95,7 +95,11 @@ export class Life {
   eat(a, b) { this.#eat(a, b); }
   #place(q, a, b) {
     const n = this.P.city.net, C = this.P.city, pp = this.P.player.physics.position; q.f.root.visible = false; q.e = null;
-    for (let t = 0; t < 24; t++) { const s = n.randomSpot(6), side = Math.random() < 0.5 ? -1 : 1, p = n.at(s.e, s.s, side * (s.e.w / 2 + 1.7)), d = Math.hypot(p.x - pp.x, p.z - pp.z); if (d < a || d > b || !C.isFree(p.x, p.z, 0.5) || C.waterAt(p.x, p.z)) continue; Object.assign(q, { e: s.e, s: s.s, side, dir: Math.random() < 0.5 ? -1 : 1, x: p.x, z: p.z, off: 0, stop: 0 }); q.yaw = p.yaw; q.f.root.visible = true; return; }
+    if (!this.nahK || Math.hypot(this.nahK.x - pp.x, this.nahK.z - pp.z) > 25) {   // Straßen in der Nähe, sonst landet fast jeder Versuch am anderen Ende der Stadt
+      const E = []; for (const e of n.edges) if (e.name !== 'tunnel' && e.len > 14) for (let s = 7; s < e.len - 6; s += 14) { const p = n.at(e, s, 0); if (Math.hypot(p.x - pp.x, p.z - pp.z) < 105) E.push({ e, s }); } const weit = !this.nahK || Math.hypot(this.nahK.x - pp.x, this.nahK.z - pp.z) > 90; this.nahK = { x: pp.x, z: pp.z, E, sprung: weit ? this.time : this.nahK.sprung }; }
+    const E = this.nahK.E, cam = this.P.game.camera, bl = this.P.big && cam ? cam.getWorldDirection(this.blickV ||= new T.Vector3()) : null, frisch = this.time - this.nahK.sprung < 1.5, ab = (p) => (!bl ? a : frisch ? 9 : (p.x - cam.position.x) * bl.x + (p.z - cam.position.z) * bl.z < 0 ? 16 : 52), m = q.k % 4 === 1 ? this.folk?.[q.k - 1] : null; q.neben = 0; q.v0 ??= q.v; q.v = q.v0; if (!E.length) return;
+    if (m?.e && !m.h && !m.flee && m.v < 2) { const p = n.at(m.e, m.s, m.side * (m.e.w / 2 + 2.45)), d = Math.hypot(p.x - pp.x, p.z - pp.z); if (d > ab(p) && d < b + 15 && C.isFree(p.x, p.z, 0.5) && !C.waterAt(p.x, p.z)) { Object.assign(q, { e: m.e, s: m.s, side: m.side, dir: m.dir, v: m.v, neben: 0.75, x: p.x, z: p.z, off: 0, stop: 0 }); q.yaw = m.yaw; q.f.root.visible = true; return; } }   // geht neben einem anderen her
+    for (let t = 0; t < 24; t++) { const s = { ...E[Math.floor(Math.random() * E.length)] }; s.s += Math.random() * 10 - 5; const side = Math.random() < 0.5 ? -1 : 1, p = n.at(s.e, s.s, side * (s.e.w / 2 + 1.7)), d = Math.hypot(p.x - pp.x, p.z - pp.z); if (d < ab(p) || d > b || !C.isFree(p.x, p.z, 0.5) || C.waterAt(p.x, p.z)) continue; Object.assign(q, { e: s.e, s: s.s, side, dir: Math.random() < 0.5 ? -1 : 1, x: p.x, z: p.z, off: 0, stop: 0 }); q.yaw = p.yaw; q.f.root.visible = true; return; }
   }
   // Angefahren: Der Körper fliegt je nach Tempo, Richtung und Trefferpunkt (Stoß, Schwerkraft, Abprallen, Rutschen), bleibt kurz liegen und steht wieder auf.
   #hit(q, vx, vz, nx, nz, power) {
@@ -125,19 +129,19 @@ export class Life {
     P.game.audio.crash?.(Math.min(0.4, 0.08 + sp * 0.008)); if (sp > 6 && !(this.upsT > this.time)) { this.upsT = this.time + 6; P.banner('UPS!', 'Alles gut, gleich wieder auf den Beinen. Pass besser auf!', 1.8); }
   }
   #folk(dt) {
-    const P = this.P, n = P.city.net, C = P.city, pp = P.strasse.physics.position, sp = Math.abs(P.player.physics.speed), driving = P.driving; this.near = null; let nd = 2.1;
+    const P0 = this.P, cam = P0.game.camera, bl = cam.getWorldDirection(this.blickV ||= new T.Vector3()), P = P0, n = P.city.net, C = P.city, pp = P.strasse.physics.position, sp = Math.abs(P.player.physics.speed), driving = P.driving; this.near = null; let nd = 2.1;
     for (const q of this.folk) {
-      if (this.away) { q.f.root.visible = false; continue; } q.wait = (q.wait || 0) - dt; const d = q.e ? Math.hypot(q.x - pp.x, q.z - pp.z) : 999; if (d > 130) { if (q.wait <= 0) { q.wait = 0.5 + Math.random(); this.#place(q, 45, 110); } continue; } q.f.root.visible = true;
+      if (this.away) { q.f.root.visible = false; continue; } q.wait = (q.wait || 0) - dt; const d = q.e ? Math.hypot(q.x - pp.x, q.z - pp.z) : 999; if (d > (P.big ? 105 : 130)) { if (q.wait <= 0) { q.wait = P.big && this.time - (this.nahK?.sprung ?? -9) < 1.5 ? 0.05 : 0.5 + Math.random(); this.#place(q, 45, P.big ? 90 : 110); } continue; } q.f.root.visible = true;
       if (q.h) { this.#fly(q, dt); if (q.h && !q.h.lie && Math.hypot(q.h.vx, q.h.vz) > 3.5) for (const o of this.folk) if (o !== q && o.e && !o.h && o.f.root.visible && q.h.y < 1.7 && Math.hypot(o.x - q.x, o.z - q.z) < 0.75) { const a = q.h; this.#hit(o, a.vx * 0.6, a.vz * 0.6, 0, 0, Math.hypot(a.vx, a.vz) * 0.6); a.vx *= 0.55; a.vz *= 0.55; } continue; }
       if (driving && d < 9 + sp * dt) { this.#carHits(q, dt); if (q.h) continue; }
       let v = q.v, pose = null; q.stop = Math.max(0, (q.stop || 0) - dt); if (q.stop > 0) { v = 0; pose = 'talk'; }
       if (driving && d < 13 && sp > 5 && q.k % 3) q.flee = 0.9; q.flee = Math.max(0, (q.flee || 0) - dt); q.off += ((q.flee > 0 ? 2.6 : 0) - q.off) * Math.min(1, dt * (q.flee > 0 ? 4.5 : 1.2)); if (q.flee > 0) { v = 3.4; pose = 'panic'; }   // springt zur Seite, wenn ein Auto kommt
       q.s += q.dir * v * dt; if (q.s < 3 || q.s > q.e.len - 3) { q.dir *= -1; q.s = Math.max(3, Math.min(q.e.len - 3, q.s)); }
-      const a = n.at(q.e, q.s, q.side * (q.e.w / 2 + 1.7 + q.off)); let x = a.x, z = a.z; if (!C.isFree(x, z, 0.4)) { const b = n.at(q.e, q.s, q.side * (q.e.w / 2 + 0.5)); x = b.x; z = b.z; if (!C.isFree(x, z, 0.3)) { q.dir *= -1; q.s += q.dir * 1.2; } }
+      const a = n.at(q.e, q.s, q.side * (q.e.w / 2 + 1.7 + q.off + (q.neben || 0))); let x = a.x, z = a.z; if (!C.isFree(x, z, 0.4)) { const b = n.at(q.e, q.s, q.side * (q.e.w / 2 + 0.5)); x = b.x; z = b.z; if (!C.isFree(x, z, 0.3)) { q.dir *= -1; q.s += q.dir * 1.2; } }
       if (q.home > 0) { q.home -= dt; const ax = x - q.x, az = z - q.z, L = Math.hypot(ax, az); if (L < 0.4) q.home = 0; else { q.s -= q.dir * v * dt; v = 1.5; const m = Math.min(1, v * dt / L); x = q.x + ax * m; z = q.z + az * m; q.x = x; q.z = z; a.yaw = Math.atan2(ax, az) + (q.dir < 0 ? Math.PI : 0); } }   // nach dem Aufstehen zurück auf den Gehweg gehen
       const k = Math.min(1, dt * 6); q.x += (x - q.x) * k; q.z += (z - q.z) * k; const ty = q.stop > 0 ? Math.atan2(pp.x - q.x, pp.z - q.z) : a.yaw + (q.dir < 0 ? Math.PI : 0); q.yaw += Math.atan2(Math.sin(ty - q.yaw), Math.cos(ty - q.yaw)) * Math.min(1, dt * 7);
       const sh = d < 32; if (sh !== q.sh) { q.sh = sh; q.f.root.traverse((o) => { if (o.isMesh) o.castShadow = sh; }); }
-      q.f.root.position.set(q.x, 0, q.z); q.f.root.rotation.y = q.yaw; q.acc = (q.acc || 0) + dt; q.n = (q.n || 0) + 1; if (d < 30 || (q.n + q.k) % 3 === 0) { q.f.animate(q.acc, v, pose); q.acc = 0; }
+      q.f.root.position.set(q.x, 0, q.z); q.f.root.rotation.y = q.yaw; q.acc = (q.acc || 0) + dt; q.n = (q.n || 0) + 1; const hinten = d > 12 && P.big && (q.x - cam.position.x) * bl.x + (q.z - cam.position.z) * bl.z < -4; if (!hinten && (d < 30 || (q.n + q.k) % (d > 60 ? 4 : 3) === 0)) { q.f.animate(Math.min(q.acc, 0.2), v, pose); q.acc = 0; }
       if (!driving && d < 0.7 && d > 0.01) { const w = P.crew.walker.physics.position, m = (0.7 - d) / d; w.x += (w.x - q.x) * m; w.z += (w.z - q.z) * m; } if (!driving && d < nd && !q.flee) { nd = d; this.near = q; }
     }
   }

@@ -1,6 +1,6 @@
 // Einladung von einem Freund: kleine Meldung oben (auch mitten im Rennen) mit "Beitreten" / "Später"
-import { esc } from './Menu.js?v=20261230134202';
-import { fmtFriendCode } from '../online/FriendList.js?v=20261230134202';
+import { esc } from './Menu.js?v=20261230143950';
+import { fmtFriendCode } from '../online/FriendList.js?v=20261230143950';
 
 export class InviteToast {
   constructor(game) {

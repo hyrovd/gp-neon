@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { COUPS } from './Coup.js?v=20261230134202';
-import { writeSave } from '../utils/storage.js?v=20261230134202';
-import { Smartphone } from './Smartphone.js?v=20261230134202';
-import { Auswahl } from './Auswahl.js?v=20261230134202';
-import { F1Gelaende, f1Platz } from './F1Gelaende.js?v=20261230134202';
-import { StadionRennen, ST } from './Stadion.js?v=20261230134202';
-import { Aktiv, AKTIV } from './Aktiv.js?v=20261230134202';
+import { COUPS } from './Coup.js?v=20261230143950';
+import { writeSave } from '../utils/storage.js?v=20261230143950';
+import { Smartphone } from './Smartphone.js?v=20261230143950';
+import { Auswahl } from './Auswahl.js?v=20261230143950';
+import { F1Gelaende, f1Platz } from './F1Gelaende.js?v=20261230143950';
+import { StadionRennen, ST } from './Stadion.js?v=20261230143950';
+import { Aktiv, AKTIV } from './Aktiv.js?v=20261230143950';
 
 // Eine Welt: Orte in Apex City, an denen Rennen und Coups starten, und das Handy zum Springen (Taste T).
 const T = THREE;
@@ -63,10 +63,12 @@ export class Welt {
     return L.filter((o) => o.tuer || o.x != null);
   }
   zeige(an) { if (an && this.aktiv?.an) { this.P.banner('GERADE NICHT', 'Mach zuerst hier fertig', 1.6); return; } this.tel.zeige(an); }
-  zumFreund() {
+  zumFreund(nochmal = true) {
     const D = this.P.duo, d = D?.d, C = this.P.crew, L = this.L; this.zeige(false); if (!d || L.fading) return;
     if (d.in || L.ski?.on || d.k?.[3] || !['foot', 'boat', 'car', 'ride'].includes(d.m) || !['foot', 'car'].includes(C.mode) || C.entering) { this.P.banner('GERADE NICHT', 'Ihr müsst beide draußen in der Stadt sein', 2.2); return; }
-    L.fade(() => { if (L.seat) L.stand(); if (L.inside) L.raus(); if (C.mode === 'car') C.exitCar(); const p = D.body.position, c = this.P.city; let z = null; for (let r = 2.5; r < 9 && !z; r += 1) for (let k = 0; k < 10; k++) { const x = p.x + Math.sin(k * 0.63) * r, y = p.z + Math.cos(k * 0.63) * r; if (c.isFree(x, y, 0.6) && !c.waterAt(x, y)) { z = [x, y]; break; } } if (z) this.hin({ name: D.name, x: z[0], z: z[1], yaw: Math.atan2(p.x - z[0], p.z - z[1]) }, false); });
+    L.fade(() => { if (L.seat) L.stand(); if (L.inside) L.raus(); if (C.mode === 'car') C.exitCar(); const p = D.d ? { x: D.d.x, z: D.d.z } : D.body.position, c = this.P.city; let z = null; for (let r = 2.5; r < 9 && !z; r += 1) for (let k = 0; k < 10; k++) { const x = p.x + Math.sin(k * 0.63) * r, y = p.z + Math.cos(k * 0.63) * r; if (c.isFree(x, y, 0.6) && !c.waterAt(x, y)) { z = [x, y]; break; } } if (z) this.hin({ name: D.name, x: z[0], z: z[1], yaw: Math.atan2(p.x - z[0], p.z - z[1]) }, false);
+      // Ist der Freund genau in dem Moment selbst weggesprungen, noch einmal hinterher
+      if (nochmal && z) { const nach = (k) => setTimeout(() => { const n = D.d, w = C.walker.physics.position; if (!n || this.P.duo !== D || D.left || this.P.over || C.mode !== 'foot' || L.inside || Math.hypot(w.x - z[0], w.z - z[1]) > 4) return; if (Math.hypot(n.x - p.x, n.z - p.z) > 80) this.zumFreund(false); else if (k < 7) nach(k + 1); }, 1000); nach(1); } });
   }
   // An einen Ort springen. Das Auto kommt mit, wenn man gerade fährt.
   spring(id) {
