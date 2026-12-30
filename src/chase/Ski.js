@@ -1,18 +1,26 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure } from './Figure.js?v=20261230232346';
-import { rng } from './NetCity.js?v=20261230232346';
-import { Tricks } from './Tricks.js?v=20261230232346';
-import { skiDeko } from './SkiDeko.js?v=20261230232346';
-import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261230232346';
-import { writeSave } from '../utils/storage.js?v=20261230232346';
-import { festeTeile } from './Villa.js?v=20261230232346';
+import { buildFigure } from './Figure.js?v=20261230233412';
+import { rng } from './NetCity.js?v=20261230233412';
+import { Tricks } from './Tricks.js?v=20261230233412';
+import { skiDeko } from './SkiDeko.js?v=20261230233412';
+import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261230233412';
+import { writeSave } from '../utils/storage.js?v=20261230233412';
+import { festeTeile } from './Villa.js?v=20261230233412';
 
 // Der Skiberg. In Apex City steht er wirklich am Nordrand der Karte (SKI_ORT), in Follower City weit außerhalb. Unten steht der Sessellift, mit dem man wirklich hochfährt.
 // z läuft talwärts (0 = Start, LEN = Ziel), Höhe kommt aus hill(x, z).
 const LEN = 1150, TOP = 262, HALF = 420, NX = 92, NZ = 470, Z0 = -400, Z1 = LEN + 150, GATES = 18;
 const KICK = [190, 345, 520, 690, 860, 1000], LX = 40, RIDE = 26;   // Seite der Liftbahn, Schanzen, Seite der Liftbahn, Fahrzeit in s
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// Schräge Kästen [x, z, halbe Breite, halbe Tiefe, Drehung]: Stoß für einen Kreis, oder null
+function kastenStoss(L, x, z, r) {
+  let best = null; for (const [a, b, w, l, ry] of L) {
+    const dx = x - a, dz = z - b; if (Math.abs(dx) + Math.abs(dz) > (w + l) * 1.5 + r) continue; const c = Math.cos(ry), s = Math.sin(ry), px = dx * c - dz * s, pz = dx * s + dz * c, qx = Math.abs(px) - w, qz = Math.abs(pz) - l; if (qx >= r || qz >= r) continue;
+    let d, nx, nz; if (qx > 0 || qz > 0) { const ex = Math.max(qx, 0), ez = Math.max(qz, 0); d = Math.hypot(ex, ez); nx = Math.sign(px) * ex / d; nz = Math.sign(pz) * ez / d; } else if (qx > qz) { d = qx; nx = px < 0 ? -1 : 1; nz = 0; } else { d = qz; nx = 0; nz = pz < 0 ? -1 : 1; }
+    if (r - d > (best?.depth || 0)) best = { nx: nx * c + nz * s, nz: nz * c - nx * s, depth: r - d };
+  } return best;
+}
 // Rauschen für Grate und Rinnen
 const hs = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
 const rau = (x, z) => { const i = Math.floor(x), j = Math.floor(z); let u = x - i, v = z - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return (hs(i, j) * (1 - u) + hs(i + 1, j) * u) * (1 - v) + (hs(i, j + 1) * (1 - u) + hs(i + 1, j + 1) * u) * v; };
@@ -81,7 +89,15 @@ export class Ski {
       if (!low) G.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, 0.045, 5), new THREE.MeshStandardMaterial({ color: '#2a2f38', roughness: 0.5, metalness: 0.6 }))); G.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#20242c' }))); }
     this.cabs = new THREE.InstancedMesh(mergeGeometries([box(2.1, 0.12, 0.6, 0, -2.6, 0), box(2.1, 0.75, 0.09, 0, -2.2, 0.33), box(0.09, 2.7, 0.09, 1.12, -1.3, 0.36), box(1.2, 0.09, 0.09, 0.56, 0, 0.36), box(0.07, 0.07, 0.8, 1.06, -2.25, -0.05), box(0.07, 0.07, 0.8, -1.06, -2.25, -0.05), box(1.9, 0.06, 0.06, 0, -3.15, -0.42)]), new THREE.MeshStandardMaterial({ color: '#e0243f', roughness: 0.3, metalness: 0.3 }), 16); this.cabs.frustumCulled = false; G.add(this.cabs);
     this.#park(); const grob = G.children.slice(); this.deko = skiDeko({ G, hill, middle, LEN, LX, r: rng(41), low, snow, gipfel: G.children[1] }); this.grob = new Set(grob.filter((o) => o !== this.cabs)); this.berg = grob[0];
-    if (this.welt) { const X = this.at.x, Z = this.at.z + LEN, b = this.base; this.unfest = festeTeile(P.city, X, Z, 0, [...this.deko.fest.filter(([, z]) => z > LEN - 6).map(([x, z, q]) => [x, z - LEN, q * 0.8, q * 0.8]), [b[0] + 17, 16, 4.5, 3.5], ...[-4.6, 4.6].flatMap((x) => [4, 13].map((z) => [b[0] + x, z, 0.3, 0.3]))]); }
+    {   // Hütte mit Verandapfosten und Bank, Liftstation, Liftstützen und Bögen: auf Ski und zu Fuß fest
+      const [bx, bz] = this.base, K = this.deko.kasten, p = (x, z, q) => K.push([x, z, q, q, 0]); K.push([bx + 17, bz + 12, 4.6, 3.6, 0], [bx + 19, bz + 15.95, 1.3, 0.25, 0]); for (const d of [-4.4, -2.4, 0, 2.2, 4.4]) p(bx + 17 + d, bz + 17.7, 0.09);
+      for (const x of [-4.6, 4.6]) for (const z of [0, 9]) p(bx + x, bz + z, 0.22); for (const s of [-4.3, 4.3]) K.push([bx + s, bz + 5, 0.06, 4, 0]); for (const s of [-9, 9]) p(bx - LX + 2 + s, bz + 46, 0.32);
+      for (const z of [14, LEN]) for (const s of [-10, 10]) p(middle(z) + s, z, 0.3); for (let k = 0; k < 13; k++) p(LX + middle(k * LEN / 12), k * LEN / 12, 0.32);
+    }
+    if (this.welt) { const X = this.at.x, Z = this.at.z + LEN, C = P.city, eigen = Object.hasOwn(C, 'push'), alt = C.push, ox = this.at.x, oz = this.at.z, L = this.deko.kasten.filter((k) => k[1] > LEN - 30);
+      C.push = function (x, z, r) { const h = alt.call(this, x, z, r); if (z - oz < LEN - 45 || z - oz > LEN + 140 || Math.abs(x - ox) > 110) return h; const s = kastenStoss(L, x - ox, z - oz, r); return s && s.depth > (h?.depth || 0) ? { ...s, depth: Math.min(1.5, s.depth) } : h; };
+      C.skiFest = (x, z, r) => kastenStoss(this.deko.kasten, x - ox, z - oz, r);
+      const zu = () => { delete C.skiFest; if (eigen) C.push = alt; else delete C.push; }, ab = festeTeile(P.city, X, Z, 0, [...this.deko.fest.filter(([, z]) => z > LEN - 6).map(([x, z, q]) => [x, z - LEN, q * 0.8, q * 0.8])]); this.unfest = () => { ab(); zu(); }; }
     // andere Skifahrer
     this.others = Array.from({ length: low ? 2 : 5 }, (_, k) => { const f = buildFigure({ shirt: ['#ff7a1a', '#7a3cff', '#19b36b', '#ffd23a', '#e0409a'][k], trim: '#ffffff', kind: 'driver' }); this.gear(f, ['#19b36b', '#ffd23a', '#ff2e88', '#1f7bff', '#ff7a1a'][k]); G.add(f.root); return { f, z: 90 + k * 190, v: 9 + k * 1.3, w: k * 1.7, off: (k - 2) * 5 }; });
     // Schneeflocken rund um die Kamera
@@ -197,6 +213,7 @@ export class Ski {
     }
     // Häuser, Felsen und Tische: man rutscht daran entlang
     if (this.y - y1 < 4) for (const [tx, tz, q] of this.deko.fest) { const ax = this.x - tx, az = this.z - tz, d = Math.hypot(ax, az), R = q + 0.3; if (d < R) { const nx = ax / (d || 1), nz = az / (d || 1), v = this.vx * nx + this.vz * nz; this.x = tx + nx * R; this.z = tz + nz * R; if (v < 0) { this.vx -= v * nx; this.vz -= v * nz; if (v < -9 && ok && !this.valley) this.#crash(); } } }
+    if (this.y - y1 < 4) { const k = kastenStoss(this.deko.kasten, this.x, this.z, 0.3); if (k) { const v = this.vx * k.nx + this.vz * k.nz; this.x += k.nx * k.depth; this.z += k.nz * k.depth; if (v < 0) { this.vx -= v * k.nx; this.vz -= v * k.nz; if (v < -9 && ok && !this.valley) this.#crash(); } } }
     this.jw = jump; this.land = Math.max(0, (this.land || 0) - dt);
     if (ok && this.y - y1 < 2) for (const [tx, tz, r] of this.trees) if (Math.abs(tz - this.z) < 1 && Math.hypot(tx - this.x, tz - this.z) < r + 0.25 && sp > 2) { this.#crash(); this.x += Math.sign(this.x - tx || 1) * 1.1; break; }
     // Uhr und Tore

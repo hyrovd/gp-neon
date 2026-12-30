@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person } from './Figure.js?v=20261230232346';
-import { writeSave } from '../utils/storage.js?v=20261230232346';
-import { buildPlane } from './Flieger.js?v=20261230232346';
-import { MEHR, Pizza, Rennen, Kart, Skate, Zip, Helme, Auftraege } from './AktivMehr.js?v=20261230232346';
+import { buildFigure, person } from './Figure.js?v=20261230233412';
+import { writeSave } from '../utils/storage.js?v=20261230233412';
+import { buildPlane } from './Flieger.js?v=20261230233412';
+import { MEHR, Pizza, Rennen, Kart, Skate, Zip, Helme, Auftraege } from './AktivMehr.js?v=20261230233412';
 
 // Aktivitäten in Apex City: Taxi fahren, Körbe werfen, Jetski-Rennen, Fallschirm. Jede hat einen Ort mit Ring, einen Rekord und ein paar Coins.
 const T = THREE, V = new T.Vector3();
@@ -90,14 +90,14 @@ class Taxi {
     const stoss = Math.hypot(ph.velocity.x - (this.vx || 0), ph.velocity.z - (this.vz || 0)); this.vx = ph.velocity.x; this.vz = ph.velocity.z;
     if (this.stufe === 'hin') {
       const w = Math.atan2(p.x - r.position.x, p.z - r.position.z); if (d < 60) r.rotation.y += wrap(w - r.rotation.y) * Math.min(1, dt * 5); f.animate(dt, 0, d < 60 ? 'handsUp' : null); A.zeig('Taxi', `Fahrten ${this.fahrten}`, `${Math.round(d)} m`);
-      if (d < 9 && v < 2) { this.stufe = 'ein'; this.t = 0; this.von = [r.position.x, r.position.z]; const q = r.position, s = Math.sin(ph.yaw), c = Math.cos(ph.yaw); this.seite = (q.x - p.x) * c - (q.z - p.z) * s > 0 ? 1 : -1; this.car.frozen = true; A.saeule.visible = false; }
+      if (d < 12 && v < 2) { this.stufe = 'ein'; this.t = 0; this.von = [r.position.x, r.position.z]; const q = r.position, s = Math.sin(ph.yaw), c = Math.cos(ph.yaw); this.seite = (q.x - p.x) * c - (q.z - p.z) * s > 0 ? 1 : -1; this.car.frozen = true; A.saeule.visible = false; }
     } else if (this.stufe === 'ein') {
       this.t += dt; const [x, z] = this.tuer(1.25), l = Math.hypot(x - this.von[0], z - this.von[1]), T0 = Math.max(0.5, l / 3), k = Math.min(1, this.t / T0); r.position.set(this.von[0] + (x - this.von[0]) * k, 0, this.von[1] + (z - this.von[1]) * k); r.rotation.y = k < 1 ? Math.atan2(x - this.von[0], z - this.von[1]) : ph.yaw; f.animate(dt, k < 1 ? 3 : 0, k < 1 ? null : 'carIn'); A.pfeil.visible = false;
       if (this.t > T0 + 0.5) { r.visible = false; this.car.frozen = false; A.g.audio.tuer?.(false); const z2 = this.platz(220, 620); A.zielAn(z2.x, z2.z, 3, '#5affa0'); this.ziel = z2; this.weg = this.laenge(p, z2); this.rest = 9 + this.weg / 12.5; this.stufe = 'fahrt'; P.banner('LOS GEHT’S', `${Math.round(this.weg)} m · ${Math.round(this.rest)} Sekunden Zeit`, 2.2); }
     } else if (this.stufe === 'fahrt') {
       this.rest -= dt; if (stoss > 5 && this.zeitT > 1) { this.zorn++; this.zeitT = 0; P.banner('AUA!', 'Fahr vorsichtiger, sonst gibt es kein Trinkgeld', 1.4); }
       A.zeig(this.rest > 0 ? zeit(this.rest) : 'Zu spät', `Fahrten ${this.fahrten}`, `${Math.round(d)} m`);
-      if (d < 10 && v < 2) {
+      if (d < 12 && v < 2) {
         const tip = (this.rest > 0 ? 3 : 0) + (this.zorn ? 0 : 2), c = 3 + Math.min(5, Math.round(this.weg / 130)) + tip; this.fahrten++; A.punkte = this.fahrten; this.coins += c; A.g.wallet.add(c, 'Taxi'); A.zaehl('taxi'); A.g.audio.coin?.();
         P.banner(tip === 5 ? 'PERFEKTE FAHRT' : tip ? 'DANKE!' : 'NA JA …', `+${c} Coins${tip ? ` · davon ${tip} Trinkgeld` : ''}`, 2.4); this.raus(); this.neu();
       }

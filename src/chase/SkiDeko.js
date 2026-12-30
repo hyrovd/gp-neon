@@ -1,8 +1,8 @@
 import * as T from 'three';
-import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261230232346';
-import { belebt, neuUhr } from '../world/Leute.js?v=20261230232346';
-import { fotoNachFarbe } from './Figure.js?v=20261230232346';
-import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoStoff } from '../utils/foto.js?v=20261230232346';
+import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261230233412';
+import { belebt, neuUhr } from '../world/Leute.js?v=20261230233412';
+import { fotoNachFarbe } from './Figure.js?v=20261230233412';
+import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoStoff } from '../utils/foto.js?v=20261230233412';
 
 // Farbe -> Foto für Hütten, Terrasse, Zäune und Felsen
 const BRETT = 'bretterhell', ALT = 'bretter', SKI_FOTO = { '#8a5a34': BRETT, '#9a6a40': BRETT, '#80502c': BRETT, '#a27245': BRETT, '#94623a': BRETT, '#b07a45': BRETT, '#8a5830': ALT, '#7a4a28': ALT, '#4c2d19': ALT, '#a5713f': 'rinde', '#8a5a30': 'rinde', '#8b8780': 'bruchstein', '#6d747f': 'fels', '#7b828d': 'fels', '#5e656f': 'fels', '#a8322f': ALT };
@@ -11,7 +11,7 @@ const BRETT = 'bretterhell', ALT = 'bretter', SKI_FOTO = { '#8a5a34': BRETT, '#9
 // x = quer, z = talwärts, Höhe aus hill(x, z). Gibt feste Hindernisse [x, z, r] und tick(dt) zurück.
 const PI = Math.PI, BUNT = ['#ff2e88', '#1f7bff', '#ffd23a', '#19b36b', '#ff7a1a', '#7a3cff', '#e0243f', '#27c7ff'];
 export function skiDeko({ G, hill, middle, LEN, LX, r, low, snow, gipfel }) {
-  const m = new Topf(), l = new Topf(), fest = []; let gx = 0, gy = 0, gz = 0;
+  const m = new Topf(), l = new Topf(), fest = [], kasten = []; let gx = 0, gy = 0, gz = 0;
   const ort = (x, z, ry = 0, y = hill(x, z)) => { m.ort(x, y, z, ry); l.ort(x, y, z, ry); gx = x; gy = y; gz = z; }, B = (x, y, z, w, h, d, c, rx = 0, ry = 0, rz = 0) => m.add(box(w, h, d), c, x, y + h / 2, z, rx, ry, rz), Z = (x, y, z, a, b, h, c, n = 10) => m.add(cyl(a, b, h, n), c, x, y + h / 2, z), K = (x, y, z, q, c, a = 1, b = 1, d = 1) => m.add(kugel(q, 10, 7).scale(a, b, d), c, x, y, z), L = (x, y, z, w, h, d, c) => l.add(box(w, h, d), c, x, y + h / 2, z);
   const schnee = '#f4f8ff', holz = '#7a4a28', dunkel = '#4c2d19';
   // Holzhaus mit Balkon, Schneedach, Eiszapfen, Brennholz; Vorderseite zeigt nach +z
@@ -23,19 +23,19 @@ export function skiDeko({ G, hill, middle, LEN, LX, r, low, snow, gipfel }) {
       if (e) { B(0, y - 0.14, d / 2 + 0.6, w + 0.3, 0.14, 1.2, dunkel); B(0, y + 0.86, d / 2 + 1.15, w + 0.3, 0.09, 0.09, holz); for (let k = 0; k <= w / 0.3; k++) B(-w / 2 + k * 0.3, y, d / 2 + 1.15, 0.16, 0.88, 0.04, k % 2 ? holz : '#8a5830'); } }
     B(w / 4, top + 0.4, -d / 5, 0.8, 1.9, 0.8, '#8b8780'); B(w / 4, top + 2.3, -d / 5, 0.95, 0.2, 0.95, schnee); for (let i = 0; i < 4; i++) for (let k = 0; k < 9 - i; k++) m.add(cyl(0.12, 0.12, 0.6, 7), k % 2 ? '#a5713f' : '#8a5a30', w / 2 + 0.4, 0.14 + i * 0.21, -d / 4 + k * 0.25 + i * 0.12, 0, 0, PI / 2);
     for (let k = 0; k < Math.round(w / 0.55); k++) l.add(kugel(0.065, 6, 5), BUNT[k % 4 === 0 ? 0 : k % 4 === 1 ? 2 : k % 4 === 2 ? 7 : 4], -w / 2 + k * 0.55, 0.6 + 2.62 - Math.abs(Math.sin(k * 0.8)) * 0.14, d / 2 + (st > 1 ? 1.28 : 0.2));
-    const q = Math.max(1, Math.round(w / d)), c = Math.cos(ry), s = Math.sin(ry); for (let k = 0; k < q; k++) { const a = (k - (q - 1) / 2) * w / q; fest.push([x + c * a, z - s * a, Math.min(w / q, d) / 2 + 1.1]); }
+    const c = Math.cos(ry), s = Math.sin(ry); kasten.push([x, z, w / 2 + 0.1, d / 2 + 0.1, ry]);
     if (schild) schilder.push([schild, x + s * (d / 2 + (st > 1 ? 1.24 : 0.2)), gy + (st > 1 ? 3.72 : 2.95), z + c * (d / 2 + (st > 1 ? 1.24 : 0.2)), ry, Math.min(w * 0.8, 7)]);
   }, schilder = [];
   const E = LEN;
-  haus(-40, E + 34, 1.15, 11, 8, 2, '#8a5a34', 'SKI-VERLEIH'); haus(-42, E + 60, 1.45, 9, 8, 2, '#9a6a40'); haus(-38, E + 90, 2.0, 13, 9, 3, '#80502c', 'HOTEL ALPENGLÜHEN'); haus(16, E + 116, PI + 0.1, 12, 8, 2, '#8a5a34', 'APRÈS-SKI'); haus(44, E + 108, -2.6, 10, 8, 3, '#94623a'); haus(64, E + 78, -1.8, 11, 8, 2, '#80502c', 'KAKAO-STUBE'); if (!low) { haus(-66, E + 48, 1.3, 9, 8, 2, '#8a5a34'); haus(-64, E + 80, 1.6, 10, 8, 2, '#a27245'); }
+  haus(-40, E + 34, 1.15, 11, 8, 2, '#8a5a34', 'SKI-VERLEIH'); haus(-42, E + 60, 1.45, 9, 8, 2, '#9a6a40'); haus(-38, E + 90, 2.0, 13, 9, 3, '#80502c', 'HOTEL ALPENGLÜHEN'); haus(16, E + 116, PI + 0.1, 12, 8, 2, '#8a5a34', 'APRÈS-SKI'); haus(44, E + 108, -2.6, 10, 8, 3, '#94623a'); haus(64, E + 78, -1.8, 11, 8, 2, '#80502c', 'KAKAO-STUBE'); haus(-66, E + 48, 1.3, 9, 8, 2, '#8a5a34'); haus(-64, E + 80, 1.6, 10, 8, 2, '#a27245');
   // Terrasse: Tische, Bänke, Schirme, Feuerschale, Skiständer
   for (const [x, z] of [[8, E + 96], [16, E + 98], [24, E + 96], [50, E + 74], [51, E + 83]]) { ort(x, z, r() * 0.6); B(0, 0.68, 0, 1.9, 0.08, 0.8, '#b07a45'); for (const s of [-1, 1]) { B(0, 0.4, s * 0.75, 1.9, 0.07, 0.32, '#b07a45'); B(s * 0.7, 0, 0, 0.1, 0.68, 1.6, dunkel); } Z(0, 0, 0, 0.035, 0.035, 2.5, '#d9dde4'); m.add(new T.ConeGeometry(1.7, 0.6, 8), BUNT[(x + z | 0) % 8], 0, 2.6, 0); m.add(new T.ConeGeometry(1.5, 0.45, 8), schnee, 0, 2.78, 0); for (let k = 0; k < 4; k++) { Z(-0.6 + k * 0.4, 0.76, k % 2 ? 0.22 : -0.22, 0.05, 0.04, 0.12, k % 2 ? '#d3202a' : '#ffffff'); K(-0.6 + k * 0.4, 0.89, k % 2 ? 0.22 : -0.22, 0.05, '#fff4e0', 1, 0.6, 1); } fest.push([x, z, 1.3]); }
   ort(33, E + 92); Z(0, 0, 0, 0.75, 0.5, 0.45, '#3a3d44', 12); for (let k = 0; k < 7; k++) l.add(new T.ConeGeometry(0.16, 0.6 + (k % 3) * 0.25, 6), k % 2 ? '#ff7a1a' : '#ffc23a', Math.cos(k) * 0.3, 0.75, Math.sin(k) * 0.3); fest.push([33, E + 92, 0.9]);
   for (const [x, z, ry] of [[-31, E + 30, 1.15], [-32, E + 41, 1.15], [27, E + 104, 0], [7, E + 104, 0], [54, E + 66, 1.3]]) { ort(x, z, ry); B(0, 0.95, 0, 3, 0.09, 0.12, holz); for (const s of [-1.4, 1.4]) B(s, 0, 0, 0.1, 1, 0.6, holz); for (let k = 0; k < 9; k++) { const c = BUNT[(k * 3 + (x | 0) + 80) % 8]; for (const q of [-0.05, 0.05]) { B(-1.2 + k * 0.3 + q, 0, 0.18, 0.08, 1.7, 0.03, c, -0.13); } if (k % 2) Z(-1.05 + k * 0.3, 0, 0.25, 0.014, 0.014, 1.15, '#22252c', 5); } fest.push([x, z, 1.4]); }
   // Ziel: Tribüne, Banden, Bogen aus Luft, Anzeigetafel
   const zx = middle(E), leute = [];
-  for (const s of [-1]) { const x = zx + s * 21, z = E - 14; for (let k = 0; k < 4; k++) { ort(x - k * 1.1, z, 0, hill(x, z)); B(0, -1, 0, 1.1, 1.5 + k * 0.5, 20, k % 2 ? '#59626e' : '#6b7480'); B(-0.3, 0.5 + k * 0.5, 0, 0.4, 0.06, 20, BUNT[k * 2]); for (let i = 0; i < 24; i++) if (r() < (low ? 0.4 : 0.85)) leute.push({ x: x - k * 1.1 + 0.15, y: hill(x, z) + 0.5 + k * 0.5, z: z - 9.6 + i * 0.82, yaw: PI / 2 - 0.5 + r() * 0.5, tun: r() < 0.55 ? 0 : r() < 0.4 ? 3 : 2, kraft: 0.55 + r() * 0.45 }); } }
-  const zaun = (x0, z0, x1, z1, c, mitText) => { const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 3); for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; ort(x, z, Math.atan2(-(z1 - z0), x1 - x0)); const hx = (x1 - x0) / d * 1.5, hz = (z1 - z0) / d * 1.5, nei = Math.atan2(hill(x + hx, z + hz) - hill(x - hx, z - hz), 3); B(0, 0.05, 0, d / n / Math.cos(nei) - 0.06, 0.95, 0.08, k % 2 ? c : '#ffffff', 0, 0, nei); if (mitText) B(0, 0.36, 0, d / n - 0.7, 0.28, 0.1, k % 2 ? '#ffffff' : c, 0, 0, nei); B(d / n / 2, 0, 0, 0.09, 1.15, 0.12, '#22252c'); } };
+  for (const s of [-1]) { const x = zx + s * 21, z = E - 14; kasten.push([x - 1.65, z, 2.2, 10, 0]); for (let k = 0; k < 4; k++) { for (let j = 0; j < 8; j++) { const zj = z - 8.75 + j * 2.5; ort(x - k * 1.1, zj, 0, hill(x, zj)); B(0, -1.6, 0, 1.1, 2.1 + k * 0.5, 2.5, k % 2 ? '#59626e' : '#6b7480'); B(-0.3, 0.5 + k * 0.5, 0, 0.4, 0.06, 2.5, BUNT[k * 2]); }   /* in Stufen den Hang hinunter */ for (let i = 0; i < 24; i++) if (r() < (low ? 0.4 : 0.85)) leute.push({ x: x - k * 1.1 + 0.15, y: hill(x, z - 8.75 + Math.min(7, Math.floor((0.4 + i * 0.82) / 2.5)) * 2.5) + 0.5 + k * 0.5, z: z - 9.6 + i * 0.82, yaw: PI / 2 - 0.5 + r() * 0.5, tun: r() < 0.55 ? 0 : r() < 0.4 ? 3 : 2, kraft: 0.55 + r() * 0.45 }); } }
+  const zaun = (x0, z0, x1, z1, c, mitText) => { const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 3); kasten.push([(x0 + x1) / 2, (z0 + z1) / 2, d / 2, 0.12, Math.atan2(-(z1 - z0), x1 - x0)]); for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; ort(x, z, Math.atan2(-(z1 - z0), x1 - x0)); const hx = (x1 - x0) / d * 1.5, hz = (z1 - z0) / d * 1.5, nei = Math.atan2(hill(x + hx, z + hz) - hill(x - hx, z - hz), 3); B(0, 0.05, 0, d / n / Math.cos(nei) - 0.06, 0.95, 0.08, k % 2 ? c : '#ffffff', 0, 0, nei); if (mitText) B(0, 0.36, 0, d / n - 0.7, 0.28, 0.1, k % 2 ? '#ffffff' : c, 0, 0, nei); B(d / n / 2, 0, 0, 0.09, 1.15, 0.12, '#22252c'); } };
   zaun(zx - 18, E - 28, zx - 18, E + 26, '#1f7bff', true); zaun(zx + 18, E - 28, zx + 18, E - 4, '#e0243f', true); for (let k = 0; k < (low ? 8 : 22); k++) leute.push({ x: zx - 19.2 - r() * 1.4, z: E + 1 + k * 1.1, yaw: PI / 2 + (r() - 0.5) * 0.7, tun: [0, 2, 3, 4][k % 4], kraft: 0.6 });
   for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { ort(zx + s * 11.6, E + 2 + k * 5, 0); Z(0, 0, 0, 0.05, 0.05, 4.6, '#d9dde4'); B(s * 0.55, 1.1, 0, 1, 3.3, 0.04, BUNT[k * 2 + (s > 0 ? 1 : 0)]); B(s * 0.55, 1.6, 0, 0.6, 0.5, 0.06, '#ffffff'); }
   // Leute im Dorf
@@ -90,5 +90,5 @@ float bn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); re
   float w = smoothstep(.09, .0, vH) * smoothstep(.35, .6, c + d * .3); diffuseColor.rgb = mix(mix(S, F, fels), vec3(.1, .19, .17), w * .7); }`);
     if (fo) fotoEinbau(s, 'stadt', { glanz: false });
   }; t.customProgramCacheKey = () => 'skiBerg2' + (fo ? fk : ''); t.needsUpdate = true; }
-  return { fest, tick: (dt) => { uhr.uTime.value += dt; if (neb) neb.material.uniforms.uT.value += dt; } };
+  return { kasten, fest, tick: (dt) => { uhr.uTime.value += dt; if (neb) neb.material.uniforms.uT.value += dt; } };
 }

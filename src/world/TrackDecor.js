@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { ultraTreeParts } from './UltraTrees.js?v=20261230232346';
-import { baueTribuenen, rasenLogos } from './Tribuene.js?v=20261230232346';
-import { Boxengasse, boxenPlatz } from './Boxengasse.js?v=20261230232346';
-import { buildUltraCrowd } from './UltraCrowd.js?v=20261230232346';
+import { ultraTreeParts } from './UltraTrees.js?v=20261230233412';
+import { baueTribuenen, rasenLogos } from './Tribuene.js?v=20261230233412';
+import { Boxengasse, boxenPlatz } from './Boxengasse.js?v=20261230233412';
+import { buildUltraCrowd } from './UltraCrowd.js?v=20261230233412';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadModel } from '../utils/models.js?v=20261230232346';
-import { gravelTexture, adTexture } from '../utils/textures.js?v=20261230232346';
-import { an, stoff, prop, gummi, randErde, strasse } from './F1Foto.js?v=20261230232346';
+import { loadModel } from '../utils/models.js?v=20261230233412';
+import { gravelTexture, adTexture } from '../utils/textures.js?v=20261230233412';
+import { an, stoff, prop, gummi, randErde, strasse } from './F1Foto.js?v=20261230233412';
 
 // Streckenbauten aus blender/build_props.py automatisch entlang der Strecke platzieren:
 // Start-Brücke, Boxengebäude, Tribünen mit Publikum, Kiesbetten, Reifenstapel, Werbetafeln, Flutlicht, Bäume.

@@ -1,16 +1,16 @@
-import { skiHoch } from './Ski.js?v=20261230232346';
-import { Sprint } from './Sprint.js?v=20261230232346';
+import { skiHoch } from './Ski.js?v=20261230233412';
+import { Sprint } from './Sprint.js?v=20261230233412';
 import * as THREE from 'three';
-import { landHoch, schrittHoch } from './Hoehen.js?v=20261230232346';
-import { buildFigure, buildHelicopter } from './Figure.js?v=20261230232346';
-import { buildPlane, FlugFX } from './Flieger.js?v=20261230232346';
-import { makeStreetCar } from './StreetCar.js?v=20261230232346';
-import { Car } from '../car/Car.js?v=20261230232346';
-import { Boats } from './Boats.js?v=20261230232346';
-import { Klau } from './Klau.js?v=20261230232346';
-import { makeBike } from './Bike.js?v=20261230232346';
-import { Entry, doorOf } from './Entry.js?v=20261230232346';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261230232346';
+import { landHoch, schrittHoch } from './Hoehen.js?v=20261230233412';
+import { buildFigure, buildHelicopter } from './Figure.js?v=20261230233412';
+import { buildPlane, FlugFX } from './Flieger.js?v=20261230233412';
+import { makeStreetCar } from './StreetCar.js?v=20261230233412';
+import { Car } from '../car/Car.js?v=20261230233412';
+import { Boats } from './Boats.js?v=20261230233412';
+import { Klau } from './Klau.js?v=20261230233412';
+import { makeBike } from './Bike.js?v=20261230233412';
+import { Entry, doorOf } from './Entry.js?v=20261230233412';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261230233412';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -338,7 +338,8 @@ export class Crew {
   }
 
   #move(ph, dt, r, iters = 2) {   // Kreis gegen Häuser und Innenwände
-    const C = this.P.city, p = ph.position; if (ph.hop && p.y === ph.hopY) p.y -= ph.hop; ph.hop = 0; if (ph === this.walker.physics && schrittHoch(this, ph, dt, roofAt)) { this.lastX = p.x; this.lastZ = p.z; return; }   // Sprunghöhe abziehen, sonst gilt ein Sprung vom Tisch als Dach
+    const C = this.P.city, p = ph.position; if (ph.hop && p.y === ph.hopY) p.y -= ph.hop; ph.hop = 0; if (ph === this.walker.physics && p.z < -930 && C.skiFest && !this.P.indoor) { const h = C.skiFest(p.x, p.z, r); if (h) { p.x += h.nx * h.depth; p.z += h.nz * h.depth; } }   // am Skihang gelten Dachregeln, Tribüne und Zäune sind trotzdem fest
+    if (ph === this.walker.physics && schrittHoch(this, ph, dt, roofAt)) { this.lastX = p.x; this.lastZ = p.z; return; }   // Sprunghöhe abziehen, sonst gilt ein Sprung vom Tisch als Dach
     if (p.y > groundAt(C, p.x, p.z) + 1.5) {   // auf einem Dach: nicht herunterfallen
       const y = roofAt(C, p.x, p.z);
       if (Math.abs(y - p.y) > 1) { p.x = this.lastX; p.z = this.lastZ; } else p.y = y;   // auch nicht auf höhere Dachteile hochspringen
