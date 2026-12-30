@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fotoStoff, fotoNr } from '../utils/foto.js?v=20261230233412';
+import { fotoStoff, fotoNr } from '../utils/foto.js?v=20261230235453';
 
 // Boot fahren + Polizeiboote (nur in Städten mit Hafen: city.docks). Das Boot verhält sich für die Verfolgungsjagd wie ein Auto (.physics).
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
