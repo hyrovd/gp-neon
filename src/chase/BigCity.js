@@ -1,17 +1,17 @@
 import * as THREE from 'three';
-import { echteHaeuser } from './Haeuser.js?v=20261230114937';
+import { echteHaeuser } from './Haeuser.js?v=20261230121853';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261230114937';
-import { buildingMaterial } from './City.js?v=20261230114937';
-import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261230114937';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261230114937';
-import { kranGeo, schiff } from './Hafen.js?v=20261230114937';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261230114937';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F, Fw, fotoSaat } from '../utils/foto.js?v=20261230114937';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261230114937';
-import { stadionPlan, stadionBauen } from './Stadion.js?v=20261230114937';
-import { mehrPlan, mehrBauen } from './AktivMehr.js?v=20261230114937';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261230114937';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261230121853';
+import { buildingMaterial } from './City.js?v=20261230121853';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261230121853';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261230121853';
+import { kranGeo, schiff } from './Hafen.js?v=20261230121853';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261230121853';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F, Fw, fotoSaat } from '../utils/foto.js?v=20261230121853';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261230121853';
+import { stadionPlan, stadionBauen } from './Stadion.js?v=20261230121853';
+import { mehrPlan, mehrBauen } from './AktivMehr.js?v=20261230121853';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261230121853';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -421,9 +421,16 @@ export class BigCity extends NetCity {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16;
     const flat = (w, l, mat, px, pz, y) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2), mat); m.position.set(px, y, pz); m.receiveShadow = true; this.group.add(m); }, off = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 };
     flat(100, 600, new THREE.MeshStandardMaterial({ map: betonTex(), color: '#c9cbc8', roughness: 0.95, ...off }), -710, 0, -0.03); flat(RUNWAY.w, RUNWAY.l, new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, ...off, polygonOffsetFactor: -2 }), RUNWAY.x, RUNWAY.z, 0);
-    const hg = new THREE.CylinderGeometry(0.5, 0.5, 1, 24, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2);
-    this.#inst(hg, new THREE.MeshStandardMaterial({ color: '#c3ccd2', roughness: 0.35, metalness: 0.5, side: THREE.DoubleSide }), L.hangars, (o, P, E, Z) => { P.set(o[0], -0.1, o[1]); Z.set(o[2], 25, o[3]); });
-    this.#inst(new THREE.BoxGeometry(0.4, 9, 20).translate(0, 4.5, 0), new THREE.MeshStandardMaterial({ color: '#39424c', roughness: 0.6 }), L.hangars, (o, P) => P.set(o[0] - o[2] / 2, 0, o[1]));
+    // Flughafenhallen: Wellblech mit Rippen, Stirnwand mit Rahmen, zwei Schiebetoren, Fensterband, Lampen und Nummer
+    const hw = 17, hh = 12.5, bog = (r, x0, x1) => { const g = new THREE.CylinderGeometry(1, 1, x1 - x0, 32, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, hh * r, hw * r); return g.translate((x0 + x1) / 2, 0, 0); }, wand = (x, v) => { const g = new THREE.CircleGeometry(1, 32, 0, Math.PI).scale(hw * 0.985, hh * 0.985, 1).rotateY(v * Math.PI / 2); return g.translate(x, 0, 0); };
+    const blech = (c, o = {}) => fotoStoff(new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: 0.35, side: THREE.DoubleSide, ...o }), 'stadt', 'wellblech', { m: 2.6, r: 1.2 }), hpos = (o, P) => P.set(o[0], -0.1, o[1]);
+    this.#inst(bog(1, -20, 20), blech('#c9d2d6'), L.hangars, hpos); this.#inst(mergeGeometries([wand(-19.6, -1), wand(19.6, 1)]), blech('#e9ecea'), L.hangars, hpos);
+    const HT = [], hb = (w, h, d, x, y, z, c) => { const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z), k = new THREE.Color(c), n = g.attributes.position.count, f = new Float32Array(n * 3); for (let i = 0; i < n; i++) f.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(f, 3)); HT.push(g); };
+    for (const x of [-20, 0, 20]) { const g = bog(1.018, x - 0.35, x + 0.35), n = g.attributes.position.count, k = new THREE.Color('#2f6f8f'), f = new Float32Array(n * 3); for (let i = 0; i < n; i++) f.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(f, 3)); HT.push(g); }
+    for (const q of [-1, 1]) { hb(0.3, 7.6, 10, -19.95 - (q > 0 ? 0.25 : 0), 3.8, q * 5, '#3d6377'); for (let k = 0; k < 5; k++) { const z = q * 5 + (k - 2) * 2; hb(0.12, 7.4, 0.12, -20.35, 3.8, z + 1, '#2a4655'); hb(0.1, 1.1, 1.5, -20.36, 5.6, z, '#a9cbd8'); } hb(0.2, 0.5, 10, -20.4, 0.45, q * 5, '#e3b52c'); hb(0.5, 7.9, 0.5, -20.1, 3.95, q * 10.3, '#e8ebe9'); hb(0.7, 0.25, 0.5, -20.5, 8.7, q * 6, '#f3f0dc'); hb(0.16, 2.3, 1.2, -19.75, 1.15, q * 12.6, '#8a2f28'); }
+    hb(0.7, 0.55, 21.2, -20.1, 7.95, 0, '#e8ebe9');
+    this.#inst(mergeGeometries(HT), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2, side: THREE.DoubleSide }), L.hangars, hpos);
+    L.hangars.forEach((o, i) => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 512; c.height = 128; x.fillStyle = '#17384a'; x.font = '900 84px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(`APEX AIR ${i + 1}`, 256, 68); const t2 = new THREE.CanvasTexture(c); t2.colorSpace = THREE.SRGBColorSpace; t2.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(8, 2).rotateY(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t2, transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 })); m.position.set(o[0] - 19.75, 9.65, o[1]); this.group.add(m); });
     const tw = new THREE.Group(), a = (g, col, y, o = {}) => { const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: col, roughness: 0.6, ...o })); m.position.y = y; m.castShadow = true; tw.add(m); };
     a(new THREE.CylinderGeometry(2.4, 3.2, 24, 16), '#e4e2dc', 12); a(new THREE.CylinderGeometry(5.4, 3.8, 4.4, 10), '#20303e', 26, { roughness: 0.05, metalness: 0.7 }); a(new THREE.CylinderGeometry(5.9, 5.9, 0.7, 10), '#e4e2dc', 28.5); tw.position.set(-672, 0, 175); this.group.add(tw);
     for (let q = -3; q <= 3; q += 2) for (let v = -3; v <= 3; v += 2) { const k = Math.floor((175 + v + H) / CELL) * NC + Math.floor((-672 + q + H) / CELL); this.roofF[k] = 29; }

@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { Topf, box, cyl, ring } from '../world/Topf.js?v=20261230114937';
-import { writeSave } from '../utils/storage.js?v=20261230114937';
+import { Topf, box, cyl, ring } from '../world/Topf.js?v=20261230121853';
+import { writeSave } from '../utils/storage.js?v=20261230121853';
 
 // Der Einbruch: ein Plan-Bildschirm, drei Wege hinein, Strom, Bohrer, neugierige Wachen und Kunden, die heimlich telefonieren.
 // Räume, Wachen und Flucht stecken in Coup.js, hier ist nur das drumherum. Keine Waffen, niemand wird verletzt.

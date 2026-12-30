@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { NetCity, NOISE, worldPos } from './NetCity.js?v=20261230114937';
-import { plane, InselLeben } from './InselLeben.js?v=20261230114937';
-import { hausStil, mattShader } from './InselHaus.js?v=20261230114937';
-import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoStoff } from '../utils/foto.js?v=20261230114937';
+import { NetCity, NOISE, worldPos } from './NetCity.js?v=20261230121853';
+import { plane, InselLeben } from './InselLeben.js?v=20261230121853';
+import { hausStil, mattShader } from './InselHaus.js?v=20261230121853';
+import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoStoff } from '../utils/foto.js?v=20261230121853';
 
 // Fotos für Wände, Dächer und Holz der Insel. Läuft am Ende von mattShader (dort sind N, p, q, c, up, leaf und wood bekannt):
 // erst Foto-Nummer und Grundfarbe je Hausstil wählen, dann genau EIN Foto holen. Gerechnete Ziegel und Bretter werden dabei ersetzt, nicht überlagert.
@@ -44,7 +44,7 @@ const wx = (x) => (x - CX) * S, wz = (y) => -(y - CY) * S;
 let prep = null;
 export function prepareIslandCity() {
   if (!prep) {
-    prep = Promise.all([import('../../assets/follower/stadt26.model.js?v=20261230114937'), import('../../assets/follower/stadt26.map.js?v=20261230114937')]).then(async ([m, map]) => {
+    prep = Promise.all([import('../../assets/follower/stadt26.model.js?v=20261230121853'), import('../../assets/follower/stadt26.map.js?v=20261230121853')]).then(async ([m, map]) => {
       const bin = atob(m.default), buf = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
       const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');

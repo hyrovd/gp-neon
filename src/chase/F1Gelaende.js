@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { festeTeile } from './Villa.js?v=20261230114937';
-import { buildFigure } from './Figure.js?v=20261230114937';
-import { TEAMS } from '../config.js?v=20261230114937';
-import { innenFertig, innenStoff } from './Raeume.js?v=20261230114937';
+import { festeTeile } from './Villa.js?v=20261230121853';
+import { buildFigure } from './Figure.js?v=20261230121853';
+import { TEAMS } from '../config.js?v=20261230121853';
+import { innenFertig, innenStoff } from './Raeume.js?v=20261230121853';
 
 // F1-Gelände in Apex City: Tor, Vorplatz und offene Boxengarage. Man läuft hinein und steigt ins eigene F1-Auto.
 // Örtlich: z zeigt zur Straße (0 = Garagentor), x nach rechts.
@@ -50,12 +50,20 @@ export class F1Gelaende {
     for (let k = 0; k < 4; k++) { box('aussen', -1.9 + k * 0.98, -1.02 + k * 0.98, 1.9, 2.55, -10.95, -10.88); box('schirm', -1.86 + k * 0.98, -1.06 + k * 0.98, 1.94, 2.51, -10.88, -10.87); }
     ['rot', 'gelb', 'linie'].forEach((f, i) => { for (let k = 0; k < 3; k++) { reifen(10.9, 0.07 + k * 0.33, -2 - i * 0.9, f); reifen(-10.9, 0.07 + k * 0.33, -2 - i * 0.9, f); } }); for (let k = 0; k < 4; k++) reifen(10.4, 0.05 + k * 0.33, 1.4, 'rot');
     // Transporter
-    box('team', -17.4, -15, 0.75, 3.9, 0.4, 8); box('linie', -17.45, -14.95, 1.7, 2.05, 0.6, 7.8); box('aussen', -17.3, -15.1, 0.6, 3.1, 8.3, 10.6); box('glas', -17.2, -15.2, 1.9, 2.8, 10.6, 10.66); for (const z of [1.6, 2.8, 9.4]) for (const x of [-17.2, -15.2]) put('gummi', new T.CylinderGeometry(0.52, 0.52, 0.34, 18).rotateZ(Math.PI / 2), x, 0.55, z);
+// Sattelzug: Auflieger mit Rahmen und Hecktüren, Fahrerhaus mit schräger Scheibe, Spiegel, Lichter, Räder mit Felgen
+    { const tx = -16.2, tb = (m, w, h, d, x, y, z) => box(m, tx + x - w / 2, tx + x + w / 2, y, y + h, z - d / 2, z + d / 2);
+      tb('team', 2.45, 2.95, 7.7, 0, 0.98, 4.2); tb('linie', 2.5, 0.12, 7.75, 0, 0.95, 4.2); tb('linie', 2.5, 0.1, 7.75, 0, 3.86, 4.2); for (const z of [0.36, 8.04]) for (const x of [-1.21, 1.21]) tb('stahl', 0.1, 2.95, 0.1, x, 0.98, z); tb('stahl', 0.04, 2.8, 0.05, 0, 1.05, 0.34); for (const x of [-0.35, 0.35]) tb('stahl', 0.05, 2.7, 0.06, x, 1.08, 0.33);
+      tb('aussen', 0.9, 0.3, 10, 0, 0.62, 5.4); for (const x of [-1.15, 1.15]) tb('aussen', 0.06, 0.45, 3.6, x, 0.5, 5.4);
+      const fh = new T.Shape(); fh.moveTo(8.35, 0.7); fh.lineTo(10.65, 0.7); fh.lineTo(10.7, 1.75); fh.lineTo(10.35, 3.05); fh.lineTo(10, 3.35); fh.lineTo(8.35, 3.45); fh.closePath(); put('team', new T.ExtrudeGeometry(fh, { depth: 2.2, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.08, bevelSegments: 2 }).translate(0, 0, -1.1).rotateY(-Math.PI / 2), tx, 0, 0);
+      put('glas', new T.BoxGeometry(2.1, 1.12, 0.04).rotateX(-0.264), tx, 2.42, 10.6); for (const x of [-1.2, 1.2]) { tb('glas', 0.03, 0.8, 1, x, 1.95, 9.55); tb('aussen', 0.1, 0.5, 0.2, x * 1.16, 1.95, 10.35); tb('licht', 0.32, 0.18, 0.05, x * 0.74, 0.95, 10.76); tb('rot', 0.3, 0.16, 0.05, x * 0.8, 0.72, 0.32); tb('gelb', 0.05, 0.14, 0.14, x * 1.03, 1.25, 10.1); }
+      tb('aussen', 1.5, 0.5, 0.05, 0, 1.2, 10.74); tb('aussen', 2.3, 0.34, 0.2, 0, 0.42, 10.68);
+      for (const z of [1.6, 2.8, 9.55]) for (const x of [-1.03, 1.03]) { put('gummi', new T.CylinderGeometry(0.52, 0.52, 0.34, 24).rotateZ(Math.PI / 2), tx + x, 0.55, z); put('stahl', new T.CylinderGeometry(0.3, 0.3, 0.36, 18).rotateZ(Math.PI / 2), tx + x, 0.55, z); put('aussen', new T.CylinderGeometry(0.1, 0.1, 0.4, 10).rotateZ(Math.PI / 2), tx + x, 0.55, z); } }
     // Tor und Zaun zur Straße, Theke
     for (const s of [-1, 1]) { box('aussen', s * 5.6 - 0.35, s * 5.6 + 0.35, 0, 6, 15.05, 15.75); box('team', s * 5.6 - 0.37, s * 5.6 + 0.37, 0.4, 0.8, 15.03, 15.77); box('rot', s * 11.6 - 5.6, s * 11.6 + 5.6, 0, 0.45, 15.25, 15.55); box('linie', s * 11.6 - 5.6, s * 11.6 + 5.6, 0.45, 0.95, 15.25, 15.55); } box('aussen', -5.9, 5.9, 5.1, 6.4, 15.1, 15.7);
     box('team', 13.4, 15.6, 0, 1.05, 1.7, 2.7); box('linie', 13.3, 15.7, 1.05, 1.12, 1.6, 2.8);
     for (const [k, l] of Object.entries(teile)) { const m = new T.Mesh(mergeGeometries(l), M[k]); m.castShadow = !['licht', 'schirm', 'linie', 'boden', 'asphalt'].includes(k); m.receiveShadow = true; G.add(m); }
     const S = (m, x, y, z, ry = 0) => { m.position.set(x, y, z); m.rotation.y = ry; G.add(m); };
+    for (const k of [-1, 1]) S(schild('APEX RACING', haupt, 6.4, 1.5), -16.2 + k * 1.235, 2.5, 4.2, k * Math.PI / 2);
     S(schild('APEX RACING', haupt, 13, 1.6, 'FORMEL 1 · BOXENGASSE'), 0, HALL.h + 4.65, -1.6); S(schild('F1 PADDOCK', haupt, 11, 1.1), 0, 5.75, 15.72); S(schild('F1 PADDOCK', haupt, 11, 1.1), 0, 5.75, 15.08, Math.PI); S(schild('RENNEN ANMELDEN', haupt, 2.1, 0.45), 14.5, 0.6, 2.72);
     // Autos: deins in der Mitte, zwei andere Teams daneben
     this.autos = []; const auto = (x, z, fn) => { const q = new T.Group(); q.position.set(x, 0.07, z); fn(q); q.traverse((o) => { if (o.isMesh) o.castShadow = true; }); G.add(q); this.autos.push(q); };

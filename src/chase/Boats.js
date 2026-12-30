@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fotoStoff, fotoNr } from '../utils/foto.js?v=20261230114937';
+import { fotoStoff, fotoNr } from '../utils/foto.js?v=20261230121853';
 
 // Boot fahren + Polizeiboote (nur in Städten mit Hafen: city.docks). Das Boot verhält sich für die Verfolgungsjagd wie ein Auto (.physics).
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -38,6 +38,11 @@ export function buildBoat({ hull = '#f4f6f8', stripe = '#e0342b', police = false
   for (const q of [-1, 1]) { bx(0.05, 0.05, 0.22, q * 1.06, 0.6, -3.05, '#d5dbe2'); for (const z of [-2.1, 0.1]) { add(new THREE.CapsuleGeometry(0.09, 0.26, 4, 12), '#eef1f4', null, q * 1.32, 0.3, z); rohr(0.01, 0.16, q * 1.28, 0.54, z, '#e8e0cc'); } } add(new THREE.SphereGeometry(0.045, 8, 6), '#ff3a3a', null, -0.24, 0.9, 3.05); add(new THREE.SphereGeometry(0.045, 8, 6), '#36e07a', null, 0.24, 0.9, 3.05);
   // Rahmen der Frontscheibe
   for (const q of [-1, 1]) bx(0.045, 0.56, 0.045, q * 0.93, 1.0, 0.98, '#c8ccd4', null, -0.5); bx(1.9, 0.04, 0.045, 0, 1.24, 0.85, '#c8ccd4');
+  if (police) for (const [x, cap] of [[-0.45, '#141a2a'], [0.45, '#141a2a']]) {   // zwei Polizisten auf den Sitzen, der linke am Steuer
+    const kap = (r, l, c, px, py, pz, rx = 0, rz = 0) => add(new THREE.CapsuleGeometry(r, l, 4, 10), c, null, x + px, py, pz, rx, 0, rz), kug = (r, c, py, pz, sx = 1, sy = 1, sz = 1) => add(new THREE.SphereGeometry(r, 14, 10).scale(sx, sy, sz), c, null, x, py, pz);
+    kap(0.17, 0.3, '#24345e', 0, 0.9, -0.48, -0.06); kap(0.185, 0.18, '#e8662a', 0, 0.95, -0.475, -0.06); kap(0.05, 0.05, '#e8b48e', 0, 1.24, -0.48); kug(0.105, '#e8b48e', 1.38, -0.46, 0.9, 1.15, 1); kug(0.114, '#4a3020', 1.4, -0.485, 0.92, 1.08, 0.98); kug(0.13, cap, 1.47, -0.46, 1, 0.5, 1.05); bx(0.17, 0.02, 0.12, x, 1.45, -0.31, cap);
+    for (const q of [-1, 1]) { kap(0.075, 0.34, '#1b2338', q * 0.1, 0.64, -0.22, 1.5); kap(0.06, 0.3, '#1b2338', q * 0.1, 0.42, 0.05, 0.2); kap(0.05, 0.2, '#24345e', q * 0.22, 0.98, -0.42, 0.5, q * 0.2); kap(0.042, 0.24, x < 0 ? '#e8b48e' : '#24345e', q * 0.19, x < 0 ? 0.88 : 0.8, -0.2, x < 0 ? 1.35 : 1.7); }
+  }
   if (police) { bx(1.7, 0.1, 2, 0, 2.1, -0.6, '#f4f6f8'); for (const [x, z] of [[-0.8, 0.3], [0.8, 0.3], [-0.8, -1.5], [0.8, -1.5]]) rohr(0.035, 1.5, x, 1.32, z, '#c8ccd4'); }
   const m = new THREE.Mesh(mergeGeometries(parts), fotoStoff(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.05, clearcoat: 0.6, clearcoatRoughness: 0.2, side: THREE.DoubleSide }), 'stadt', null, { m: 1.1, k: 0.9, r: 0.7, lokal: true })); m.castShadow = m.receiveShadow = true; G.add(m);
   const gl = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.54, 0.03), new THREE.MeshPhysicalMaterial({ color: '#9fd0e6', transparent: true, opacity: 0.32, roughness: 0.03, depthWrite: false })); gl.position.set(0, 1.0, 0.98); gl.rotation.x = -0.5; G.add(gl);

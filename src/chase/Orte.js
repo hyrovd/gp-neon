@@ -1,8 +1,8 @@
 import * as T from 'three';
-import { fest } from '../world/Leute.js?v=20261230114937';
-import { fein } from './Details.js?v=20261230114937';
-import { mitFoto, verbinde } from './Varianten.js?v=20261230114937';
-import { fotoStoff } from '../utils/foto.js?v=20261230114937';
+import { fest } from '../world/Leute.js?v=20261230121853';
+import { fein } from './Details.js?v=20261230121853';
+import { mitFoto, verbinde } from './Varianten.js?v=20261230121853';
+import { fotoStoff } from '../utils/foto.js?v=20261230121853';
 
 // Besondere Orte in Apex City: Villen mit Terrasse und Pool, Flugplatz mit Terminal und echten Flugzeugen, Strand und Stadtpark.
 // Feste Sachen stehen im Stadtplan (ortePlan), das Aussehen kommt aus orteBauen.
@@ -116,7 +116,6 @@ export function orteBauen(city, D, tiled) {
     const { x, z, w, d, h } = t, v = x - w / 2; l.push(bx(x, 0, z, w, h, d, '#e9ebef', 0, 0, 0, 'beton'), bx(x, h, z, w + 2.4, 0.6, d + 2, '#ffffff'), bx(v - 0.06, 1, z, 0.1, h - 2.2, d - 3, '#1b3346'), bx(x + w / 2 + 0.06, 1, z, 0.1, h - 2.2, d - 3, '#1b3346'), bx(v - 1, 4.4, z, 2.2, 0.25, d, '#ff2e88')); for (let k = 0; k <= 18; k++) for (const s of [-1, 1]) l.push(bx(x + s * (w / 2 + 0.12), 1, z - d / 2 + 1.5 + k * (d - 3) / 18, 0.14, h - 2.2, 0.16, '#f4f6fa')); for (const y of [4, 7]) for (const s of [-1, 1]) l.push(bx(x + s * (w / 2 + 0.12), y, z, 0.14, 0.16, d - 3, '#f4f6fa')); for (const k of [-1, 1]) l.push(bx(v - 6, 3.2, z + k * 15, 12, 2.6, 2.6, '#d9dde4', 0, 0, 0, 'wellblech'), bx(v - 6, 3.9, z + k * 15, 11, 1.2, 2.66, '#1b3346'), cy(v - 10, 0, z + k * 15, 0.4, 0.4, 3.3, '#8b929e', 10), bx(v - 12.2, 3, z + k * 15, 0.8, 3, 3, '#3a4150')); for (let k = 0; k < 5; k++) l.push(bx(x - 5 + (k % 2) * 9, h + 0.6, z - 20 + k * 10, 3, 1.4, 2.4, '#b9bfca', 0, 0, 0, 'wellblech'));
     const c = document.createElement('canvas'); c.width = 1024; c.height = 96; const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.font = 'italic 900 84px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('APEX CITY AIRPORT', 512, 52); const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; for (const s of [-1, 1]) { const m = new T.Mesh(new T.PlaneGeometry(30, 2.8), new T.MeshStandardMaterial({ map: tx, transparent: true, alphaTest: 0.3, emissive: '#ffffff', emissiveMap: tx, emissiveIntensity: 0.4, side: T.FrontSide, color: '#ffffff' })); m.position.set(x + s * (w / 2 + 0.3), h - 0.9 + 0.1, z); m.rotation.y = s * PI / 2; city.group.add(m); l.push(bx(x + s * (w / 2 + 0.1), h - 2.1, z, 0.2, 2.5, 31, '#ff2e88')); }
   }
-  for (const [x, z] of L.hangars) { const a = x - 20.3; for (let k = 0; k < 8; k++) l.push(bx(a, 0, z - 8.75 + k * 2.5, 0.12, 9, 0.16, '#59606c')); for (const y of [0.2, 3, 6, 8.8]) l.push(bx(a, y, z, 0.1, 0.18, 20, '#59606c')); l.push(bx(a - 0.05, 9.1, z, 0.4, 0.5, 21, '#ffb800'), bx(a - 0.2, 10.2, z, 0.3, 0.3, 1.6, '#fff4d8'), bx(a, 0, z - 8, 0.2, 2.2, 1.1, '#ffb800')); }
   { const g = []; for (const [x, z] of L.planes) g.push(farbe(new T.PlaneGeometry(0.35, 1).scale(1, Math.abs(-771 - x), 1).rotateX(-PI / 2).rotateY(PI / 2).translate((x - 771) / 2, 0, z), '#f2c21c'), farbe(new T.RingGeometry(3, 3.35, 30).rotateX(-PI / 2).translate(x, 0, z), '#f2c21c')); g.push(farbe(new T.PlaneGeometry(0.35, 560).rotateX(-PI / 2).translate(-756, 0, 0), '#f2c21c')); const m = new T.Mesh(M(g), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); m.position.y = 0.01; m.receiveShadow = true; city.group.add(m); }
   if (city.runway) for (const s of [-1, 1]) for (let k = -10; k <= 10; k++) l.push(cy(city.runway.x + s * (city.runway.w / 2 + 1), 0, city.runway.z + k * 31, 0.12, 0.16, 0.3, '#59606c', 7), ku(city.runway.x + s * (city.runway.w / 2 + 1), 0.38, city.runway.z + k * 31, 0.13, '#fff0b8'));
   l.push(cy(-762, 0, 120, 0.06, 0.09, 6, '#f4f6fa', 8)); for (let k = 0; k < 5; k++) l.push(farbe(new T.CylinderGeometry(0.42 - k * 0.055, 0.47 - k * 0.055, 0.7, 10, 1, true).rotateZ(PI / 2).translate(-762.5 - k * 0.7, 5.8 - k * 0.06, 120), k % 2 ? '#ffffff' : '#ff6a13'));

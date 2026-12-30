@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, fotoStoff, F } from '../utils/foto.js?v=20261230114937';
-import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261230114937';
-import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261230114937';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, fotoStoff, F } from '../utils/foto.js?v=20261230121853';
+import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261230121853';
+import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261230121853';
 
 // Stadt mit freiem Straßen-Netz (Kreuzungen + Kanten statt Gitter): Grundlage für Follower City und die große Stadt.
 // map (alles in Metern): { w, h, cell, ox, oz, grid (0 frei, 1 niedrig, 2 hoch, 3 Wasser), nodes [[x, z]], edges [[a, b, breite, art, name, [x, z, …]]], roads [[breite, _, [x, z, …]]] }
@@ -481,7 +481,7 @@ float rdAt(vec2 q) { return texture2D(uMap, ${this.uvGlsl.replace('vWp.xz', 'q')
     // Brückenpfeiler
     const pil = [];
     for (const e of this.edges) for (let s = 10; s < e.len - 6; s += 22) { const p = this.at(e, s); if (this.sample(this.landF, p.x, p.z) < -3) pil.push([p, e.w]); }
-    const pm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: '#9a958a', roughness: 0.9 }), Math.max(1, pil.length)), M = new THREE.Matrix4(), q = new THREE.Quaternion();
+    const pm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: '#9a958a', roughness: 0.9 }), Math.max(1, pil.length)), M = new THREE.Matrix4(), q = new THREE.Quaternion(); pm.count = pil.length;
     pil.forEach(([p, w2], i) => pm.setMatrixAt(i, M.compose(new THREE.Vector3(p.x, -1.6, p.z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw), new THREE.Vector3(w2 + 2.4, 2.4, 1.6))));
     pm.frustumCulled = false; this.group.add(pm);
   }

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { echtHoch, echtSitz } from './Modelle.js?v=20261230114937';
-import { Car } from '../car/Car.js?v=20261230114937';
-import { TYPEN, sorteVon } from './Alltag.js?v=20261230114937';
-import { lerpT } from './CarLoft.js?v=20261230114937';
-import { buildFigure, person } from './Figure.js?v=20261230114937';
+import { echtHoch, echtSitz } from './Modelle.js?v=20261230121853';
+import { Car } from '../car/Car.js?v=20261230121853';
+import { TYPEN, sorteVon } from './Alltag.js?v=20261230121853';
+import { lerpT } from './CarLoft.js?v=20261230121853';
+import { buildFigure, person } from './Figure.js?v=20261230121853';
 
 // Jedes Auto in der Stadt nehmen: fahrende (der Fahrer wird herausgezogen) und geparkte.
 // Verkehr und Parkplätze sind nur Bilder. Beim Klauen entsteht daraus ein echtes Auto mit gleicher Form und Farbe.
