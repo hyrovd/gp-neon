@@ -1,7 +1,7 @@
 import * as T from 'three';
-import { fein } from './Details.js?v=20261230190452';
-import { mitFoto, verbinde } from './Varianten.js?v=20261230190452';
-import { fotoStoff } from '../utils/foto.js?v=20261230190452';
+import { fein } from './Details.js?v=20261230192554';
+import { mitFoto, verbinde } from './Varianten.js?v=20261230192554';
+import { fotoStoff } from '../utils/foto.js?v=20261230192554';
 
 // Besondere Orte in Apex City: Villen mit Terrasse und Pool, Flugplatz mit Terminal und echten Flugzeugen, Strand und Stadtpark.
 // Feste Sachen stehen im Stadtplan (ortePlan), das Aussehen kommt aus orteBauen.
@@ -32,7 +32,7 @@ export function ortePlan({ shore, kept, free, solid, roadD }, L) {
   L.strand = []; const arten = ['decken', 'turm', 'volley', 'decken', 'bar', 'bretter', 'decken', 'boote'], fuss = { turm: [4, 4], bar: [9, 6], boote: [11, 5] }; let n = 0;
   for (let x = -760; x < 720; x += 19) for (const z0 of [519, 533]) {
     const art = arten[n % arten.length], x1 = x + h2(x, z0) * 6, z = z0 + h2(z0, x) * 4, [w, d] = fuss[art] || [9, 7]; if (shore(x1, z) < (art === 'boote' ? 5 : 9) || kept(x1, z, 8) || roadD(x1, z) < 6 || !free(x1, z, w, d, 0, 1, 5)) continue; n++;
-    L.umbrellas = L.umbrellas.filter(([a, b]) => Math.abs(a - x1) > w / 2 + 2 || Math.abs(b - z) > d / 2 + 2); L.strand.push([x1, z, art === 'boote' ? 0 : (h2(x, 3) - 0.5) * 0.5, art]); if (fuss[art]) solid(x1, z, w - 1, d - 1, 0, 0, 1);
+    L.umbrellas = L.umbrellas.filter(([a, b]) => Math.abs(a - x1) > w / 2 + 2 || Math.abs(b - z) > d / 2 + 2); L.strand.push([x1, z, art === 'boote' ? 0 : (h2(x, 3) - 0.5) * 0.5, art]); if (fuss[art]) solid(x1, z, w - (art === 'bar' ? 2.7 : 1), d - (art === 'bar' ? 2.7 : 1), L.strand[L.strand.length - 1][2], 0, 1);
   }
   // ---- Flugplatz: Terminal, Tankwagen, Treppen, Gepäckwagen
   const t = TERMINAL; L.terminal = free(t.x, t.z, t.w, t.d, 0, 1, 3) && !kept(t.x, t.z, 13) ? t : null; if (L.terminal) solid(t.x, t.z, t.w, t.d, 0, t.h);

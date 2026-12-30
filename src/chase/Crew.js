@@ -1,16 +1,16 @@
-import { skiHoch } from './Ski.js?v=20261230190452';
-import { Sprint } from './Sprint.js?v=20261230190452';
+import { skiHoch } from './Ski.js?v=20261230192554';
+import { Sprint } from './Sprint.js?v=20261230192554';
 import * as THREE from 'three';
-import { landHoch, schrittHoch } from './Hoehen.js?v=20261230190452';
-import { buildFigure, buildHelicopter } from './Figure.js?v=20261230190452';
-import { buildPlane, FlugFX } from './Flieger.js?v=20261230190452';
-import { makeStreetCar } from './StreetCar.js?v=20261230190452';
-import { Car } from '../car/Car.js?v=20261230190452';
-import { Boats } from './Boats.js?v=20261230190452';
-import { Klau } from './Klau.js?v=20261230190452';
-import { makeBike } from './Bike.js?v=20261230190452';
-import { Entry, doorOf } from './Entry.js?v=20261230190452';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261230190452';
+import { landHoch, schrittHoch } from './Hoehen.js?v=20261230192554';
+import { buildFigure, buildHelicopter } from './Figure.js?v=20261230192554';
+import { buildPlane, FlugFX } from './Flieger.js?v=20261230192554';
+import { makeStreetCar } from './StreetCar.js?v=20261230192554';
+import { Car } from '../car/Car.js?v=20261230192554';
+import { Boats } from './Boats.js?v=20261230192554';
+import { Klau } from './Klau.js?v=20261230192554';
+import { makeBike } from './Bike.js?v=20261230192554';
+import { Entry, doorOf } from './Entry.js?v=20261230192554';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261230192554';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -18,6 +18,8 @@ import { N, roadLine, PITCH, ROAD } from './City.js?v=20261230190452';
 
 const V = new THREE.Vector3(), W = new THREE.Vector3();
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// Hafenkräne in der Luft: Beine, Ausleger und Mast (r = Platz drumherum)
+const imKran = (C, x, y, z, r) => (C.kraene || []).some(([a, b]) => { const u = x - a, v = Math.abs(z - b); return y < 53 && u > -21 - r && u < 49 + r && v < 9 + r && (y > 33 - r && y < 38 + r && v < 3.5 + r || y > 37 && u > -18 - r && u < 6 + r && v < 3 + r || y < 35 && Math.abs(Math.abs(u) - 7) < 0.7 + r && Math.abs(v - 8) < 0.7 + r); });
 export const roofAt = (city, x, z) => (z < -935 && city.stadion ? skiHoch(x, z) : city.roofAt ? city.roofAt(x, z) : city.isFree(x, z, 0) ? 0 : 30);
 export const groundAt = (city, x, z) => (city.groundAt ? city.groundAt(x, z) : 0);
 
@@ -455,8 +457,8 @@ export class Crew {
     // waagrecht: jede Achse einzeln gegen Hauswände (Rotor braucht Platz)
     let hit = 0;
     for (const ax of ['x', 'z']) {
-      const d = ph.velocity[ax] * dt, s = Math.sign(d) * 4.2, nx = p.x + (ax === 'x' ? d + s : 0), nz = p.z + (ax === 'z' ? d + s : 0), top = roofAt(C, nx, nz);
-      if (top > p.y + 0.6) { hit = Math.max(hit, Math.abs(ph.velocity[ax])); ph.velocity[ax] *= -0.25; } else p[ax] += d;
+      const d = ph.velocity[ax] * dt, s = Math.sign(d) * 4.2, nx = p.x + (ax === 'x' ? d + s : 0), nz = p.z + (ax === 'z' ? d + s : 0), top = Math.max(...[-2.9, 0, 2.9].map((q) => roofAt(C, nx + (ax === 'z' ? q : 0), nz + (ax === 'x' ? q : 0))));
+      if (d && (top > p.y + 0.6 || imKran(C, nx, p.y + 1.5, nz, 1.5) && !imKran(C, p.x, p.y + 1.5, p.z, 1.5))) { hit = Math.max(hit, Math.abs(ph.velocity[ax])); ph.velocity[ax] *= -0.25; } else p[ax] += d;
     }
     if (hit > 8) { this.P.game.audio.crash(Math.min(1, hit / 40)); this.P.sparks.emit(p, f, 12, 0.5); }
     const lim = this.P.H + 160; p.x = Math.max(-lim, Math.min(lim, p.x)); p.z = Math.max(-lim, Math.min(lim, p.z));
@@ -506,7 +508,9 @@ export class Crew {
     const can = ph.speed > 36, vy = onG ? (can && K.up ? 9 : 0) : ph.speed < 32 ? -14 : K.up ? 17 * K.up : K.dn ? -15 * K.dn : 0; ph.velocity.y += (vy - ph.velocity.y) * Math.min(1, dt * (onG ? 3 : 1.7));
     const f = ph.forward, k = Math.min(1, dt * (onG ? 9 : 2.6)); ph.velocity.x += (f.x * ph.speed - ph.velocity.x) * k; ph.velocity.z += (f.z * ph.speed - ph.velocity.z) * k;
     // Hindernis voraus: hochziehen, notfalls abprallen
-    const ahead = roofAt(C, p.x + f.x * (6 + ph.speed * dt), p.z + f.z * (6 + ph.speed * dt)); if (ahead > p.y + 0.6) { P.game.audio.crash(Math.min(1, Math.abs(ph.speed) / 50)); P.sparks.emit(p, f, 14, 0.6); P.cine.shake = 1; p.x -= f.x * 3; p.z -= f.z * 3; ph.speed *= -0.15; ph.velocity.multiplyScalar(-0.15); if (!onG) ph.velocity.y = 12; }
+    const ahead = roofAt(C, p.x + f.x * (6 + ph.speed * dt), p.z + f.z * (6 + ph.speed * dt));
+    if (!onG && !film && !P.over) for (const s of [-1, 1]) if (roofAt(C, p.x + f.z * s * 6, p.z - f.x * s * 6) > p.y + 0.6) { p.x -= f.z * s * 14 * dt; p.z += f.x * s * 14 * dt; ph.yaw -= s * 1.3 * dt; if ((this.fluegelT = (this.fluegelT || 0) - dt) <= 0) { this.fluegelT = 0.4; P.game.audio.crash(0.25); P.sparks.emit(p, f, 8, 0.4); P.cine.shake = Math.max(P.cine.shake, 0.4); } }   // Flügel streift eine Wand: wegdrücken
+    if (ahead > p.y + 0.6 || !onG && !film && imKran(C, p.x + f.x * 6, p.y + 1, p.z + f.z * 6, 1.5)) { P.game.audio.crash(Math.min(1, Math.abs(ph.speed) / 50)); P.sparks.emit(p, f, 14, 0.6); P.cine.shake = 1; p.x -= f.x * 3; p.z -= f.z * 3; ph.speed *= -0.15; ph.velocity.multiplyScalar(-0.15); if (!onG) ph.velocity.y = 12; }
     p.x += ph.velocity.x * dt; p.z += ph.velocity.z * dt; p.y += ph.velocity.y * dt; if (p.y <= ground + 0.02) { if (ph.velocity.y < -6) { P.game.audio.crash(0.3); P.cine.shake = 0.8; } p.y = ground + 0.02; ph.velocity.y = Math.max(0, ph.velocity.y); } p.y = Math.min(p.y, 230);
     const lim = P.H + 700; if (!P.over && (Math.abs(p.x) > lim || Math.abs(p.z) > lim)) ph.yaw += wrap(Math.atan2(-p.x, -p.z) - ph.yaw) * dt;
     this.airT = onG ? 0 : (this.airT || 0) + dt; if (!this.lift && !onG && p.y > ground + 0.6 && P.stars > 0 && !P.over) { this.lift = true; this.#takeoff(h); }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildFigure, stillFigure } from './Figure.js?v=20261230190452';
+import { buildFigure, stillFigure } from './Figure.js?v=20261230192554';
 
 // Sommerlich angezogene Menschen für den Strand
 export const SOMMER = ['Female_Adult_17', 'Male_Adult_01', 'Female_Adult_08', 'Male_Adult_16', 'Female_Adult_13', 'Male_Adult_08', 'Female_Adult_01'];

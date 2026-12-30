@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { Topf, box, cyl, kugel, ring } from '../world/Topf.js?v=20261230190452';
-import { NOISE, worldPos } from './NetCity.js?v=20261230190452';
+import { Topf, box, cyl, kugel, ring } from '../world/Topf.js?v=20261230192554';
+import { NOISE, worldPos } from './NetCity.js?v=20261230192554';
 
 // Follower City: jede Hauswand bekommt einen festen Stil (Fachwerk, Ziegel, Putz mit Steinsockel, Holzlatten, Naturstein).
 // Dazu werden die hellen, senkrechten Flächen aus dem Modell zu Wänden zusammengesucht und der nächsten Haustür zugeordnet.

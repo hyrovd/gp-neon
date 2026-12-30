@@ -1,11 +1,11 @@
-import { villaInnen } from './VillaInnen.js?v=20261230190452';
-import { flaeche, laubwerk } from './Details.js?v=20261230190452';
+import { villaInnen } from './VillaInnen.js?v=20261230192554';
+import { flaeche, laubwerk } from './Details.js?v=20261230192554';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildStreetCar } from './StreetCar.js?v=20261230190452';
-import { gtLook } from '../progress/ChaseTuning.js?v=20261230190452';
-import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261230190452';
-import { einkleiden, innenFertig, innenNr, innenStoff, nachFarbe } from './Raeume.js?v=20261230190452';
+import { buildStreetCar } from './StreetCar.js?v=20261230192554';
+import { gtLook } from '../progress/ChaseTuning.js?v=20261230192554';
+import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261230192554';
+import { einkleiden, innenFertig, innenNr, innenStoff, nachFarbe } from './Raeume.js?v=20261230192554';
 
 // Deine Villa im Freien Leben: drei Stockwerke mit Säulen, Garage, Pool und Garten. Sie steht auf einem freien Platz an der Straße.
 const T = THREE, W = 26, D = 24, FRONT = 9.5;   // Grundstück und Abstand der Hauswand zur Straße
@@ -65,7 +65,7 @@ export function villaWalls(C, v) {
   }
   if (half) for (let x = -24; x <= 24; x++) for (let z = -24; z <= 24; z++) { const wx = v.x + x, wz = v.z + z, [a, b] = loc(wx, wz), i = Math.floor((wx + half) / C.rc), j = Math.floor((wz + half) / C.rc); if (i < 0 || j < 0 || i >= n || j >= n) continue; for (const q of RECTS) if (Math.abs(a - q[0]) <= q[2] && Math.abs(b - q[1]) <= q[3] && R[j * n + i] < q[4]) { undo.push([R, j * n + i, R[j * n + i]]); R[j * n + i] = q[4]; } }
   const gras = C.gras?.weg(v.x, v.z, 25);
-  const garten = festeTeile(C, v.x, v.z, v.yaw, GARTEN);
+  const garten = festeTeile(C, v.x, v.z, v.yaw, [...RECTS.slice(0, 2), ...GARTEN]);   // Haus und Pool gehören dazu: Apex City schaut nicht mehr ins grobe Raster
   return () => { garten(); gras?.(); for (let k = undo.length - 1; k >= 0; k--) undo[k][0][undo[k][1]] = undo[k][2]; zu?.(); };
 }
 

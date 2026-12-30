@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fotoStoff } from '../utils/foto.js?v=20261230190452';
-import { belebt, neuUhr } from '../world/Leute.js?v=20261230190452';
-import { Car } from '../car/Car.js?v=20261230190452';
-import { TEAMS } from '../config.js?v=20261230190452';
+import { fotoStoff } from '../utils/foto.js?v=20261230192554';
+import { belebt, neuUhr } from '../world/Leute.js?v=20261230192554';
+import { Car } from '../car/Car.js?v=20261230192554';
+import { TEAMS } from '../config.js?v=20261230192554';
 
 // Apex Arena: F1-Stadion mitten in Apex City. Tribünen rundherum, eine kurze Rennstrecke und die Boxengarage im Innenfeld.
 // Das Rennen läuft direkt in der Stadt, ohne Ladebild. Örtlich: x nach Osten, z nach Süden, Mitte = (0, 0).
@@ -110,6 +110,11 @@ export function stadionBauen(city) {
   schrift('APEX ARENA', '#2a2f3b', '#ffffff', 16.5, 3.2, 0, 11, -hz - 0.84, Math.PI); schrift('APEX ARENA', '#2a2f3b', '#ffffff', 16.5, 3.2, 0, 11, -Z + 0.04, 0); schrift('START · ZIEL', '#2a2f3b', '#ffffff', 13, 1.2, s0.x + 0.46, 6.9, s0.z, -Math.PI / 2); schrift('START · ZIEL', '#2a2f3b', '#ffffff', 13, 1.2, s0.x + 1.34, 6.9, s0.z, Math.PI / 2); for (const u of [-72, 72]) schrift('APEX ARENA', '#d8263b', '#ffffff', 34, 3.6, u, 5, hz + 0.75, 0);
   // Bildschirm über der Osttribüne
   const tv = document.createElement('canvas'); tv.width = 768; tv.height = 320; const tt = new T.CanvasTexture(tv); tt.colorSpace = T.SRGBColorSpace; box; const rahmen = new T.Mesh(new T.BoxGeometry(0.8, 9.2, 21), new T.MeshStandardMaterial({ color: '#171a22', roughness: 0.5 })); rahmen.position.set(hx - 4, 14.4, 0); const bild = new T.Mesh(new T.PlaneGeometry(20.2, 8.4), new T.MeshBasicMaterial({ map: tt, toneMapped: false })); bild.position.set(hx - 4.42, 14.4, 0); bild.rotation.y = -Math.PI / 2; G.add(rahmen, bild);
+  { // Masten und Streben: tragen den Bildschirm bis hinunter zum Boden
+    const l = [], st = (x0, y0, z0, x1, y1, z1, r) => { const v = new T.Vector3(x1 - x0, y1 - y0, z1 - z0), n = v.length(); l.push(new T.CylinderGeometry(r, r, n, 12).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), v.normalize())).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)); }, xm = hx - 3.2;
+    for (const q of [-1, 1]) { st(xm, 0, q * 7, xm, 18.6, q * 7, 0.32); st(xm, 9.2, q * 7, xm, 12.6, q * 3.6, 0.14); for (const y of [11.4, 17.4]) st(xm, y, q * 7, hx - 3.7, y, q * 7, 0.2); } st(xm, 9.2, -7, xm, 9.2, 7, 0.2);
+    const m = new T.Mesh(mergeGeometries(l), new T.MeshStandardMaterial({ color: '#3a404c', roughness: 0.45, metalness: 0.7 })); m.castShadow = true; G.add(m);
+  }
   const zeig = (a, b, c) => { const x = tv.getContext('2d'); x.fillStyle = '#0b0e18'; x.fillRect(0, 0, 768, 320); x.fillStyle = '#d8263b'; x.fillRect(0, 0, 768, 70); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'italic 900 46px system-ui'; x.fillText(a, 384, 38, 740); x.font = '900 104px system-ui'; x.fillText(b, 384, 166, 740); x.fillStyle = '#ffd23a'; x.font = '800 44px system-ui'; x.fillText(c, 384, 270, 740); tt.needsUpdate = true; }; zeig('APEX ARENA', 'F1 LIVE', '3 RUNDEN · 6 AUTOS');
   city.group.add(G);
   city.stadion = { G, zeig, uhr, jubel, update(dt, time, cam) { const d = cam ? Math.max(0, Math.abs(cam.x - ST.x) - hx, Math.abs(cam.z - ST.z) - hz) : 0; uhr.uTime.value = time % 1000; uhr.uCheer.value = jubel.value = Math.max(0.12, jubel.value - dt * 0.12); G.visible = d < 1500; const da = d < (low ? 140 : 320) && (d < 50 || !cam || cam.y > 10);   /* von draußen verdeckt die Außenwand die Ränge */ for (const b of bloecke) { const n = da && (!b.fernM || !cam || Math.hypot(cam.x - ST.x - b.m.x, cam.z - ST.z - b.m.z) - b.r < (city.mobil ? 6 : 24)); b.nahM.visible = n; if (b.fernM) b.fernM.visible = da && !n; } if (nah) nah.visible = d < 60; } };

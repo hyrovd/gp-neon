@@ -1,9 +1,9 @@
-import { mobil } from '../core/Settings.js?v=20261230190452';
+import { mobil } from '../core/Settings.js?v=20261230192554';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, fotoStoff, F } from '../utils/foto.js?v=20261230190452';
-import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261230190452';
-import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261230190452';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, fotoStoff, F } from '../utils/foto.js?v=20261230192554';
+import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261230192554';
+import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261230192554';
 
 // Stadt mit freiem Straßen-Netz (Kreuzungen + Kanten statt Gitter): Grundlage für Follower City und die große Stadt.
 // map (alles in Metern): { w, h, cell, ox, oz, grid (0 frei, 1 niedrig, 2 hoch, 3 Wasser), nodes [[x, z]], edges [[a, b, breite, art, name, [x, z, …]]], roads [[breite, _, [x, z, …]]] }
@@ -281,7 +281,7 @@ export class NetCity {
     return d < r ? { nx, nz, depth: Math.min(1.5, r - d), hoch } : null;
   }
   // Steht an dieser Stelle in Höhe y eine Wand? (Kamera)
-  wand(x, y, z, dach) { if (y >= 5 || !this.fach) return dach > y - 0.3 && !(y < 5 && this.isFree(x, z, 0.2)); const p = this.#pushGenau(x, z, 0.2); return !!p && (p.hoch < 0 ? dach : p.hoch) > y - 0.3; }
+  wand(x, y, z, dach) { if (y >= 5 || !this.fach) return dach > y - 0.3 && !(y < 5 && this.isFree(x, z, 0.2)); const p = this.push(x, z, 0.2); return !!p && (p.hoch >= 0 ? p.hoch : dach) > y - 0.3; }
 
   collide(ph) {
     let hit = 0;

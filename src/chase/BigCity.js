@@ -1,17 +1,17 @@
 import * as THREE from 'three';
-import { echteHaeuser } from './Haeuser.js?v=20261230190452';
+import { echteHaeuser } from './Haeuser.js?v=20261230192554';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261230190452';
-import { buildingMaterial } from './City.js?v=20261230190452';
-import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261230190452';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261230190452';
-import { kranGeo, schiff } from './Hafen.js?v=20261230190452';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume, palmen } from './Details.js?v=20261230190452';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F, Fw, fotoSaat } from '../utils/foto.js?v=20261230190452';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261230190452';
-import { stadionPlan, stadionBauen } from './Stadion.js?v=20261230190452';
-import { mehrPlan, mehrBauen } from './AktivMehr.js?v=20261230190452';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261230190452';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261230192554';
+import { buildingMaterial } from './City.js?v=20261230192554';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261230192554';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261230192554';
+import { kranGeo, schiff } from './Hafen.js?v=20261230192554';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume, palmen } from './Details.js?v=20261230192554';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F, Fw, fotoSaat } from '../utils/foto.js?v=20261230192554';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261230192554';
+import { stadionPlan, stadionBauen } from './Stadion.js?v=20261230192554';
+import { mehrPlan, mehrBauen } from './AktivMehr.js?v=20261230192554';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261230192554';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -413,7 +413,7 @@ export class BigCity extends NetCity {
     this.#inst(box, rib, L.boxes, (o, P, E, Z) => { P.set(o[0], o[1], o[2]); Z.set(12.2, 2.58, 2.44); }, { color: (o, C) => C.set(cc[Math.floor(o[3] * cc.length)]) });
     this.#inst(box, halle, L.sheds, (o, P, E, Z) => { P.set(o[0], -0.2, o[1]); Z.set(o[2], o[4], o[3]); }, { color: (o, C) => C.set(['#9fb3bf', '#b9a58a', '#8795a0'][Math.floor(o[5] * 3)]) });
     this.#inst(new THREE.CylinderGeometry(0.02, 0.72, 1, 4, 1).rotateY(Math.PI / 4).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: '#5c6670', roughness: 0.6 }), L.sheds, (o, P, E, Z) => { P.set(o[0], o[4] - 0.2, o[1]); Z.set(o[2], 2.4, o[3]); });
-    this.#inst(kranGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3 }), L.cranes, (o, P) => P.set(o[0], 0, o[1]));
+    this.kraene = L.cranes; this.#inst(kranGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3 }), L.cranes, (o, P) => P.set(o[0], 0, o[1]));
     // Frachtschiff am Kai
     const ship = schiff(this.quality === 'low');
     const load = []; for (let z = -44; z < 46; z += 13) for (let x = -9; x < 10; x += 2.6) for (let y = 0, n = 1 + Math.floor(hash(x, z) * 4); y < n; y++) load.push([x, 6.5 + y * 2.6, z, hash(x + y, z)]);

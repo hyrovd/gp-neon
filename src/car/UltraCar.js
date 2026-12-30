@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { carbonStoff } from './CarDetails.js?v=20261230190452';
+import { carbonStoff } from './CarDetails.js?v=20261230192554';
 
 // Auto-Verbesserungen für Ultra (Rennen + Garage/Lobby)
 // Ultra: Autolack bekommt eine Klarlack-Schicht (glänzende zweite Schicht über der Farbe, wie beim echten Auto)

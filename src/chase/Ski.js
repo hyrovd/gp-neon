@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure } from './Figure.js?v=20261230190452';
-import { rng } from './NetCity.js?v=20261230190452';
-import { Tricks } from './Tricks.js?v=20261230190452';
-import { skiDeko } from './SkiDeko.js?v=20261230190452';
-import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261230190452';
-import { writeSave } from '../utils/storage.js?v=20261230190452';
-import { festeTeile } from './Villa.js?v=20261230190452';
+import { buildFigure } from './Figure.js?v=20261230192554';
+import { rng } from './NetCity.js?v=20261230192554';
+import { Tricks } from './Tricks.js?v=20261230192554';
+import { skiDeko } from './SkiDeko.js?v=20261230192554';
+import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261230192554';
+import { writeSave } from '../utils/storage.js?v=20261230192554';
+import { festeTeile } from './Villa.js?v=20261230192554';
 
 // Der Skiberg. In Apex City steht er wirklich am Nordrand der Karte (SKI_ORT), in Follower City weit außerhalb. Unten steht der Sessellift, mit dem man wirklich hochfährt.
 // z läuft talwärts (0 = Start, LEN = Ziel), Höhe kommt aus hill(x, z).
@@ -66,7 +66,7 @@ export class Ski {
     this.#inst(pg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), Array.from({ length: 26 }, (_, k) => { const s = k % 2 ? 1 : -1, h = 220 + r() * 260; return [s * (360 + r() * 190), h * 0.3 - 12, -330 + k * (this.welt ? 38 : 58), h * (0.75 + r() * 0.4), h, r() * 6]; }), false);
     // Tannen mit Schnee am Rand und ein paar auf der Piste
     const tree = [], leaf = (h, w, y, cc) => { const t = new THREE.ConeGeometry(w, h, 8).translate(0, y, 0), n = t.attributes.position, a = []; for (let i = 0; i < n.count; i++) { c.set(cc).lerp(A, n.getY(i) > y ? 0.75 : 0.1); a.push(c.r, c.g, c.b); } t.setAttribute('color', new THREE.Float32BufferAttribute(a, 3)); return t; }, stem = new THREE.CylinderGeometry(0.2, 0.26, 1.4, 6).translate(0, 0.5, 0), sc = []; for (let i = 0; i < stem.attributes.position.count; i++) sc.push(0.24, 0.15, 0.09); stem.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
-    this.trees = []; for (let k = 0; k < (low ? 260 : 620); k++) { const z = -40 + r() * (LEN + 60), on = k % 26 === 0 && z > 120 && z < LEN - 120, m = on ? (r() * 2 - 1) * 20 : (r() < 0.5 ? -1 : 1) * (27 + r() ** 1.5 * 120); if (on && KICK.some((q) => z > q - 30 && z < q + 60 && Math.abs(m) < 11)) continue; if (z > LEN - 45 && m > 18 && m < 80) continue; const x = middle(z) + m, s = 0.8 + r() * 0.9; tree.push([x, hill(x, z) - 0.15, z, s, s * (0.9 + r() * 0.4), r() * 6]); if (Math.abs(m) < 40) this.trees.push([x, z, 0.42 * s]); }
+    this.trees = []; for (let k = 0; k < (low ? 260 : 620); k++) { const z = -40 + r() * (LEN + 60), on = k % 26 === 0 && z > 120 && z < LEN - 120, m = on ? (r() * 2 - 1) * 20 : (r() < 0.5 ? -1 : 1) * (27 + r() ** 1.5 * 120); if (on && KICK.some((q) => z > q - 30 && z < q + 60 && Math.abs(m) < 11)) continue; if (z > LEN - 45 && m > 18 && m < 80) continue; const x = middle(z) + m, s = 0.8 + r() * 0.9; tree.push([x, Math.min(hill(x, z), hill(x - 1.6, z), hill(x + 1.6, z), hill(x, z - 1.6), hill(x, z + 1.6)) - 0.15, z, s, s * (0.9 + r() * 0.4), r() * 6]); if (Math.abs(m) < 40) this.trees.push([x, z, 0.42 * s]); }
     this.#inst(mergeGeometries([stem, leaf(2.6, 1.7, 2.1, '#1d4a34'), leaf(2.2, 1.3, 3.4, '#235a3e'), leaf(1.7, 0.85, 4.6, '#2a6a49')]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), tree, !low);
     // Tore: abwechselnd rot und blau
     this.gates = Array.from({ length: GATES }, (_, k) => { const z = 95 + k * (LEN - 190) / (GATES - 1); return { z, x: middle(z) + (k % 2 ? 1 : -1) * (5 + r() * 5), red: k % 2 === 0, hit: 0 }; });
