@@ -1,16 +1,16 @@
-import { skiHoch } from './Ski.js?v=20261230235453';
-import { Sprint } from './Sprint.js?v=20261230235453';
+import { skiHoch } from './Ski.js?v=20261231001257';
+import { Sprint } from './Sprint.js?v=20261231001257';
 import * as THREE from 'three';
-import { landHoch, schrittHoch } from './Hoehen.js?v=20261230235453';
-import { buildFigure, buildHelicopter } from './Figure.js?v=20261230235453';
-import { buildPlane, FlugFX } from './Flieger.js?v=20261230235453';
-import { makeStreetCar } from './StreetCar.js?v=20261230235453';
-import { Car } from '../car/Car.js?v=20261230235453';
-import { Boats } from './Boats.js?v=20261230235453';
-import { Klau } from './Klau.js?v=20261230235453';
-import { makeBike } from './Bike.js?v=20261230235453';
-import { Entry, doorOf } from './Entry.js?v=20261230235453';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261230235453';
+import { landHoch, schrittHoch } from './Hoehen.js?v=20261231001257';
+import { buildFigure, buildHelicopter } from './Figure.js?v=20261231001257';
+import { buildPlane, FlugFX } from './Flieger.js?v=20261231001257';
+import { makeStreetCar } from './StreetCar.js?v=20261231001257';
+import { Car } from '../car/Car.js?v=20261231001257';
+import { Boats } from './Boats.js?v=20261231001257';
+import { Klau } from './Klau.js?v=20261231001257';
+import { makeBike } from './Bike.js?v=20261231001257';
+import { Entry, doorOf } from './Entry.js?v=20261231001257';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261231001257';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),

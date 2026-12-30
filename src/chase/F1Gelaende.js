@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { festeTeile } from './Villa.js?v=20261230235453';
-import { buildFigure } from './Figure.js?v=20261230235453';
-import { TEAMS } from '../config.js?v=20261230235453';
-import { innenFertig, innenStoff } from './Raeume.js?v=20261230235453';
+import { festeTeile } from './Villa.js?v=20261231001257';
+import { buildFigure } from './Figure.js?v=20261231001257';
+import { TEAMS } from '../config.js?v=20261231001257';
+import { innenFertig, innenStoff } from './Raeume.js?v=20261231001257';
 
 // F1-Gelände in Apex City: Tor, Vorplatz und offene Boxengarage. Man läuft hinein und steigt ins eigene F1-Auto.
 // Örtlich: z zeigt zur Straße (0 = Garagentor), x nach rechts.

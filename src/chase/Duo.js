@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { buildFigure } from './Figure.js?v=20261230235453';
-import { springerFlug } from './Aktiv.js?v=20261230235453';
-import { nameTag } from '../online/Friends.js?v=20261230235453';
-import { validAvatar } from '../utils/avatar.js?v=20261230235453';
+import { buildFigure } from './Figure.js?v=20261231001257';
+import { freundSchirm, springerFlug } from './Aktiv.js?v=20261231001257';
+import { nameTag } from '../online/Friends.js?v=20261231001257';
+import { validAvatar } from '../utils/avatar.js?v=20261231001257';
 
 // Der große Coup ZU ZWEIT. Läuft über denselben Raum wie die Freunde-Rennen:
 //  d  = mein Zustand (Position, Auto, Haltung …), ev = wichtige Ereignisse (werden wiederholt, bis sie angekommen sind),
@@ -11,7 +11,7 @@ import { validAvatar } from '../utils/avatar.js?v=20261230235453';
 const P0 = (d) => d.P.lifeMap, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
 const num = (v, lo = -3000, hi = 3000, d = 0) => (Number.isFinite(+v) && v !== null ? Math.max(lo, Math.min(hi, +v)) : d);
 const MODES = ['car', 'foot', 'ride', 'fly', 'plane', 'boat', 'cuffed', 'out'];
-const POSES = [null, 'crouch', 'jump', 'land', 'work', 'pickup', 'prone', 'door', 'carIn', 'sit', 'vault', 'talk', 'free', 'kneelCuffed', 'cheer', 'sit', 'dance', 'ski', 'skiTuck', 'skiAir', 'drink', 'flail', 'luke'];
+const POSES = [null, 'crouch', 'jump', 'land', 'work', 'pickup', 'prone', 'door', 'carIn', 'sit', 'vault', 'talk', 'free', 'kneelCuffed', 'cheer', 'sit', 'dance', 'ski', 'skiTuck', 'skiAir', 'drink', 'flail', 'luke', 'fly', 'schirm'];
 const FAR = 12000;   // Zimmer und Skipark liegen weit außerhalb der Stadt
 const OFF = ['off', 'run', 'back', 'late', 'watch', 'down'];
 const EVENTS = ['card', 'safe', 'bag', 'lose', 'dia', 'alarm', 'grab', 'talkend', 'reset', 'park', 'heli', 'fleet', 'course', 'win', 'lost', 'free', 'stars', 'esc', 'jam', 'left', 'noise', 'strom', 'laut', 'innen', 'hinten', 'klau', 'f1', 'akt', 'muenze'];
@@ -109,8 +109,8 @@ export class Duo {
     } else if (d.m === 'car') { const c = this.cars[d.c]; if (c) c.netStunt = d.k; if (c && !(C.mode === 'car' && C.car === c)) C.netCar(c, b, d, dt); } else if (d.m === 'fly' || d.m === 'plane') C.netAir(d.m, b, dt);
     // Figur: zu Fuß, gefesselt oder als Mitfahrer im selben Fahrzeug sichtbar
     const f = this.fig, foot = d.m === 'foot' || d.m === 'cuffed', mine = !!P.coup?.inside, vis = !this.left && !P.cine.puppet && (foot ? !!P.lifeMap || d.in === mine : d.m === 'ride'); if (this.party) return;
-    springerFlug(this, vis && foot && d.pose === 'luke' ? b : null, dt); f.root.visible = vis; if (!vis) return;
-    if (foot) { this.#skiGear(f, !!d.k?.[3]); f.root.rotation.order = 'YXZ'; f.animate(dt, d.m === 'cuffed' ? 0 : d.s, d.m === 'cuffed' ? 'kneelCuffed' : d.tk >= 0 ? 'talk' : d.pose === 'luke' ? 'sit' : d.pose); f.root.position.copy(b.position);   // erst animieren: das setzt die Drehung der Figur zurück
+    springerFlug(this, vis && foot && d.pose === 'luke' ? b : null, dt); freundSchirm(this, vis && foot && d.pose === 'schirm' ? b : null, dt); f.root.visible = vis; if (!vis) return;
+    if (foot) { this.#skiGear(f, !!d.k?.[3]); f.root.rotation.order = 'YXZ'; f.animate(dt, d.m === 'cuffed' ? 0 : d.s, d.m === 'cuffed' ? 'kneelCuffed' : d.tk >= 0 ? 'talk' : d.pose === 'luke' ? 'sit' : d.pose === 'schirm' ? 'handsUp' : d.pose); f.root.position.copy(b.position);   // erst animieren: das setzt die Drehung der Figur zurück
       f.root.rotation.set(0, b.yaw, 0);
       if (d.k?.[3]) { const q = this.kk ||= [0, 0, 0]; for (let i = 0; i < 3; i++) q[i] += (d.k[i] - q[i]) * (Math.abs(d.k[i] - q[i]) > 4 ? 1 : k); const v = this.fv ||= new THREE.Vector3(); f.root.rotation.set(q[0], b.yaw + q[1], q[2]); if (Math.abs(d.k[1]) > 0.02 || Math.abs(q[0]) > 1) { v.set(0, 0.85, 0).applyEuler(f.root.rotation); f.root.position.x -= v.x; f.root.position.y += 0.85 - v.y; f.root.position.z -= v.z; } }
       f.root.scale.setScalar(1); } else this.seat(f, d.c, dt); this.tag.visible = foot;
@@ -200,5 +200,5 @@ export class Duo {
   draw(x, H, k) { if (!this.d || this.gone) return; const p = this.body.position; x.fillStyle = '#10131c'; x.beginPath(); x.arc((p.x + H) * k, (p.z + H) * k, 4.6, 0, 7); x.fill(); x.fillStyle = this.d.m === 'cuffed' && this.time % 0.6 < 0.3 ? '#ff4a4a' : '#5bffa0'; x.beginPath(); x.arc((p.x + H) * k, (p.z + H) * k, 3.5, 0, 7); x.fill(); }
   // Schlussbild: Freund jubelt neben mir
   celebrate(root, dt) { if (this.gone) return; this.party = true; const f = this.fig; f.root.visible = root.visible; const a = root.rotation.y; f.root.scale.setScalar(1); f.root.position.set(root.position.x - Math.cos(a) * 1.15, root.position.y, root.position.z + Math.sin(a) * 1.15); f.root.rotation.set(0, a + 0.15, 0); this.tag.visible = true; this.bubble.visible = false; f.animate(dt, 0, 'cheer'); }
-  dispose() { this.springer?.group.removeFromParent(); this.el?.remove(); const f = this.f; f.refreshInfo(); const weiter = f.lastGo > this.go;   /* das Nächste läuft schon an: Zustand nicht zurücksetzen */ f.r?.presence({ ...(weiter ? {} : { state: 'lobby', ready: f.isHost }), d: null, ev: null, w: null, duo: null }).catch(() => {}); }
+  dispose() { this.springer?.group.removeFromParent(); this.schirm?.removeFromParent(); this.el?.remove(); const f = this.f; f.refreshInfo(); const weiter = f.lastGo > this.go;   /* das Nächste läuft schon an: Zustand nicht zurücksetzen */ f.r?.presence({ ...(weiter ? {} : { state: 'lobby', ready: f.isHost }), d: null, ev: null, w: null, duo: null }).catch(() => {}); }
 }

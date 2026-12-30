@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person } from './Figure.js?v=20261230235453';
-import { writeSave } from '../utils/storage.js?v=20261230235453';
-import { buildPlane } from './Flieger.js?v=20261230235453';
-import { MEHR, Pizza, Rennen, Kart, Skate, Zip, Helme, Auftraege } from './AktivMehr.js?v=20261230235453';
+import { buildFigure, person } from './Figure.js?v=20261231001257';
+import { writeSave } from '../utils/storage.js?v=20261231001257';
+import { buildPlane } from './Flieger.js?v=20261231001257';
+import { MEHR, Pizza, Rennen, Kart, Skate, Zip, Helme, Auftraege } from './AktivMehr.js?v=20261231001257';
 
 // Aktivitäten in Apex City: Taxi fahren, Körbe werfen, Jetski-Rennen, Fallschirm. Jede hat einen Ort mit Ring, einen Rekord und ein paar Coins.
 const T = THREE, V = new T.Vector3();
@@ -205,12 +205,21 @@ export function springerFlug(D, b, dt) {
   const m = D.springer; if (!b) { if (m) m.group.visible = false; return; } const n = D.springer ||= (() => { const q = buildPlane({ stripe: '#19a7ff' }); D.P.game.scene.add(q.group); return q; })(), G = n.group, y = b.yaw - Math.PI / 2, s = Math.sin(y), c = Math.cos(y);
   G.visible = true; G.rotation.set(0, y, 0); G.position.set(b.position.x - SITZ[0] * c - SITZ[2] * s, b.position.y - SITZ[1], b.position.z + SITZ[0] * s - SITZ[2] * c); n.pose(dt, G.position.y, 0, 0, false); n.turn(dt, 1);
 }
+// Gleitschirm mit Leinen (für dich und deinen Freund)
+function schirmBau() {
+    const G = new T.Group(), N = 9, B = 3.7, col = ['#ff3b5c', '#ffd23a', '#ffffff'], teile = [];
+    for (let i = 0; i < N; i++) { const a0 = -0.62 + i * 1.24 / N, a1 = a0 + 1.24 / N, g = new T.BufferGeometry(), p = [], q = (a, z, y) => [Math.sin(a) * 6 * B / 3.7, 6.6 + Math.cos(a) * 6 - 6 + y, z]; const e = [[a0, 1.3, 0.05], [a1, 1.3, 0.05], [a1, 0.6, 0.42], [a0, 0.6, 0.42], [a1, -1.4, 0.05], [a0, -1.4, 0.05]].map((v) => q(...v)), u = [[a0, 1.3, -0.12], [a1, 1.3, -0.12], [a1, -1.4, 0], [a0, -1.4, 0]].map((v) => q(...v)); for (const [a, b, c, d] of [[e[0], e[1], e[2], e[3]], [e[3], e[2], e[4], e[5]], [u[3], u[2], u[1], u[0]]]) p.push(...a, ...b, ...c, ...a, ...c, ...d); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); teile.push(bunt(g, col[i % 3])); }
+    const m = new T.Mesh(mergeGeometries(teile), new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.7 })); m.castShadow = true; G.add(m); const l = []; for (let i = 0; i <= N; i += 1.5) for (const z of [1.2, -1.2]) { const a = -0.62 + i * 1.24 / N; l.push(Math.sin(a) * 6, 0.6 + Math.cos(a) * 6, z, (a < 0 ? -1 : 1) * 0.24, 1.55, 0); } const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(l, 3)); G.add(new T.LineSegments(lg, new T.LineBasicMaterial({ color: '#e8ecf4' }))); return G;
+}
+// Der Schirm über dem Freund, solange er daran hängt
+export function freundSchirm(D, b, dt) {
+  const m = D.schirm; if (!b) { if (m) { m.visible = false; m.userData.k = 0; } return; } const G = m || (D.schirm = schirmBau()); if (!m) { D.P.game.scene.add(G); G.userData.k = 0; } const k = G.userData.k = Math.min(1, G.userData.k + dt * 1.4), q = weich(k);
+  G.visible = true; G.position.copy(b.position); G.rotation.set(0, b.yaw, 0); G.scale.set(0.15 + 0.85 * q, 0.4 + 0.6 * q, 0.3 + 0.7 * q);
+}
 class Schirm {
   constructor(A) { this.A = A; this.P = A.P; this.oben = false; }
   #form() {
-    if (this.s) return; const G = this.s = new T.Group(), N = 9, B = 3.7, col = ['#ff3b5c', '#ffd23a', '#ffffff'], teile = [];
-    for (let i = 0; i < N; i++) { const a0 = -0.62 + i * 1.24 / N, a1 = a0 + 1.24 / N, g = new T.BufferGeometry(), p = [], q = (a, z, y) => [Math.sin(a) * 6 * B / 3.7, 6.6 + Math.cos(a) * 6 - 6 + y, z]; const e = [[a0, 1.3, 0.05], [a1, 1.3, 0.05], [a1, 0.6, 0.42], [a0, 0.6, 0.42], [a1, -1.4, 0.05], [a0, -1.4, 0.05]].map((v) => q(...v)), u = [[a0, 1.3, -0.12], [a1, 1.3, -0.12], [a1, -1.4, 0], [a0, -1.4, 0]].map((v) => q(...v)); for (const [a, b, c, d] of [[e[0], e[1], e[2], e[3]], [e[3], e[2], e[4], e[5]], [u[3], u[2], u[1], u[0]]]) p.push(...a, ...b, ...c, ...a, ...c, ...d); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); teile.push(bunt(g, col[i % 3])); }
-    const m = new T.Mesh(mergeGeometries(teile), new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.7 })); m.castShadow = true; G.add(m); const l = []; for (let i = 0; i <= N; i += 1.5) for (const z of [1.2, -1.2]) { const a = -0.62 + i * 1.24 / N; l.push(Math.sin(a) * 6, 0.6 + Math.cos(a) * 6, z, (a < 0 ? -1 : 1) * 0.24, 1.55, 0); } const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(l, 3)); G.add(new T.LineSegments(lg, new T.LineBasicMaterial({ color: '#e8ecf4' }))); G.visible = false; this.A.group.add(G);
+    if (this.s) return; const G = this.s = schirmBau(); G.visible = false; this.A.group.add(G);
     // Zielkreis am Boden und Ringe in der Luft
     const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); for (const [r, f] of [[250, '#ffffff'], [196, '#e2182c'], [140, '#ffffff'], [84, '#e2182c'], [30, '#ffd23a']]) { x.fillStyle = f; x.beginPath(); x.arc(256, 256, r, 0, 7); x.fill(); } const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; this.kreis = new T.Mesh(new T.CircleGeometry(15, 48).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: t, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3 })); this.A.group.add(this.kreis);
     this.ringe = [0, 1, 2, 3].map(() => { const r = new T.Mesh(new T.TorusGeometry(9, 0.6, 10, 40).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: '#19e3ff', transparent: true, opacity: 0.85 })); this.A.group.add(r); return r; });
@@ -271,7 +280,7 @@ class Schirm {
       this.vx += (Math.sin(w.yaw) * v - this.vx) * k; this.vz += (Math.cos(w.yaw) * v - this.vz) * k; this.vy += (sink - this.vy) * (1 - Math.exp(-dt * 1.9)); C.camYaw += wrap(w.yaw - C.camYaw) * Math.min(1, dt * 2.2); C.camPitch += ((this.y < 40 ? 0.3 : 0.5) - C.camPitch) * Math.min(1, dt * 1.2);
     }
     const boden = this.#boden(p.x, p.z), nx = p.x + this.vx * dt, nz = p.z + this.vz * dt; if (this.#boden(nx, nz) > this.y + 0.5) { this.vx *= -0.3; this.vz *= -0.3; } else { p.x = nx; p.z = nz; } this.y += this.vy * dt; p.y = Math.max(boden, this.y); w.velocity.set(this.vx, 0, this.vz); w.speed = 0; C.lastX = p.x; C.lastZ = p.z; C.jy = 0; C.vy = 0;
-    const pose = this.offen > 0.25 ? 'handsUp' : 'fly'; C.pose = pose; W.fig.animate(dt, 0, pose); W.object.position.copy(p); W.object.rotation.set(0, w.yaw, 0); const S = this.s; S.visible = this.offen > 0; if (this.offen) { const k = weich(this.offen); S.position.copy(p); S.rotation.set(0, w.yaw, -this.neig); S.scale.set(0.15 + 0.85 * k, 0.4 + 0.6 * k, 0.3 + 0.7 * k); }
+    const pose = this.offen > 0.25 ? 'handsUp' : 'fly'; C.pose = pose === 'fly' ? pose : 'schirm'; W.fig.animate(dt, 0, pose); W.object.position.copy(p); W.object.rotation.set(0, w.yaw, 0); const S = this.s; S.visible = this.offen > 0; if (this.offen) { const k = weich(this.offen); S.position.copy(p); S.rotation.set(0, w.yaw, -this.neig); S.scale.set(0.15 + 0.85 * k, 0.4 + 0.6 * k, 0.3 + 0.7 * k); }
     if (this.y <= boden + 0.05) this.#gelandet(boden);
   }
   #boden(x, z) { const C = this.P.city; if (C.waterAt?.(x, z)) return -0.9; return Math.max(C.groundAt?.(x, z) || 0, C.roofAt?.(x, z) || 0); }
