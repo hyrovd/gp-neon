@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261230194819';
+import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261230201503';
 
 // Parkhaus im Vorspann von Midnight Drift: Rohre, Graffiti, Reifen, Werkzeug, Boxentürme, Automaten. x = quer (±13), z = längs (±32)
 const PI = Math.PI, h2 = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };

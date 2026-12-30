@@ -1,9 +1,9 @@
-import { mobil } from '../core/Settings.js?v=20261230194819';
+import { mobil } from '../core/Settings.js?v=20261230201503';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, fotoStoff, F } from '../utils/foto.js?v=20261230194819';
-import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261230194819';
-import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261230194819';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, fotoStoff, F } from '../utils/foto.js?v=20261230201503';
+import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261230201503';
+import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261230201503';
 
 // Stadt mit freiem Straßen-Netz (Kreuzungen + Kanten statt Gitter): Grundlage für Follower City und die große Stadt.
 // map (alles in Metern): { w, h, cell, ox, oz, grid (0 frei, 1 niedrig, 2 hoch, 3 Wasser), nodes [[x, z]], edges [[a, b, breite, art, name, [x, z, …]]], roads [[breite, _, [x, z, …]]] }
@@ -267,7 +267,7 @@ export class NetCity {
     const l = this.fach.get(Math.floor(x / 8) * 4096 + Math.floor(z / 8)); if (l) {
       const str = this.sample(this.roadF, x, z) > 0;
       for (const q of l) {
-        if (q.fuss && r > 0.6 || !q.immer && (str || q.o >= 0 && !this.grid[q.o])) continue; const dx = x - q.x, dz = z - q.z;   // auf der Straße steht nichts im Weg; geklautes Auto ist weg
+        if (q.fuss && r > 0.6 || !q.immer && (str && !q.auto || q.o >= 0 && !this.grid[q.o])) continue; const dx = x - q.x, dz = z - q.z;   // auf der Straße stehen nur geparkte Autos im Weg; geklautes Auto ist weg
         if (q.r) { const e = Math.hypot(dx, dz), D = e - q.r; if (D < d) { d = D; hoch = 0; nx = e > 1e-4 ? dx / e : 1; nz = e > 1e-4 ? dz / e : 0; } continue; }
         const a = dx * q.c - dz * q.s, b = dx * q.s + dz * q.c, u = Math.abs(a) - q.hw, v = Math.abs(b) - q.hl, aus = u > 0 && v > 0, D = aus ? Math.hypot(u, v) : Math.max(u, v); if (D >= d) continue;
         if (q.bau) { q.feld = q.bau(); q.bau = null; }

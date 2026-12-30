@@ -1,7 +1,7 @@
-import { icon } from './icons.js?v=20261230194819';
-import { startSending, receive, applySave, downloadSave, readSaveFile } from '../online/SaveTransfer.js?v=20261230194819';
-import { levelInfo } from '../utils/storage.js?v=20261230194819';
-import { esc } from './Menu.js?v=20261230194819';
+import { icon } from './icons.js?v=20261230201503';
+import { startSending, receive, applySave, downloadSave, readSaveFile } from '../online/SaveTransfer.js?v=20261230201503';
+import { levelInfo } from '../utils/storage.js?v=20261230201503';
+import { esc } from './Menu.js?v=20261230201503';
 
 const BACK = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 

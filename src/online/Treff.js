@@ -1,6 +1,6 @@
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261230194819';
-import { COUPS } from '../chase/Coup.js?v=20261230194819';
-import { EMOTES } from './Friends.js?v=20261230194819';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261230201503';
+import { COUPS } from '../chase/Coup.js?v=20261230201503';
+import { EMOTES } from './Friends.js?v=20261230201503';
 
 // Freunde in der Stadt: übers Handy einladen, zusammen leben, "Mitmachen?" fragen und danach wieder in die Stadt.
 // Läuft über den normalen Freunde-Raum; das Feld lobby.stadt sagt, dass die Stadt der Treffpunkt ist.

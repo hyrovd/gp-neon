@@ -1,7 +1,7 @@
 import * as T from 'three';
-import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261230194819';
-import { buildStreetCar } from './StreetCar.js?v=20261230194819';
-import { nachFarbe } from './Raeume.js?v=20261230194819';
+import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261230201503';
+import { buildStreetCar } from './StreetCar.js?v=20261230201503';
+import { nachFarbe } from './Raeume.js?v=20261230201503';
 
 // Große Hingucker in den Hallen von Juwelier, Bank und Casino. Koordinaten wie in Venue.js (Tür bei z = 0, innen negativ).
 // Alles Feste steht abseits der Wege von Wachleuten und Gästen.

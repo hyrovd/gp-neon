@@ -1,17 +1,17 @@
 import * as THREE from 'three';
-import { echteHaeuser } from './Haeuser.js?v=20261230194819';
+import { echteHaeuser } from './Haeuser.js?v=20261230201503';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261230194819';
-import { buildingMaterial } from './City.js?v=20261230194819';
-import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261230194819';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261230194819';
-import { kranGeo, schiff } from './Hafen.js?v=20261230194819';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume, palmen } from './Details.js?v=20261230194819';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F, Fw, fotoSaat } from '../utils/foto.js?v=20261230194819';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261230194819';
-import { stadionPlan, stadionBauen } from './Stadion.js?v=20261230194819';
-import { mehrPlan, mehrBauen } from './AktivMehr.js?v=20261230194819';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261230194819';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261230201503';
+import { buildingMaterial } from './City.js?v=20261230201503';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261230201503';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261230201503';
+import { kranGeo, schiff } from './Hafen.js?v=20261230201503';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume, palmen } from './Details.js?v=20261230201503';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F, Fw, fotoSaat } from '../utils/foto.js?v=20261230201503';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261230201503';
+import { stadionPlan, stadionBauen } from './Stadion.js?v=20261230201503';
+import { mehrPlan, mehrBauen } from './AktivMehr.js?v=20261230201503';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261230201503';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -100,7 +100,7 @@ function layout() {
   const free = (x, z, w, d, yaw = 0, gap = 2, rd = 2.5) => cells(x, z, w + gap * 2, d + gap * 2, yaw, (o, px, pz) => grid[o] === 0 && roadD(px, pz) > rd);
   // formen = genaue Maße aller festen Dinge (r > 0: runder Stamm). Das 2-m-Raster ist nur für Karte, Verkehr und Bauplätze
   const fest = new Uint8Array(NC * NC), formen = [];
-  const solid = (x, z, w, d, yaw, h, v = 2, r = 0) => { let n = 0; cells(x, z, w, d, yaw, (o) => { grid[o] = v; roof[o] = Math.max(roof[o], h); fest[o] = 1; n++; }); formen.push({ x, z, h, c: Math.cos(yaw), s: Math.sin(yaw), hw: w / 2, hl: d / 2, r, o: n ? Math.floor((z + H) / CELL) * NC + Math.floor((x + H) / CELL) : -1 }); };
+  const solid = (x, z, w, d, yaw, h, v = 2, r = 0, auto = 0) => { let n = 0; cells(x, z, w, d, yaw, (o) => { grid[o] = v; roof[o] = Math.max(roof[o], h); fest[o] = 1; n++; }); formen.push({ x, z, h, c: Math.cos(yaw), s: Math.sin(yaw), hw: w / 2, hl: d / 2, r, auto, o: n ? Math.floor((z + H) / CELL) * NC + Math.floor((x + H) / CELL) : -1 }); };
   const keep = [];   // freie Plätze: Landeplätze, Vorplätze
   const L = { towers: [], tops: [], villas: [], sheds: [], boxes: [], palms: [], pines: [], trees: [], umbrellas: [], pads: [], parks: [], places: {}, hangars: [], planes: [], cranes: [] };
   keep.push([-190, -872, 98]);   // Skidorf
@@ -123,7 +123,7 @@ function layout() {
       // steht in der Häuserreihe direkt am Gehweg, links und rechts Läden, dahinter eine Gasse und weitere Häuser
       const fz = cz + 35; tower(cx, fz - d / 2, w, d, h, sp); L.places[sp] = { x: cx, z: fz, w, d, h, cx, cz: fz - d / 2 };
       for (const [a, b, bw, bd, bh] of HAEUSER[sp]) tower(cx + a, fz + b, bw, bd, bh);
-      for (const [a, kind] of PARKER[sp]) solid(cx + a, fz + 7, LAENGE[kind], 2, 0, 0, 1);
+      for (const [a, kind] of PARKER[sp]) solid(cx + a, fz + 7, LAENGE[kind], 2, 0, 0, 1, 0, 1);
       continue;
     }
     if (r() < 0.3) tower(cx, cz, 62, 58, 60 + 95 * Math.max(0.1, mid) + r() * 40);
@@ -131,7 +131,7 @@ function layout() {
   }
   // parkende Autos am Bordstein (gelten auch auf "Niedrig" als feste Hindernisse, damit zu zweit alles gleich ist)
   const vorn = [...Object.values(L.places).map((q) => [q.x, q.z + 4, 46, 9]), [L.station.x + 24, L.station.z + 16, 46, 30]], leer = (x, z, q) => !kept(x, z, q) && !vorn.some(([a, b, w, d]) => Math.abs(a - x) < w && Math.abs(b - z) < d);
-  L.leer = leer; L.parker = parker((x, z, q) => leer(x, z, q) && free(x, z, 2, 2, 0, 0, -1.5)); for (const [x, z, yaw, , n] of L.parker) solid(x, z, Math.abs(Math.sin(yaw)) > 0.5 ? AUTO_L[n] : 2, Math.abs(Math.sin(yaw)) > 0.5 ? 2 : AUTO_L[n], 0, 0, 1);
+  L.leer = leer; L.parker = parker((x, z, q) => leer(x, z, q) && free(x, z, 2, 2, 0, 0, -1.5)); for (const [x, z, yaw, , n] of L.parker) solid(x, z, Math.abs(Math.sin(yaw)) > 0.5 ? AUTO_L[n] : 2, Math.abs(Math.sin(yaw)) > 0.5 ? 2 : AUTO_L[n], 0, 0, 1, 0, 1);
   // Rand der anderen Straßen bebauen
   for (const e of edges) {
     if (e[4] === 'tunnel') continue;
