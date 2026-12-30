@@ -1,16 +1,16 @@
-import { skiHoch } from './Ski.js?v=20261231001257';
-import { Sprint } from './Sprint.js?v=20261231001257';
+import { skiHoch } from './Ski.js?v=20261231002123';
+import { Sprint } from './Sprint.js?v=20261231002123';
 import * as THREE from 'three';
-import { landHoch, schrittHoch } from './Hoehen.js?v=20261231001257';
-import { buildFigure, buildHelicopter } from './Figure.js?v=20261231001257';
-import { buildPlane, FlugFX } from './Flieger.js?v=20261231001257';
-import { makeStreetCar } from './StreetCar.js?v=20261231001257';
-import { Car } from '../car/Car.js?v=20261231001257';
-import { Boats } from './Boats.js?v=20261231001257';
-import { Klau } from './Klau.js?v=20261231001257';
-import { makeBike } from './Bike.js?v=20261231001257';
-import { Entry, doorOf } from './Entry.js?v=20261231001257';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261231001257';
+import { landHoch, schrittHoch } from './Hoehen.js?v=20261231002123';
+import { buildFigure, buildHelicopter } from './Figure.js?v=20261231002123';
+import { buildPlane, FlugFX } from './Flieger.js?v=20261231002123';
+import { makeStreetCar } from './StreetCar.js?v=20261231002123';
+import { Car } from '../car/Car.js?v=20261231002123';
+import { Boats } from './Boats.js?v=20261231002123';
+import { Klau } from './Klau.js?v=20261231002123';
+import { makeBike } from './Bike.js?v=20261231002123';
+import { Entry, doorOf } from './Entry.js?v=20261231002123';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261231002123';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -339,6 +339,7 @@ export class Crew {
 
   #move(ph, dt, r, iters = 2) {   // Kreis gegen Häuser und Innenwände
     const C = this.P.city, p = ph.position; if (ph.hop && p.y === ph.hopY) p.y -= ph.hop; ph.hop = 0; if (ph === this.walker.physics && p.z < -930 && C.skiFest && !this.P.indoor) { const h = C.skiFest(p.x, p.z, r); if (h) { p.x += h.nx * h.depth; p.z += h.nz * h.depth; } }   // am Skihang gelten Dachregeln, Tribüne und Zäune sind trotzdem fest
+    if (ph === this.walker.physics && p.y > 30) this.P.life?.aufzug?.stoss(p, r);   // Aufzughäuschen auf den Dächern
     if (ph === this.walker.physics && schrittHoch(this, ph, dt, roofAt)) { this.lastX = p.x; this.lastZ = p.z; return; }   // Sprunghöhe abziehen, sonst gilt ein Sprung vom Tisch als Dach
     if (p.y > groundAt(C, p.x, p.z) + 1.5) {   // auf einem Dach: nicht herunterfallen
       const y = roofAt(C, p.x, p.z);
@@ -674,7 +675,7 @@ export class Crew {
     const dx = -Math.sin(this.camYaw) * cp, dz = -Math.cos(this.camYaw) * cp;
     // nicht durch Wände schauen: Abstand verkürzen
     const wandA = (x, y, z) => (C.wand ? C.wand(x, y, z, roofAt(C, x, z)) : roofAt(C, x, z) > y - 0.3 && !(y < 5 && C.isFree(x, z, 0.2))), wandI = (x, y, z) => (tuer ? tuer.waende : this.solids).some((b) => !b.low && !b.off && x > b.x0 - 0.15 && x < b.x1 + 0.15 && z > b.z0 - 0.15 && z < b.z1 + 0.15);
-    let r = dist; const hp = this.heli.physics.position, hf = this.heli.physics.forward, blocked = (x, y, z) => ski ? false : (!fly && this.plane && y < this.plane.physics.position.y + 3 && y > this.plane.physics.position.y - 1 && ((q) => q && q.a > -5.2 && q.a < 6.2 && Math.abs(q.b) < 1.1)(this.#rumpf(x, z))) || (!fly && this.heli.object.visible && y < hp.y + 3.4 && y > hp.y - 1 && Math.min(Math.hypot(x - hp.x - hf.x, z - hp.z - hf.z), Math.hypot(x - hp.x + hf.x * 2, z - hp.z + hf.z * 2)) < 1.6) || (tuer ? tuer.sperrt(ph.position, x, y, z, wandA, wandI) : inside ? wandI(x, y, z) : wandA(x, y, z));
+    let r = dist; const hp = this.heli.physics.position, hf = this.heli.physics.forward, blocked = (x, y, z) => ski ? false : (!fly && this.plane && y < this.plane.physics.position.y + 3 && y > this.plane.physics.position.y - 1 && ((q) => q && q.a > -5.2 && q.a < 6.2 && Math.abs(q.b) < 1.1)(this.#rumpf(x, z))) || (!fly && this.heli.object.visible && y < hp.y + 3.4 && y > hp.y - 1 && Math.min(Math.hypot(x - hp.x - hf.x, z - hp.z - hf.z), Math.hypot(x - hp.x + hf.x * 2, z - hp.z + hf.z * 2)) < 1.6) || (tuer ? tuer.sperrt(ph.position, x, y, z, wandA, wandI) : inside ? wandI(x, y, z) : wandA(x, y, z) || (y > 30 && !!this.P.life?.aufzug?.innen(x, y, z)));
     for (let q = 0.6; q <= dist; q += fly ? 1.5 : 0.35) if (blocked(this.camLook.x + dx * q, this.camLook.y + sp * q, this.camLook.z + dz * q)) { r = Math.max(fly ? 5 : 0.9, q - (fly ? 1.5 : 0.4)); break; }
     this.camR = first ? r : this.camR + (r - this.camR) * (r < this.camR ? 1 : 1 - Math.exp(-dt * 4));
     this.camPos.set(this.camLook.x + dx * this.camR, this.camLook.y + sp * this.camR + (fly ? 0 : 0.25), this.camLook.z + dz * this.camR);

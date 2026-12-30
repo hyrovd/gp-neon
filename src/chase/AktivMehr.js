@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person, fotoNachFarbe } from './Figure.js?v=20261231001257';
-import { Tricks } from './Tricks.js?v=20261231001257';
-import { fotoStoff } from '../utils/foto.js?v=20261231001257';
+import { buildFigure, person, fotoNachFarbe } from './Figure.js?v=20261231002123';
+import { Tricks } from './Tricks.js?v=20261231002123';
+import { fotoStoff } from '../utils/foto.js?v=20261231002123';
 const ZIP_FOTO = { '#8a6a45': 'bretter', '#6f6a62': 'fels', '#3a3f4a': 'fabrikblech' };
-import { writeSave } from '../utils/storage.js?v=20261231001257';
+import { writeSave } from '../utils/storage.js?v=20261231002123';
 
 // Zweiter Teil der Aktivitäten: Pizza, Straßenrennen, Kart, Skatepark, Zipline, goldene Helme und Tagesaufträge.
 const T = THREE, V = new T.Vector3(), PI = Math.PI;
@@ -189,7 +189,7 @@ export class Zip {
   }
   punkt(t) { const k = this.k; return V.set(k.x + (k.xx - k.x) * t, k.y0 + (k.y1 - k.y0) * t - Math.sin(t * PI) * k.d * 0.018, k.z + (k.zz - k.z) * t); }
   #bau() {
-    if (this.G) return; const k = this.k, G = this.G = new T.Group(), m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: T.DoubleSide }), w = Math.atan2(k.xx - k.x, k.zz - k.z), l = [bx(0, -0.2, 0, 7, 0.22, 6, '#8a6a45'), bx(0, -9, 0, 5.4, 8.8, 4.4, '#6f6a62'), bx(-1.6, 0, 1.9, 0.16, 4.5, 0.16, '#3a3f4a'), bx(1.6, 0, 1.9, 0.16, 4.5, 0.16, '#3a3f4a'), bx(0, 4.3, 1.9, 3.5, 0.18, 0.18, '#3a3f4a')];
+    if (this.G) return; this.P.city.moebelWeg?.(this.k.xx, this.k.zz, 9);   /* keine Büsche auf dem Landeplatz */ const k = this.k, G = this.G = new T.Group(), m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: T.DoubleSide }), w = Math.atan2(k.xx - k.x, k.zz - k.z), l = [bx(0, -0.2, 0, 7, 0.22, 6, '#8a6a45'), bx(0, -9, 0, 5.4, 8.8, 4.4, '#6f6a62'), bx(-1.6, 0, 1.9, 0.16, 4.5, 0.16, '#3a3f4a'), bx(1.6, 0, 1.9, 0.16, 4.5, 0.16, '#3a3f4a'), bx(0, 4.3, 1.9, 3.5, 0.18, 0.18, '#3a3f4a')];
     for (const [x, z, a, b] of [[-3.4, 0, 0.08, 6], [3.4, 0, 0.08, 6], [0, -2.9, 6.8, 0.08], [-2.5, 2.9, 1.8, 0.08], [2.5, 2.9, 1.8, 0.08]]) for (const y of [0.55, 1.05]) l.push(bx(x, y, z, a, 0.07, b, '#d8dce2')); for (const x of [-3.4, 0, 3.4]) l.push(bx(x, 0, -2.9, 0.09, 1.1, 0.09, '#d8dce2')); for (const x of [-3.4, 3.4]) l.push(bx(x, 0, 2.9, 0.09, 1.1, 0.09, '#d8dce2'));
     l.push(cy(-2.6, 0, 1.6, 0.06, 0.09, 1.2, '#3a3f4a'), bunt(new T.CylinderGeometry(0.09, 0.13, 0.55, 14).rotateX(PI / 2).translate(-2.6, 1.32, 1.65), '#2a7fc9')); const o = new T.Mesh(fotoNachFarbe(mergeGeometries(l), 'stadt', ZIP_FOTO), fotoStoff(m.clone(), 'stadt', null, { m: 2.2 })); o.position.set(k.x, k.h + 0.2, k.z); o.rotation.y = w; o.castShadow = true; G.add(o);
     const p = []; for (let i = 0; i <= 40; i++) p.push(this.punkt(i / 40).clone()); G.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(p), 80, 0.035, 5), new T.MeshStandardMaterial({ color: '#2a2f3b', roughness: 0.5 }))); const e = new T.Mesh(mergeGeometries([bx(-1.6, 0, 0, 0.18, 3.9, 0.18, '#3a3f4a'), bx(1.6, 0, 0, 0.18, 3.9, 0.18, '#3a3f4a'), bx(0, 3.6, 0, 3.5, 0.2, 0.2, '#3a3f4a'), bunt(new T.CylinderGeometry(2.6, 2.6, 0.04, 28).translate(0, 0.03, -4), '#5affa0')]), m); e.position.set(k.xx, 0, k.zz); e.rotation.y = w; e.castShadow = true; G.add(e);

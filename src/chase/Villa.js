@@ -1,11 +1,11 @@
-import { villaInnen } from './VillaInnen.js?v=20261231001257';
-import { flaeche, laubwerk } from './Details.js?v=20261231001257';
+import { villaInnen } from './VillaInnen.js?v=20261231002123';
+import { flaeche, laubwerk } from './Details.js?v=20261231002123';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildStreetCar } from './StreetCar.js?v=20261231001257';
-import { gtLook } from '../progress/ChaseTuning.js?v=20261231001257';
-import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261231001257';
-import { einkleiden, innenFertig, innenNr, innenStoff, nachFarbe } from './Raeume.js?v=20261231001257';
+import { buildStreetCar } from './StreetCar.js?v=20261231002123';
+import { gtLook } from '../progress/ChaseTuning.js?v=20261231002123';
+import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261231002123';
+import { einkleiden, innenFertig, innenNr, innenStoff, nachFarbe } from './Raeume.js?v=20261231002123';
 
 // Deine Villa im Freien Leben: drei Stockwerke mit Säulen, Garage, Pool und Garten. Sie steht auf einem freien Platz an der Straße.
 const T = THREE, W = 26, D = 24, FRONT = 9.5;   // Grundstück und Abstand der Hauswand zur Straße

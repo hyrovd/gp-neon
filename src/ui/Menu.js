@@ -1,19 +1,19 @@
-import { kartenBilder } from './kartenBilder.js?v=20261231001257';
-import { rankOf, rankedState } from '../race/Ranked.js?v=20261231001257';
-import { getCounts } from '../online/Counter.js?v=20261231001257';
-import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261231001257';
-import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261231001257';
-import { icon } from './icons.js?v=20261231001257';
-import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261231001257';
-import { PUBLIC } from '../brand.js?v=20261231001257';
-import { levelInfo, writeSave } from '../utils/storage.js?v=20261231001257';
-import { formatTime } from '../utils/format.js?v=20261231001257';
-import { CALENDAR } from '../progress/Championship.js?v=20261231001257';
-import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261231001257';
-import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261231001257';
-import { COUPS } from '../chase/Coup.js?v=20261231001257';
-import { gtLook } from '../progress/ChaseTuning.js?v=20261231001257';
-import { findTrack } from '../audio/MusicTracks.js?v=20261231001257';
+import { kartenBilder } from './kartenBilder.js?v=20261231002123';
+import { rankOf, rankedState } from '../race/Ranked.js?v=20261231002123';
+import { getCounts } from '../online/Counter.js?v=20261231002123';
+import { validAvatar, makeAvatar } from '../utils/avatar.js?v=20261231002123';
+import { canSpin, shopResetIn } from '../progress/Cosmetics.js?v=20261231002123';
+import { icon } from './icons.js?v=20261231002123';
+import { TEAMS, CAR_MODELS, modelById } from '../config.js?v=20261231002123';
+import { PUBLIC } from '../brand.js?v=20261231002123';
+import { levelInfo, writeSave } from '../utils/storage.js?v=20261231002123';
+import { formatTime } from '../utils/format.js?v=20261231002123';
+import { CALENDAR } from '../progress/Championship.js?v=20261231002123';
+import { TUNING_PARTS, MAX_LEVEL, upgradeCost, tuningOf, totalLevel } from '../progress/Tuning.js?v=20261231002123';
+import { missingSlots, DEFAULT_CUSTOM, newCustom } from '../progress/Parts.js?v=20261231002123';
+import { COUPS } from '../chase/Coup.js?v=20261231002123';
+import { gtLook } from '../progress/ChaseTuning.js?v=20261231002123';
+import { findTrack } from '../audio/MusicTracks.js?v=20261231002123';
 
 // Menüs: Hauptmenü, Autohaus (Autos kaufen/wählen), Profil, Online.
 // Weitere Bildschirme (Garage, Baukasten, Meisterschaft) melden sich über `registerView` an.
@@ -463,7 +463,7 @@ export class Menu {
     if ('daily' in d) return g.daily.show();
     if ('drivercard' in d) {
       b.disabled = true;
-      import('./DriverCard.js?v=20261231001257').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
+      import('./DriverCard.js?v=20261231002123').then((m) => m.shareDriverCard(g)).finally(() => { b.disabled = false; });
       return;
     }
     if (d.helmet || d.helmet2) {

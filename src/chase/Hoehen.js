@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { hill, SKI_ORT } from './Ski.js?v=20261231001257';
+import { hill, SKI_ORT } from './Ski.js?v=20261231002123';
 
 // Alles, was mit Höhe zu tun hat: Berge zu Fuß hochlaufen, von Dächern fallen, Aufzüge auf die Hochhäuser.
 const ST = 8;
@@ -50,10 +50,20 @@ export class Aufzuege {
   action(p) {
     const C = this.P.crew; if (C.mode !== 'foot' || C.sturz) return null;
     for (const q of this.liste) {
-      if (p.y < 3 && Math.hypot(p.x - q.sx, p.z - q.sz) < 1.8) return { text: 'Mit dem Aufzug aufs Dach', go: () => this.L.fade(() => { this.#hin(q.hx, q.y, q.hz, q.yaw); this.P.banner('GANZ OBEN', `${Math.round(q.y)} Meter hoch. Pass auf, dass du nicht runterfällst!`, 3); }) };
+      if (p.y < 3 && Math.hypot(p.x - q.sx, p.z - q.sz) < 1.8) return { text: 'Mit dem Aufzug aufs Dach', go: () => this.L.fade(() => { this.#oben(q); this.P.banner('GANZ OBEN', `${Math.round(q.y)} Meter hoch. Pass auf, dass du nicht runterfällst!`, 3); }) };
       if (Math.abs(p.y - q.y) < 2 && Math.hypot(p.x - q.hx, p.z - q.hz) < 1.8) return { text: 'Mit dem Aufzug runter', go: () => this.L.fade(() => this.#hin(q.sx, 0, q.sz, q.yaw)) };
     }
     return null;
+  }
+  // oben ein Stück vor der Tür ankommen (bis 3 m, solange das Dach eben ist), sonst klebt die Kamera am Häuschen
+  #oben(q) { const s = Math.sin(q.yaw), c = Math.cos(q.yaw); let w = 1.3; for (let d = 1.6; d <= 3.01; d += 0.2) { if (Math.abs(this.P.city.roofAt(q.ox + s * (d + 0.8), q.oz + c * (d + 0.8)) - q.y) > 0.4) break; w = d; } this.#hin(q.ox + s * w, q.y, q.oz + c * w, q.yaw); }
+  // Häuschen auf dem Dach: Kästen in seiner eigenen Richtung, für die Kamera (innen) und zum Laufen (stoss)
+  innen(x, y, z) { for (const q of this.liste) { const a = x - q.ox, b = z - q.oz; if (Math.abs(a) > 5 || Math.abs(b) > 5 || y < q.y - 0.2 || y > q.y + 3.1) continue; const s = Math.sin(q.yaw), c = Math.cos(q.yaw), lx = a * c - b * s, lz = a * s + b * c; if (Math.abs(lx) < 1.5 && lz > -2.75 && lz < 0.35) return true; } return false; }
+  stoss(p, r) {
+    for (const q of this.liste) {
+      const a = p.x - q.ox, b = p.z - q.oz; if (Math.abs(a) > 5 || Math.abs(b) > 5 || Math.abs(p.y - q.y) > 2) continue; const s = Math.sin(q.yaw), c = Math.cos(q.yaw); let lx = a * c - b * s, lz = a * s + b * c; const w = [lx + 1.35 + r, 1.35 + r - lx, lz + 2.6 + r, 0.2 + r - lz], m = Math.min(...w); if (m <= 0) continue;
+      const i = w.indexOf(m); if (i === 0) lx -= m; else if (i === 1) lx += m; else if (i === 2) lz -= m; else lz += m; p.x = q.ox + lx * c + lz * s; p.z = q.oz - lx * s + lz * c;
+    }
   }
   #hin(x, y, z, yaw) { const C = this.P.crew; C.walker.physics.reset(new T.Vector3(x, y, z), yaw); C.lastX = x; C.lastZ = z; C.jy = C.vy = 0; C.camYaw = yaw; C.camFirst = true; }
   update(c) { for (const q of this.liste) { const d = Math.hypot(q.x - c.x, q.z - c.z); q.u.visible = d < 160; q.o.visible = d < 260; } }

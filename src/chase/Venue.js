@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person } from './Figure.js?v=20261231001257';
-import { innenStoff } from './Raeume.js?v=20261231001257';
-import { fotoAn } from '../utils/foto.js?v=20261231001257';
+import { buildFigure, person } from './Figure.js?v=20261231002123';
+import { innenStoff } from './Raeume.js?v=20261231002123';
+import { fotoAn } from '../utils/foto.js?v=20261231002123';
 
 // Einrichtung und Leute für Bank und Casino (der Juwelier hat nachts zu und steht in Coup.js).
 // Alle Koordinaten sind Raum-Koordinaten: Tür bei z = 0, nach innen negativ.
