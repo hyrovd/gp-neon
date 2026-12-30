@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { modellLader } from '../utils/foto.js?v=20261230110113';
-import { menschenLaden } from './Menschen.js?v=20261230110113';
-import { haeuserLaden } from './Haeuser.js?v=20261230110113';
-import { alltag } from './Alltag.js?v=20261230110113';
+import { modellLader } from '../utils/foto.js?v=20261230114937';
+import { menschenLaden } from './Menschen.js?v=20261230114937';
+import { haeuserLaden } from './Haeuser.js?v=20261230114937';
+import { alltag } from './Alltag.js?v=20261230114937';
 
 // Echte Automodelle (CC BY 4.0, Quellen in assets/models/auto/QUELLEN.txt). Je Auto ein Netz in drei Feinheiten und ein Bild; alle Bilder liegen in EINEM Stapel,
 // damit alle Autos dasselbe Material benutzen. aStoff.x = Bildnummer + 1 + Rauheit (alte Formen ohne Bild bleiben unter 1).
-export const ECHT = { 0: '7fd6e1', 1: 'aa0bec', 2: '2866ef', 3: '122a22', 4: '6c48c9', 5: '22abe5', 6: '955edc', 7: '055ff8', 8: '3be03b', 9: 'e2678d', 10: '892b26', 11: 'eea276', 12: '22015d', 13: 'ca1962', 14: 'cbc508', 15: '680e4a', 16: 'a350a4', t: '9e8f92' };
+export const ECHT = { 0: '7fd6e1', 1: 'aa0bec', 2: '2866ef', 3: '122a22', 4: '6c48c9', 5: '22abe5', 6: '955edc', 7: '055ff8', 8: '3be03b', 9: 'e2678d', 10: '892b26', 11: 'eea276', 12: '22015d', 13: 'ca1962', 14: 'cbc508', 15: '680e4a', 16: 'cbc508' /* a350a4 hat keine Vorderräder */, t: '9e8f92' };
 export const uBild = { value: null };
 const D = new Map(), G = new Map(); let stufe = 0;
 export const echtAn = () => stufe > 0;

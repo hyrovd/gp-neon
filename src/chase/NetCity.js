@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, fotoStoff, F } from '../utils/foto.js?v=20261230110113';
-import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261230110113';
-import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261230110113';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, fotoStoff, F } from '../utils/foto.js?v=20261230114937';
+import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261230114937';
+import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261230114937';
 
 // Stadt mit freiem Straßen-Netz (Kreuzungen + Kanten statt Gitter): Grundlage für Follower City und die große Stadt.
 // map (alles in Metern): { w, h, cell, ox, oz, grid (0 frei, 1 niedrig, 2 hoch, 3 Wasser), nodes [[x, z]], edges [[a, b, breite, art, name, [x, z, …]]], roads [[breite, _, [x, z, …]]] }
@@ -310,10 +311,22 @@ export class NetCity {
     const lamps = bars.flatMap((o) => [-0.6, 0.6].map((k) => ({ x: o.x + Math.cos(o.yaw) * o.hw * k, z: o.z - Math.sin(o.yaw) * o.hw * k })));
     this.workLamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.6, 0.2), toneMapped: false });
     inst(new THREE.SphereGeometry(0.17, 8, 6), this.workLamp, lamps, (o) => { P.set(o.x, 1.27, o.z); Z.set(1, 1, 1); }, false);
-    const off = (o, d) => { P.set(o.x + Math.sin(o.yaw) * d, 0.5, o.z + Math.cos(o.yaw) * d); };
-    inst(box, new THREE.MeshStandardMaterial({ color: '#e3e5ea', roughness: 0.55 }), trucks, (o) => { off(o, -0.9); Z.set(2.5, 2.8, 5.4); });
-    inst(box, new THREE.MeshStandardMaterial({ color: '#2a6bd1', roughness: 0.35, metalness: 0.3 }), trucks, (o) => { off(o, 2.75); Z.set(2.35, 2.1, 1.8); });
-    inst(new THREE.CylinderGeometry(0.48, 0.48, 2.5, 14).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#16171a', roughness: 0.9 }), trucks.flatMap((o) => [-2.6, 2.5].map((d) => ({ ...o, d }))), (o) => { off(o, o.d); P.y = 0.48; Z.set(1, 1, 1); });
+    // Lastwagen: Koffer mit Aufschrift, schräges Fahrerhaus, Scheiben, Spiegel, Stoßstangen, Lichter und Räder mit Felgen (ein Netz je Stoff für alle zusammen)
+    const T = THREE, bx = (w, h, l, x, y, z) => new T.BoxGeometry(w, h, l).translate(x, y + h / 2, z), eins = (L) => mergeGeometries(L.map((g) => (g.index ? g.toNonIndexed() : g))), da = (o) => { P.set(o.x, 0, o.z); Z.set(1, 1, 1); };
+    const seiten = (f) => [-1, 1].flatMap(f), form = new T.Shape([[1.75, 0.55], [3.68, 0.55], [3.7, 1.5], [3.3, 2.62], [1.75, 2.66]].map(([z, y]) => new T.Vector2(-z, y)));
+    const M0 = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: 0.55, ...o }), blech = fotoStoff(M0('#eceef1'), 'stadt', 'fabrikblech', { m: 2.6, k: 0.45, r: 0.8, lokal: true });
+    inst(eins([bx(2.5, 2.7, 5.2, 0, 0.72, -1.1)]), blech, trucks, da);
+    inst(eins([new T.ExtrudeGeometry(form, { depth: 2.3, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2 }).translate(0, 0, -1.15).rotateY(Math.PI / 2)]), M0('#2a6bd1', { roughness: 0.3, metalness: 0.35 }), trucks, da);
+    inst(eins([bx(0.9, 0.22, 7, 0, 0.5, -0.2), bx(2.45, 0.3, 0.16, 0, 0.36, 3.78), bx(2.45, 0.16, 0.12, 0, 0.42, -3.78), bx(1.5, 0.42, 0.05, 0, 0.85, 3.76), bx(0.04, 2.5, 0.05, 0, 0.82, -3.71), ...[0.98, 3.2].map((y) => bx(2.4, 0.06, 0.05, 0, y, -3.71)), ...seiten((k) => [bx(0.1, 0.5, 0.26, k * 1.42, 1.6, 3.3), bx(0.24, 0.04, 0.05, k * 1.3, 2, 3.3), bx(0.08, 0.5, 2.6, k * 1.16, 0.3, -0.2), bx(0.04, 0.5, 0.05, k * 0.35, 1.5, -3.73)])]), M0('#1d2026', { roughness: 0.7 }), trucks, da);
+    const sch = new T.PlaneGeometry(2.05, 0.95).rotateX(-0.343).translate(0, 2.03, 3.565);
+    inst(eins([sch, ...seiten((k) => [bx(0.02, 0.72, 0.95, k * 1.205, 1.62, 2.7)])]), M0('#0e1a26', { roughness: 0.06, metalness: 0.6, envMapIntensity: 1.4 }), trucks, da);
+    const licht = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3), q = new T.Color(c); for (let i = 0; i < n; i++) q.toArray(a, i * 3); g.setAttribute('color', new T.BufferAttribute(a, 3)); return g; };
+    inst(eins(seiten((k) => [licht(bx(0.36, 0.2, 0.06, k * 0.92, 0.9, 3.77), '#fff6dc'), licht(bx(0.12, 0.2, 0.06, k * 1.15, 0.9, 3.75), '#ff9a2a'), licht(bx(0.3, 0.16, 0.06, k * 0.98, 0.58, -3.8), '#e0141c')])), new T.MeshBasicMaterial({ vertexColors: true }), trucks, da, false);
+    const bild = (() => { const c = document.createElement('canvas'); c.width = 1024; c.height = 400; const x = c.getContext('2d'); x.fillStyle = '#2a6bd1'; x.beginPath(); x.moveTo(0, 400); x.lineTo(0, 300); x.lineTo(1024, 190); x.lineTo(1024, 400); x.fill(); x.fillStyle = '#ffb81f'; x.beginPath(); x.moveTo(0, 296); x.lineTo(1024, 184); x.lineTo(1024, 160); x.lineTo(0, 276); x.fill(); x.fillStyle = '#16264a'; x.font = 'italic 900 128px system-ui'; x.textBaseline = 'middle'; x.fillText('APEX CARGO', 52, 112, 900); x.fillStyle = '#ffffff'; x.font = '700 50px system-ui'; x.fillText('Schnell. Sicher. Da.', 480, 330, 500); const q = new T.CanvasTexture(c); q.colorSpace = T.SRGBColorSpace; q.anisotropy = 8; return q; })();
+    inst(eins(seiten((k) => [new T.PlaneGeometry(4.9, 1.92).rotateY(k * Math.PI / 2).translate(k * 1.262, 2.1, -1.1)])), M0('#ffffff', { map: bild, transparent: true, roughness: 0.5 }), trucks, da, false);
+    const raeder = trucks.flatMap((o) => [-2.45, 2.7].map((d) => ({ x: o.x + Math.sin(o.yaw) * d, z: o.z + Math.cos(o.yaw) * d, yaw: o.yaw }))), rad = (r, w, x) => new T.CylinderGeometry(r, r, w, 20).rotateZ(Math.PI / 2).translate(x, 0.5, 0);
+    inst(eins(seiten((k) => [rad(0.5, 0.34, k * 1.06)])), M0('#17181b', { roughness: 0.92 }), raeder, da);
+    inst(eins(seiten((k) => [rad(0.27, 0.36, k * 1.065), rad(0.09, 0.42, k * 1.07)])), M0('#b9bec6', { roughness: 0.35, metalness: 0.7 }), raeder, da, false);
   }
 
   #lamps() {

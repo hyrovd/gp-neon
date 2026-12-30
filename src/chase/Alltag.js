@@ -1,8 +1,8 @@
-import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey } from '../utils/foto.js?v=20261230110113';
+import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey } from '../utils/foto.js?v=20261230114937';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildShell, buildWheel, section, lerpT, seam, path, clean } from './CarLoft.js?v=20261230110113';
-import { echtAn, echtAuto, uBild } from './Modelle.js?v=20261230110113';
+import { buildShell, buildWheel, section, lerpT, seam, path, clean } from './CarLoft.js?v=20261230114937';
+import { echtAn, echtAuto, uBild } from './Modelle.js?v=20261230114937';
 
 // Alltagsautos für Verkehr und Parkplätze: gewölbte Karosserie, eigene Scheinwerfer, Grill, Fugen, Räder.
 // Alles steckt in EINER Geometrie. Jede Ecke weiß, wie rau und wie metallisch sie ist (Lack, Glas, Gummi, Chrom) und ob sie zu einem Rad gehört.
@@ -135,8 +135,8 @@ ${fo ? `if (uFA > 0.5) {   // ohne Verzweigung rechnen, sonst stürzt der Grafik
     // Lack: Flocken, Dreck mit echtem Muster, feine Kratzer; jedes Auto verschieden sauber
     float eig = fract(dot(vColor, vec3(17.3, 41.7, 23.9))), mu = clamp(1.6 - dot(d, vec3(0.42)), 0.0, 1.4), hoch = smoothstep(0.95, 0.18, vOrt.y);
     staub = mix(staub, clamp((0.12 + 0.6 * eig * eig) * (0.03 + hoch * hoch) * (0.25 + mu), 0.0, 0.6), la); vec3 q = floor(vOrt * 330.0);
-    kratz = la * smoothstep(0.83, 0.9, fNs(vec2(fQ.x * 3.0, fQ.y * 95.0 + fQ.x * 4.0))) * smoothstep(0.55, 0.75, fNs(fQ * 3.3 + eig * 40.0)) * eig * nahe;
-    diffuseColor.rgb *= 1.0 + la * (fHs(q.xy + q.z * 7.1) - 0.5) * 0.1 * sch; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42), kratz * 0.5);
+    kratz = la * smoothstep(0.83, 0.9, fNs(vec2(fQ.x * 3.0, fQ.y * 95.0 + fQ.x * 4.0))) * smoothstep(0.55, 0.75, fNs(fQ * 3.3 + eig * 40.0)) * eig * (1.0 - smoothstep(2.0, 6.0, wv));
+    diffuseColor.rgb *= 1.0 + la * (fHs(q.xy + q.z * 7.1) - 0.5) * 0.1 * sch; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42), kratz * 0.16);
     diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb * d, vec3(0.13, 0.115, 0.095), 0.3 * smoothstep(0.5, 0.05, vOrt.y)), gu);   // Reifen und Kunststoff
     fWN *= gu * nahe; fR = -1.0; }` : ''}
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.14, 0.12), staub);`)

@@ -1,7 +1,7 @@
-import './i18n/i18n.js?v=20261230110113';
-import './ui/noZoom.js?v=20261230110113';
-import { Game } from './core/Game.js?v=20261230110113';
-import { countVisit } from './online/Counter.js?v=20261230110113';
+import './i18n/i18n.js?v=20261230114937';
+import './ui/noZoom.js?v=20261230114937';
+import { Game } from './core/Game.js?v=20261230114937';
+import { countVisit } from './online/Counter.js?v=20261230114937';
 
 // Einstiegspunkt: Spiel laden, Ladebalken zeigen, Rennen starten.
 const bar = document.querySelector('#loading .bar i');

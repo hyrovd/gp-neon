@@ -1,17 +1,17 @@
 import * as THREE from 'three';
-import { echteHaeuser } from './Haeuser.js?v=20261230110113';
+import { echteHaeuser } from './Haeuser.js?v=20261230114937';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261230110113';
-import { buildingMaterial } from './City.js?v=20261230110113';
-import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261230110113';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261230110113';
-import { kranGeo, schiff } from './Hafen.js?v=20261230110113';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261230110113';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F, Fw, fotoSaat } from '../utils/foto.js?v=20261230110113';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261230110113';
-import { stadionPlan, stadionBauen } from './Stadion.js?v=20261230110113';
-import { mehrPlan, mehrBauen } from './AktivMehr.js?v=20261230110113';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261230110113';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261230114937';
+import { buildingMaterial } from './City.js?v=20261230114937';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261230114937';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261230114937';
+import { kranGeo, schiff } from './Hafen.js?v=20261230114937';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261230114937';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F, Fw, fotoSaat } from '../utils/foto.js?v=20261230114937';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261230114937';
+import { stadionPlan, stadionBauen } from './Stadion.js?v=20261230114937';
+import { mehrPlan, mehrBauen } from './AktivMehr.js?v=20261230114937';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261230114937';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.

@@ -1,6 +1,6 @@
-import { FOLLOWER } from '../flags.js?v=20261230110113';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261230110113';
-import { writeSave } from '../utils/storage.js?v=20261230110113';
+import { FOLLOWER } from '../flags.js?v=20261230114937';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261230114937';
+import { writeSave } from '../utils/storage.js?v=20261230114937';
 
 // Tagesaufgaben: jeden Tag 3 neue Aufgaben (für alle gleich, ausgewählt nach Datum).
 // Fortschritt wird über Ereignisse im Rennen gezählt: challenges.add('laps', 1) usw.

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { buildFigure, person } from './Figure.js?v=20261230110113';
-import { mitFoto, verbinde } from './Varianten.js?v=20261230110113';
-import { fotoStoff } from '../utils/foto.js?v=20261230110113';
-import { echtAn } from './Modelle.js?v=20261230110113';
-import { festeTeile } from './Villa.js?v=20261230110113';
+import { buildFigure, person } from './Figure.js?v=20261230114937';
+import { mitFoto, verbinde } from './Varianten.js?v=20261230114937';
+import { fotoStoff } from '../utils/foto.js?v=20261230114937';
+import { echtAn } from './Modelle.js?v=20261230114937';
+import { festeTeile } from './Villa.js?v=20261230114937';
 
 // Mehr Leben in Apex City: Wochenmarkt, Foodtrucks, Straßenmusiker, Jongleur, Baustelle und Leute mit Hund.
 const T = THREE, PI = Math.PI, HUNDE = ['Dog_Beagle_01', 'Dog_GermanShepard_01'];

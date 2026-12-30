@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { moebel, baum, AUTOS, BAEUME, mitFoto, verbinde } from './Varianten.js?v=20261230110113';
-import { parkauto, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261230110113';
-import { fotoAn, fotoStoff, fotoSaat } from '../utils/foto.js?v=20261230110113';
+import { moebel, baum, AUTOS, BAEUME, mitFoto, verbinde } from './Varianten.js?v=20261230114937';
+import { echtAn } from './Modelle.js?v=20261230114937';
+import { parkauto, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261230114937';
+import { fotoAn, fotoStoff, fotoSaat } from '../utils/foto.js?v=20261230114937';
 
 // Feine Details für die Stadt: Straße (Pfützen, Gullys, Reifenspuren), Gras aus einzelnen Halmen, Teile an den Häusern.
 // Nur auf "Hoch" und "Ultra"; auf "Niedrig" und "Mittel" bleibt alles wie vorher (Handy).
@@ -192,10 +193,10 @@ export function strassenLeben(tiled, autos, frei, hi = false) {
   const mat = fotoStoff(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, side: hi ? T.DoubleSide : T.FrontSide }), 'stadt', null, { m: 1.4, r: 0.8, lokal: true }), lack = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.35, envMapIntensity: 1.2 }), pos = (o, P, E) => { P.set(o[0], -0.08, o[1]); E.y = o[3]; };
   if (hi) for (const k of K) for (const [n, l] of gruppen(L[k], (o) => sorte(o[0], o[1]))) { fotoSaat(n); const g = moebel(k, n); fotoSaat(); tiled([[g, mat, { name: k }]], l, pos, k === 'cafe' ? 220 : 130); }
   else for (const k of K) if (L[k].length) tiled([[verbinde(MOEBEL[k]()), mat, { name: k }]], L[k], pos, k === 'cafe' ? 220 : 130);
-  if (hi) {
+  if (hi || echtAn()) {   // auf Mittel dieselben Autos, nur früher die einfache Fassung
     // Lack und Rest in einem Netz: nur ganz weiße Eckpunkte (= Lack) bekommen die Wagenfarbe. Halbiert die Zeichenaufrufe.
     const m = autoLack(), platz = (o, P, E) => { P.set(o[0], -0.06, o[1]); E.y = o[2]; };
-    for (const [n, l] of gruppen(autos, (o) => o[4])) { const color = (o, C) => C.set(ALLTAG_LACK[Math.floor(h2(o[0] * 1.1, o[1] * 1.7) * ALLTAG_LACK.length)]); tiled([[parkauto(n, 1), m, { color }]], l, platz, 25); tiled([[parkauto(n, 0), m, { color, ab: 25 }]], l, platz, 260); }
+    for (const [n, l] of gruppen(autos, (o) => o[4])) { const color = (o, C) => C.set(ALLTAG_LACK[Math.floor(h2(o[0] * 1.1, o[1] * 1.7) * ALLTAG_LACK.length)]); tiled([[parkauto(n, 1), m, { color }]], l, platz, hi ? 25 : 14); tiled([[parkauto(n, 0), m, { color, ab: hi ? 25 : 14 }]], l, platz, hi ? 260 : 105); }
   } else LACK.forEach((c, n) => { const l = autos.filter((a) => a[3] === n); if (l.length) tiled([[verbinde(auto(c)), lack]], l, (o, P, E) => { P.set(o[0], -0.06, o[1]); E.y = o[2]; }, 260); });
   // Plakatsäulen mit vier eigenen Plakaten
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const q = cv.getContext('2d'); [['APEX RUSH', 'GRAND PRIX', '#e0263c', '#ffd23a'], ['NEON NIGHTS', 'LIVE AM HAFEN', '#24105a', '#ff5bd0'], ['CAFÉ LUNA', 'FRISCH GEBRÜHT', '#4a2a16', '#ffe0b0'], ['MIDNIGHT DRIFT', 'HEUTE NACHT', '#0b1c2c', '#27e7ff']].forEach(([a, b, bg, fg], k) => { const X = k * 256; q.fillStyle = bg; q.fillRect(X, 0, 256, 512); q.fillStyle = fg; q.globalAlpha = 0.28; for (let i = 0; i < 6; i++) { q.beginPath(); q.moveTo(X, 170 + i * 56); q.lineTo(X + 256, 90 + i * 56); q.lineTo(X + 256, 112 + i * 56); q.lineTo(X, 192 + i * 56); q.fill(); } q.globalAlpha = 1; q.beginPath(); q.arc(X + 128, 285, 62, 0, 7); q.fill(); q.fillStyle = bg; q.beginPath(); q.arc(X + 128, 285, 40, 0, 7); q.fill(); q.fillStyle = fg; q.textAlign = 'center'; q.font = '900 34px system-ui'; q.fillText(a, X + 128, 92, 226); q.font = '700 24px system-ui'; q.fillText(b, X + 128, 446, 226); });

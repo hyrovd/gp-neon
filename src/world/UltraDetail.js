@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { an, eben } from './F1Foto.js?v=20261230110113';
+import { an, eben } from './F1Foto.js?v=20261230114937';
 
 // Zusätzliche Details nur für die Grafikstufe "Ultra" (starker PC):
 // - Asphalt mit Oberflächenstruktur (Normal- und Rauheitskarte), nasse Straße spiegelt

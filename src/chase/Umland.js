@@ -1,7 +1,7 @@
 import * as T from 'three';
-import { fein } from './Details.js?v=20261230110113';
-import { mitFoto, verbinde } from './Varianten.js?v=20261230110113';
-import { fotoAn, fotoStoff } from '../utils/foto.js?v=20261230110113';
+import { fein } from './Details.js?v=20261230114937';
+import { mitFoto, verbinde } from './Varianten.js?v=20261230114937';
+import { fotoAn, fotoStoff } from '../utils/foto.js?v=20261230114937';
 
 // Straßenränder außerhalb der Innenstadt (Bergstraße, Hafen, Villen, Flugplatz): Strommasten mit Leitungen, Felsen, Plakatwände,
 // Leitplanken und Kurvenschilder, Leitpfosten, Büsche, dazu Fässer, Paletten, Kisten und Gabelstapler im Hafen.
@@ -26,7 +26,21 @@ export function umlandPlan({ edges, walk, zone, kept, free, solid, height, inTun
 }
 
 function fels() { const g = new T.IcosahedronGeometry(1, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 0.78 + 0.34 * h2(Math.round(x * 2.3), Math.round(z * 2.3 + y * 5.1)) + 0.1 * h2(Math.round(x * 6), Math.round(y * 6 + z * 3)); p.setXYZ(i, x * k, Math.max(-0.25, y * k * 0.72), z * k); } const q = g.toNonIndexed(); q.computeVertexNormals(); const n = q.attributes.normal, a = new Float32Array(q.attributes.position.count * 3), A = new T.Color('#8d867b'), B = new T.Color('#5f5a52'), M = new T.Color('#6f7d44'), c = new T.Color(); for (let i = 0; i < a.length / 3; i++) { c.copy(B).lerp(A, Math.max(0, n.getY(i)) * 0.8 + 0.2 * h2(Math.floor(i / 3), 3)); if (n.getY(i) > 0.75 && h2(Math.floor(i / 3), 8) < 0.45) c.copy(M); c.toArray(a, i * 3); } q.setAttribute('color', new T.BufferAttribute(a, 3)); q.deleteAttribute('uv'); return q; }
-function busch() { const l = []; for (let k = 0; k < 5; k++) { const r = 0.42 + h2(k, 2) * 0.3, g = new T.IcosahedronGeometry(r, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const f = 0.8 + 0.4 * h2(Math.round(p.getX(i) * 11), Math.round(p.getY(i) * 11 + p.getZ(i) * 7)); p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * 0.85, p.getZ(i) * f); } g.computeVertexNormals(); l.push(farbe(g.translate(Math.cos(k * 1.3) * 0.5, r * 0.6, Math.sin(k * 1.3) * 0.5), ['#4c7a30', '#5b8c39', '#3f6b2a'][k % 3])); } for (let k = 0; k < 9; k++) l.push(farbe(new T.IcosahedronGeometry(0.055, 0).translate(Math.cos(k * 2.4) * 0.75, 0.5 + 0.3 * h2(k, 5), Math.sin(k * 2.4) * 0.75), '#ffffff')); return verbinde(l); }
+// Busch: dunkler Kern, darüber viele einzelne Blätter, die nach außen zeigen, und ein paar Blüten (weiß = nimmt die Blütenfarbe an)
+function busch() {
+  const l = [], KU = [0, 1, 2, 3, 4].map((k) => [k === 4 ? 0 : Math.cos(k * 1.57 + 0.4) * 0.48, 0.34 + h2(k, 4) * 0.16 + (k === 4 ? 0.3 : 0), k === 4 ? 0 : Math.sin(k * 1.57 + 0.4) * 0.48, 0.42 + h2(k, 2) * 0.16]);
+  for (const [x, y, z, r] of KU) l.push(farbe(new T.IcosahedronGeometry(r * 0.74, 1).scale(1, 0.9, 1).translate(x, y, z), '#1d3516'));
+  const G = ['#4c7a30', '#5f9440', '#3f6b2a', '#6fa648', '#46772f'], N = new T.Vector3(), A = new T.Vector3(), B = new T.Vector3(), C0 = new T.Vector3();
+  for (let i = 0; i < 330; i++) {
+    const [x, y, z, r] = KU[i % 5], w = i * 2.39996, h = 1 - 1.55 * ((i + 0.5) / 330), q = Math.sqrt(Math.max(0, 1 - h * h)); N.set(Math.cos(w) * q, h, Math.sin(w) * q);
+    const X = x + N.x * r * 0.76, Y = y + N.y * r * 0.72, Z = z + N.z * r * 0.76; if (Y < 0.02 || KU.some((o, k) => k !== i % 5 && Math.hypot(X - o[0], Y - o[1], Z - o[2]) < o[3] * 0.72)) continue;
+    A.set(h2(i, 1) - 0.5, h2(i, 2) - 0.5, h2(i, 3) - 0.5).cross(N).normalize(); B.crossVectors(N, A).multiplyScalar(0.8).addScaledVector(N, 0.35 + h2(i, 6) * 0.5).normalize(); if (C0.crossVectors(A, B).dot(N) < 0) A.negate(); const s = 0.15 + h2(i, 7) * 0.09, P = [];
+    for (const [u, v] of [[0, 0], [0.42, 0.9], [0, 2], [0, 0], [0, 2], [-0.42, 0.9]]) P.push(X + A.x * u * s + B.x * v * s, Y + A.y * u * s + B.y * v * s, Z + A.z * u * s + B.z * v * s);
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute([0, 1, 2, 3, 4, 5].flatMap(() => [N.x, N.y * 0.7 + 0.3, N.z]), 3)); g.setAttribute('uv', new T.Float32BufferAttribute(new Array(12).fill(0), 2)); l.push(farbe(g, G[i % 5]));
+  }
+  for (let k = 0; k < 11; k++) { const [x, y, z, r] = KU[k % 5], w = k * 2.4; l.push(farbe(new T.IcosahedronGeometry(0.045, 0).translate(x + Math.cos(w) * r * 0.75, y + r * 0.78, z + Math.sin(w) * r * 0.75), '#ffffff')); }
+  return verbinde(l);
+}
 
 export function umlandBauen(city, D, tiled) {
   const L = D.L, q = city.quality, hi = fein(q), low = q === 'low', mat = fotoStoff(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: T.DoubleSide }), 'stadt', null, { m: 1.8, r: 1.1 }), metall = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.55 }), steh = (o, P, E) => { P.set(o[0], o[4] || 0, o[1]); E.y = o[2]; };
@@ -75,7 +89,7 @@ export function umlandBauen(city, D, tiled) {
   // Kurvenschild: schaut zum Fahrer, Pfeile zeigen in die Kurve (1 = links, -1 = rechts)
   for (const k of [1, -1]) { const l = tafel.filter((o) => o[3] === k), pf = []; if (!l.length) continue; for (const m of [-0.36, 0.24]) for (const a of [-1, 1]) pf.push(farbe(new T.BoxGeometry(0.5, 0.16, 0.02).rotateZ(k * a * 0.75).translate(k * m + 0.06 * k, 1.32 + a * 0.16, 0.05), '#ffffff')); tiled([[verbinde([bx(-0.55, 0, 0, 0.07, 1.75, 0.07, '#7c838d'), bx(0.55, 0, 0, 0.07, 1.75, 0.07, '#7c838d'), bx(0, 0.88, 0.02, 1.7, 0.88, 0.04, '#c8202c'), bx(0, 0.88, -0.02, 1.7, 0.88, 0.03, '#8d949d'), ...pf]), mat, { name: 'tafel' }]], l, (o, P, E) => steh([o[0], o[1], o[2]], P, E), F, { shadow: hi }); }
   if (pfosten.length) tiled([[verbinde([bx(0, 0, 0, 0.13, 0.95, 0.09, '#eceff2'), bx(0, 0.66, 0, 0.14, 0.17, 0.1, '#17191e'), bx(0, 0.69, 0, 0.06, 0.11, 0.12, '#ff9a2e')]), mat, { name: 'pfosten' }]], pfosten, steh, 130, { shadow: false });
-  const tb = city.tiles.length; if (strauch.length) tiled([[busch(), bunt, { color: (o, C) => C.set(['#ff7aa8', '#ffd23a', '#ffffff', '#b58cff', '#4c7a30'][Math.floor(h2(o[0], o[1] + 3) * 5)]) }]], strauch, (o, P, E, Z) => { P.set(o[0], -0.06, o[1]); E.y = o[2]; Z.setScalar(o[3]); }, hi ? 170 : 100, { shadow: hi });
+  const tb = city.tiles.length; if (strauch.length) { const laubig = bunt.clone(); laubig.side = T.DoubleSide; laubig.onBeforeCompile = bunt.onBeforeCompile; laubig.customProgramCacheKey = bunt.customProgramCacheKey; tiled([[busch(), laubig, { color: (o, C) => C.set(['#ff7aa8', '#ffd23a', '#ffffff', '#b58cff', '#4c7a30'][Math.floor(h2(o[0], o[1] + 3) * 5)]) }]], strauch, (o, P, E, Z) => { P.set(o[0], -0.06, o[1]); E.y = o[2]; Z.setScalar(o[3]); }, hi ? 170 : 100, { shadow: hi }); }
   city.raeumbar = city.tiles.slice(tb).map((t) => t.m);   // Büsche: weichen der Villa und dem Landeplatz des Spielers
   const faerb = (C0) => ({ color: (o, C) => C.set(C0[Math.floor(h2(o[0] * 1.3, o[1]) * C0.length)]) });
   if (hafen.fass.length) tiled([[verbinde([cy(0, 0, 0, 0.3, 0.3, 0.88, '#ffffff', 14), ...[0.02, 0.3, 0.58, 0.84].map((y) => cy(0, y, 0, 0.315, 0.315, 0.035, '#3c4048', 14))]), bunt, { name: 'fass', ...faerb(['#2a62a8', '#c8432e', '#3b8f5a', '#e0a12c']) }]], hafen.fass, steh, F);

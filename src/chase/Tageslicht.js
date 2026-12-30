@@ -1,7 +1,7 @@
-import { BAHN, ST } from './Stadion.js?v=20261230110113';
+import { BAHN, ST } from './Stadion.js?v=20261230114937';
 import * as T from 'three';
-import { himmelFoto, himmelHdr } from '../world/Environment.js?v=20261230110113';
-import { LICHT, LICHTKARTE, SCHEINWERFER } from '../world/Wolkenschatten.js?v=20261230110113';
+import { himmelFoto, himmelHdr } from '../world/Environment.js?v=20261230114937';
+import { LICHT, LICHTKARTE, SCHEINWERFER } from '../world/Wolkenschatten.js?v=20261230114937';
 
 // Echtes Tageslicht in Apex City: Die Sonne wandert über den Himmel, Schatten, Farben und Spiegelungen wandern mit,
 // abends wird es golden, nachts leuchten Mond, Fenster, Laternen und Scheinwerfer.
@@ -14,7 +14,7 @@ export const stunde = (u) => (u < HELL ? 6 + u / HELL * 14 : (20 + (u - HELL) / 
 const jetzt = () => (UHR.fest >= 0 ? ausStunde(UHR.fest) : (Date.now() / 1000 % TAG_SEK) / TAG_SEK);
 const weich = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k;
 const bahn = (w, v) => v.set(Math.cos(w), Math.sin(w) * 0.73, Math.sin(w) * 0.683).normalize();
-const FARBE = { tief: new T.Color('#ff8a3c'), mond: new T.Color('#9db8ff'), hemiAbend: new T.Color('#e6b6b0'), hemiNacht: new T.Color('#3b4d92'), bodenNacht: new T.Color('#1b1a26'), dunstAbend: new T.Color('#d3947c'), dunstNacht: new T.Color('#0f1734'), regen: new T.Color('#7d8894') };
+const FARBE = { warm: new T.Color('#ffdca8'), tief: new T.Color('#ff7a2e'), mond: new T.Color('#9db8ff'), hemiAbend: new T.Color('#f0a9b4'), hemiNacht: new T.Color('#3b4d92'), bodenNacht: new T.Color('#1b1a26'), dunstAbend: new T.Color('#e8957c'), dunstNacht: new T.Color('#0f1734'), regen: new T.Color('#7d8894') };
 // Himmel aus zwei Fotos (Tag, Abendrot), gedreht zur echten Sonne, dazu gerechnete Nacht. HDR = Fassung für die Spiegelungen.
 const HIMMEL = `uniform sampler2D tTag, tAbend; uniform vec3 uSonne, uMond, uDunst; uniform vec4 uK; uniform vec2 uDreh; varying vec3 vDir;
 float hh(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -29,6 +29,8 @@ void main() { vec3 d = normalize(vDir); float u = atan(d.z, d.x) * 0.15915494 + 
   #ifndef HDR
   tg = mix(vec3(dot(tg, vec3(0.3, 0.59, 0.11))), tg, 1.12); l = dot(ab, vec3(0.3, 0.59, 0.11)); ab = mix(vec3(l), ab, 1.35);
   ab *= mix(vec3(1.0), vec3(0.72, 0.78, 1.05), smoothstep(0.15, 0.8, d.y)); ab *= mix(vec3(1.0), vec3(1.6, 0.86, 0.4), clamp(pow(zur, 5.0) * (0.6 + tief * 0.7) + tief * 0.3, 0.0, 1.0) * (0.4 + l * 0.8));
+  // Verlauf wie an einem Sommerabend: Orange am Rand, Rosa darüber, oben Blau; die Wolken des Fotos bleiben
+  vec3 ver = mix(mix(vec3(1.5, 0.72, 0.34), vec3(1.25, 0.6, 0.68), smoothstep(0.02, 0.22, d.y)), vec3(0.42, 0.52, 1.0), smoothstep(0.2, 0.75, d.y)); ver = mix(ver, vec3(1.9, 0.82, 0.26), pow(zur, 3.0) * (1.0 - smoothstep(0.05, 0.6, d.y)) * 0.85); ab = mix(ab, ver * (0.2 + 1.0 * dot(ab, vec3(0.3, 0.59, 0.11))), 0.75);
   #endif
   c = mix(ab, tg, uK.x);
   float hoch = pow(clamp(d.y, 0.0, 1.0), 0.5);
@@ -96,9 +98,9 @@ export class Tageslicht {
     this.uK.set(1 - abend, nacht, 1 - nacht, 0); this.kuppel.visible = !!this.himmelDa || nacht > 0.95; const az = azimut(this.sonne); this.uDreh.set(az - MITTE.tag, az - MITTE.abend); this.nacht = nacht; ABEND.value = nacht;
     // Sonne oder Mond: ein Licht mit Schatten, gewechselt wird, wenn beide dunkel sind
     const mond = hoehe < -0.05, l = this.licht.copy(mond ? this.mond : this.sonne); l.y = Math.max(l.y, 0.13); e.sunDir.copy(l.normalize());
-    const sI = mond ? 1.15 * weich(-0.05, -0.2, hoehe) : b.sonneI * weich(-0.04, 0.16, hoehe) * (1 - 0.1 * abend), I = this.drin ? b.sonneI : sI; e.sun.intensity = I * (1 - 0.6 * regen);
-    if (mond) e.sun.color.copy(FARBE.mond); else e.sun.color.copy(b.sonne).lerp(FARBE.tief, (1 - weich(0.04, 0.5, hoehe)) * 0.85); if (this.drin) e.sun.color.copy(b.sonne);
-    e.hemi.color.copy(b.hemi).lerp(FARBE.hemiAbend, A * 0.6).lerp(FARBE.hemiNacht, N); e.hemi.groundColor.copy(b.boden).lerp(FARBE.bodenNacht, N); e.hemi.intensity = mix(b.hemiI, 1.35, N);
+    const sI = mond ? 1.15 * weich(-0.05, -0.2, hoehe) : b.sonneI * weich(-0.04, 0.16, hoehe) * (1 + 0.2 * abend), I = this.drin ? b.sonneI : sI; e.sun.intensity = I * (1 - 0.6 * regen);
+    if (mond) e.sun.color.copy(FARBE.mond); else e.sun.color.copy(b.sonne).lerp(FARBE.warm, 0.35).lerp(FARBE.tief, (1 - weich(0.04, 0.5, hoehe)) * 0.9); if (this.drin) e.sun.color.copy(b.sonne);
+    e.hemi.color.copy(b.hemi).lerp(FARBE.hemiAbend, A * 0.6).lerp(FARBE.hemiNacht, N); e.hemi.groundColor.copy(b.boden).lerp(FARBE.bodenNacht, N); e.hemi.intensity = mix(b.hemiI * (1 + 0.18 * z), 1.35, N);
     f.color.copy(b.dunst).lerp(FARBE.dunstAbend, abend * 0.8).lerp(FARBE.dunstNacht, nacht).lerp(FARBE.regen, 0.6 * regen * (1 - 0.8 * nacht)); f.near = b.nah * (1 - 0.5 * regen); f.far = b.fern * (1 - 0.45 * regen);
     for (const q of b.berge) { q.u.uFog.value.copy(q.f).lerp(FARBE.dunstAbend, abend * 0.7).lerp(FARBE.dunstNacht, nacht); q.u.uDim.value = q.d * mix(1, 0.1, nacht); q.u.uSun.value.copy(e.sunDir); }
     g.exposure = b.hell * mix(1, 1.3, N); if (!(regen > 0)) g.renderer.toneMappingExposure = g.exposure;
