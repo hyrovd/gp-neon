@@ -1,15 +1,16 @@
-import { Tuer, blatt, zimmerBereit } from './Tuer.js?v=20261229171901';
+import { Tuer, blatt, zimmerBereit } from './Tuer.js?v=20261230110113';
 import * as THREE from 'three';
-import { buildBag, buildFigure } from './Figure.js?v=20261229171901';
-import { Flight } from './Flight.js?v=20261229171901';
-import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261229171901';
-import { halle } from './Halle.js?v=20261229171901';
-import { tresorDeko } from './Tresor.js?v=20261229171901';
-import { Passanten } from './Viertel.js?v=20261229171901';
-import { writeSave } from '../utils/storage.js?v=20261229171901';
-import { fotoAn, fotoLaden } from '../utils/foto.js?v=20261229171901';
-import { innenFertig, innenStoff } from './Raeume.js?v=20261229171901';
-import { Einbruch } from './Einbruch.js?v=20261229171901';
+import { buildBag, buildFigure } from './Figure.js?v=20261230110113';
+import { Flight } from './Flight.js?v=20261230110113';
+import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261230110113';
+import { halle } from './Halle.js?v=20261230110113';
+import { tresorDeko } from './Tresor.js?v=20261230110113';
+import { Passanten } from './Viertel.js?v=20261230110113';
+import { writeSave } from '../utils/storage.js?v=20261230110113';
+import { fotoAn, fotoLaden } from '../utils/foto.js?v=20261230110113';
+import { innenFertig, innenStoff } from './Raeume.js?v=20261230110113';
+import { Einbruch } from './Einbruch.js?v=20261230110113';
+import { Stil } from './Stil.js?v=20261230110113';
 
 // "Der große Coup": hinfahren, hineinlaufen, Kameras + Laser ausweichen, Tresor knacken, Taschen holen, mit dem Hubschrauber fliehen.
 // Die Räume liegen direkt im Gebäude (Außenhülle wird ausgeblendet, solange man drin ist). Keine Waffen, keine Verletzten.
@@ -39,7 +40,7 @@ export class Coup {
     this.card = false; this.open = this.c.id !== 'juwelier'; this.vaultN = this.c.id === 'casino' ? 'Lagerraum' : 'Tresor'; this.staff = () => true; this.diamond = 0; this.lockT = null; this.noise = 0; this.launched = 0; this.station = p.city.station; this.station?.open(0); this.place = p.city.places[this.c.id];
     this.lockS = this.d.lock + [0, 8, 16][level - 1]; this.delayS = this.d.delay + [0, 4, 13][level - 1]; this.phase = 'fahren'; this.inside = false; this.sus = 0; this.taken = 0; this.alarm = false; this.time = 0; this.hold = 0;
     this.group = new THREE.Group(); this.group.name = 'Coup'; p.game.scene.add(this.group);
-    this.#room(); this.#marker(); this.#ui(); this.leute = new Passanten(this); this.#ereignis(); this.ein = new Einbruch(this);
+    this.#room(); this.#marker(); this.#ui(); this.leute = new Passanten(this); this.#ereignis(); this.ein = new Einbruch(this); this.stil = new Stil(this);
     { const L = [...this.lights, this.hemi], frei = () => !this.inside && !p.tuer && !p.over && !this.gone; zimmerBereit(p, { raum: this.room, lampen: L, weiter: frei, licht: (an) => { if (!frei()) return; if (an) this.#lamps(true); else this.#lamps(false); this.room.visible = an || !!this.spaeht; } }).then(() => { this.raumFertig = true; }); }
     // Auto steht so, dass die Fahrt zum Ziel nach vorn losgeht (auf der richtigen Spur)
     { const n = p.city.net, ph = p.player.physics, a = n.nearest(ph.position.x, ph.position.z), q = n.at(a.e, a.s), s = (this.place.x - q.x) * q.dx + (this.place.z - q.z) * q.dz > 0 ? 1 : -1, o = n.at(a.e, a.s, -2.6 * s); ph.reset(new THREE.Vector3(o.x, 0, o.z), q.yaw + (s > 0 ? 0 : Math.PI)); p.player.syncVisual(0); }
@@ -80,7 +81,7 @@ export class Coup {
     ] });
   }
   #safeFilm() {
-    const P = this.p, a = this.world(this.vx, this.zB), y = this.room.position.y;
+    const P = this.p, a = this.world(this.vx, this.zB), y = this.room.position.y; this.stil.gold();
     P.cine.play({ lock: true, end: () => { P.crew.walker.object.visible = true; P.banner(`${this.vaultN.toUpperCase()} OFFEN!`, this.alarm ? 'Der Alarm läuft schon. Schnapp dir was und raus!' : `Noch ist es still. In ${Math.round(this.lockT ?? 0)} s meldet das Zeitschloss Alarm!`, 3.2); }, shots: [
       { t: 1.4, k: 1, tick: (dt) => { this.wheel.rotation.z -= dt * 5; }, cam: (u, o) => { o.pos.set(a.x - 1.3 + u * 0.4, y + 1.9, a.z + 1.9); o.look.set(a.x, y + 1.75, a.z); o.fov = 42; } },
       { t: 2.2, k: 0.8, start: () => { P.crew.walker.object.visible = false; }, skip: () => { P.crew.walker.object.visible = true; }, cam: (u, o) => { o.pos.set(a.x + 1.0 - u * 1.2, y + 0.7 + u * 0.8, a.z + 4.0 - u * 2.2); o.look.set(a.x + u * 0.8, y + 1.5, a.z - 2); o.fov = 52; } },
@@ -292,7 +293,7 @@ export class Coup {
 
   // zu zweit: Ereignis vom Freund
   net(t, a) {
-    const P = this.p, D = P.duo, n = D.name; if (this.ein.net(t, a)) return;
+    const P = this.p, D = P.duo, n = D.name; if (this.ein.net(t, a) || this.stil.net(t, a)) return;
     if (t === 'card' && !this.card) { this.card = true; this.cardM.visible = false; P.game.audio.coin?.(); P.banner('KARTE!', `${n} hat die Schlüsselkarte`, 2); }
     else if (t === 'safe' && !this.opened) { this.opened = true; this.vsolid.off = true; this.cancelSafe(); if (this.inside) this.phase = 'beute'; if (D.host && !this.alarm) this.lockT = this.lockS; P.game.audio.fanfare?.(); P.banner(`${this.vaultN.toUpperCase()} OFFEN!`, `${n} hat das Schloss geknackt`, 2.4); }
     else if (t === 'bag') { const b = this.bags[Math.round(+a[0])]; if (!b) return; if (!b.taken) { b.taken = true; b.g.children.forEach((o) => { o.visible = false; }); } if (!b.zahl) { b.zahl = true; this.taken = Math.min(this.c.bags, this.taken + 1); } }
@@ -306,7 +307,7 @@ export class Coup {
   }
   netDoor(k) { if (this.station && Math.abs((this.doorK || 0) - k) > 0.004) this.station.open(this.doorK = k); }
   get load() { return this.p.duo ? this.mine : this.carries; }
-  #reset() { this.leute.ruhe(); for (const g of this.guards) g.down = g.grabs = 0; this.phase = this.inside ? this.phase : 'fahren'; this.alarm = false; this.sus = 0; this.launched = 0; this.wait = null; this.freeT = 0; this.nextT = 0; this.mark.visible = !this.inside; }
+  #reset() { this.leute.ruhe(); this.stil.neu(); for (const g of this.guards) g.down = g.grabs = 0; this.phase = this.inside ? this.phase : 'fahren'; this.alarm = false; this.sus = 0; this.launched = 0; this.wait = null; this.freeT = 0; this.nextT = 0; this.mark.visible = !this.inside; }
 
   #alarm(why, net = false) {
     if (this.alarm) return; this.alarm = true; const duo = this.p.duo; if (duo) { if (!net) duo.send('alarm', why); duo.endTalk(); } this.alarmT = 0; this.lockT = null; this.dispT = this.delayS; const P = this.p; this.cancelSafe();
@@ -379,7 +380,7 @@ export class Coup {
   get title() { if (this.flight && this.p.crew.aloft) return this.flight.title; return { fahren: this.c.name, schleichen: this.card || this.ein.imGang ? this.vaultN : 'Schlüsselkarte', beute: this.taken ? `Beute: ${this.loot}` : 'Beute holen', flucht: `${this.d.plane ? 'Flugzeug' : 'Hubschrauber'} · ${this.loot} Coins` }[this.phase] || ''; }
 
   update(dt) {
-    const P = this.p, W = P.crew.walker.physics.position, film = P.cine.locked && !P.duo, D = P.duo; this.calmT = Math.max(0, (this.calmT || 0) - dt); this.talkCd = Math.max(0, this.talkCd - dt); this.time += film || this.ein.auf ? 0 : dt; this.ein.update(dt, film); if (this.alarm && !film) this.alarmT += dt;
+    const P = this.p, W = P.crew.walker.physics.position, film = P.cine.locked && !P.duo, D = P.duo; this.calmT = Math.max(0, (this.calmT || 0) - dt); this.talkCd = Math.max(0, this.talkCd - dt); this.time += film || this.ein.auf ? 0 : dt; this.ein.update(dt, film); this.stil.update(dt, film); if (this.alarm && !film) this.alarmT += dt;
     this.#dispatch(film ? dt * 0.5 : dt); this.leute.update(dt);
     if (this.alarm && this.alarmT < 40 && (this.bellT = (this.bellT || 0) - dt) <= 0) { this.bellT = 0.42; this.bellK = !this.bellK; const e = this.inside ? 0 : W.distanceTo(this.door); if (e < 90) P.game.audio.alarmBell?.(this.bellK, 1 - e / 90); }
     if (this.tipp && !film && !this.inside && P.player.physics.position.distanceTo(this.door) < 48) { P.banner('GUT ZU WISSEN', this.tipp, 4); this.tipp = null; }
@@ -410,7 +411,7 @@ export class Coup {
     if (D && D.d?.sus > this.sus + 0.05 && D.mateInside) this.mateSus = D.d.sus; else this.mateSus = 0;
     for (const g of this.guards) { const q = this.#guardTick(g, film ? 0 : dt, x, z, duck, run, zone); if (!D || !this.#talker(g)) seen = Math.max(seen, q || 0); }   // wer gerade redet oder abgelenkt ist, schöpft keinen Verdacht
     this.sight = seen ? 'seen' : camSeen ? 'cam' : this.noise > 0.05 || this.guards.some((g) => g.hear > 0.3) ? 'heard' : duck ? 'quiet' : this.open && !zone ? 'blend' : 'ok';
-    for (const l of this.lasers) { const f = ((this.time + l.ph) % l.per) / l.per; l.on = f < this.d.on && !this.ein.dunkel; l.g.visible = l.on || (!this.ein.dunkel && f > 0.93 && Math.floor(this.time * 30) % 2 === 0); if (l.on && !film && Math.abs(x - l.x) < 0.38 && z < this.zA && z > this.zB) this.#alarm('Du hast einen Laser berührt!'); }
+    for (const l of this.lasers) { const f = ((this.time + l.ph) % l.per) / l.per; l.on = f < this.d.on && !this.ein.dunkel; l.g.visible = l.on || (!this.ein.dunkel && f > 0.93 && Math.floor(this.time * 30) % 2 === 0); if (!film) this.stil.laser(l, x, z, f, l.on); if (l.on && !film && Math.abs(x - l.x) < 0.38 && z < this.zA && z > this.zB) this.#alarm('Du hast einen Laser berührt!'); }
     if (!film) this.sus = Math.max(0, Math.min(1, this.sus + (seen || camSeen ? dt * this.d.see * (duck ? 0.7 : 1) * (seen || 0.65) : this.safe ? 0 : -dt * 0.12))); if (this.sus >= 1 && !this.alarm) this.#alarm(this.guards.some((g) => g.see > 0.3) ? 'Der Wachmann hat dich entdeckt!' : camSeen ? 'Eine Kamera hat dich gesehen!' : 'Jemand hat Verdacht geschöpft!');
     const red = this.alarm && Math.sin(this.time * 9) > 0; for (const l of this.lights) l.color.set(red ? '#ff3a2a' : '#ffe9c8');
     if (this.phase === 'beute' && this.swing !== false) this.vdoor.rotation.y += (1.9 - this.vdoor.rotation.y) * Math.min(1, dt * 2.2);
@@ -493,9 +494,9 @@ export class Coup {
   #carry() { if (this.back) return; const b = this.back = this.p.crew.coupBag = buildBag(); b.scale.setScalar(1.15); b.position.set(0, 0.2, -0.24); this.p.crew.walker.fig.chest.add(b); }
 
   #win(net = false) {
-    this.phase = 'fertig'; const P = this.p, g = P.game, D = P.duo; if (D && !net) D.send('win'); const half = D && P.crew.mode === 'spec', n = Math.round(this.loot / (half ? 2 : 1)), full = this.taken >= this.c.bags, sv = g.save.pursuit ||= { escapes: 0, best: 0, bestTime: 0, level: 1 }; P.earn(n, `${this.c.name}: ${n} Coins Beute`);
+    this.phase = 'fertig'; const P = this.p, g = P.game, D = P.duo; if (D && !net) D.send('win'); const half = D && P.crew.mode === 'spec', n = Math.round(this.loot / (half ? 2 : 1)), full = this.taken >= this.c.bags, sv = g.save.pursuit ||= { escapes: 0, best: 0, bestTime: 0, level: 1 }; P.earn(n, `${this.c.name}: ${n} Coins Beute`); const stil = this.stil.ergebnis(n); if (stil.bonus) P.earn(stil.bonus, `Stil-Bonus: ${stil.bonus} Coins`);
     const mayUp = !D || (sv.coup || 1) >= this.level, next = mayUp && this.level < COUPS.length && (sv.coup || 1) <= this.level; if (mayUp) sv.coup = Math.max(sv.coup || 1, Math.min(COUPS.length, this.level + 1)); sv.done = { ...(sv.done || {}), [this.c.id]: Math.max(sv.done?.[this.c.id] ?? -1, this.diff) }; writeSave(g.save); P.over = true; P.setStars(0); g.audio.fanfare();
-    const html = `<h2 class="win">COUP GESCHAFFT!</h2><p class="pu-res-sub">${this.c.icon} ${this.c.name} · ${this.d.icon} ${this.d.name}${full ? ' · Alles mitgenommen!' : ''}${D ? ` · Zu zweit mit ${D.name.replace(/[<>&"]/g, '')}${half ? ' (halbe Beute)' : ''}` : ''}${next ? ` · Neu frei: ${COUPS[this.level].name}` : ''}</p>${this.ein.news}
+    const html = `<h2 class="win">COUP GESCHAFFT!</h2><p class="pu-res-sub">${this.c.icon} ${this.c.name} · ${this.d.icon} ${this.d.name}${full ? ' · Alles mitgenommen!' : ''}${D ? ` · Zu zweit mit ${D.name.replace(/[<>&"]/g, '')}${half ? ' (halbe Beute)' : ''}` : ''}${next ? ` · Neu frei: ${COUPS[this.level].name}` : ''}</p>${this.ein.news}${this.stil.html(stil)}
       <div class="pu-res-grid"><div><b>${this.taken}/${this.c.bags}${this.diamond ? ' 💎' : ''}</b><small>Taschen</small></div>${this.flight ? `<div><b>${this.flight.hit}/${this.flight.rings.length}</b><small>Ringe</small></div>` : ''}<div><b>${Math.round(this.time)} s</b><small>Zeit</small></div><div><b>+${P.coins}</b><small>Coins verdient</small></div></div>
       <div class="pu-res-btns">${this.level < COUPS.length ? '<button class="btn cyan" data-pu="next">Nächster Coup</button>' : ''}<button class="btn ${this.level < COUPS.length ? 'ghost' : 'cyan'}" data-pu="again">Nochmal</button><button class="btn ghost" data-pu="menu">Menü</button></div>`;
     const show = () => P.result(html, { next: () => { sv.playCoup = this.level + 1; writeSave(g.save); g.startPursuit(true); } });
@@ -503,5 +504,5 @@ export class Coup {
   }
 
   draw(x, H, k, time) { this.ein.draw(x, H, k); if (this.flight && this.p.crew.aloft) return this.flight.draw(x, H, k); const t = this.target; if (!t || this.inside) return; x.strokeStyle = x.fillStyle = '#ffd23a'; x.lineWidth = 3; x.beginPath(); x.arc((t.x + H) * k, (t.z + H) * k, 5 + (time * 6) % 6, 0, 7); x.stroke(); x.beginPath(); x.arc((t.x + H) * k, (t.z + H) * k, 4, 0, 7); x.fill(); }
-  dispose() { this.ein.dispose(); this.flight?.dispose(); this.station?.open(0); this.place.zu?.(0); this.p.city.group.visible = true; this.place.group.visible = true; this.group.removeFromParent(); this.el.remove(); this.susEl.remove(); this.group.traverse((o) => { o.geometry?.dispose?.(); }); }
+  dispose() { this.ein.dispose(); this.stil.dispose(); this.flight?.dispose(); this.station?.open(0); this.place.zu?.(0); this.p.city.group.visible = true; this.place.group.visible = true; this.group.removeFromParent(); this.el.remove(); this.susEl.remove(); this.group.traverse((o) => { o.geometry?.dispose?.(); }); }
 }

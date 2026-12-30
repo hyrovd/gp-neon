@@ -31,11 +31,11 @@ export class Luft {
     this.schwarm = new T.InstancedMesh(g2, vogelMaterial(u2), m); this.schwarm.frustumCulled = false; G.add(this.schwarm);
     // --- Blätter: Kasten um die Kamera, alles im Shader
     const B = ultra ? 420 : 200, bl = new T.InstancedBufferGeometry(); bl.setAttribute('position', new T.Float32BufferAttribute([-0.05, 0, 0, 0, 0, 0.09, 0.05, 0, 0, -0.05, 0, 0, 0.05, 0, 0, 0, 0, -0.07], 3)); const o = new Float32Array(B * 4); for (let i = 0; i < o.length; i++) o[i] = h1(i * 1.31 + 7); bl.setAttribute('aO', new T.InstancedBufferAttribute(o, 4)); bl.instanceCount = B;
-    this.uC = { value: new T.Vector3() }; const mb = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { uT: this.uT, uC: this.uC }, vertexShader: `uniform float uT; uniform vec3 uC; attribute vec4 aO; varying vec3 vC; varying float vA;
+    this.uL = { value: 0 }; this.uH = { value: 1 }; this.uC = { value: new T.Vector3() }; const mb = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { uT: this.uT, uC: this.uC, uL: this.uL, uH: this.uH }, vertexShader: `uniform float uT, uL; uniform vec3 uC; attribute vec4 aO; varying vec3 vC; varying float vA;
       void main() { vec3 B = vec3(46.0, 14.0, 46.0); vec3 q = aO.xyz * B; q.y -= uT * (0.55 + aO.w * 0.5); q.x += uT * 0.7 + sin(uT * 1.3 + aO.w * 40.0) * 0.7; q.z += sin(uT * 1.1 + aO.x * 50.0) * 0.6; vec3 o = vec3(uC.x - 23.0, -0.05, uC.z - 23.0); q = mod(q - o, B) + o;
       float a = uT * (1.5 + aO.w * 3.0) + aO.x * 30.0, b = aO.y * 6.28; vec3 p = position * (0.7 + aO.z); p = vec3(p.x, p.z * sin(a), p.z * cos(a)); p = vec3(p.x * cos(b) - p.z * sin(b), p.y + p.x * sin(a * 0.7) * 0.6, p.x * sin(b) + p.z * cos(b));
-      float d = distance(q.xz, uC.xz); vA = (1.0 - smoothstep(16.0, 22.5, d)) * smoothstep(0.7, 1.6, distance(q, uC)); p *= vA; vC = mix(vec3(0.42, 0.5, 0.12), aO.w > 0.6 ? vec3(0.78, 0.38, 0.08) : vec3(0.72, 0.62, 0.14), aO.z); gl_Position = projectionMatrix * viewMatrix * vec4(q + p, 1.0); }`,
-      fragmentShader: 'varying vec3 vC; varying float vA; void main() { if (vA < 0.02) discard; gl_FragColor = vec4(vC, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+      float d = distance(q.xz, uC.xz); vA = (1.0 - smoothstep(16.0, 22.5, d)) * smoothstep(0.7, 1.6, distance(q, uC)) * step(fract(aO.w * 7.3 + aO.x), uL * 0.45); p *= vA; vC = mix(vec3(0.42, 0.5, 0.12), aO.w > 0.6 ? vec3(0.78, 0.38, 0.08) : vec3(0.72, 0.62, 0.14), aO.z); gl_Position = projectionMatrix * viewMatrix * vec4(q + p, 1.0); }`,
+      fragmentShader: 'uniform float uH; varying vec3 vC; varying float vA; void main() { if (vA < 0.02) discard; gl_FragColor = vec4(vC * uH, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
     this.blatt = new T.Mesh(bl, mb); this.blatt.frustumCulled = false; G.add(this.blatt);
     // --- Dampf: weiche Scheiben, die aus Gullys aufsteigen (an Kreuzungen der Innenstadt)
     const orte = []; for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) if (h1(i * 13 + j * 7) < 0.45) orte.push([-300 + i * 100 + 3.6, -200 + j * 100 - 9]); const K = 14, dg = new T.InstancedBufferGeometry(); dg.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); const d = new Float32Array(orte.length * K * 4); orte.forEach(([x, z], a) => { for (let i = 0; i < K; i++) d.set([x, z, i / K, h1(a * 9 + i)], (a * K + i) * 4); }); dg.setAttribute('aO', new T.InstancedBufferAttribute(d, 4)); dg.instanceCount = orte.length * K;
@@ -45,6 +45,7 @@ export class Luft {
   }
   update(dt) {
     const P0 = this.P, cam = P0.game.camera.position, t = this.t += Math.min(dt, 0.1); this.uT.value = t; this.u2.value = t * 0.45; this.uC.value.copy(cam); this.G.visible = !P0.coup?.inside;
+    { const x = cam.x, z = cam.z, wald = cam.y < 60 && z < 440 && z > -780 && x < 600 && x > -545; this.uL.value += ((wald ? 1 : 0) - this.uL.value) * Math.min(1, dt * 1.5); this.uH.value = 1 - 0.9 * (P0.game.env?.nachtK || 0); }   // Blätter nur, wo Bäume stehen, und nachts nicht leuchtend
     if (!this.G.visible) return; const pp = P0.player.physics.position, wk = P0.crew?.mode === 'foot' ? P0.crew.walker.physics.position : pp; let i = 0;
     for (const g of this.gruppen) {
       const d = Math.hypot(wk.x - g.x, wk.z - g.z); if (!g.weg && d < (wk === pp ? 13 : 5.5)) { g.weg = 0.001; g.rx = (g.x - wk.x) / (d || 1); g.rz = (g.z - wk.z) / (d || 1); if (d < 13) P0.game.audio.flatter?.(); }

@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person, fotoNachFarbe } from './Figure.js?v=20261229171901';
-import { Tricks } from './Tricks.js?v=20261229171901';
-import { fotoStoff } from '../utils/foto.js?v=20261229171901';
+import { buildFigure, person, fotoNachFarbe } from './Figure.js?v=20261230110113';
+import { Tricks } from './Tricks.js?v=20261230110113';
+import { fotoStoff } from '../utils/foto.js?v=20261230110113';
 const ZIP_FOTO = { '#8a6a45': 'bretter', '#6f6a62': 'fels', '#3a3f4a': 'fabrikblech' };
-import { writeSave } from '../utils/storage.js?v=20261229171901';
+import { writeSave } from '../utils/storage.js?v=20261230110113';
 
 // Zweiter Teil der Aktivitäten: Pizza, Straßenrennen, Kart, Skatepark, Zipline, goldene Helme und Tagesaufträge.
 const T = THREE, V = new T.Vector3(), PI = Math.PI;
@@ -49,9 +49,10 @@ export function mehrBauen(city, L) {
   const tafel = (t, bg, fg) => { const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, 1024, 160); x.fillStyle = fg; x.font = 'italic 900 112px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 512, 86, 980); const q = new T.CanvasTexture(c); q.colorSpace = T.SRGBColorSpace; q.anisotropy = 8; return new T.MeshBasicMaterial({ map: q }); };
   const band = (P, n, i0, i1, y, c, von = 0, bis = n) => { const p = []; for (let i = von; i < bis; i++) { const a = P[i % n], b = P[(i + 1) % n], q = (o, l) => [o.x - o.dz * l, y, o.z + o.dx * l]; p.push(...q(a, i0), ...q(b, i0), ...q(b, i1), ...q(a, i0), ...q(b, i1), ...q(a, i1)); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return bunt(g, c); };
   if (L.kart) {
-    const { P, n } = KB, h = KBREIT / 2, l = [bunt(new T.PlaneGeometry(KA.hx * 2, KA.hz * 2).rotateX(-PI / 2).translate(0, 0.02, 0), '#5f8f4a'), band(P, n, -h - 1.4, h + 1.4, 0.03, '#8d8f8a'), band(P, n, -h, h, 0.045, '#33363c')];
+    const { P, n } = KB, h = KBREIT / 2, wiese = fotoStoff(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1 }), 'stadt', 'gras', { m: 3.2, k: 1, r: 1 }), l = [band(P, n, -h - 1.4, h + 1.4, 0.03, '#8d8f8a'), band(P, n, -h, h, 0.045, '#33363c')];
     for (let i = 0; i < n; i += 1) { const c = i % 2 ? '#e2182c' : '#f4f4f0'; if (Math.abs(P[i].k) > 0.035) for (const s of [-1, 1]) l.push(band(P, n, s * h, s * (h + 0.6), 0.055, c, i, i + 1)); }
     const a = P[KSTART]; for (let i = 0; i < 14; i++) for (let j = 0; j < 2; j++) l.push(bunt(new T.PlaneGeometry(0.5, 0.5).rotateX(-PI / 2).translate(-3.25 + i * 0.5, 0.06, j * 0.5).rotateY(a.yaw).translate(a.x, 0, a.z), (i + j) % 2 ? '#ffffff' : '#15171c')); an(l, matt, KA.x, KA.z, false);
+    an([bunt(new T.PlaneGeometry(KA.hx * 2, KA.hz * 2).rotateX(-PI / 2).translate(0, 0.02, 0), '#7fa860')], wiese, KA.x, KA.z, false);
     // Reifenstapel an den Kurven und am Rand, Zelt, Startbogen
     const f = [], reifen = new T.TorusGeometry(0.3, 0.13, 7, 12).rotateX(PI / 2), M = new T.Matrix4(), R = []; for (let x = -KA.hx; x <= KA.hx; x += 1.3) for (const s of [-1, 1]) R.push([x, s * KA.hz]); for (let z = -KA.hz; z <= KA.hz; z += 1.3) { R.push([KA.hx, z]); if (Math.abs(z) > 5) R.push([-KA.hx, z]); }
     for (let i = 0; i < n; i++) if (Math.abs(P[i].k) > 0.07) { const s = P[i].k > 0 ? 1 : -1, x = P[i].x - P[i].dz * s * (h + 1.9), z = P[i].z + P[i].dx * s * (h + 1.9); if (P.every((q) => Math.hypot(q.x - x, q.z - z) > h + 1.2)) R.push([x, z]); }

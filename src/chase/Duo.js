@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildFigure } from './Figure.js?v=20261229171901';
-import { nameTag } from '../online/Friends.js?v=20261229171901';
-import { validAvatar } from '../utils/avatar.js?v=20261229171901';
+import { buildFigure } from './Figure.js?v=20261230110113';
+import { nameTag } from '../online/Friends.js?v=20261230110113';
+import { validAvatar } from '../utils/avatar.js?v=20261230110113';
 
 // Der große Coup ZU ZWEIT. Läuft über denselben Raum wie die Freunde-Rennen:
 //  d  = mein Zustand (Position, Auto, Haltung …), ev = wichtige Ereignisse (werden wiederholt, bis sie angekommen sind),
@@ -13,7 +13,7 @@ const MODES = ['car', 'foot', 'ride', 'fly', 'plane', 'boat', 'cuffed', 'out'];
 const POSES = [null, 'crouch', 'jump', 'land', 'work', 'pickup', 'prone', 'door', 'carIn', 'sit', 'vault', 'talk', 'free', 'kneelCuffed', 'cheer', 'sit', 'dance', 'ski', 'skiTuck', 'skiAir', 'drink', 'flail'];
 const FAR = 12000;   // Zimmer und Skipark liegen weit außerhalb der Stadt
 const OFF = ['off', 'run', 'back', 'late', 'watch', 'down'];
-const EVENTS = ['card', 'safe', 'bag', 'lose', 'dia', 'alarm', 'grab', 'talkend', 'reset', 'park', 'heli', 'fleet', 'course', 'win', 'lost', 'free', 'stars', 'esc', 'jam', 'left', 'noise', 'strom', 'laut', 'innen', 'hinten', 'klau', 'f1', 'akt'];
+const EVENTS = ['card', 'safe', 'bag', 'lose', 'dia', 'alarm', 'grab', 'talkend', 'reset', 'park', 'heli', 'fleet', 'course', 'win', 'lost', 'free', 'stars', 'esc', 'jam', 'left', 'noise', 'strom', 'laut', 'innen', 'hinten', 'klau', 'f1', 'akt', 'muenze'];
 const SEND = 1 / 14, FREE_S = 45;
 export const LINES = ['Schöne Uhr haben Sie da!', 'Wie lange geht Ihre Schicht noch?', 'Wissen Sie, wo die Toilette ist?', 'Ist das hier immer so ruhig?', 'Mein Onkel war auch Wachmann!', 'Haben Sie das Spiel gestern gesehen?', 'Ganz schön warm hier drin, oder?', 'Welches Auto fahren Sie so?'];
 const ANSWERS = ['Hm, ja. Danke.', 'Noch drei Stunden …', 'Da hinten links.', 'Meistens schon.', 'Ach, wirklich?', 'Klar, was für ein Tor!', 'Kann man so sagen.', 'Einen alten Kombi.'];

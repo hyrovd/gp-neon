@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { modellLader } from '../utils/foto.js?v=20261229171901';
-import { ABEND } from './Tageslicht.js?v=20261229171901';
+import { modellLader } from '../utils/foto.js?v=20261230110113';
+import { ABEND } from './Tageslicht.js?v=20261230110113';
 
 // Echte Hausmodelle (CC BY 4.0, Quellen in assets/models/haus/QUELLEN.txt). Je Turm der Stadt das Modell, das von der Größe am besten passt; nah genau, weit weg einfach.
 // Name -> [Meter je Einheit, Obergrenze der Höhe]
@@ -44,7 +44,7 @@ export function echteHaeuser(city, L) {
   for (const t of L.towers) {
     const [x, z, w, d, h, tag] = t; if (tag || h < 7 || L.pads.some(([a, b]) => Math.hypot(a - x, b - z) < 32)) continue;
     const H = Math.max(h, city.roofAt(x, z)); let b = 1e9, bi = 0, br = 0;
-    M.forEach(({ m }, i) => { for (const r of [0, 1]) { const sx = (r ? d : w) / m[0], sz = (r ? w : d) / m[2], sy = H / m[1], s = Math.sqrt(sx * sz), k = Math.abs(Math.log(sx / sz)) * 1.1 + Math.abs(Math.log(sy / s)) + Math.abs(Math.log(s)) * 0.45 + hash(x + i * 7.7, z - i * 3.1) * 0.45 + je[i].length * 0.045 + (i === 10 ? 0.35 : 0); if (k < b) { b = k; bi = i; br = r; } } });
+    M.forEach(({ m }, i) => { for (const r of [0, 1]) { const sx = (r ? d : w) / m[0], sz = (r ? w : d) / m[2], sy = H / m[1], s = Math.sqrt(sx * sz), k = Math.abs(Math.log(sx / sz)) * 1.1 + Math.abs(Math.log(sy / s)) + Math.abs(Math.log(s)) * 0.45 + hash(x + i * 7.7, z - i * 3.1) * 0.45 + je[i].length * 0.045 + (i === 10 ? 0.35 : 0) + (HN[i] === 'ba3769' ? 99 : 0); if (k < b) { b = k; bi = i; br = r; } } });
     const dreh = !br && hash(z, x) < 0.5 ? 1 : -1, m = O.compose(P.set(x, -0.15, z), Q.setFromAxisAngle(up, br ? Math.PI / 2 : dreh > 0 ? 0 : Math.PI), Z.set(br ? d : w, H + 0.15, br ? w : d)).clone(); je[bi].push({ x, z, m, c: new THREE.Color(F[Math.floor(hash(x * 1.3, z) * F.length)]) }); weg.add(t); city.dachHoch?.(x, z, w, d, (u, v) => Math.max(3, (br ? M[bi].hk(-v, u) : M[bi].hk(u * dreh, v * dreh)) * (H + 0.15) - 0.15));
   }
   const mat = stoff(), S = je.map((l, i) => (l.length ? [M[i].nah, M[i].fern].map((g, k) => { const q = new THREE.InstancedMesh(g, mat, l.length); q.name = 'EchtHaus'; q.count = 0; q.frustumCulled = false; q.castShadow = !k; q.receiveShadow = true; q.setColorAt(0, l[0].c); city.group.add(q); return q; }) : null)), D = city.quality === 'ultra' ? 230 : city.quality === 'high' ? 170 : 100; let lx = 1e9, lz = 0;

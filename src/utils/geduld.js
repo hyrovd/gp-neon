@@ -16,7 +16,7 @@ export function geduldig(r) {
   r.renderBufferDirect = function (cam, scene, geo, mat, obj, group) {
     const z = r.getRenderTarget(), schatten = mat.isMeshDepthMaterial || mat.isMeshDistanceMaterial;   // Schatten werden jedes Bild neu gemalt; Spiegelbilder und Effekte müssen vollständig sein
     if (!schatten && ((mat.isShaderMaterial && !cam.isPerspectiveCamera) || (z && z.width > 4 && !wieBild(z)))) return malen.call(r, cam, scene, geo, mat, obj, group);
-    an = true; try { return malen.call(r, cam, scene, geo, mat, obj, group); } catch (e) { if (e !== HALT) throw e; r.ausgelassen++; } finally { an = false; }
+    an = true; try { malen.call(r, cam, scene, geo, mat, obj, group); obj.userData.fehlt = false; } catch (e) { if (e !== HALT) throw e; r.ausgelassen++; obj.userData.fehlt = true; } finally { an = false; }
   };
 }
 // Die Rechner fürs Himmelslicht einmal vorweg übersetzen und behalten. Sonst stellen sie sich hinter der ganzen Stadt an und das Bild steht so lange.

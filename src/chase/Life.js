@@ -1,20 +1,21 @@
-import { LAEDEN, Stadtteile } from './Stadtteile.js?v=20261229171901';
-import { Laden, angezogen, autohaus } from './Laden.js?v=20261229171901';
+import { LAEDEN, Stadtteile } from './Stadtteile.js?v=20261230110113';
+import { Laden, angezogen, autohaus } from './Laden.js?v=20261230110113';
 import * as THREE from 'three';
-import { Aufzuege } from './Hoehen.js?v=20261229171901';
-import { buildFigure, person, stillFigure } from './Figure.js?v=20261229171901';
-import { People } from './Venue.js?v=20261229171901';
-import { rng } from './NetCity.js?v=20261229171901';
-import { Ski, SKI_ORT, SKI_LEN } from './Ski.js?v=20261229171901';
-import { fein } from './Details.js?v=20261229171901';
-import { einrichten, wandBild } from './Raeume.js?v=20261229171901';
-import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad, festeTeile, startPunkt } from './Villa.js?v=20261229171901';
-import { writeSave } from '../utils/storage.js?v=20261229171901';
-import { Welt } from './Welt.js?v=20261229171901';
-import { vorwaermen } from '../utils/vorwaermen.js?v=20261229171901';
-import { lade } from '../ui/Lade.js?v=20261229171901';
-import { Tuer, blatt, tuerProbe } from './Tuer.js?v=20261229171901';
-import { Stadtleben } from './Stadtleben.js?v=20261229171901';
+import { Aufzuege } from './Hoehen.js?v=20261230110113';
+import { buildFigure, person, stillFigure } from './Figure.js?v=20261230110113';
+import { People } from './Venue.js?v=20261230110113';
+import { rng } from './NetCity.js?v=20261230110113';
+import { Ski, SKI_ORT, SKI_LEN } from './Ski.js?v=20261230110113';
+import { fein } from './Details.js?v=20261230110113';
+import { einrichten, wandBild } from './Raeume.js?v=20261230110113';
+import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad, festeTeile, startPunkt } from './Villa.js?v=20261230110113';
+import { writeSave } from '../utils/storage.js?v=20261230110113';
+import { Welt } from './Welt.js?v=20261230110113';
+import { vorwaermen } from '../utils/vorwaermen.js?v=20261230110113';
+import { lade } from '../ui/Lade.js?v=20261230110113';
+import { Tuer, blatt, tuerProbe } from './Tuer.js?v=20261230110113';
+import { Stadtleben } from './Stadtleben.js?v=20261230110113';
+import { NACHBARN } from './Viertel.js?v=20261230110113';
 
 // Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
 const T = THREE, ROOM_H = 3.4;
@@ -30,6 +31,8 @@ export const OUTFITS = [
   { name: 'Teamfarben' }, { name: 'Schwarz-Gold', shirt: '#15161b', trim: '#e8c34a', pants: '#15161b' }, { name: 'Sommer', shirt: '#ffd23a', trim: '#ff5b7a', pants: '#3d6fb0' },
   { name: 'Winter', shirt: '#d8dfe8', trim: '#c22a4a', pants: '#2b3a55' }, { name: 'Neon', shirt: '#27e7a0', trim: '#ff2e88', pants: '#1a1330' }, { name: 'Rot und Grün', shirt: '#b3162d', trim: '#ffffff', pants: '#1d4a34' },
 ];
+// Feste Türen in Apex City: müssen auf jeder Grafikstufe am selben Platz sein, sonst passt es zu zweit nicht (die Suche hängt von den Hausmodellen ab)
+const TUEREN = [['cafe', -127, -13.93, 0], ['shop', -179.5, -13.93, 0], ['shop', 110.5, 211.93, 3.142], ['disco', 173, 86.07, 0], ['flat', 161.5, -19.93, 0], ['auto', -227, -19.93, 0], ['flat', -338.52, 29.9, 3.142], ['flat', -240.39, -211.93, 0], ['cafe', 11.9, 455.5, -1.571], ['flat', 200.89, -336.06, 3.142], ['flat', 525.09, -9.94, 0], ['flat', 607.92, 86.47, -1.571], ['flat', 587.93, -174.42, -1.571]];
 const TALK = ['Schön, dass du vorbeikommst!', 'Bist du nicht der Star aus der Formel 1?', 'Heute ist ein guter Tag zum Skifahren.', 'Im Café gibt es den besten Kakao.', 'Hast du schon in der Disco getanzt?', 'Dein Auto ist ja richtig cool!'];
 
 export class Life {
@@ -191,23 +194,25 @@ export class Life {
       if (out.some((o) => Math.hypot(o.x - x, o.z - z) < gap) || avoid.some((o) => Math.hypot(o[0] - x, o[1] - z) < rand)) return null;
       return { x, z, nx: h.nx, nz: h.nz, yaw: Math.atan2(h.nx, h.nz) };
     };
-    // Apex City: Läden stehen in ihrem Viertel, der Rest sind Wohnungen
-    if (this.P.big) for (const [kind, wx, wz] of LAEDEN) {
+    // Apex City: feste Plätze, falls dort noch eine Wand steht. Sonst suchen: Läden in ihrem Viertel, der Rest sind Wohnungen
+    const fest = this.P.big && TUEREN.every(([, x, z, y]) => { const a = Math.sin(y), b = Math.cos(y); return C.isFree(x + a * 1.2, z + b * 1.2, 0.5) && !C.isFree(x - a * 0.9, z - b * 0.9, 0); }); if (fest) for (const [kind, x, z, yaw] of TUEREN) out.push({ x, z, nx: Math.sin(yaw), nz: Math.cos(yaw), yaw, kind });
+    if (this.P.big && !fest) for (const [kind, wx, wz] of LAEDEN) {
       const L = []; for (const e of n.edges) if (e.name !== 'tunnel') for (let s = 8; s < e.len - 8; s += 2.5) { const a = n.at(e, s, 0), d = Math.hypot(a.x - wx, a.z - wz); if (d < 110) L.push([d, e, s]); }
       L.sort((a, b) => a[0] - b[0]); let d = null; for (const [, e, s] of L) { d = pruef({ e, s }, 1, 13, 20) || pruef({ e, s }, -1, 13, 20); if (d) break; } if (d) out.push({ ...d, kind });
     }
-    for (let t = 0; t < 2600 && out.length < 15 && !C.extra; t++) { const q = n.randomSpot(8, r), d = pruef(q, r() < 0.5 ? -1 : 1, 48, 26); if (d) out.push(d); }
+    for (let t = 0; t < 2600 && out.length < 15 && !C.extra && !fest; t++) { const q = n.randomSpot(8, r), d = pruef(q, r() < 0.5 ? -1 : 1, 48, 26); if (d) out.push(d); }
     out.sort((a, b) => Math.hypot(a.x - pp.x, a.z - pp.z) - Math.hypot(b.x - pp.x, b.z - pp.z)); const seq = [this.site ? 'flat' : 'home', 'cafe', 'shop', 'auto', 'disco', 'flat', 'cafe', 'flat', 'flat', 'disco', 'shop', 'flat', 'cafe', 'flat', 'flat'];
     out.forEach((d, i) => { d.kind ||= this.P.big ? 'flat' : seq[i]; });
     if (this.site) { const v = this.site; for (let i = out.length - 1; i >= 0; i--) if (Math.hypot(out[i].x - v.x, out[i].z - v.z) < 22) out.splice(i, 1); out.unshift({ x: v.x, z: v.z, nx: Math.sin(v.yaw), nz: Math.cos(v.yaw), yaw: v.yaw, k: 1.25, kind: 'home' }); }
-    // Skilift: freie Stelle direkt neben der Straße
-    if (this.P.fc?.island) { let b = null; for (let t = 0; t < 900; t++) { const q = n.randomSpot(10, r), a = n.at(q.e, q.s, (r() < 0.5 ? -1 : 1) * (q.e.w / 2 + 4.6)), d = Math.hypot(a.x - pp.x, a.z - pp.z); if (d < 35 || !C.isFree(a.x, a.z, 3.1) || out.some((o) => Math.hypot(o.x - a.x, o.z - a.z) < 14)) continue; if (!b || d < b.d) b = { x: a.x, z: a.z, d, yaw: a.yaw }; } if (b) { this.lift = b; out.push({ ...b, nx: 0, nz: 0, kind: 'ski' }); } }
+    // Skifahren gibt es nur in Apex City, weil dort wirklich ein Berg steht (kein Lift ohne Berg am Straßenrand)
     // Apex City: der Skiberg am Nordrand. Die Tür ist der blaue Ring an der Talstation
     if (this.P.big) out.push({ x: SKI_ORT.x + 40, z: SKI_ORT.z + SKI_LEN + 11, yaw: 0, nx: 0, nz: 0, kind: 'ski' });
     return out;
   }
-  #sign(text, col) {
-    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 112; const c = cv.getContext('2d'); c.fillStyle = '#10131c'; c.fillRect(0, 0, 512, 112); c.strokeStyle = col; c.lineWidth = 9; c.strokeRect(8, 8, 496, 96); c.fillStyle = '#fff'; c.font = '800 54px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 256, 60);
+  // Liegt die Tür in einem Laden mit eigenem Schild? Dann kommt ihr Name genau dorthin, sonst hängen zwei Schilder voreinander
+  #laden(d) { for (const [k, p] of Object.entries(this.P.city.places || {})) for (const [a, b] of NACHBARN[k] || []) if (Math.abs(d.z - p.z) < 3 && d.x > p.x + a - 0.5 && d.x < p.x + b + 0.5) return { x: p.x + (a + b) / 2, z: p.z + 0.37, w: (b - a) * 0.86 + 0.04 }; return null; }
+  #sign(text, col, breit = 512) {
+    const cv = document.createElement('canvas'); cv.width = breit; cv.height = 112; const c = cv.getContext('2d'); c.fillStyle = '#10131c'; c.fillRect(0, 0, breit, 112); c.strokeStyle = col; c.lineWidth = 9; c.strokeRect(8, 8, breit - 16, 96); c.fillStyle = '#fff'; c.font = '800 54px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, breit / 2, 60);
     const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return new T.MeshBasicMaterial({ map: t, side: T.DoubleSide });
   }
   #doorMesh() {
@@ -219,7 +224,8 @@ export class Life {
         const s = new T.Mesh(new T.PlaneGeometry(4.4, 0.95), this.#sign('🎿 SKIPARK', '#7fd8ff')); s.material.side = T.FrontSide; s.position.set(0, 4.15, 0.02); g.add(s); const s2 = s.clone(); s2.rotation.y = Math.PI; s2.position.z = -0.02; g.add(s2);
       } else {
         for (const s of [-1, 1]) add(0.16, 2.8, 0.34, s * 0.86, 1.4, 0.1, frame); add(1.9, 0.18, 0.4, 0, 2.83, 0.12, frame); d.blatt = blatt(1.56, 2.6); d.blatt.position.set(0, 0.14, 0.05); g.add(d.blatt);
-        add(2.3, 0.14, 1.1, 0, 0.07, 0.55, step); const aw = add(2.5, 0.09, 1.15, 0, 3.02, 0.6, new T.MeshStandardMaterial({ color: col, roughness: 0.7 })); aw.rotation.x = 0.22; const s = new T.Mesh(new T.PlaneGeometry(2.7, 0.6), signs[d.kind] ||= this.#sign(`${K.icon} ${K.name}`, col)); s.position.set(0, 3.55, 0.2); g.add(s);
+        add(2.3, 0.14, 1.1, 0, 0.07, 0.55, step); const N = Math.abs(d.yaw) < 0.1 && this.#laden(d); if (N) { const k = d.k || 1, s = new T.Mesh(new T.PlaneGeometry(N.w / k, 0.76 / k), this.#sign(`${K.icon} ${K.name}`, col, Math.round(112 * N.w / 0.76))); s.position.set((N.x - d.x) / k, 3.98 / k, (N.z - d.z) / k); g.add(s); }
+        else { const aw = add(2.5, 0.09, 1.15, 0, 3.02, 0.6, new T.MeshStandardMaterial({ color: col, roughness: 0.7 })); aw.rotation.x = 0.22; const s = new T.Mesh(new T.PlaneGeometry(2.7, 0.6), signs[d.kind] ||= this.#sign(`${K.icon} ${K.name}`, col)); s.position.set(0, 3.55, 0.2); g.add(s); }
       }
       const ring = new T.Mesh(new T.RingGeometry(0.75, 0.95, 32).rotateX(-Math.PI / 2), rings[d.kind] ||= new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false, side: T.DoubleSide })); ring.position.set(0, 0.17, 1.5); if (d.kind === 'ski') ring.position.z = 2.2; g.add(ring);
       const K2 = d.k || 1, far = d.kind === 'ski' ? 2.2 : 1.5 * K2; g.scale.setScalar(K2); g.position.set(d.x, 0, d.z); g.rotation.y = d.yaw; this.group.add(g); d.g = g; d.sx = d.x + Math.sin(d.yaw) * far; d.sz = d.z + Math.cos(d.yaw) * far;

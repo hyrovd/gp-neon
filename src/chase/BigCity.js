@@ -1,17 +1,17 @@
 import * as THREE from 'three';
-import { echteHaeuser } from './Haeuser.js?v=20261229171901';
+import { echteHaeuser } from './Haeuser.js?v=20261230110113';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261229171901';
-import { buildingMaterial } from './City.js?v=20261229171901';
-import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261229171901';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261229171901';
-import { kranGeo, schiff } from './Hafen.js?v=20261229171901';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261229171901';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F, Fw, fotoSaat } from '../utils/foto.js?v=20261229171901';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261229171901';
-import { stadionPlan, stadionBauen } from './Stadion.js?v=20261229171901';
-import { mehrPlan, mehrBauen } from './AktivMehr.js?v=20261229171901';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261229171901';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261230110113';
+import { buildingMaterial } from './City.js?v=20261230110113';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261230110113';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261230110113';
+import { kranGeo, schiff } from './Hafen.js?v=20261230110113';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume } from './Details.js?v=20261230110113';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F, Fw, fotoSaat } from '../utils/foto.js?v=20261230110113';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261230110113';
+import { stadionPlan, stadionBauen } from './Stadion.js?v=20261230110113';
+import { mehrPlan, mehrBauen } from './AktivMehr.js?v=20261230110113';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261230110113';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -30,6 +30,9 @@ const RUNWAY = { x: -790, z: -20, w: 38, l: 640 };
 // Gipfel: x, z, Höhe, Radius
 const PEAKS = [[420, -660, 165, 230], [250, -840, 130, 200], [720, -640, 150, 200], [560, -880, 150, 220], [60, -780, 80, 180], [830, -420, 70, 140], [365, -485, 95, 135], [-380, -690, 34, 110], [-640, -640, 48, 140], [-480, -870, 70, 170], [-120, -560, 26, 90]];
 
+// Strand: ab der Linie STRAND(x) fällt der Sand flach ins Meer ab. SAND = so weit (m) kann man hineinlaufen
+const STRAND = (x) => 565 + 14 * Math.sin(x * 0.011) + 8 * Math.sin(x * 0.027 + 2), SAND = 10;
+const strandHoch = (x, z) => { const d = z - STRAND(x); return d <= 0 ? 0 : d < SAND ? -2.35 * (d / SAND) ** 1.15 : -2.35 - (d - SAND) * 0.35; };
 const shore = (x, z) => Math.min(565 + 14 * Math.sin(x * 0.011) + 8 * Math.sin(x * 0.027 + 2) - z, x + 935 + 9 * Math.sin(z * 0.017), 885 - x, z + 945 + 10 * Math.sin(x * 0.013));   // + = Land
 const zone = (x, z) => (x > 640 && z > -90 ? 'hafen' : x < -545 && Math.abs(z) < 420 ? 'flug' : z > 400 ? 'strand' : z < -395 && x < -70 ? 'villa' : z < -375 ? 'berg' : Math.abs(x) < 306 && Math.abs(z) < 206 ? 'city' : 'mitte');
 
@@ -86,7 +89,7 @@ function layout() {
   };
   const grid = new Uint8Array(NC * NC), roof = new Float32Array(NC * NC);
   const sx = new Float64Array(NC), sz = new Float64Array(NC), sn = new Float64Array(NC);   // Uferlinien nur einmal pro Spalte/Zeile
-  for (let i = 0; i < NC; i++) { const x = (i + 0.5) * CELL - H; sx[i] = 565 + 14 * Math.sin(x * 0.011) + 8 * Math.sin(x * 0.027 + 2); sn[i] = 945 + 10 * Math.sin(x * 0.013); sz[i] = 935 + 9 * Math.sin(x * 0.017); }
+  for (let i = 0; i < NC; i++) { const x = (i + 0.5) * CELL - H; sx[i] = STRAND(x) + SAND; sn[i] = 945 + 10 * Math.sin(x * 0.013); sz[i] = 935 + 9 * Math.sin(x * 0.017); }
   for (let j = 0; j < NC; j++) for (let i = 0; i < NC; i++) { const x = (i + 0.5) * CELL - H, z = (j + 0.5) * CELL - H, o = j * NC + i; if (z > sx[i] || x + sz[j] < 0 || x > 885 || z + sn[i] < 0) { grid[o] = 3; continue; } if (z < -330) { const h = height(x, z); roof[o] = h; if (h > 0.9) grid[o] = 2; } }
   // gedrehtes Rechteck: prüfen / eintragen
   const cells = (x, z, w, d, yaw, fn) => { const c = Math.cos(yaw), s = Math.sin(yaw), q = Math.hypot(w, d) / 2 + 1; for (let j = Math.floor((z - q + H) / CELL); j <= (z + q + H) / CELL; j++) for (let i = Math.floor((x - q + H) / CELL); i <= (x + q + H) / CELL; i++) { const dx = (i + 0.5) * CELL - H - x, dz = (j + 0.5) * CELL - H - z; if (Math.abs(dx * c - dz * s) <= w / 2 && Math.abs(dx * s + dz * c) <= d / 2) { if (i < 0 || j < 0 || i >= NC || j >= NC || fn(j * NC + i, (i + 0.5) * CELL - H, (j + 0.5) * CELL - H) === false) return false; } } return true; };
@@ -249,8 +252,10 @@ export class BigCity extends NetCity {
     const fo = fotoAn('stadt'), fk = fotoKey('stadt'); mat.customProgramCacheKey = () => 'bigBoden' + fk;
     mat.onBeforeCompile = (sh) => {
       worldPos(sh); sh.uniforms.uMap = { value: this.mapTex };
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; uniform sampler2D uMap; ${NOISE}${fo ? fotoGlsl('stadt') : ''}`).replace('#include <color_fragment>', `#include <color_fragment>
-        { ${fo ? 'vec3 bas = diffuseColor.rgb; fotoWelt(vWp, cross(dFdx(vWp), dFdy(vWp)));' : ''} vec2 p = vWp.xz; if (texture2D(uMap, ${this.uvGlsl}).g * 51.0 - 40.0 < -0.3) discard;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aStr; flat varying float vStr;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vStr = aStr;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nflat varying float vStr; varying vec3 vWp; uniform sampler2D uMap; ${NOISE}${fo ? fotoGlsl('stadt') : ''}`).replace('#include <color_fragment>', `#include <color_fragment>
+        { ${fo ? 'vec3 bas = diffuseColor.rgb; fotoWelt(vWp, cross(dFdx(vWp), dFdy(vWp)));' : ''} vec2 p = vWp.xz; if (texture2D(uMap, ${this.uvGlsl}).g * 51.0 - 40.0 < -0.3 && vStr < 0.5) discard; { vec2 tq = vWp.xz - vec2(${(D.tunnel.a[0]).toFixed(3)}, ${(D.tunnel.a[1]).toFixed(3)}); float ts = dot(tq, vec2(${D.tunnel.dx.toFixed(5)}, ${D.tunnel.dz.toFixed(5)})), tt = abs(tq.x * ${D.tunnel.dz.toFixed(5)} - tq.y * ${D.tunnel.dx.toFixed(5)}); if (vWp.y > 0.05 && vWp.y < 6.5 && tt < ${(D.tunnel.half + 1.25).toFixed(2)} && ts > ${(D.tunnel.s0 - 8).toFixed(1)} && ts < ${(D.tunnel.s1 + 8).toFixed(1)}) discard; }   // kein Fels in der Tunnelröhre
+          if (vStr < 0.5 && vWp.z > 565.0 + 14.0 * sin(vWp.x * 0.011) + 8.0 * sin(vWp.x * 0.027 + 2.0) + 0.25) discard;
           float f = clamp(length(vViewPosition) / 90.0, 0.0, 1.0), a = iN(p * 0.05), b = iN(p * 0.6), c = mix(iN(p * vec2(8.0, 6.0)), 0.5, f), d = mix(iN(p * 27.0), 0.5, f);
           vec3 N = normalize(cross(dFdx(vWp), dFdy(vWp))); float steep = smoothstep(0.86, 0.7, abs(N.y) + (b - 0.5) * 0.12) * step(0.5, vWp.y);
           vec3 rock = mix(vec3(0.2, 0.17, 0.14), vec3(0.36, 0.32, 0.27), iN(vec2(p.x * 0.11 + p.y * 0.05, vWp.y * 0.35)));
@@ -289,8 +294,12 @@ export class BigCity extends NetCity {
               if (tr > 0.01) { bool fe = !str && steep > 0.02; vec3 wn = fWN, e1 = fotoNatur(fe ? vec3(0.3, 0.27, 0.23) * (0.8 + 0.4 * a) : str ? vec3(0.5, 0.42, 0.3) : zi == 1 || zi == 4 ? diffuseColor.rgb * vec3(0.9, 0.86, 0.72) : mix(vec3(0.15, 0.115, 0.07), bas, 0.35), fe ? (a > 0.5 ? ${F('stadt', 'fels')} : ${F('stadt', 'felswand')}) : str ? (zi < 3 ? ${F('stadt', 'kiesel')} : zi < 4 ? ${F('stadt', 'strandnass')} : ${F('stadt', 'sandwellen')}) : zi < 1 ? ${F('stadt', 'erde')} : zi < 2 ? ${F('stadt', 'graslang')} : zi < 3 ? ${F('stadt', 'laub')} : zi < 4 ? ${F('stadt', 'matsch')} : zi < 5 ? ${F('stadt', 'graswild')} : zi < 6 ? ${F('stadt', 'waldboden')} : ${F('stadt', 'trocken')}, fe ? 9.0 : 3.0, 1.0, fe ? 1.5 : 1.1); diffuseColor.rgb = mix(diffuseColor.rgb, e1, tr); fWN = mix(wn, fWN, tr); }
             }
           }` : ''} }`);
+      // nasser Sand am Wasser: dunkler und glatter
+      sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        if (vStr > 0.5) { float nass = smoothstep(-0.55, -1.25, vWp.y + 0.18 * iN(vWp.xz * 0.35)); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.56, 0.52, 0.47), nass); roughnessFactor = mix(roughnessFactor, 0.22, nass); }`);
       if (fo) fotoEinbau(sh, 'stadt');
     };
+    this.#strand(mat, col.set(put.strand).clone());
     if (fein(this.quality)) {
       const L = D.L, G = this.grid, nah = (x, z, l, r) => l.some(([a, b]) => Math.abs(a - x) < r && Math.abs(b - z) < r);
       this.gras = new Gras(this, { size: BIG_SIZE, st, n, hoehe: hs, ultra: this.quality === 'ultra', mask: (x, z) => {
@@ -333,16 +342,17 @@ export class BigCity extends NetCity {
   // Bank, Juwelier, Casino: Säulen, Vordach, Treppe, großes Schild
   #landmark(k, p) {
     const G = new THREE.Group(), look = { bank: ['#e9e2d0', '#cbb98f', 'APEX BANK', '#ffd77a', '#23324a'], juwelier: [fotoAn('stadt') ? '#6b6f7a' : '#23262f', '#c9a24a', 'JUWELIER', '#fff1c4', '#101218'], casino: ['#7a1430', '#e8b84a', 'CASINO ROYAL APEX', '#ffe27a', '#4a0a1c'] }[k];
-    const mk = (geo, c, o = {}) => { const m = new THREE.Mesh(geo, patterned(new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, ...o }), 'stein')); m.castShadow = m.receiveShadow = true; G.add(m); return m; };
+    const mk = (geo, c, { glatt, ...o } = {}) => { const M0 = new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, ...o }), m = new THREE.Mesh(geo, glatt ? M0 : patterned(M0, 'stein'));   // glatt: Gold und Glas ohne Steinmuster
+      m.castShadow = m.receiveShadow = true; G.add(m); return m; };
     mk(new THREE.BoxGeometry(p.w, p.h, p.d), look[0]).position.set(0, p.h / 2, -p.d / 2);
     mk(new THREE.BoxGeometry(p.w + 1.6, 1.2, p.d + 1.6), look[1], { metalness: k === 'bank' ? 0 : 0.6, roughness: 0.35 }).position.set(0, p.h, -p.d / 2);
-    const glass = { roughness: 0.05, metalness: 0.7, envMapIntensity: 1.3 }, fl = Math.floor((p.h - 6) / 4);
+    const gold = k !== 'bank', glass = { roughness: 0.05, metalness: 0.7, envMapIntensity: 1.3, glatt: true }, fl = Math.floor((p.h - 6) / 4);
     for (let f = 0; f < fl; f++) for (const s of [-1, 1]) { const q = mk(new THREE.BoxGeometry(0.3, 2.2, p.d - 5), '#1d2a3a', glass); q.position.set(s * p.w / 2, 7 + f * 4, -p.d / 2); }
     const n = k === 'juwelier' ? 4 : 8, colH = Math.min(p.h - 3.4, 10);
-    const cg = new THREE.CylinderGeometry(0.55, 0.68, colH, 16); for (let i = 0; i < n; i++) { const x = (i / (n - 1) - 0.5) * (p.w - 4); if (Math.abs(x) < 1.8) continue; mk(cg, look[1], { metalness: k === 'bank' ? 0 : 0.7, roughness: 0.35 }).position.set(x, colH / 2, 2.2); }
-    mk(new THREE.BoxGeometry(p.w, 1.1, 4), look[1], { metalness: k === 'bank' ? 0 : 0.5 }).position.set(0, colH + 0.5, 1.6);
+    const cg = new THREE.CylinderGeometry(0.55, 0.68, colH, 16); for (let i = 0; i < n; i++) { const x = (i / (n - 1) - 0.5) * (p.w - 4); if (Math.abs(x) < 1.8) continue; mk(cg, look[1], { metalness: gold ? 0.55 : 0, roughness: 0.32, glatt: gold }).position.set(x, colH / 2, 2.2); for (const [y, h] of [[0.25, 0.5], [colH - 0.2, 0.4]]) mk(new THREE.BoxGeometry(1.7, h, 1.7), look[1], { metalness: gold ? 0.55 : 0, roughness: 0.4, glatt: gold }).position.set(x, y, 2.2); }
+    mk(new THREE.BoxGeometry(p.w, 1.1, 4), look[1], { metalness: gold ? 0.5 : 0, glatt: gold }).position.set(0, colH + 0.5, 1.6);
     if (k === 'bank') { const t = new THREE.Shape([new THREE.Vector2(-p.w / 2, 0), new THREE.Vector2(p.w / 2, 0), new THREE.Vector2(0, 5)]); mk(new THREE.ExtrudeGeometry(t, { depth: 4, bevelEnabled: false }), look[0]).position.set(0, colH + 1, -0.4); }
-    const ta = mk(new THREE.BoxGeometry(4.4, 4.2, 0.3), '#16202c', glass), tb = mk(new THREE.BoxGeometry(5.2, 4.6, 0.2), look[1], { metalness: 0.7, roughness: 0.3 }); ta.position.set(0, 2.1, 0.1); tb.position.set(0, 2.3, 0); p.tafel = [ta, tb];
+    const ta = mk(new THREE.BoxGeometry(4.4, 4.2, 0.3), '#16202c', glass), tb = mk(new THREE.BoxGeometry(5.2, 4.6, 0.2), look[1], { metalness: 0.6, roughness: 0.3, glatt: true }); ta.position.set(0, 2.1, 0.1); tb.position.set(0, 2.3, 0); p.tafel = [ta, tb];
     const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const x = c.getContext('2d'); x.fillStyle = look[4]; x.fillRect(0, 0, 1024, 160); x.strokeStyle = look[3]; x.lineWidth = 8; x.strokeRect(8, 8, 1008, 144); x.fillStyle = look[3]; x.font = '900 104px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(look[2], 512, 84, 950);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     const s = new THREE.Mesh(new THREE.PlaneGeometry(p.w * 0.62, p.w * 0.62 * 160 / 1024), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); s.position.set(0, colH + (k === 'bank' ? 2.4 : 2.8), 3.75); G.add(s);
@@ -351,10 +361,11 @@ export class BigCity extends NetCity {
 
   // Polizeistation mit drei Rolltoren (s.open(0…1)) und Blaulicht am Eingang
   #police(s) {
-    const G = new THREE.Group(), mk = (w, h, d, x, y, z, c, o = {}) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, ...o })); m.position.set(x, y + h / 2, z); m.castShadow = m.receiveShadow = true; G.add(m); return m; };
+    const G = new THREE.Group(), mk = (w, h, d, x, y, z, c, o = {}) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), c === '#e9edf2' ? putz : new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, ...o })); m.position.set(x, y + h / 2, z); m.castShadow = m.receiveShadow = true; G.add(m); return m; }, putz = patterned(new THREE.MeshStandardMaterial({ color: '#e9edf2', roughness: 0.8 }), 'putz');
     const wall = '#e9edf2', blue = '#17356f', glass = { roughness: 0.05, metalness: 0.7, envMapIntensity: 1.3 }, X = s.x, F = s.z, gx = s.gx - 0;
     mk(s.w, s.h, s.d, X, 0, F - s.d / 2, wall); mk(s.w + 0.6, 0.9, s.d + 0.6, X, s.h, F - s.d / 2, blue); mk(s.w + 0.1, 1.1, 0.3, X, 4.1, F + 0.05, blue);
     for (const y of [1.3, 5.6, 8.9]) for (let k = 0; k < 9; k++) { const x = X - s.w / 2 + 2.9 + k * 4.55; if (y < 2 && k === 4) continue; mk(3.3, 2, 0.16, x, y, F + 0.02, '#17324a', glass); }
+    for (const y of [1.3, 5.6, 8.9]) { for (let k = 0; k < 9; k++) { const x = X - s.w / 2 + 2.9 + k * 4.55; mk(3.3, 2, 0.16, x, y, F - s.d - 0.02, '#17324a', glass); mk(3.6, 0.14, 0.3, x, y - 0.14, F - s.d - 0.08, '#b9c0c9'); } for (let z = 3.2; z < s.d - 2; z += 4.6) for (const q of [-1, 1]) if (y > 2 || q * (gx - X) < 0) mk(0.16, 2, 3.2, X + q * (s.w / 2 + 0.02), y, F - z, '#17324a', glass); } mk(s.w + 0.1, 1.1, 0.3, X, 4.1, F - s.d - 0.05, blue); mk(s.w + 0.1, 0.7, 0.2, X, 0, F - s.d - 0.05, '#6d757f');   // auch hinten und an den Seiten Fenster
     mk(4.2, 3.6, 0.2, X, 0, F + 0.06, '#132637', glass); mk(7, 0.35, 3.4, X, 3.85, F + 1.7, blue); for (const k of [-3, 3]) mk(0.25, 3.85, 0.25, X + k, 0, F + 3.1, '#c8ced6', { metalness: 0.7, roughness: 0.3 });
     const lampM = this.stationLamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 1.0, 3.6), toneMapped: false }); for (const k of [-3, 3]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 12), lampM); b.position.set(X + k, 4.65, F + 3.1); G.add(b); }
     // Schrift
@@ -434,13 +445,24 @@ export class BigCity extends NetCity {
     this.#inst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), fotoStoff(new THREE.MeshStandardMaterial({ color: '#5c7340', roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 'stadt', 'gras', { m: 3, natur: true }), L.parks, (o, P, E, Z) => { P.set(o[0], -0.04, o[1]); Z.set(o[2], 1, o[3]); }, { shadow: false });
   }
 
+  // Sandstreifen vom trockenen Strand bis unter Wasser
+  #strand(mat, col) {
+    const R = [0, 1.5, 3, 4.5, 6, 7.5, 9, 11, 14, 18, 26], pos = [], c = [], a = [], ix = [], w = R.length; let k = 0;
+    for (let x = -H; x <= H; x += 4, k++) for (let j = 0; j < w; j++) { const z = STRAND(x) + R[j]; pos.push(x, strandHoch(x, z) - 0.004, z); c.push(col.r, col.g, col.b); a.push(1); if (k && j) { const o = k * w + j; ix.push(o - w - 1, o - w, o - 1, o - w, o, o - 1); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('aStr', new THREE.Float32BufferAttribute(a, 1)); g.setIndex(ix); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mat); m.name = 'Strand'; m.receiveShadow = true; this.group.add(m);
+  }
+  groundAt(x, z) { return z > 530 && x > -925 && x < 885 ? strandHoch(x, z) : 0; }
+  ohneMauer(x, z) { return Math.abs(z - STRAND(x) - SAND) < 6 && x > -905 && x < 872; }
+  // Autos bleiben am Rand vom nassen Sand
+  collide(ph) { const h = super.collide(ph), p = ph.position, d = p.z > 530 ? p.z - STRAND(p.x) + 1 : 0; if (d > 0) { p.z -= d; if (ph.velocity.z > 0) ph.velocity.z = 0; ph.velocity.multiplyScalar(0.985); } return h; }
   #tunnel(t) {
     const G = new THREE.Group(), len = t.s1 - t.s0 + 10, W = t.half + 1.2, m = (g, mat, x, y, z) => { const q = new THREE.Mesh(g, mat); q.position.set(x, y, z); q.receiveShadow = true; G.add(q); return q; };
-    const tile = new THREE.MeshStandardMaterial({ color: '#a9a596', roughness: 0.5, side: THREE.DoubleSide }), dark = new THREE.MeshStandardMaterial({ color: '#55534e', roughness: 0.9, side: THREE.DoubleSide }), conc = new THREE.MeshStandardMaterial({ color: '#b7b2a6', roughness: 0.85 });
+    const tile = fotoStoff(new THREE.MeshStandardMaterial({ color: '#a9a596', roughness: 0.5, side: THREE.DoubleSide }), 'stadt', 'ziegelweiss', { m: 1.6 }), dark = fotoStoff(new THREE.MeshStandardMaterial({ color: '#55534e', roughness: 0.9, side: THREE.DoubleSide }), 'stadt', 'betonrissig', { m: 4 }), conc = fotoStoff(new THREE.MeshStandardMaterial({ color: '#a8a396', roughness: 0.9 }), 'stadt', 'schichtstein', { m: 2.6, r: 1.4 }), kranz = fotoStoff(new THREE.MeshStandardMaterial({ color: '#b9b5aa', roughness: 0.85 }), 'stadt', 'betonschicht', { m: 3 });
     for (const s of [-1, 1]) { m(new THREE.BoxGeometry(0.4, 6.4, len), tile, s * W, 3.1, 0); m(new THREE.BoxGeometry(0.25, 0.12, len - 4), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.1, 1.3), toneMapped: false }), s * (W - 1.6), 6.1, 0); }
     m(new THREE.BoxGeometry(W * 2 + 0.4, 0.4, len), dark, 0, 6.4, 0).castShadow = true;
     const sh = new THREE.Shape([[-W - 9, -0.5], [-W - 9, 7], [-W - 4, 11.5], [W + 4, 11.5], [W + 9, 7], [W + 9, -0.5], [W, -0.5], [W, 6.2], [-W, 6.2], [-W, -0.5]].map(([a, b]) => new THREE.Vector2(a, b))), pg = new THREE.ExtrudeGeometry(sh, { depth: 1.6, bevelEnabled: false });
-    for (const s of [-1, 1]) m(pg, conc, 0, 0, s * len / 2 - 0.8).castShadow = true;
+    for (const s of [-1, 1]) { m(pg, conc, 0, 0, s * len / 2 - 0.8).castShadow = true; const zv = s * (len / 2 + 0.05) + (s > 0 ? 0.85 : -0.95); for (const q of [-1, 1]) m(new THREE.BoxGeometry(0.7, 6.9, 0.5), kranz, q * (W + 0.35), 2.95, zv).castShadow = true; m(new THREE.BoxGeometry(W * 2 + 2.6, 0.8, 0.7), kranz, 0, 6.6, zv).castShadow = true; m(new THREE.BoxGeometry(W * 2 + 9, 0.45, 2.3), kranz, 0, 11.65, s * len / 2).castShadow = true; }
     const mid = (t.s0 + t.s1) / 2; G.position.set(t.a[0] + t.dx * mid, 0, t.a[1] + t.dz * mid); G.rotation.y = t.yaw; this.group.add(G);
   }
 

@@ -1,11 +1,11 @@
-import { villaInnen } from './VillaInnen.js?v=20261229171901';
-import { flaeche, laubwerk } from './Details.js?v=20261229171901';
+import { villaInnen } from './VillaInnen.js?v=20261230110113';
+import { flaeche, laubwerk } from './Details.js?v=20261230110113';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildStreetCar } from './StreetCar.js?v=20261229171901';
-import { gtLook } from '../progress/ChaseTuning.js?v=20261229171901';
-import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261229171901';
-import { einkleiden, innenFertig, innenNr, innenStoff, nachFarbe } from './Raeume.js?v=20261229171901';
+import { buildStreetCar } from './StreetCar.js?v=20261230110113';
+import { gtLook } from '../progress/ChaseTuning.js?v=20261230110113';
+import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261230110113';
+import { einkleiden, innenFertig, innenNr, innenStoff, nachFarbe } from './Raeume.js?v=20261230110113';
 
 // Deine Villa im Freien Leben: drei Stockwerke mit Säulen, Garage, Pool und Garten. Sie steht auf einem freien Platz an der Straße.
 const T = THREE, W = 26, D = 24, FRONT = 9.5;   // Grundstück und Abstand der Hauswand zur Straße
@@ -36,15 +36,17 @@ export function festeTeile(C, x0, z0, yaw, L) {
 export function startPunkt(C) { const n = C.net, e = n.edges.find((q) => q.name === 'nord') || n.edges[0]; return n.at(e, e.len * 0.25, -2.6); }
 
 // freier Platz: nah am Start, nicht auf dem Flugplatz und nicht vor Bank, Wache oder Hubschrauber (geparkte Autos macht Life.js danach weg)
+// Apex City: fester Wunschplatz, damit das Haus auf jeder Grafikstufe gleich steht (die Dachhöhen hängen von den Hausmodellen ab)
+const HAUS = [-4.69, -374.7];
 export function villaSite(P) {
   const C = P.city, n = C.net, pp = startPunkt(C), bad = [...Object.values(C.places || {}).map((q) => [q.x, q.z]), ...(C.pads || []).map((q) => [q.x ?? q[0], q.z ?? q[1]])];
   const free = (x, z) => (C.bauFrei ? C.bauFrei(x, z, 1) : C.isFree(x, z, 1)) && !C.waterAt(x, z) && C.sample(C.roadF, x, z) < -0.3; let best = null;
   for (const e of n.edges) for (let s = 24; s < e.len - 24; s += 4) for (const sd of [-1, 1]) {
-    const o = n.at(e, s, sd * (e.w / 2 + 1)), q = n.at(e, s, sd * (e.w / 2 + 1 + D / 2)), d0 = Math.hypot(q.x - pp.x, q.z - pp.z); if (best && d0 >= best.d) continue;
+    const o = n.at(e, s, sd * (e.w / 2 + 1)), q = n.at(e, s, sd * (e.w / 2 + 1 + D / 2)), d0 = P.big ? Math.hypot(o.x + (q.x - o.x) / (D / 2) * FRONT - HAUS[0], o.z + (q.z - o.z) / (D / 2) * FRONT - HAUS[1]) : Math.hypot(q.x - pp.x, q.z - pp.z); if (best && d0 >= best.d) continue;
     if (C.runway && q.x < -520 && Math.abs(q.z) < 440 || bad.some((b) => Math.hypot(b[0] - q.x, b[1] - q.z) < 30)) continue;
     const L = Math.hypot(q.x - o.x, q.z - o.z) || 1, ux = (q.x - o.x) / L, uz = (q.z - o.z) / L; let ok = true;
     for (let a = -W / 2; a <= W / 2 && ok; a += 2) for (let b = 0; b <= D; b += 2) if (!free(o.x + ux * b - uz * a, o.z + uz * b + ux * a)) { ok = false; break; }
-    if (!ok) continue; let roof = 0; for (let a = 0; a < 6.28; a += 0.4) for (const r of [20, 28, 36]) roof = Math.max(roof, C.roofAt(q.x + Math.sin(a) * r, q.z + Math.cos(a) * r)); const d = d0 + Math.max(0, roof - 11) * 25;
+    if (!ok) continue; let roof = 0; if (!P.big) for (let a = 0; a < 6.28; a += 0.4) for (const r of [20, 28, 36]) roof = Math.max(roof, C.roofAt(q.x + Math.sin(a) * r, q.z + Math.cos(a) * r)); const d = d0 + Math.max(0, roof - 11) * 25;
     if (!best || d < best.d) best = { d, e, s, sd, x: o.x + ux * FRONT, z: o.z + uz * FRONT, yaw: Math.atan2(-ux, -uz) };
   }
   return best;

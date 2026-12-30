@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person } from './Figure.js?v=20261229171901';
-import { echtAuto } from './Modelle.js?v=20261229171901';
-import { autoLack } from './Alltag.js?v=20261229171901';
-import { wagen, mitFoto, verbinde } from './Varianten.js?v=20261229171901';
-import { fotoAn, fotoStoff } from '../utils/foto.js?v=20261229171901';
+import { buildFigure, person } from './Figure.js?v=20261230110113';
+import { echtAuto } from './Modelle.js?v=20261230110113';
+import { autoLack } from './Alltag.js?v=20261230110113';
+import { wagen, mitFoto, verbinde } from './Varianten.js?v=20261230110113';
+import { fotoAn, fotoStoff } from '../utils/foto.js?v=20261230110113';
 
 // Umgebung von Bank, Juwelier und Casino: Läden nebenan, Vorplatz, Gasse mit Hinterausgang, Rollläden – und Passanten beim Coup.
 // Koordinaten wie im Gebäude: Tür bei x = 0, z = 0; +z zeigt zur Straße (Gehweg 8,6 m breit), -z ins Haus.
@@ -79,7 +79,7 @@ export function baueViertel(k, p) {
     const n = Math.round(w / 0.7); for (let i = 0; i < n; i++) S.put(new T.BoxGeometry(w / n, 0.05, 1.75).rotateX(0.36), i % 2 ? '#f4efe4' : mk, a + (i + 0.5) * w / n, 3.32, 1.15); for (let i = 0; i < n; i++) S.box(a + (i + 0.5) * w / n, 2.78, 1.96, w / n, 0.26, 0.03, i % 2 ? '#f4efe4' : mk);
     schild(name, bg, fg, m, 3.98, 0.33, w * 0.86, 0.72);
     // Auslage im Fenster (bunte Kisten, Vasen, Schachteln)
-    for (let i = 0; i < 7; i++) { const c = ['#e0533d', '#f0b63a', '#4fa36b', '#4a7fc0', '#c26bb0', '#f1e6d0', '#8a5a34'][(i * 3 + Math.round(w)) % 7]; S.box(m - w * 0.42 + i * w * 0.09, 0.62, 0.42, 0.34, 0.25 + (i * 7 % 5) * 0.13, 0.06, c); }
+    for (let i = 0; i < 7; i++) { const c = ['#e0533d', '#f0b63a', '#4fa36b', '#4a7fc0', '#c26bb0', '#f1e6d0', '#8a5a34'][(i * 3 + Math.round(w)) % 7]; const X = m - w * 0.42 + i * w * 0.09, h = 0.18 + (i * 7 % 5) * 0.09, art = (i + Math.round(w * 3)) % 3; S.box(X, 0.6, 0.45, 0.36, h * 0.6, 0.16, '#e9e2d3'); const Y = 0.6 + h * 0.6; if (art === 0) S.cyl(X, Y, 0.45, 0.05, 0.1, 0.2, c).cyl(X, Y + 0.2, 0.45, 0.08, 0.045, 0.1, c); else if (art === 1) S.box(X, Y, 0.45, 0.24, 0.17, 0.14, c).box(X, Y, 0.45, 0.05, 0.175, 0.145, '#f4efe4').box(X, Y + 0.17, 0.45, 0.12, 0.05, 0.05, '#f4efe4'); else S.ball(X, Y + 0.11, 0.45, 0.11, c).cyl(X, Y + 0.2, 0.45, 0.02, 0.03, 0.12, '#e3b34a'); }
   }
   // --- Café mit Tischen (Bank) bzw. Eingangsteppich und Palmen (Casino)
   const kuebel = (X, Z, s = 1) => { S.box(X, 0, Z, 0.95 * s, 0.6, 0.95 * s, '#8d857a').box(X, 0.6, Z, 0.8 * s, 0.05, 0.8 * s, '#3a2a1d'); for (let i = 0; i < 5; i++) S.ball(X + Math.cos(i * 1.26) * 0.24 * s, 0.95 + (i % 2) * 0.18, Z + Math.sin(i * 1.26) * 0.24 * s, 0.34 * s, i % 2 ? '#3f7d3a' : '#54964a'); };

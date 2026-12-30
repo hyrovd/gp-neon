@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, F } from '../utils/foto.js?v=20261229171901';
-import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261229171901';
-import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261229171901';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, fotoStoff, F } from '../utils/foto.js?v=20261230110113';
+import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261230110113';
+import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261230110113';
 
 // Stadt mit freiem Straßen-Netz (Kreuzungen + Kanten statt Gitter): Grundlage für Follower City und die große Stadt.
 // map (alles in Metern): { w, h, cell, ox, oz, grid (0 frei, 1 niedrig, 2 hoch, 3 Wasser), nodes [[x, z]], edges [[a, b, breite, art, name, [x, z, …]]], roads [[breite, _, [x, z, …]]] }
@@ -348,7 +348,7 @@ export class NetCity {
     t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
     const uv = `(vWp.xz - vec2(${this.ox.toFixed(2)}, ${this.oz.toFixed(2)})) / vec2(${(this.w * this.cell).toFixed(2)}, ${(this.h * this.cell).toFixed(2)})`;
     this.uvGlsl = uv;
-    const m = new THREE.MeshStandardMaterial({ color: '#0d5f86', roughness: 0.1, metalness: 0.1, envMapIntensity: 0.5 });
+    const m = new THREE.MeshStandardMaterial({ color: '#0d5f86', roughness: 0.1, metalness: 0.1, envMapIntensity: 0.5, transparent: !!this.ohneMauer });
     this.seaU = { value: 0 };
     m.onBeforeCompile = (sh) => {
       worldPos(sh); sh.uniforms.uT = this.seaU; sh.uniforms.uMap = { value: t };
@@ -361,6 +361,8 @@ export class NetCity {
         float sh1 = exp(-max(shore, 0.0) / 11.0);
         diffuseColor.rgb = mix(vec3(0.006, 0.075, 0.15), vec3(0.05, 0.42, 0.45), sh1) * (0.85 + 0.3 * iN(vWp.xz * 0.02 + uT * 0.02));
         float fa = 1.0 / (1.0 + length(vViewPosition) * 0.004); float fo = fa * smoothstep(0.62, 0.95, iN(vWp.xz * 0.7 + uT * 0.35) * 0.55 + 0.5 * sin(shore * 1.5 + uT * 1.4 + iN(vWp.xz * 0.12) * 5.0) * 0.6 + 0.35) * exp(-max(shore, 0.0) / 4.0);
+        { float a = 1.0 - abs(2.0 * iN(vWp.xz * 1.9 + uT * vec2(0.12, -0.09)) - 1.0), b = 1.0 - abs(2.0 * iN(vWp.xz * 4.7 - uT * vec2(0.1, 0.16)) - 1.0); fo *= mix(0.25 + 0.75 * smoothstep(0.5, 0.95, a * 0.6 + b * 0.5), 1.0, smoothstep(40.0, 120.0, length(vViewPosition))); }   // Schaum als feines Netz
+        ${this.ohneMauer ? 'float saum = smoothstep(1.0, 0.0, abs(shore + 1.35 + 0.55 * sin(uT * 0.7 + iN(vWp.xz * 0.09) * 6.0)) / 0.5) * step(530.0, vWp.z) * (0.45 + 0.55 * iN(vWp.xz * 3.1)); fo = max(fo, saum * 0.8); if (vWp.z > 530.0) diffuseColor.a = clamp(mix(0.3, 1.0, smoothstep(-2.5, 5.5, shore)) + fo * 0.6, 0.0, 1.0);' : ''}
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9), fo * 0.75);`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { float dist = length(vViewPosition), fd = 1.0 / (1.0 + dist * 0.02 + dist * dist * 0.00012), e = 0.35, h0 = sF(vWp.xz);
@@ -437,7 +439,7 @@ float rdAt(vec2 q) { return texture2D(uMap, ${this.uvGlsl.replace('vWp.xz', 'q')
     const P = (i, j) => K[j * w + i], X = (i) => ox + (i + 0.5) * cell, Zz = (j) => oz + (j + 0.5) * cell;
     const wall = (ax, az, bx, bz) => {
       let nx = az - bz, nz = bx - ax; const l = Math.hypot(nx, nz); if (l < 1e-3) return; nx /= l; nz /= l;
-      const mx = (ax + bx) / 2, mz = (az + bz) / 2;
+      const mx = (ax + bx) / 2, mz = (az + bz) / 2; if (this.ohneMauer?.(mx, mz)) return;   // flacher Strand
       if (this.sample(K, mx + nx, mz + nz) < this.sample(K, mx - nx, mz - nz)) { nx = -nx; nz = -nz;[ax, az, bx, bz] = [bx, bz, ax, az]; }   // n zeigt an Land
       const bridge = this.sample(this.landF, mx, mz) < -1, H = bridge ? 0.95 : 0.5, T = bridge ? 0.22 : 0.4, key = Math.floor(mx / 210) * 100 + Math.floor(mz / 210);
       let b = buckets.get(key); if (!b) buckets.set(key, b = { p: [], n: [], c: [], i: [] });
@@ -457,7 +459,7 @@ float rdAt(vec2 q) { return texture2D(uMap, ${this.uvGlsl.replace('vWp.xz', 'q')
       if (k === 1 || k === 14) seg(L(), T()); else if (k === 2 || k === 13) seg(T(), R()); else if (k === 4 || k === 11) seg(R(), B()); else if (k === 8 || k === 7) seg(B(), L());
       else if (k === 3 || k === 12) seg(L(), R()); else if (k === 6 || k === 9) seg(T(), B()); else if (k === 5) { seg(L(), T()); seg(R(), B()); } else { seg(T(), R()); seg(B(), L()); }
     }
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
+    const mat = fotoStoff(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }), 'stadt', 'sandblock', { m: 1.8 });
     this.quayTris = 0;
     for (const b of buckets.values()) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); g.setIndex(b.i);

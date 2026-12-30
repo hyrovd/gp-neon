@@ -1,16 +1,16 @@
-import { skiHoch } from './Ski.js?v=20261229171901';
-import { Sprint } from './Sprint.js?v=20261229171901';
+import { skiHoch } from './Ski.js?v=20261230110113';
+import { Sprint } from './Sprint.js?v=20261230110113';
 import * as THREE from 'three';
-import { landHoch, schrittHoch } from './Hoehen.js?v=20261229171901';
-import { buildFigure, buildHelicopter } from './Figure.js?v=20261229171901';
-import { buildPlane, FlugFX } from './Flieger.js?v=20261229171901';
-import { makeStreetCar } from './StreetCar.js?v=20261229171901';
-import { Car } from '../car/Car.js?v=20261229171901';
-import { Boats } from './Boats.js?v=20261229171901';
-import { Klau } from './Klau.js?v=20261229171901';
-import { makeBike } from './Bike.js?v=20261229171901';
-import { Entry, doorOf } from './Entry.js?v=20261229171901';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261229171901';
+import { landHoch, schrittHoch } from './Hoehen.js?v=20261230110113';
+import { buildFigure, buildHelicopter } from './Figure.js?v=20261230110113';
+import { buildPlane, FlugFX } from './Flieger.js?v=20261230110113';
+import { makeStreetCar } from './StreetCar.js?v=20261230110113';
+import { Car } from '../car/Car.js?v=20261230110113';
+import { Boats } from './Boats.js?v=20261230110113';
+import { Klau } from './Klau.js?v=20261230110113';
+import { makeBike } from './Bike.js?v=20261230110113';
+import { Entry, doorOf } from './Entry.js?v=20261230110113';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261230110113';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -213,7 +213,7 @@ export class Crew {
     const ap = this.plane?.physics.position; if (ap && Math.hypot(ap.x - p.x, ap.z - p.z) < 6.5 && Math.abs(ap.y - p.y) < 3) return { text: 'Ins Flugzeug', go: () => this.#hop('plane') };
     let best = null, bd = 3.6;
     for (const c of new Set([this.car, ...this.fleet])) { if (c.remote) continue; const q = c.physics.position, d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd && Math.abs(q.y - p.y) < 2) { bd = d; best = c; } }
-    const kl = !P.indoor && this.klau?.ziel(p, bd); if (kl) return kl;
+    const kl = !P.indoor && !(P.coup && best === this.car) && this.klau?.ziel(p, bd); if (kl) return kl;   // beim Überfall geht das eigene Fluchtauto vor
     const bt = !best && this.boats?.nearest(p, 8); if (bt) return { text: 'Ins Boot', go: () => this.enterBoat(bt) };
     return best ? { text: best === this.car ? 'Einsteigen' : `${best.niceName || 'Auto'} nehmen`, go: () => this.#hop('car', best) } : !P.indoor && !this.sturz && !P.life?.fading && p.y - (this.jy || 0) > Math.max(groundAt(P.city, p.x, p.z), landHoch(P.city, p.x, p.z) || 0) + 1.5 ? { text: 'Runterklettern', go: () => this.#runter() } : null;
   }
@@ -313,11 +313,11 @@ export class Crew {
   }
   exitPlane() { const h = this.plane.physics; this.lift = false; h.velocity.set(0, 0, 0); h.speed = 0; this.#placeWalker(h.position.clone().addScaledVector(h.forward, 3.8), h.yaw, 2); this.mode = 'foot'; this.#become(this.walker); }
   enterBoat(b) {
-    this.walker.fig.root.visible = false; this.boats.active = b; this.mode = 'boat'; this.camYaw = b.physics.yaw; this.#become(b); this.#recall();
+    this.walker.fig.root.visible = !b.jet; this.boats.active = b; this.mode = 'boat'; this.camYaw = b.physics.yaw; this.#become(b); this.#recall();
     this.P.banner('LEINEN LOS!', this.touch ? 'Ab 2 Sternen kommen Polizeiboote' : 'WASD fahren · Shift Turbo · ab 2 Sternen kommen Polizeiboote', 3);
   }
   exitBoat() {
-    const b = this.boats.active, q = this.boats.land(b.physics.position); b.physics.speed = 0; b.physics.velocity.set(0, 0, 0); this.boats.active = null;
+    const b = this.boats.active, q = this.boats.land(b.physics.position); this.walker.fig.root.rotation.set(0, b.physics.yaw, 0); this.walker.fig.root.scale.setScalar(1); b.physics.speed = 0; b.physics.velocity.set(0, 0, 0); this.boats.active = null;
     this.walker.physics.reset(V.set(q[0], groundAt(this.P.city, q[0], q[1]), q[1]), b.physics.yaw); this.walker.fig.root.visible = true; this.down = 0; this.lastX = q[0]; this.lastZ = q[1];
     this.mode = 'foot'; this.#become(this.walker);
   }
@@ -733,7 +733,7 @@ export class Crew {
   // einmal alles zeigen, damit die Grafikkarte die Programme vorher übersetzt
   showAll(on) {
     for (const o of this.officers) o.fig.root.visible = on || o.state !== 'off';
-    this.walker.fig.root.visible = on || this.mode === 'foot'; this.beam.visible = on || !!this.point;
+    this.walker.fig.root.visible = on || this.mode === 'foot' || this.mode === 'boat' && !this.boats.active?.jet; this.beam.visible = on || !!this.point;
     for (const c of this.fleet) c.object.visible = on || !c.sleep;
     this.boats?.showAll(on);
   }

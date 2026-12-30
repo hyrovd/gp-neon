@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure } from './Figure.js?v=20261229171901';
-import { rng } from './NetCity.js?v=20261229171901';
-import { Tricks } from './Tricks.js?v=20261229171901';
-import { skiDeko } from './SkiDeko.js?v=20261229171901';
-import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261229171901';
-import { writeSave } from '../utils/storage.js?v=20261229171901';
-import { festeTeile } from './Villa.js?v=20261229171901';
+import { buildFigure } from './Figure.js?v=20261230110113';
+import { rng } from './NetCity.js?v=20261230110113';
+import { Tricks } from './Tricks.js?v=20261230110113';
+import { skiDeko } from './SkiDeko.js?v=20261230110113';
+import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261230110113';
+import { writeSave } from '../utils/storage.js?v=20261230110113';
+import { festeTeile } from './Villa.js?v=20261230110113';
 
 // Der Skiberg. In Apex City steht er wirklich am Nordrand der Karte (SKI_ORT), in Follower City weit außerhalb. Unten steht der Sessellift, mit dem man wirklich hochfährt.
 // z läuft talwärts (0 = Start, LEN = Ziel), Höhe kommt aus hill(x, z).
@@ -79,7 +79,7 @@ export class Ski {
     this.#inst(mergeGeometries([new THREE.CylinderGeometry(0.28, 0.42, 15, 8).translate(0, 6.2, 0), box(5, 0.35, 0.4, 0, 13.5, 0)]), new THREE.MeshStandardMaterial({ color: '#59626e', metalness: 0.5, roughness: 0.45 }), Array.from({ length: 13 }, (_, k) => { const z = k * LEN / 12, x = lx + middle(z); return [x, lineY(z) - 13.6, z, 1, 1, 0]; }), true);
     for (const s of [-2.2, 2.2]) { const pts = []; for (let z = 0; z <= LEN; z += 24) { const [x, y] = this.cab(z); pts.push(new THREE.Vector3(x + s, y, z)); } G.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#20242c' }))); }
     this.cabs = new THREE.InstancedMesh(mergeGeometries([box(2.1, 0.12, 0.6, 0, -2.6, 0), box(2.1, 0.75, 0.09, 0, -2.2, 0.33), box(0.09, 2.7, 0.09, 1.12, -1.3, 0.36), box(1.2, 0.09, 0.09, 0.56, 0, 0.36), box(0.07, 0.07, 0.8, 1.06, -2.25, -0.05), box(0.07, 0.07, 0.8, -1.06, -2.25, -0.05), box(1.9, 0.06, 0.06, 0, -3.15, -0.42)]), new THREE.MeshStandardMaterial({ color: '#e0243f', roughness: 0.3, metalness: 0.3 }), 16); this.cabs.frustumCulled = false; G.add(this.cabs);
-    this.#park(); const grob = G.children.slice(); this.deko = skiDeko({ G, hill, middle, LEN, LX, r: rng(41), low, snow, gipfel: G.children[1] }); this.grob = new Set(grob.filter((o) => o !== this.cabs));
+    this.#park(); const grob = G.children.slice(); this.deko = skiDeko({ G, hill, middle, LEN, LX, r: rng(41), low, snow, gipfel: G.children[1] }); this.grob = new Set(grob.filter((o) => o !== this.cabs)); this.berg = grob[0];
     if (this.welt) { const X = this.at.x, Z = this.at.z + LEN, b = this.base; this.unfest = festeTeile(P.city, X, Z, 0, [...this.deko.fest.filter(([, z]) => z > LEN - 6).map(([x, z, q]) => [x, z - LEN, q * 0.8, q * 0.8]), [b[0] + 17, 16, 4.5, 3.5], ...[-4.6, 4.6].flatMap((x) => [4, 13].map((z) => [b[0] + x, z, 0.3, 0.3]))]); }
     // andere Skifahrer
     this.others = Array.from({ length: low ? 2 : 5 }, (_, k) => { const f = buildFigure({ shirt: ['#ff7a1a', '#7a3cff', '#19b36b', '#ffd23a', '#e0409a'][k], trim: '#ffffff', kind: 'driver' }); this.gear(f, ['#19b36b', '#ffd23a', '#ff2e88', '#1f7bff', '#ff7a1a'][k]); G.add(f.root); return { f, z: 90 + k * 190, v: 9 + k * 1.3, w: k * 1.7, off: (k - 2) * 5 }; });
@@ -120,7 +120,8 @@ export class Ski {
   }
   // Der Berg gehört zur Stadt: aus der Ferne nur Schnee, Gipfel und Wald, nah dran fahren Lift und Skifahrer
   fern(dt, c) {
-    if (!this.welt) return; if (this.on) { if (!this.nah) this.#zeig(true); return; } const d = Math.hypot(Math.max(0, Math.abs(c.x - this.at.x) - 90), Math.max(0, c.z - this.at.z - LEN - 120)), nah = d < 420; if (nah !== this.nah) this.#zeig(nah); if (nah && dt) { this.valley = true; this.z ??= LEN; this.#world(Math.min(dt, 0.05)); this.valley = false; }
+    if (!this.welt) return; if (this.on) { if (!this.nah) this.#zeig(true); return; } const d = Math.hypot(Math.max(0, Math.abs(c.x - this.at.x) - 90), Math.max(0, c.z - this.at.z - LEN - 120)), da = !this.berg.userData.fehlt, nah = da && d < 420; if (da !== this.da) { this.da = da; for (const o of this.grob) if (o !== this.berg) o.visible = da; }   // Lift und Hütte erst zeigen, wenn der Berg fertig ist
+    if (nah !== this.nah) this.#zeig(nah); if (nah && dt) { this.valley = true; this.z ??= LEN; this.#world(Math.min(dt, 0.05)); this.valley = false; }
   }
   #zeig(nah) { this.nah = nah; for (const o of this.group.children) if (!this.grob.has(o) && o !== this.flakes) o.visible = nah; }
   // zu Fuß am blauen Ring

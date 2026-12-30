@@ -829,3 +829,13 @@ body.touch-mode #pursuit .ski-hud { left: 41%; right: auto; top: 8px; transform:
 #pursuit .akt-bar.aus { opacity: .35; }
 #pursuit .akt-bar i { position: absolute; top: 0; bottom: 0; background: #38e07b; border-radius: 4px; }
 #pursuit .akt-bar u { position: absolute; top: -6px; bottom: -6px; width: 5px; margin-left: -2.5px; background: #fff; border-radius: 3px; box-shadow: 0 0 6px rgba(0, 0, 0, .6); }
+
+/* Einbruch: Münze werfen und Stil-Note */
+#pursuit .coup-muenze { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 7px 13px; border: 0; border-radius: 12px; background: rgba(8,9,20,.75); color: #fff; font: 800 15px var(--font); pointer-events: auto; cursor: pointer; }
+#pursuit .coup-muenze.hidden { display: none; } #pursuit .coup-muenze.leer { opacity: .4; }
+#pursuit .coup-muenze i { width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff0b8, #ffc33a 45%, #b87708); }
+#pursuit .coup-muenze kbd { font: 800 11px var(--font); padding: 2px 6px; border-radius: 5px; background: rgba(255,255,255,.18); }
+@media (pointer: coarse) { #pursuit .coup-muenze { bottom: 18px; min-width: 64px; min-height: 48px; justify-content: center; } #pursuit .coup-muenze kbd { display: none; } }
+.coup-stil { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 16px; margin: 8px 0; font: 700 13px var(--font); }
+.coup-stil > b { font: italic 900 40px var(--font); line-height: 1; color: #cfd6e2; } .coup-stil > b:is(.n4, .n5) { color: #ffd23a; text-shadow: 0 0 18px rgba(255,210,58,.6); }
+.coup-stil span { display: flex; flex-wrap: wrap; gap: 2px 12px; max-width: 430px; } .coup-stil em { font-style: normal; opacity: .5; } .coup-stil em.ok { opacity: 1; color: #7dff9a; } .coup-stil i { font-style: normal; } .coup-stil small { color: #ffd23a; font-weight: 800; }

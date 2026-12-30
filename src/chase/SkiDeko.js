@@ -1,8 +1,8 @@
 import * as T from 'three';
-import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261229171901';
-import { belebt, neuUhr } from '../world/Leute.js?v=20261229171901';
-import { fotoNachFarbe } from './Figure.js?v=20261229171901';
-import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoStoff } from '../utils/foto.js?v=20261229171901';
+import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261230110113';
+import { belebt, neuUhr } from '../world/Leute.js?v=20261230110113';
+import { fotoNachFarbe } from './Figure.js?v=20261230110113';
+import { F, fotoAn, fotoEinbau, fotoGlsl, fotoKey, fotoStoff } from '../utils/foto.js?v=20261230110113';
 
 // Farbe -> Foto für Hütten, Terrasse, Zäune und Felsen
 const BRETT = 'bretterhell', ALT = 'bretter', SKI_FOTO = { '#8a5a34': BRETT, '#9a6a40': BRETT, '#80502c': BRETT, '#a27245': BRETT, '#94623a': BRETT, '#b07a45': BRETT, '#8a5830': ALT, '#7a4a28': ALT, '#4c2d19': ALT, '#a5713f': 'rinde', '#8a5a30': 'rinde', '#8b8780': 'bruchstein', '#6d747f': 'fels', '#7b828d': 'fels', '#5e656f': 'fels', '#a8322f': ALT };
