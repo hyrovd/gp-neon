@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { modellLader } from '../utils/foto.js?v=20261230121853';
-import { ABEND } from './Tageslicht.js?v=20261230121853';
+import { modellLader } from '../utils/foto.js?v=20261230134202';
+import { ABEND } from './Tageslicht.js?v=20261230134202';
 
 // Echte Hausmodelle (CC BY 4.0, Quellen in assets/models/haus/QUELLEN.txt). Je Turm der Stadt das Modell, das von der Größe am besten passt; nah genau, weit weg einfach.
 // Name -> [Meter je Einheit, Obergrenze der Höhe]
@@ -30,11 +30,12 @@ function stoff() {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLage, vHw; varying float vHy; uniform sampler2DArray uHB; uniform float uAbend;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   if (uAbend > 0.01) { vec3 z = floor(vec3(vHw.x / 3.4, vHw.y / 3.3, vHw.z / 3.4) + 0.013); float r = fract(sin(dot(z, vec3(12.99, 78.23, 37.72))) * 43758.55), an = step(1.0 - 0.45 * uAbend, r);   // jedes Zimmer hat sein eigenes Licht
-    totalEmissiveRadiance += gl * an * mix(vec3(1.0, 0.62, 0.28), vec3(0.8, 0.88, 1.0), step(0.86, fract(r * 57.0))) * (0.35 + 0.65 * fract(r * 91.0)) * uAbend * step(0.02, vHy); }`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 hb = texture(uHB, vec3(vLage.xy, floor(vLage.z + 0.5))).rgb; hb = mix(vec3(dot(hb, vec3(0.3, 0.55, 0.15))), hb, 1.0 - 0.6 * smoothstep(0.08, 0.3, hb.b - hb.r)); float hl = dot(hb, vec3(0.3, 0.55, 0.15)), gl = clamp(smoothstep(0.17, 0.06, hl) + smoothstep(0.02, 0.09, hb.b - hb.r), 0.0, 1.0);\ndiffuseColor.rgb = mix(min(pow(hb, vec3(0.72)) * 1.1, vec3(0.92)), hb, gl) * mix(diffuseColor.rgb, vec3(1.0), gl) * (0.72 + 0.28 * smoothstep(0.0, 0.1, vHy));')
+    vec3 fl = normalize(cross(dFdx(vHw), dFdy(vHw)) + vec3(0.0, 1e-9, 0.0));   // Dächer und Decken haben keine Fenster
+    totalEmissiveRadiance += gl * an * step(abs(fl.y), 0.6) * mix(vec3(1.0, 0.62, 0.28), vec3(0.8, 0.88, 1.0), step(0.86, fract(r * 57.0))) * (0.35 + 0.65 * fract(r * 91.0)) * uAbend * step(0.02, vHy); }`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 hb = texture(uHB, vec3(vLage.xy, floor(vLage.z + 0.5))).rgb; hb = mix(vec3(dot(hb, vec3(0.3, 0.55, 0.15))), hb, 1.0 - 0.6 * smoothstep(0.08, 0.3, hb.b - hb.r)); float hl = dot(hb, vec3(0.3, 0.55, 0.15)), gl = clamp(smoothstep(0.17, 0.06, hl) + smoothstep(0.06, 0.13, hb.b - hb.r), 0.0, 1.0);   /* Fenster: fast schwarz oder deutlich blau; ein leichter Blaustich auf grauen Mauern zählt nicht */\ndiffuseColor.rgb = mix(min(pow(hb, vec3(0.72)) * 1.1, vec3(0.92)), hb, gl) * mix(diffuseColor.rgb, vec3(1.0), gl) * (0.72 + 0.28 * smoothstep(0.0, 0.1, vHy));')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.16, gl);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.35 * gl;');
   };
-  m.customProgramCacheKey = () => 'echthaus3'; return m;
+  m.customProgramCacheKey = () => 'echthaus7'; return m;
 }
 
 // Türme verteilen. Gibt die Menge der ersetzten Türme und ein Objekt zum Umschalten nah/fern zurück

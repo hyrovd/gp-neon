@@ -1,12 +1,12 @@
-import { freeOld } from '../utils/free.js?v=20261230121853';
+import { freeOld } from '../utils/free.js?v=20261230134202';
 import * as THREE from 'three';
-import { vorwaermen, WEIT } from '../utils/vorwaermen.js?v=20261230121853';
-import { lade } from '../ui/Lade.js?v=20261230121853';
-import { buildStreetCar } from '../chase/StreetCar.js?v=20261230121853';
-import { buildHelicopter } from '../chase/Figure.js?v=20261230121853';
-import { buildingMaterial } from '../chase/City.js?v=20261230121853';
-import { createCarModel } from '../car/CarModel.js?v=20261230121853';
-import { fotoLaden, fotoStoff } from '../utils/foto.js?v=20261230121853';
+import { vorwaermen, WEIT } from '../utils/vorwaermen.js?v=20261230134202';
+import { lade } from '../ui/Lade.js?v=20261230134202';
+import { buildStreetCar } from '../chase/StreetCar.js?v=20261230134202';
+import { buildHelicopter } from '../chase/Figure.js?v=20261230134202';
+import { buildingMaterial } from '../chase/City.js?v=20261230134202';
+import { createCarModel } from '../car/CarModel.js?v=20261230134202';
+import { fotoLaden, fotoStoff } from '../utils/foto.js?v=20261230134202';
 
 // Startseite: zwei laufende Filmszenen nebeneinander, getrennt durch eine schräge Kante.
 // Links F1 im Sonnenuntergang, rechts die Flucht vor der Polizei bei Nacht.

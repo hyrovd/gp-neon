@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, fotoStoff, F } from '../utils/foto.js?v=20261230121853';
-import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261230121853';
-import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261230121853';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, fotoStoff, F } from '../utils/foto.js?v=20261230134202';
+import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261230134202';
+import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261230134202';
 
 // Stadt mit freiem Straßen-Netz (Kreuzungen + Kanten statt Gitter): Grundlage für Follower City und die große Stadt.
 // map (alles in Metern): { w, h, cell, ox, oz, grid (0 frei, 1 niedrig, 2 hoch, 3 Wasser), nodes [[x, z]], edges [[a, b, breite, art, name, [x, z, …]]], roads [[breite, _, [x, z, …]]] }

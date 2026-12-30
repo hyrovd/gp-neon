@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { modellLader } from '../utils/foto.js?v=20261230121853';
-import { menschenLaden } from './Menschen.js?v=20261230121853';
-import { haeuserLaden } from './Haeuser.js?v=20261230121853';
-import { alltag } from './Alltag.js?v=20261230121853';
+import { modellLader } from '../utils/foto.js?v=20261230134202';
+import { menschenLaden } from './Menschen.js?v=20261230134202';
+import { haeuserLaden } from './Haeuser.js?v=20261230134202';
+import { alltag } from './Alltag.js?v=20261230134202';
 
 // Echte Automodelle (CC BY 4.0, Quellen in assets/models/auto/QUELLEN.txt). Je Auto ein Netz in drei Feinheiten und ein Bild; alle Bilder liegen in EINEM Stapel,
 // damit alle Autos dasselbe Material benutzen. aStoff.x = Bildnummer + 1 + Rauheit (alte Formen ohne Bild bleiben unter 1).

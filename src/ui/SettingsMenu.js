@@ -1,6 +1,6 @@
-import { QUELLEN } from './quellen.js?v=20261230121853';
-import { ownSong } from '../audio/OwnSong.js?v=20261230121853';
-import { ACTION_NAMES, keyName, DEFAULT_SETTINGS } from '../core/Settings.js?v=20261230121853';
+import { QUELLEN } from './quellen.js?v=20261230134202';
+import { ownSong } from '../audio/OwnSong.js?v=20261230134202';
+import { ACTION_NAMES, keyName, DEFAULT_SETTINGS } from '../core/Settings.js?v=20261230134202';
 
 // Einstellungs-Menü mit Reitern. Jede Zeile ist in TABS beschrieben – neue Einstellungen einfach dort ergänzen.
 const TABS = [

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { N, roadLine, PITCH } from './City.js?v=20261230121853';
-import { echtAn, echtAuto, echtRad } from './Modelle.js?v=20261230121853';
-import { TYPEN, alltag, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261230121853';
+import { N, roadLine, PITCH } from './City.js?v=20261230134202';
+import { echtAn, echtAuto, echtRad } from './Modelle.js?v=20261230134202';
+import { TYPEN, alltag, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261230134202';
 
 // Stadtverkehr: einfache Autos (Kleinwagen, Taxis, Lieferwagen) fahren auf der LINKEN Spur (wie in Japan),
 // biegen an Kreuzungen zufällig ab und bremsen vor Hindernissen. Zwei Zeichen-Aufträge für alle
@@ -25,7 +25,7 @@ export class Traffic {
     lm.onBeforeCompile = (q) => { q.vertexShader = q.vertexShader.replace('#include <color_vertex>', 'vColor = color;\n#ifdef USE_INSTANCING_COLOR\nif (color.b < 0.5) vColor *= instanceColor;\n#endif'); }; lm.customProgramCacheKey = () => 'bremslicht'; if (echtAn()) Object.assign(lm, { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });   // nur rote Leuchten werden beim Bremsen heller
     // je Form: genaues Modell (nah), einfaches (weit), Licht und Scheiben. Nur was gerade fährt, wird gezeichnet
     const mix = low ? MIX_LOW : echtAn() ? MIX_ECHT : MIX, sum = mix.reduce((q, [, n]) => q + n, 0), sets = new Map(), inst = (g, m) => { const q = new THREE.InstancedMesh(g, m, count); q.frustumCulled = false; q.count = 0; this.group.add(q); return q; };
-    const setOf = (k) => { if (sets.has(k)) return sets.get(k); const f = geo(k, low || city.quality === 'medium' ? 1 : 2, { licht: true, innen: !low }), w = geo(k, 0, { licht: true }), g = teilen(f.auto), t = { R: echtRad(k) || TYPEN[k === 't' ? 0 : k].wheelR, n: 0, nb: 0, nl: 0 }; if (!low) g.setAttribute('aRoll', t.roll = new THREE.InstancedBufferAttribute(new Float32Array(count), 1)); t.body = inst(g, matN); t.low = inst(w.auto, mat); t.lights = inst(f.licht, lm); t.glas = f.glas ? inst(f.glas, glas) : null; if (t.glas) t.glas.renderOrder = 2; t.body.castShadow = true; sets.set(k, t); return t; };
+    const setOf = (k) => { if (sets.has(k)) return sets.get(k); const f = geo(k, low || city.quality === 'medium' ? 1 : 2, { licht: true, innen: !low }), w = geo(k, 0, { licht: true }), g = teilen(f.auto), t = { R: echtRad(k) || TYPEN[k === 't' ? 0 : k].wheelR, n: 0, nb: 0, nl: 0 }; if (!low) g.setAttribute('aRoll', t.roll = new THREE.InstancedBufferAttribute(new Float32Array(count), 1)); t.body = inst(g, matN); t.low = inst(w.auto, mat); t.lights = inst(f.licht, lm); t.glas = f.glas ? inst(f.glas, glas) : null; if (t.glas) t.glas.renderOrder = 2; t.body.castShadow = true; for (const q of [t.body, t.low, t.lights, t.glas]) if (q) { q.userData.vorab = true; if (q !== t.glas) q.setColorAt(0, new THREE.Color(1, 1, 1)); } sets.set(k, t); return t; };
     const col = new THREE.Color();
     for (let k = 0; k < count; k++) {
       let r = Math.random() * sum, typ = mix[0][0]; for (const [q, n] of mix) { if ((r -= n) < 0) { typ = q; break; } }

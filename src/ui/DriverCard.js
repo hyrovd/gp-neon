@@ -1,4 +1,4 @@
-import { levelInfo } from '../utils/storage.js?v=20261230121853';
+import { levelInfo } from '../utils/storage.js?v=20261230134202';
 
 // Fahrerkarte: ein Bild (1200×675) mit Name, Nummer, Level, Statistik und dem eigenen Auto aus dem Showroom.
 // Zum Speichern oder Teilen (Handy: Teilen-Menü, Computer: Download).

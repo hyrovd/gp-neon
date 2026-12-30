@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fotoStoff } from '../utils/foto.js?v=20261230121853';
-import { belebt, neuUhr } from '../world/Leute.js?v=20261230121853';
-import { Car } from '../car/Car.js?v=20261230121853';
-import { TEAMS } from '../config.js?v=20261230121853';
+import { fotoStoff } from '../utils/foto.js?v=20261230134202';
+import { belebt, neuUhr } from '../world/Leute.js?v=20261230134202';
+import { Car } from '../car/Car.js?v=20261230134202';
+import { TEAMS } from '../config.js?v=20261230134202';
 
 // Apex Arena: F1-Stadion mitten in Apex City. Tribünen rundherum, eine kurze Rennstrecke und die Boxengarage im Innenfeld.
 // Das Rennen läuft direkt in der Stadt, ohne Ladebild. Örtlich: x nach Osten, z nach Süden, Mitte = (0, 0).

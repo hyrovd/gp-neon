@@ -1,21 +1,21 @@
-import { LAEDEN, Stadtteile } from './Stadtteile.js?v=20261230121853';
-import { Laden, angezogen, autohaus } from './Laden.js?v=20261230121853';
+import { LAEDEN, Stadtteile } from './Stadtteile.js?v=20261230134202';
+import { Laden, angezogen, autohaus } from './Laden.js?v=20261230134202';
 import * as THREE from 'three';
-import { Aufzuege } from './Hoehen.js?v=20261230121853';
-import { buildFigure, person, stillFigure } from './Figure.js?v=20261230121853';
-import { People } from './Venue.js?v=20261230121853';
-import { rng } from './NetCity.js?v=20261230121853';
-import { Ski, SKI_ORT, SKI_LEN } from './Ski.js?v=20261230121853';
-import { fein } from './Details.js?v=20261230121853';
-import { einrichten, wandBild } from './Raeume.js?v=20261230121853';
-import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad, festeTeile, startPunkt } from './Villa.js?v=20261230121853';
-import { writeSave } from '../utils/storage.js?v=20261230121853';
-import { Welt } from './Welt.js?v=20261230121853';
-import { vorwaermen } from '../utils/vorwaermen.js?v=20261230121853';
-import { lade } from '../ui/Lade.js?v=20261230121853';
-import { Tuer, blatt, tuerProbe } from './Tuer.js?v=20261230121853';
-import { Stadtleben } from './Stadtleben.js?v=20261230121853';
-import { NACHBARN } from './Viertel.js?v=20261230121853';
+import { Aufzuege } from './Hoehen.js?v=20261230134202';
+import { buildFigure, person, stillFigure } from './Figure.js?v=20261230134202';
+import { People } from './Venue.js?v=20261230134202';
+import { rng } from './NetCity.js?v=20261230134202';
+import { Ski, SKI_ORT, SKI_LEN } from './Ski.js?v=20261230134202';
+import { fein } from './Details.js?v=20261230134202';
+import { einrichten, wandBild } from './Raeume.js?v=20261230134202';
+import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad, festeTeile, startPunkt } from './Villa.js?v=20261230134202';
+import { writeSave } from '../utils/storage.js?v=20261230134202';
+import { Welt } from './Welt.js?v=20261230134202';
+import { vorwaermen } from '../utils/vorwaermen.js?v=20261230134202';
+import { lade } from '../ui/Lade.js?v=20261230134202';
+import { Tuer, blatt, tuerProbe } from './Tuer.js?v=20261230134202';
+import { Stadtleben } from './Stadtleben.js?v=20261230134202';
+import { NACHBARN } from './Viertel.js?v=20261230134202';
 
 // Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
 const T = THREE, ROOM_H = 3.4;
@@ -65,7 +65,7 @@ export class Life {
   // Man startet im Haus: die Stadt draußen in dieser Zeit im Hintergrund vorbereiten, ohne die Lampen vom Zimmer (draußen sind sie aus)
   #stadtBereit() {
     if (this.gone) return; const g = this.P.game, L = [...this.lamps, this.hemi]; let an = null; if (g.loadingNow) { setTimeout(() => this.#stadtBereit(), 200); return; }   // erst das Zimmer fertig laden
-    lade(vorwaermen(g.renderer, g.scene, g.camera, { haeppchen: true, schirm: !g.postfx, ms: 25000, malen: 5000, weiter: () => !this.gone && !g.loadingNow, vorher: () => { an = L.map((l) => l.visible); for (const l of L) l.visible = false; }, nachher: () => { if (an) L.forEach((l, i) => { l.visible = an[i]; }); an = null; } })).then(() => { this.stadtFertig = true; });
+    lade(vorwaermen(g.renderer, g.scene, g.camera, { haeppchen: true, schirm: !g.postfx, ms: 25000, malen: 40000, weiter: () => !this.gone && !g.loadingNow, vorher: () => { an = L.map((l) => l.visible); for (const l of L) l.visible = false; }, nachher: () => { if (an) L.forEach((l, i) => { l.visible = an[i]; }); an = null; } })).then(() => { this.stadtFertig = true; });
   }
   // Deine Villa auf einem freien Platz; du startest zu Fuß davor
   #villa() {
@@ -233,6 +233,8 @@ export class Life {
   }
 
   // ------------------------------------------------------------ Zimmer
+  // Steht die Kamera im Zimmer, muss die Stadt nicht mitgezeichnet werden. Gibt zurück, was gerade weg kann.
+  nurZimmer(cam) { const R = this.inside && this.room, p = cam.position; if (!R || p.y > 12 || Math.abs(p.x - R.place.x) > R.W + 3 || Math.abs(p.z + R.D / 2) > R.D / 2 + 4) return null; return [this.P.city.group, this.P.traffic.group].filter((o) => o?.visible); }
   #build(kind, px) {
     const K = KINDS[kind], HI = K.h || ROOM_H, W = K.w / 2, D = K.d, G = new T.Group(), R = { p: this.P, kind, room: G, solids: [], acts: [], place: { x: px, z: 0 }, level: Object.keys(KINDS).indexOf(kind), time: 0, D, W, spin: [] }; G.position.set(px, 0.1, 0); G.visible = false; this.group.add(G);
     const mats = {}, mat = (c, o = {}) => (mats[c + JSON.stringify(o)] ||= new T.MeshStandardMaterial({ color: c, roughness: 0.75, envMapIntensity: 0.25, ...o })), glow = (c, k = 2) => new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), toneMapped: false });

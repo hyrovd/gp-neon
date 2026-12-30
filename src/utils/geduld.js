@@ -21,7 +21,8 @@ export function geduldig(r) {
 }
 // Die Rechner fürs Himmelslicht einmal vorweg übersetzen und behalten. Sonst stellen sie sich hinter der ganzen Stadt an und das Bild steht so lange.
 let licht = null;
-export function lichtVorweg(r) { if (licht) return; licht = new THREE.PMREMGenerator(r); licht.compileEquirectangularShader(); const a = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; licht.fromScene(new THREE.Scene(), 0.04).dispose(); r.shadowMap.autoUpdate = a; }
+export function lichtVorweg(r) { if (licht) return; licht = new THREE.PMREMGenerator(r); licht.compileEquirectangularShader(); const a = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; const weg = THREE.Material.prototype.dispose; THREE.Material.prototype.dispose = function () { if (this.name !== 'PMREM.Background') weg.call(this); };   // dieses Programm behalten, sonst wird es bei jedem neuen Himmelslicht neu gebaut und das Bild steht
+  try { licht.fromScene(new THREE.Scene(), 0.04).dispose(); } finally { THREE.Material.prototype.dispose = weg; } r.shadowMap.autoUpdate = a; }
 // Warten, bis ein paar Bilder nacheinander nichts mehr fehlt
 export async function bisVollstaendig(r, ms = 30000) {
   if (r.ausgelassen === undefined) return; const ende = performance.now() + ms; let gut = 0;

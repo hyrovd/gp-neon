@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { moebel, baum, AUTOS, BAEUME, mitFoto, verbinde } from './Varianten.js?v=20261230121853';
-import { echtAn } from './Modelle.js?v=20261230121853';
-import { parkauto, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261230121853';
-import { fotoAn, fotoStoff, fotoSaat } from '../utils/foto.js?v=20261230121853';
+import { moebel, baum, AUTOS, BAEUME, mitFoto, verbinde } from './Varianten.js?v=20261230134202';
+import { echtAn } from './Modelle.js?v=20261230134202';
+import { parkauto, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261230134202';
+import { fotoAn, fotoStoff, fotoSaat } from '../utils/foto.js?v=20261230134202';
 
 // Feine Details für die Stadt: Straße (Pfützen, Gullys, Reifenspuren), Gras aus einzelnen Halmen, Teile an den Häusern.
 // Nur auf "Hoch" und "Ultra"; auf "Niedrig" und "Mittel" bleibt alles wie vorher (Handy).
@@ -176,9 +176,31 @@ export function parker(frei) {
 const sorte = (x, z, n = 10, je = 3) => { const v = (Math.floor(x / 250) + 40) + (Math.floor(z / 250) + 40) * 4; return (v * 3 + Math.floor(h2(x * 0.7 + 3, z * 0.9 + 1) * je)) % n; };
 const gruppen = (l, f) => { const m = new Map(); for (const o of l) { const k = f(o); if (!m.has(k)) m.set(k, []); m.get(k).push(o); } return m; };
 // Bäume: nah mit einzelnen Blättern im Wind, weiter weg dieselbe Form ohne Blätter
-export function baeume(tiled, liste, pos, ultra, zeit) {
+// Palmen aus der Nähe: gebogener Stamm mit Ringen, Wedel aus einzelnen Blättern, Kokosnüsse. Weit weg reicht die einfache Form (fern).
+function palme(n) {
+  const P = [], C = [], c = new T.Color(), tri = (a, b, d, f, g = f) => { P.push(...a, ...b, ...d); for (const q of [f, f, g]) { c.set(q); C.push(c.r, c.g, c.b); } }, z = (k) => h2(k * 1.7 + n * 9.1, n * 3.3 + k), H = 7.4 + n * 0.5, bieg = 0.5 + n * 0.35;
+  const mitte = (t) => [bieg * t * t, H * t, 0], ring = (t, r) => { const m = mitte(t); return Array.from({ length: 9 }, (_, i) => { const a = i / 8 * Math.PI * 2; return [m[0] + Math.cos(a) * r, m[1], Math.sin(a) * r]; }); };
+  const N = 17; for (let k = 0; k < N; k++) { const t0 = k / N, t1 = (k + 1) / N, dick = (t) => 0.17 + 0.17 * Math.pow(1 - t, 2.2), a = ring(t0, dick(t0) * 1.13), b = ring(t1, dick(t1) * 0.92), f = k % 2 ? '#8d7455' : '#7d664a', g = '#5f4c37'; for (let i = 0; i < 8; i++) { tri(a[i], b[i], a[i + 1], g, g); tri(a[i + 1], b[i], b[i + 1], f, f); } }
+  const bau = () => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P.splice(0), 3)); g.setAttribute('color', new T.Float32BufferAttribute(C.splice(0), 3)); g.computeVertexNormals(); return g; };
+  const top = mitte(1); for (let k = 0; k < 5; k++) { const a = k * 1.3 + n, g = new T.IcosahedronGeometry(0.15, 1).translate(top[0] + Math.cos(a) * 0.24, top[1] - 0.12 - z(k) * 0.12, Math.sin(a) * 0.24), p = g.attributes.position; for (let i = 0; i < p.count; i += 3) tri(...[0, 1, 2].map((q) => [p.getX(i + q), p.getY(i + q), p.getZ(i + q)]), k % 2 ? '#6b4a26' : '#7f8f35'); }
+  const stamm = bau(), W = 15;
+  for (let w = 0; w < W; w++) {   // jeder Wedel: gebogene Rippe, links und rechts schmale Blätter, die außen herunterhängen
+    const a = w / W * Math.PI * 2 * 2.0 + z(w) * 0.35, hoch = 1.05 - (w / W) * 1.35, L = 3.3 + z(w + 40) * 0.8, ca = Math.cos(a), sa = Math.sin(a), alt = w > W - 3, F = alt ? ['#8c7a3c', '#a8924c'] : w % 2 ? ['#3a7029', '#6fa53f'] : ['#2f6426', '#5e9638'], M = 21;
+    const rip = (t) => { const r = L * t * (1 - 0.13 * t), y = hoch * r - (0.17 + 0.05 * (1 - hoch)) * r * r; return [top[0] + ca * r, top[1] + 0.12 + Math.max(y, -3.6 - t), sa * r]; };
+    for (let k = 0; k < M; k++) { const t = 0.1 + 0.9 * k / M, p = rip(t), q = rip(Math.min(1, t + 0.032)), l = 0.95 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.16 + t * 0.8)), 0.7) * (0.85 + z(k + w * 30) * 0.3); if (k % 3 === 0) { const e = rip(Math.min(1, t + 0.16)); tri([p[0] - sa * 0.03, p[1], p[2] + ca * 0.03], [p[0] + sa * 0.03, p[1], p[2] - ca * 0.03], e, '#9a9a4e'); }
+      for (const s of [-1, 1]) { const vor = 0.42 * l, e = [p[0] + ca * vor - sa * s * l * 0.8, p[1] - l * (0.32 + 0.4 * t) + z(k * 3 + s + w) * 0.08, p[2] + sa * vor + ca * s * l * 0.8]; tri(p, q, e, F[0], F[1]); } }
+  }
+  return { stamm, blatt: bau() };
+}
+export function palmen(tiled, liste, pos, ultra, zeit) {
+  const [holz, laub] = baumStoffe(zeit); for (const [n, l] of gruppen(liste, (o) => sorte(o[0], o[1], 3))) { const g = palme(n); tiled([[g.stamm, holz]], l, pos, 230); tiled([[g.blatt, laub]], l, pos, 230); }
+}
+function baumStoffe(zeit) {
   const holz = fotoStoff(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), 'stadt', null, { m: 1.6, r: 1.4 }), laub = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: T.DoubleSide });
-  laub.onBeforeCompile = (s) => { s.uniforms.uT = zeit; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec4 q = instanceMatrix * vec4(position, 1.0); float w = sin(uT * 1.7 + q.x * 0.35 + q.z * 0.3) * 0.05 + sin(uT * 4.3 + q.x * 2.1 + q.y * 3.0) * 0.018; transformed.x += w * position.y * 0.3; transformed.z += w * position.y * 0.18; }'); }; laub.customProgramCacheKey = () => 'laubWind';
+  laub.onBeforeCompile = (s) => { s.uniforms.uT = zeit; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec4 q = instanceMatrix * vec4(position, 1.0); float w = sin(uT * 1.7 + q.x * 0.35 + q.z * 0.3) * 0.05 + sin(uT * 4.3 + q.x * 2.1 + q.y * 3.0) * 0.018; transformed.x += w * position.y * 0.3; transformed.z += w * position.y * 0.18; }'); }; laub.customProgramCacheKey = () => 'laubWind'; return [holz, laub];
+}
+export function baeume(tiled, liste, pos, ultra, zeit) {
+  const [holz, laub] = baumStoffe(zeit);
   const G = Array.from({ length: BAEUME }), nah = ultra ? 120 : 20;
   for (const [n, l] of gruppen(liste, (o) => sorte(o[0], o[1], BAEUME))) { fotoSaat(n); const g = (G[n] ||= baum(n)); fotoSaat(); tiled([[g.stamm, holz]], l, pos, 430); tiled([[g.blatt, laub]], l, pos, nah, { shadow: ultra }); tiled([[g.fern, holz, { ab: nah }]], l, pos, 430, { shadow: false }); }
 }
