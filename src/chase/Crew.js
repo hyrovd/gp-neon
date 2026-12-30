@@ -1,16 +1,16 @@
-import { skiHoch } from './Ski.js?v=20261230163028';
-import { Sprint } from './Sprint.js?v=20261230163028';
+import { skiHoch } from './Ski.js?v=20261230190452';
+import { Sprint } from './Sprint.js?v=20261230190452';
 import * as THREE from 'three';
-import { landHoch, schrittHoch } from './Hoehen.js?v=20261230163028';
-import { buildFigure, buildHelicopter } from './Figure.js?v=20261230163028';
-import { buildPlane, FlugFX } from './Flieger.js?v=20261230163028';
-import { makeStreetCar } from './StreetCar.js?v=20261230163028';
-import { Car } from '../car/Car.js?v=20261230163028';
-import { Boats } from './Boats.js?v=20261230163028';
-import { Klau } from './Klau.js?v=20261230163028';
-import { makeBike } from './Bike.js?v=20261230163028';
-import { Entry, doorOf } from './Entry.js?v=20261230163028';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20261230163028';
+import { landHoch, schrittHoch } from './Hoehen.js?v=20261230190452';
+import { buildFigure, buildHelicopter } from './Figure.js?v=20261230190452';
+import { buildPlane, FlugFX } from './Flieger.js?v=20261230190452';
+import { makeStreetCar } from './StreetCar.js?v=20261230190452';
+import { Car } from '../car/Car.js?v=20261230190452';
+import { Boats } from './Boats.js?v=20261230190452';
+import { Klau } from './Klau.js?v=20261230190452';
+import { makeBike } from './Bike.js?v=20261230190452';
+import { Entry, doorOf } from './Entry.js?v=20261230190452';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20261230190452';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -342,6 +342,7 @@ export class Crew {
       if (Math.abs(y - p.y) > 1) { p.x = this.lastX; p.z = this.lastZ; } else p.y = y;   // auch nicht auf höhere Dachteile hochspringen
     } else {
       for (let k = 0; k < iters; k++) { const h = this.P.indoor || (ph === this.walker.physics && this.P.tuer?.frei(p)) ? null : C.push(p.x, p.z, r); if (h) { p.x += h.nx * h.depth; p.z += h.nz * h.depth; } }
+      if (ph === this.walker.physics && !this.P.indoor) this.P.umwerfen?.zuFuss(p, 0.3, this.jy || 0);
       let top = 0; const y0 = this.jy || 0, me = ph === this.walker.physics; if (me && y0 <= 0.05) this.offBox = null;
       for (const b of this.solids) {
         if (me && b.low && !b.off && b.h && y0 > b.h - 0.32) { if (p.x > b.x0 - 0.12 && p.x < b.x1 + 0.12 && p.z > b.z0 - 0.12 && p.z < b.z1 + 0.12 && b.h >= top) { top = b.h; this.offBox = b; } continue; }   // darüber springen / darauf stehen
@@ -391,7 +392,7 @@ export class Crew {
     const w = this.walker, ph = w.physics, frozen = this.P.over || this.busy || this.entering || this.P.cine.locked || this.P.duo?.cuffed || this.P.game.paused || this.P.karte?.offen, K = frozen ? { fwd: 0, side: 0 } : this.keys(), inp = this.P.game.input;
     // Ducken (Shift antippen oder halten), Springen (Leertaste)
     const dk = !frozen && (inp.virtual.has('drs') || (inp.bindings.boost || []).some((c) => inp.keys.has(c))); if (dk && !this.dkWas) { this.duck = !this.duck; this.dkAt = w.t0; } if (!dk && this.dkWas && w.t0 - this.dkAt > 0.35) this.duck = false; this.dkWas = dk; w.t0 = (w.t0 || 0) + dt;
-    const jp = !frozen && (inp.keys.has('Space') || inp.virtual.has('jump')), low0 = this.standOn || 0; if (jp && !this.jpWas && !this.sturz && this.jy <= low0 + 0.02 && !(this.down > 0) && !this.tired) { this.vy = 5.5 - this.load * 0.12; this.jy = low0 + 0.03; this.duck = false; this.stamina = Math.max(0, this.stamina - 0.07); } this.jpWas = jp;
+    const jp = !frozen && performance.now() - (inp.sprungT || -999) < 260, low0 = this.standOn || 0; if (frozen) inp.sprungT = 0; if (jp && !this.sturz && this.jy <= low0 + 0.02 && !(this.down > 0)) { inp.sprungT = 0; this.vy = (this.tired ? 4.4 : 5.5) - this.load * 0.12; this.jy = low0 + 0.03; this.duck = false; this.stamina = Math.max(0, this.stamina - 0.07); }
     if (this.jy > low0 + 0.02 || this.vy > 0) { this.vy -= 13 * dt; this.jy += this.vy * dt; if (this.jy <= low0 && this.vy <= 0) { if (this.vy < -4.6) this.landT = 0.2; this.jy = Math.min(low0, Math.max(this.jy, low0 - 0.32) + 4 * dt); this.vy = 0; } } else { this.jy = this.jy < low0 ? Math.min(low0, Math.max(this.jy, low0 - 0.32) + 4 * dt) : low0; this.vy = 0; }   // auf den Tisch hoch: weich statt mit einem Ruck
     this.outT = Math.max(0, (this.outT || 0) - dt); this.landT = Math.max(0, (this.landT || 0) - dt); this.tripT = Math.max(0, (this.tripT || 0) - dt); const inAir = this.jy > low0 + 0.06 || !!this.sturz;
     let mx = Math.sin(this.camYaw) * K.fwd - Math.cos(this.camYaw) * K.side, mz = Math.cos(this.camYaw) * K.fwd + Math.sin(this.camYaw) * K.side;
@@ -667,7 +668,7 @@ export class Crew {
     this.camLook.lerp(look, first ? 1 : 1 - Math.exp(-dt * (fly ? 9 : 14)));
     const dx = -Math.sin(this.camYaw) * cp, dz = -Math.cos(this.camYaw) * cp;
     // nicht durch Wände schauen: Abstand verkürzen
-    const wandA = (x, y, z) => roofAt(C, x, z) > y - 0.3 && !(y < 5 && C.isFree(x, z, 0.2)), wandI = (x, y, z) => (tuer ? tuer.waende : this.solids).some((b) => !b.low && !b.off && x > b.x0 - 0.15 && x < b.x1 + 0.15 && z > b.z0 - 0.15 && z < b.z1 + 0.15);
+    const wandA = (x, y, z) => (C.wand ? C.wand(x, y, z, roofAt(C, x, z)) : roofAt(C, x, z) > y - 0.3 && !(y < 5 && C.isFree(x, z, 0.2))), wandI = (x, y, z) => (tuer ? tuer.waende : this.solids).some((b) => !b.low && !b.off && x > b.x0 - 0.15 && x < b.x1 + 0.15 && z > b.z0 - 0.15 && z < b.z1 + 0.15);
     let r = dist; const hp = this.heli.physics.position, hf = this.heli.physics.forward, blocked = (x, y, z) => ski ? false : (!fly && this.plane && y < this.plane.physics.position.y + 3 && y > this.plane.physics.position.y - 1 && ((q) => q && q.a > -5.2 && q.a < 6.2 && Math.abs(q.b) < 1.1)(this.#rumpf(x, z))) || (!fly && this.heli.object.visible && y < hp.y + 3.4 && y > hp.y - 1 && Math.min(Math.hypot(x - hp.x - hf.x, z - hp.z - hf.z), Math.hypot(x - hp.x + hf.x * 2, z - hp.z + hf.z * 2)) < 1.6) || (tuer ? tuer.sperrt(ph.position, x, y, z, wandA, wandI) : inside ? wandI(x, y, z) : wandA(x, y, z));
     for (let q = 0.6; q <= dist; q += fly ? 1.5 : 0.35) if (blocked(this.camLook.x + dx * q, this.camLook.y + sp * q, this.camLook.z + dz * q)) { r = Math.max(fly ? 5 : 0.9, q - (fly ? 1.5 : 0.4)); break; }
     this.camR = first ? r : this.camR + (r - this.camR) * (r < this.camR ? 1 : 1 - Math.exp(-dt * 4));

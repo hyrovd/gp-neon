@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { modellLader } from '../utils/foto.js?v=20261230163028';
-import { ABEND } from './Tageslicht.js?v=20261230163028';
+import { modellLader } from '../utils/foto.js?v=20261230190452';
+import { ABEND } from './Tageslicht.js?v=20261230190452';
+import { edt } from './NetCity.js?v=20261230190452';
 
 // Echte Hausmodelle (CC BY 4.0, Quellen in assets/models/haus/QUELLEN.txt). Je Turm der Stadt das Modell, das von der Größe am besten passt; nah genau, weit weg einfach.
 // Name -> [Meter je Einheit, Obergrenze der Höhe]
@@ -38,6 +39,20 @@ function stoff() {
   m.customProgramCacheKey = () => 'echthaus7'; return m;
 }
 
+// Genauer Umriss eines Hauses in Gehhöhe (0,3 bis 2 m) als Abstandsfeld mit 25-cm-Raster. Wird erst gerechnet, wenn jemand davorsteht.
+// Lücken unter 2,4 m (Türen, fehlende Wandstücke) werden geschlossen, damit niemand in den hohlen Klotz läuft.
+function umriss(f, geo, m, cx, cz) {
+  const ST = 0.25, RAND = 2, w = Math.ceil((f.hw * 2 + RAND * 2) / ST), h = Math.ceil((f.hl * 2 + RAND * 2) / ST), x0 = -f.hw - RAND, z0 = -f.hl - RAND, s = new Uint8Array(w * h), P = geo.attributes.position, I = geo.index.array, E = m.elements;
+  const W = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i); W[i * 3] = E[0] * x + E[4] * y + E[8] * z + E[12] - cx; W[i * 3 + 1] = E[1] * x + E[5] * y + E[9] * z + E[13]; W[i * 3 + 2] = E[2] * x + E[6] * y + E[10] * z + E[14] - cz; }
+  const setz = (x, z) => { const i = Math.floor((x - x0) / ST), j = Math.floor((z - z0) / ST); if (i >= 0 && j >= 0 && i < w && j < h) s[j * w + i] = 1; };
+  for (let t = 0; t < I.length; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, lo = Math.min(W[a + 1], W[b + 1], W[c + 1]), hi = Math.max(W[a + 1], W[b + 1], W[c + 1]); if (hi < 0.3 || lo > 2) continue;
+    for (const y of [0.35, 0.8, 1.3, 1.9]) { if (y < lo || y > hi) continue; const q = []; for (const [u, v] of [[a, b], [b, c], [c, a]]) { const p = W[u + 1] - y, r = W[v + 1] - y; if (p * r < 0) { const k = p / (p - r); q.push(W[u] + (W[v] - W[u]) * k, W[u + 2] + (W[v + 2] - W[u + 2]) * k); } } if (q.length < 4) continue; const n = Math.ceil(Math.hypot(q[2] - q[0], q[3] - q[1]) / 0.12); for (let k = 0; k <= n; k++) setz(q[0] + (q[2] - q[0]) * k / (n || 1), q[1] + (q[3] - q[1]) * k / (n || 1)); } }
+  const zu = edt(s, w, h), R = 1.2 / ST, offen = new Uint8Array(w * h), st = [0]; offen[0] = 1; while (st.length) { const o = st.pop(), i = o % w; for (const n of [i ? o - 1 : -1, i < w - 1 ? o + 1 : -1, o - w, o + w]) if (n >= 0 && n < w * h && !offen[n] && zu[n] > R) { offen[n] = 1; st.push(n); } }
+  const d = edt(offen, w, h), fest = new Uint8Array(w * h), frei = new Uint8Array(w * h); let zahl = 0; for (let i = 0; i < fest.length; i++) { fest[i] = d[i] > R ? 1 : 0; frei[i] = 1 - fest[i]; zahl += fest[i]; }
+  if (zahl * ST * ST < f.hw * f.hl * 4 * 0.45) return null;   // Modell hat zu große Löcher: lieber der einfache Kasten
+  const a = edt(fest, w, h), b = edt(frei, w, h), F = new Float32Array(w * h); for (let i = 0; i < F.length; i++) F[i] = (a[i] > 0 ? a[i] - 0.5 : 0.5 - b[i]) * ST; return { F, w, h, x0, z0, st: ST };
+}
+
 // Türme verteilen. Gibt die Menge der ersetzten Türme und ein Objekt zum Umschalten nah/fern zurück
 export function echteHaeuser(city, L) {
   const weg = new Set(); if (!stufe || !M) return { weg, cull() {} };
@@ -46,7 +61,7 @@ export function echteHaeuser(city, L) {
     const [x, z, w, d, h, tag] = t; if (tag || h < 7 || L.pads.some(([a, b]) => Math.hypot(a - x, b - z) < 32)) continue;
     const H = Math.max(h, city.roofAt(x, z)); let b = 1e9, bi = 0, br = 0;
     M.forEach(({ m }, i) => { for (const r of [0, 1]) { const sx = (r ? d : w) / m[0], sz = (r ? w : d) / m[2], sy = H / m[1], s = Math.sqrt(sx * sz), k = Math.abs(Math.log(sx / sz)) * 1.1 + Math.abs(Math.log(sy / s)) + Math.abs(Math.log(s)) * 0.45 + hash(x + i * 7.7, z - i * 3.1) * 0.45 + je[i].length * 0.045 + (i === 10 ? 0.35 : 0) + (KAPUTT.has(HN[i]) ? 99 : 0); if (k < b) { b = k; bi = i; br = r; } } });
-    const dreh = !br && hash(z, x) < 0.5 ? 1 : -1, m = O.compose(P.set(x, -0.15, z), Q.setFromAxisAngle(up, br ? Math.PI / 2 : dreh > 0 ? 0 : Math.PI), Z.set(br ? d : w, H + 0.15, br ? w : d)).clone(); je[bi].push({ x, z, m, c: new THREE.Color(F[Math.floor(hash(x * 1.3, z) * F.length)]) }); weg.add(t); city.dachHoch?.(x, z, w, d, (u, v) => Math.max(3, (br ? M[bi].hk(-v, u) : M[bi].hk(u * dreh, v * dreh)) * (H + 0.15) - 0.15));
+    const dreh = !br && hash(z, x) < 0.5 ? 1 : -1, m = O.compose(P.set(x, -0.15, z), Q.setFromAxisAngle(up, br ? Math.PI / 2 : dreh > 0 ? 0 : Math.PI), Z.set(br ? d : w, H + 0.15, br ? w : d)).clone(); { const f = city.formen?.find((q) => q.x === x && q.z === z && q.hw === w / 2 && q.hl === d / 2); if (f) f.bau = () => umriss(f, M[bi].nah, m, x, z); } je[bi].push({ x, z, m, c: new THREE.Color(F[Math.floor(hash(x * 1.3, z) * F.length)]) }); weg.add(t); city.dachHoch?.(x, z, w, d, (u, v) => Math.max(3, (br ? M[bi].hk(-v, u) : M[bi].hk(u * dreh, v * dreh)) * (H + 0.15) - 0.15));
   }
   const mat = stoff(), S = je.map((l, i) => (l.length ? [M[i].nah, M[i].fern].map((g, k) => { const q = new THREE.InstancedMesh(g, mat, l.length); q.name = 'EchtHaus'; q.count = 0; q.frustumCulled = false; q.castShadow = !k; q.receiveShadow = true; q.setColorAt(0, l[0].c); city.group.add(q); return q; }) : null)), D = city.quality === 'ultra' ? 230 : city.quality === 'high' ? 170 : 100; let lx = 1e9, lz = 0;
   return { weg, zahl: je.map((l) => l.length), cull(p, weit = 1e9) {

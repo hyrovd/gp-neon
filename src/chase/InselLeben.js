@@ -1,11 +1,11 @@
 import * as T from 'three';
-import { tuerTeile } from './InselHaus.js?v=20261230163028';
+import { tuerTeile } from './InselHaus.js?v=20261230190452';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fein, Gras, baeume } from './Details.js?v=20261230163028';
-import { moebel, AUTOS, AUTO_L, mitFoto, verbinde, fotoFarben } from './Varianten.js?v=20261230163028';
-import { parkauto, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261230163028';
+import { fein, Gras, baeume } from './Details.js?v=20261230190452';
+import { moebel, AUTOS, AUTO_L, mitFoto, verbinde, fotoFarben } from './Varianten.js?v=20261230190452';
+import { parkauto, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261230190452';
 const autolack = autoLack();
-import { fotoStoff } from '../utils/foto.js?v=20261230163028';
+import { fotoStoff } from '../utils/foto.js?v=20261230190452';
 
 // Follower City zum Leben erwecken: parkende Autos, Bänke, Tonnen, Cafés, Bäume, Poller am Kai, Dachtechnik, Liegen am Strand und echtes Gras.
 // Alles steht nach festen Regeln (kein Zufall zur Laufzeit), damit bei Freunden dieselben Autos am selben Platz parken.
@@ -63,7 +63,7 @@ export class InselLeben {
     for (const [n, l] of gruppen(L.autos, (o) => o[4])) { tiled([[parkauto(n, low ? 0 : 1), autolack, { color: (o, C) => C.set(ALLTAG_LACK[Math.floor(h2(o[0] * 1.1, o[1] * 1.7) * ALLTAG_LACK.length)]) }]], l, (o, P, E) => { P.set(o[0], H(o[0], o[1]) + 0.02, o[1]); E.y = o[2]; }, low ? 110 : hi ? 240 : 150); }
     // Bäume
     const by = (o, P, E, Z) => { P.set(o[0], o[3] - 0.15, o[1]); E.y = o[0] * 3; Z.setScalar(o[2]); };
-    if (hi) baeume(tiled, L.baum, by, q === 'ultra', this.laubT); else { const ast = new T.IcosahedronGeometry(1, 1), krone = (x, y, z, r, c) => farbe(ast.clone().scale(r, r * 0.85, r).translate(x, y, z), c); tiled([[verbinde([cy(0, 0, 0, 0.18, 0.28, 3, '#6b4e35', 6), krone(0, 4.4, 0, 2, '#4d7f33'), krone(1.1, 3.7, 0.4, 1.3, '#5b8f3b'), krone(-0.9, 3.8, -0.6, 1.4, '#44752e')]), mat]], low ? L.baum.filter((_, i) => i % 2) : L.baum, by, low ? 180 : 330); }
+    if (hi) baeume(tiled, L.baum, by, q === 'ultra' && !city.mobil, this.laubT); else { const ast = new T.IcosahedronGeometry(1, 1), krone = (x, y, z, r, c) => farbe(ast.clone().scale(r, r * 0.85, r).translate(x, y, z), c); tiled([[verbinde([cy(0, 0, 0, 0.18, 0.28, 3, '#6b4e35', 6), krone(0, 4.4, 0, 2, '#4d7f33'), krone(1.1, 3.7, 0.4, 1.3, '#5b8f3b'), krone(-0.9, 3.8, -0.6, 1.4, '#44752e')]), mat]], low ? L.baum.filter((_, i) => i % 2) : L.baum, by, low ? 180 : 330); }
     // Straßenmöbel (weichen beim Umfahren aus, deshalb ohne Kollision)
     const M = { bank: [], tonne: [], hydrant: [], zeitung: [], kuebel: [], cafe: [] }, A = ['bank', 'tonne', 'kuebel', 'hydrant', 'zeitung'];
     for (const e of city.edges) for (const seite of [-1, 1]) for (let s = 10; s < e.len - 9; s += low ? 15 : 8) {
@@ -77,7 +77,7 @@ export class InselLeben {
     for (const d of city.extra?.doors || []) { if (h2(d.x, d.z) > 0.6) continue; for (const w of [-4.6, 4.6]) { const x = d.x + d.nx * 3 - d.nz * w, z = d.z + d.nz * 3 + d.nx * w; if (tuer(x, z, 2.4) || belegt(x, z, 1.8) || !frei(x, z, 1.4, 2.2) || city.sample(city.roadF, x, z) < -13) continue; M.cafe.push([x, z, H(x, z), Math.atan2(d.nx, d.nz)]); nimm(x, z, 1.7); } }
     const t0 = this.tiles.length; for (const k in M) for (const [n, l] of gruppen(M[k], (o) => (hi ? sorte(o[0], o[1]) : 0))) tiled([[moebel(k, n), mat, { name: k }]], l, steh, k === 'cafe' ? 220 : low ? 80 : 130); city.moebel = this.tiles.slice(t0).map((t) => t.m);
     if (!low) this.#ufer(tiled, mat, steh, L, H); if (!low) this.#dach(tiled, size);
-    if (hi) this.gras = new Gras(city, { size, st: ST, n: B.n, hoehe: B.hoehe, ultra: q === 'ultra', mask: (x, z) => B.art(x, z) === 1 && city.sample(city.roadF, x, z) < -1.6 && city.sample(city.landF, x, z) > 0.8 });
+    if (hi) this.gras = new Gras(city, { size, st: ST, n: B.n, hoehe: B.hoehe, ultra: q === 'ultra' && !city.mobil, mask: (x, z) => B.art(x, z) === 1 && city.sample(city.roadF, x, z) < -1.6 && city.sample(city.landF, x, z) > 0.8 });
     (this.orte ||= {}).cafe = M.cafe; this.zahl = { autos: L.autos.length, baum: L.baum.length, dach: this.dachN || 0, ufer: this.uferN || 0 }; for (const k in M) this.zahl[k] = M[k].length;
   }
   // Kai: Poller mit Tau, Rettungsringe; am Strand Schirme mit Liegen

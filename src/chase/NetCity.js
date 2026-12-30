@@ -1,8 +1,9 @@
+import { mobil } from '../core/Settings.js?v=20261230190452';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, fotoStoff, F } from '../utils/foto.js?v=20261230163028';
-import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261230163028';
-import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261230163028';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, fotoStoff, F } from '../utils/foto.js?v=20261230190452';
+import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20261230190452';
+import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20261230190452';
 
 // Stadt mit freiem Straßen-Netz (Kreuzungen + Kanten statt Gitter): Grundlage für Follower City und die große Stadt.
 // map (alles in Metern): { w, h, cell, ox, oz, grid (0 frei, 1 niedrig, 2 hoch, 3 Wasser), nodes [[x, z]], edges [[a, b, breite, art, name, [x, z, …]]], roads [[breite, _, [x, z, …]]] }
@@ -47,9 +48,9 @@ export class NetCity {
     this.net = this; this.night = false;
     this.size = size; this.group = new THREE.Group(); this.group.name = 'City';
     this.curves = []; this.obstacles = []; this.cover = []; this.boxes = []; this.plazas = []; this.alleys = []; this.chunks = [];
-    this.far = 600; this.cullT = 0; this.quality = quality; this.fotos = fotoLaden('stadt', quality);
+    this.far = 600; this.cullT = 0; this.quality = quality; this.mobil = mobil(); this.fotos = fotoLaden('stadt', quality);
     this.w = m.w; this.h = m.h; this.cell = m.cell; this.ox = m.ox; this.oz = m.oz;
-    this.grid = m.grid;
+    this.grid = m.grid; this.rest = m.rest; this.formen = m.formen;
     this.#graph(m);
     this.#fields(m);
     const r = rng(777);
@@ -197,7 +198,16 @@ export class NetCity {
     for (let i = 0; i < s.length; i++) f[i] = 1 - s[i];
     const a = edt(s, w, h), b = edt(f, w, h);
     for (let i = 0; i < a.length; i++) a[i] = (a[i] > 0 ? a[i] - 0.5 : 0.5 - b[i]) * cell;
-    this.sdf = a;
+    this.sdf = a; if (this.formen) this.#genau();
+  }
+
+  // Genaue Hitboxen: Formen in 8-m-Fächer einsortiert, dazu ein Abstandsfeld nur für Berge und Wasser
+  #genau() {
+    const { w, h, cell } = this;
+    if (!this.sdfR) { const s = new Uint8Array(w * h), f = new Uint8Array(w * h); for (let i = 0; i < s.length; i++) { s[i] = (this.rest[i] === 1 || this.rest[i] === 2) && this.roadF[i] < 0 || this.edgeF[i] < 0.2 ? 1 : 0; f[i] = 1 - s[i]; } const a = edt(s, w, h), b = edt(f, w, h); for (let i = 0; i < a.length; i++) a[i] = (a[i] > 0 ? a[i] - 0.5 : 0.5 - b[i]) * cell; this.sdfR = a; }
+    const F = this.fach = new Map(); for (const q of [...this.formen, ...this.marks.map((m) => ({ x: m.x, z: m.z, c: Math.cos(m.yaw), s: Math.sin(m.yaw), hw: m.hw, hl: m.hl, r: m.r || 0, o: -1, immer: true }))]) {
+      const R = (q.r || Math.hypot(q.hw, q.hl)) + 1.5; for (let i = Math.floor((q.x - R) / 8); i <= (q.x + R) / 8; i++) for (let j = Math.floor((q.z - R) / 8); j <= (q.z + R) / 8; j++) { const k = i * 4096 + j; let l = F.get(k); if (!l) F.set(k, l = []); l.push(q); }
+    }
   }
 
   // Ein festes Ding verschwindet (geparktes Auto wird geklaut): nur dort neu rechnen, wo sich etwas ändert. Liefert eine Funktion, die es zurückbringt
@@ -242,6 +252,7 @@ export class NetCity {
 
   // Kreis aus festen Dingen herausschieben -> { nx, nz, depth } oder null
   push(x, z, r) {
+    if (this.fach) return this.#pushGenau(x, z, r);
     const d = this.sample(this.sdf, x, z);
     if (d >= r) return null;
     const h = 0.7; let nx = this.sample(this.sdf, x + h, z) - this.sample(this.sdf, x - h, z), nz = this.sample(this.sdf, x, z + h) - this.sample(this.sdf, x, z - h);
@@ -249,6 +260,28 @@ export class NetCity {
     if (l < 1e-4) return null;
     return { nx: nx / l, nz: nz / l, depth: Math.min(1.5, r - d) };
   }
+
+  #pushGenau(x, z, r) {
+    let d = this.sample(this.sdfR, x, z), nx = 0, nz = 0, hoch = -1;   // hoch = Höhe des festen Dings (-1: Berg oder Wasser)
+    if (d < r) { const h = 0.7, F = this.sdfR; nx = this.sample(F, x + h, z) - this.sample(F, x - h, z); nz = this.sample(F, x, z + h) - this.sample(F, x, z - h); const l = Math.hypot(nx, nz); if (l < 1e-4) d = 1e9; else { nx /= l; nz /= l; } }
+    const l = this.fach.get(Math.floor(x / 8) * 4096 + Math.floor(z / 8)); if (l) {
+      const str = this.sample(this.roadF, x, z) > 0;
+      for (const q of l) {
+        if (!q.immer && (str || q.o >= 0 && !this.grid[q.o])) continue; const dx = x - q.x, dz = z - q.z;   // auf der Straße steht nichts im Weg; geklautes Auto ist weg
+        if (q.r) { const e = Math.hypot(dx, dz), D = e - q.r; if (D < d) { d = D; hoch = 0; nx = e > 1e-4 ? dx / e : 1; nz = e > 1e-4 ? dz / e : 0; } continue; }
+        const a = dx * q.c - dz * q.s, b = dx * q.s + dz * q.c, u = Math.abs(a) - q.hw, v = Math.abs(b) - q.hl, aus = u > 0 && v > 0, D = aus ? Math.hypot(u, v) : Math.max(u, v); if (D >= d) continue;
+        if (q.bau) { q.feld = q.bau(); q.bau = null; }
+        if (q.feld) {   // echtes Hausmodell: Abstand zum wirklichen Umriss
+          const F = q.feld, les = (px, pz) => { const fx = Math.max(0, Math.min(F.w - 1.001, (px - F.x0) / F.st - 0.5)), fz = Math.max(0, Math.min(F.h - 1.001, (pz - F.z0) / F.st - 0.5)), i = Math.floor(fx), j = Math.floor(fz), e = fx - i, g = fz - j, o = j * F.w + i; return (F.F[o] * (1 - e) + F.F[o + 1] * e) * (1 - g) + (F.F[o + F.w] * (1 - e) + F.F[o + F.w + 1] * e) * g; };
+          const D2 = les(dx, dz); if (D2 >= d) continue; const gx = les(dx + 0.3, dz) - les(dx - 0.3, dz), gz = les(dx, dz + 0.3) - les(dx, dz - 0.3), l2 = Math.hypot(gx, gz); if (l2 > 1e-4) { d = D2; nx = gx / l2; nz = gz / l2; hoch = q.h; continue; }
+        }
+        const na = aus ? u / D * Math.sign(a) : u > v ? Math.sign(a) || 1 : 0, nb = aus ? v / D * Math.sign(b) : u > v ? 0 : Math.sign(b) || 1; d = D; hoch = q.h; nx = na * q.c + nb * q.s; nz = -na * q.s + nb * q.c;
+      }
+    }
+    return d < r ? { nx, nz, depth: Math.min(1.5, r - d), hoch } : null;
+  }
+  // Steht an dieser Stelle in Höhe y eine Wand? (Kamera)
+  wand(x, y, z, dach) { if (y >= 5 || !this.fach) return dach > y - 0.3 && !(y < 5 && this.isFree(x, z, 0.2)); const p = this.#pushGenau(x, z, 0.2); return !!p && (p.hoch < 0 ? dach : p.hoch) > y - 0.3; }
 
   collide(ph) {
     let hit = 0;
@@ -335,7 +368,7 @@ export class NetCity {
       const side = k % 2 ? 1 : -1, p = this.at(e, s, side * (e.w / 2 + 1.0)), i = this.#idx(p.x, p.z);
       if (this.roadF[i] > -0.4 || this.grid[i] === 1 || this.grid[i] === 2) continue;
       L.push({ x: p.x, z: p.z, yaw: p.yaw + (side > 0 ? Math.PI : 0) });
-      this.marks.push({ x: p.x, z: p.z, yaw: 0, hw: 0.35, hl: 0.35 });
+      this.marks.push({ x: p.x, z: p.z, yaw: 0, hw: 0.35, hl: 0.35, r: 0.12 });
     }
     this.lampen = L;
     const M = new THREE.Matrix4(), pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.12, 7, 7).translate(0, 3.5, 0), new THREE.MeshStandardMaterial({ color: '#2f333b', roughness: 0.45, metalness: 0.7 }), L.length);

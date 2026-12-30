@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { Topf, box } from '../world/Topf.js?v=20261230163028';
-import { KRATZ } from './Wetter.js?v=20261230163028';
-import { Smoke, SkidMarks } from '../race/RaceFX.js?v=20261230163028';
+import { Topf, box } from '../world/Topf.js?v=20261230190452';
+import { KRATZ } from './Wetter.js?v=20261230190452';
+import { Smoke, SkidMarks } from '../race/RaceFX.js?v=20261230190452';
 
 // Effekte der Verfolgungsjagd: Lichtbalken mit Blitzmuster, Lichtschein auf der Straße, Reifenqualm und -spuren,
 // Funkenregen mit Streifen, Glassplitter und Dampf aus dem kaputten Auto.

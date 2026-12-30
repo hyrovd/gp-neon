@@ -9,6 +9,18 @@ export class Umwerfen {
     this.P = P; this.z = new Map(); this.b = []; this.w = null;
     for (const m of P.city.moebel || []) for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); const e = M.elements; if (Math.hypot(e[0], e[1], e[2]) < 0.1) continue; const k = `${Math.floor(e[12] / C8)},${Math.floor(e[14] / C8)}`; if (!this.z.has(k)) this.z.set(k, []); this.z.get(k).push({ m, i, x: e[12], y: e[13], z: e[14], M0: M.clone(), frei: true }); }
   }
+  // Zu Fuß: Bänke, Tonnen, Tische und Hydranten sind fest. p = Ort, r = Radius der Figur, hoch = Sprunghöhe (darüber springen geht)
+  zuFuss(p, r, hoch) {
+    if (hoch > 0.6 || p.y > 1.5) return; const a = Math.floor(p.x / C8), b = Math.floor(p.z / C8);
+    for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) for (const o of this.z.get(`${i},${j}`) || []) {
+      if (!o.frei) continue; const dx = p.x - o.x, dz = p.z - o.z; if (dx * dx + dz * dz > 9) continue;
+      const g = o.m.geometry, e = o.M0.elements, m = (g.userData.fuss ||= (() => { const R = { tonne: 0.32, hydrant: 0.2, cafe: 0.85 }[o.m.name]; if (R) return { r: R }; if (!g.boundingBox) g.computeBoundingBox(); const q = g.boundingBox; return { x0: q.min.x, x1: q.max.x, z0: q.min.z, z1: q.max.z }; })());
+      if (m.r) { const d = Math.hypot(dx, dz), D = m.r + r; if (d < D && d > 1e-4) { p.x += dx / d * (D - d); p.z += dz / d * (D - d); } continue; }
+      const c = e[0], s = -e[2], u = dx * c - dz * s, v = dx * s + dz * c, qx = Math.max(m.x0, Math.min(u, m.x1)), qz = Math.max(m.z0, Math.min(v, m.z1)); let nu = u - qx, nv = v - qz, d = Math.hypot(nu, nv), t; if (d >= r) continue;
+      if (d > 1e-4) { t = (r - d) / d; nu *= t; nv *= t; } else { const w = [u - m.x0, m.x1 - u, v - m.z0, m.z1 - v], k = w.indexOf(Math.min(...w)), l = w[k] + r; nu = k === 0 ? -l : k === 1 ? l : 0; nv = k === 2 ? -l : k === 3 ? l : 0; }
+      p.x += nu * c + nv * s; p.z += -nu * s + nv * c;
+    }
+  }
   // Auto p (Physik) prüft die Teile in seiner Nähe
   #auto(ph, ich) {
     const v = Math.hypot(ph.velocity.x, ph.velocity.z); if (v < 2 || ph.position.y > 1) return; const x = ph.position.x, z = ph.position.z, s = Math.sin(ph.yaw), c = Math.cos(ph.yaw), a = Math.floor(x / C8), b = Math.floor(z / C8);

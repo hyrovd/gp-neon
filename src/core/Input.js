@@ -20,6 +20,7 @@ export class Input {
       const action = this.actionFor(e.code);
       if (action) e.preventDefault();
       if (!this.keys.has(e.code) && action) this.fire(action);
+      if (e.code === 'Space' && !e.repeat) this.sprungT = performance.now();   // kurzer Tipp zählt auch, wenn die Taste vor dem nächsten Bild schon wieder los ist
       this.keys.add(e.code);
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -39,6 +40,7 @@ export class Input {
   }
   press(action, down) {
     if (down) {
+      if (action === 'jump' && !this.virtual.has(action)) this.sprungT = performance.now();
       if (!this.virtual.has(action)) this.fire(action);
       this.virtual.add(action);
     } else this.virtual.delete(action);

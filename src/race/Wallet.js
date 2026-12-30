@@ -1,4 +1,4 @@
-import { writeSave } from '../utils/storage.js?v=20261230163028';
+import { writeSave } from '../utils/storage.js?v=20261230190452';
 
 // Coins verwalten. Jede Änderung wird gespeichert und an die Anzeige gemeldet (onChange).
 export class Wallet {

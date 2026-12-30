@@ -138,7 +138,8 @@ const GradeShader = {
 };
 
 export class PostFX {
-  constructor(renderer, scene, camera) {
+  // leicht = Handy/iPad: ohne Umgebungsverdeckung, Leuchten in halber Größe, Kantenglättung 2x
+  constructor(renderer, scene, camera, leicht = false) {
     this.renderer = renderer;
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     // Effekt-Puffer OHNE Kantenglättung: nur die Szene selbst wird mit 4x MSAA gezeichnet (MSAAScenePass).
@@ -146,7 +147,7 @@ export class PostFX {
     const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType });
     this.camera = camera;
     this.composer = new EffectComposer(renderer, target);
-    this.renderPass = new MSAAScenePass(scene, camera, size.x, size.y);
+    this.renderPass = new MSAAScenePass(scene, camera, size.x, size.y, leicht ? 2 : 4);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.42, 0.55, 0.86);
     this.composer.addPass(this.renderPass);
     // Umgebungsverdeckung (GTAO): weiche, dunkle Schatten in Ecken, unter dem Auto, an Tribünen und Wänden.
@@ -154,9 +155,10 @@ export class PostFX {
     // Läuft in halber Auflösung (weiche Schatten brauchen keine volle Schärfe) -> ~4x schneller
     // Schnell: GTAO nimmt das Tiefenbild, das beim normalen Zeichnen sowieso entsteht (Normalen daraus berechnet),
     // statt die ganze Szene ein zweites Mal zu zeichnen (das kostete ~11 ms pro Bild).
+    this.depthTex = this.renderPass.rt.depthTexture;
+    if (!leicht) {
     this.ao = new GTAOPass(scene, camera, Math.ceil(size.x / 2), Math.ceil(size.y / 2));
     this.ao.setGBuffer(this.renderPass.rt.depthTexture);
-    this.depthTex = this.renderPass.rt.depthTexture;
     const aoSize = this.ao.setSize.bind(this.ao);
     this.ao.setSize = (w, h) => aoSize(Math.ceil(w / 2), Math.ceil(h / 2));
     this.ao.blendIntensity = 0.9;
@@ -165,6 +167,7 @@ export class PostFX {
     const aoRender = this.ao.render.bind(this.ao);
     this.ao.render = (...a) => aoRender(...a);
     this.composer.addPass(this.ao);
+    } else { const g = this.bloom.setSize.bind(this.bloom); this.bloom.setSize = (w, h) => g(Math.ceil(w / 2), Math.ceil(h / 2)); }
     this.composer.addPass(this.bloom);
     // Tiefenunschärfe wie bei einer Kamera (Menü, Kameraflug, Fotomodus)
     this.bokeh = new BokehPass(scene, camera, { focus: 8, aperture: 0.0016, maxblur: 0.009 });
@@ -285,11 +288,11 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 // Zeichnet die Szene mit 4x Kantenglättung in einen eigenen Puffer (mit Tiefen-Textur für GTAO)
 // und kopiert das geglättete Bild einmal in die (billigen) Effekt-Puffer.
 class MSAAScenePass extends Pass {
-  constructor(scene, camera, w, h) {
+  constructor(scene, camera, w, h, samples = 4) {
     super();
     this.scene = scene; this.camera = camera;
     this.needsSwap = false;
-    this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 });
+    this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples });
     this.rt.depthTexture = new THREE.DepthTexture(w, h);
     this.rt.depthTexture.type = THREE.UnsignedIntType;
     this.copy = new FullScreenQuad(new THREE.ShaderMaterial({
@@ -297,10 +300,12 @@ class MSAAScenePass extends Pass {
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       // Spiegelungen: Die Straße schreibt in den Alpha-Wert, wie nass sie ist (1 = trocken). Nur dort wird ein Strahl durchs Tiefenbild verfolgt.
       fragmentShader: `uniform sampler2D tSrc, tTief; uniform mat4 uP, uPi; uniform vec3 uOben; varying vec2 vUv;
+        // ein einziges ungültiges Pixel (NaN/unendlich) würde durch das Leuchten zu einem großen schwarzen Viereck
+        vec4 heil(vec4 c) { bvec4 a = isnan(c), b = isinf(c); return any(a) || any(b) ? vec4(0.0, 0.0, 0.0, 1.0) : clamp(c, 0.0, 6.0e4); }
         vec3 ort(vec2 uv, float d) { vec4 q = uPi * vec4(vec3(uv, d) * 2.0 - 1.0, 1.0); return q.xyz / q.w; }
         vec3 bild(vec3 p) { vec4 q = uP * vec4(p, 1.0); return q.xyz / q.w * 0.5 + 0.5; }
         void main() {
-          vec4 c = texture2D(tSrc, vUv); float nass = clamp((1.0 - c.a) / 0.9, 0.0, 1.0);
+          vec4 c = heil(texture2D(tSrc, vUv)); float nass = clamp((1.0 - c.a) / 0.9, 0.0, 1.0);
           if (nass > 0.03) {
             float d0 = texture2D(tTief, vUv).x;
             if (d0 < 0.99999) {
@@ -314,7 +319,7 @@ class MSAAScenePass extends Pass {
                   vec3 b = q; for (int m = 0; m < 5; m++) { vec3 n = (a + b) * 0.5, sn = bild(n); if (ort(sn.xy, texture2D(tTief, sn.xy).x).z > n.z) b = n; else a = n; } z = bild(b).xy; k = 1.0; break; } }
                 a = q; t *= 1.17;
               }
-              if (z.x >= 0.0) { vec2 e = smoothstep(vec2(0.0), vec2(0.07), z) * smoothstep(vec2(0.0), vec2(0.07), 1.0 - z); vec3 s = min(texture2D(tSrc, z).rgb, vec3(6.0)); c.rgb = mix(c.rgb, s, nass * e.x * e.y * clamp(f * 1.25 + 0.06, 0.0, 0.88)); }
+              if (z.x >= 0.0) { vec2 e = smoothstep(vec2(0.0), vec2(0.07), z) * smoothstep(vec2(0.0), vec2(0.07), 1.0 - z); vec3 s = min(heil(texture2D(tSrc, z)).rgb, vec3(6.0)); c.rgb = mix(c.rgb, s, nass * e.x * e.y * clamp(f * 1.25 + 0.06, 0.0, 0.88)); }
             }
           }
           gl_FragColor = vec4(c.rgb, 1.0);

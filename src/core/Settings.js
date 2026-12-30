@@ -1,4 +1,4 @@
-import { CONTROLS } from '../config.js?v=20261230163028';
+import { CONTROLS } from '../config.js?v=20261230190452';
 
 // Alle Einstellungen des Spielers. Werden im Browser gespeichert.
 // settings.get('camera.distance'), settings.set('camera.distance', 1.2), settings.onChange(fn)
@@ -15,6 +15,9 @@ export const DEFAULT_SETTINGS = {
   race: { laps: 3, difficulty: 'normal', grid: 'middle', opponents: 10, assistBrake: false, assistSteer: true, racingLine: true, flyover: true },
   touch: { steering: 'buttons', sensitivity: 1, size: 1, opacity: 0.85 },
 };
+
+// Handy oder iPad (Finger ist die Haupteingabe): weniger Grafikleistung, dafür sehr viele Bildpunkte
+export const mobil = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 
 function guessQuality() {
   const touch = matchMedia('(pointer: coarse)').matches;

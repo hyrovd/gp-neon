@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person } from './Figure.js?v=20261230163028';
-import { writeSave } from '../utils/storage.js?v=20261230163028';
-import { MEHR, Pizza, Rennen, Kart, Skate, Zip, Helme, Auftraege } from './AktivMehr.js?v=20261230163028';
+import { buildFigure, person } from './Figure.js?v=20261230190452';
+import { writeSave } from '../utils/storage.js?v=20261230190452';
+import { buildPlane } from './Flieger.js?v=20261230190452';
+import { MEHR, Pizza, Rennen, Kart, Skate, Zip, Helme, Auftraege } from './AktivMehr.js?v=20261230190452';
 
 // Aktivitäten in Apex City: Taxi fahren, Körbe werfen, Jetski-Rennen, Fallschirm. Jede hat einen Ort mit Ring, einen Rekord und ein paar Coins.
 const T = THREE, V = new T.Vector3();
@@ -26,7 +27,7 @@ export class Aktiv {
     const b = this.bar = document.createElement('div'); b.className = 'akt-bar'; b.innerHTML = '<i></i><u></u>'; this.P.el.appendChild(b);
     this.spiele = { taxi: new Taxi(this), korb: new Korb(this), jet: new Jet(this), schirm: new Schirm(this), pizza: new Pizza(this), rennen: new Rennen(this), kart: new Kart(this), skate: new Skate(this), zip: new Zip(this) }; this.auftraege = new Auftraege(this); this.helme = new Helme(this);
     // leuchtende Säule am Ziel und Pfeil über dem Kopf
-    const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { k: { value: 1 }, c: { value: new T.Color('#ffd23a') } }, vertexShader: 'varying float h; void main(){ h = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float h; uniform vec3 c; uniform float k; void main(){ gl_FragColor = vec4(c * 1.6, 0.62 * k * pow(1.0 - h, 1.6)); }' });
+    const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { k: { value: 1 }, c: { value: new T.Color('#ffd23a') } }, vertexShader: 'varying float h; void main(){ h = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float h; uniform vec3 c; uniform float k; void main(){ gl_FragColor = vec4(c * 1.6, 0.62 * k * pow(clamp(1.0 - h, 0.0, 1.0), 1.6)); }' });
     this.saeule = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 28, 1, true).translate(0, 0.5, 0), m); this.saeule.visible = false; this.group.add(this.saeule);
     const f = new T.Shape(); f.moveTo(0, 0.8); f.lineTo(0.55, -0.1); f.lineTo(0.2, -0.1); f.lineTo(0.2, -0.7); f.lineTo(-0.2, -0.7); f.lineTo(-0.2, -0.1); f.lineTo(-0.55, -0.1); f.closePath();
     this.pfeil = new T.Mesh(new T.ExtrudeGeometry(f, { depth: 0.14, bevelEnabled: false }).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffd23a', depthTest: false, transparent: true, opacity: 0.92 })); this.pfeil.renderOrder = 20; this.pfeil.visible = false; this.group.add(this.pfeil); this.memo = {};
@@ -152,9 +153,17 @@ class Korb {
 
 // ------------------------------------------------------------ Jetski: durch die Bojen-Tore am Strand, gegen die Zeit
 function jetForm(col) {
-  const s = new T.Shape(); s.moveTo(-0.5, -1.4); s.lineTo(0.5, -1.4); s.quadraticCurveTo(0.62, 0.4, 0, 1.6); s.quadraticCurveTo(-0.62, 0.4, -0.5, -1.4);
-  const ex = (k, h, y, c) => bunt(new T.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2, curveSegments: 12 }).rotateX(Math.PI / 2).scale(k, 1, k).translate(0, y + h, 0), c), bx = (w, h, d, x, y, z, c, rx = 0) => bunt(new T.BoxGeometry(w, h, d).rotateX(rx).translate(x, y, z), c), cy = (r, h, x, y, z, c, rz = 0) => bunt(new T.CylinderGeometry(r, r, h, 10).rotateZ(rz).translate(x, y, z), c);
-  const G = new T.Group(), m = new T.Mesh(mergeGeometries([ex(1, 0.34, -0.12, '#f4f6f8'), ex(0.86, 0.2, 0.26, col), bx(0.42, 0.24, 1.25, 0, 0.62, -0.55, '#1b1d22'), bx(0.46, 0.34, 0.7, 0, 0.62, 0.38, col, 0.35), bx(0.1, 0.4, 0.1, 0, 0.9, 0.22, '#23262d', -0.4), cy(0.035, 0.86, 0, 1.08, 0.12, '#23262d', Math.PI / 2), cy(0.05, 0.17, 0.4, 1.08, 0.12, '#101114', Math.PI / 2), cy(0.05, 0.17, -0.4, 1.08, 0.12, '#101114', Math.PI / 2), bx(0.3, 0.16, 0.04, 0, 0.92, 0.55, '#9fd0e6', -0.6), bx(0.24, 0.16, 0.3, 0, 0.1, -1.45, '#23262d')]), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.15 })); m.castShadow = true; G.add(m); return G;
+  // Rumpf aus Querschnitten [z, halbe Breite, Kiel, Knick, Bordwand oben, Trittfläche], jeder Streifen für sich glatt
+  const S = [[-1.55, 0.5, 0.05, 0.16, 0.46, 0.3], [-0.9, 0.57, -0.1, 0.12, 0.5, 0.29], [-0.1, 0.6, -0.15, 0.1, 0.54, 0.29], [0.45, 0.57, -0.13, 0.13, 0.6, 0.34], [0.9, 0.46, -0.06, 0.2, 0.66, 0.66], [1.35, 0.28, 0.08, 0.33, 0.7, 0.7], [1.72, 0.05, 0.38, 0.52, 0.7, 0.7]];
+  const quer = ([, w, k, c, d, f]) => [[0, k], [w * 0.9, c], [w, c + 0.09], [w * 0.97, d - 0.07], [w * 0.88, d], [w * 0.74, d], [w * 0.68, f], [0, f]], l = [], B = (g, c) => l.push(bunt(g, c));
+  const loft = (Q, farbe) => { for (const q of [1, -1]) for (let n = 0; n < Q[0].length - 1; n++) { const v = [], ix = []; Q.forEach((R, i) => { for (const a of [0, 1]) v.push(R[n + a][0] * q, R[n + a][1], R.z); if (i) { const o = i * 2; ix.push(...(q > 0 ? [o - 2, o - 1, o, o - 1, o + 1, o] : [o - 2, o, o - 1, o - 1, o, o + 1])); } }); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(v.length / 3 * 2), 2)); g.setIndex(ix); g.computeVertexNormals(); B(g, farbe[n]); } };
+  loft(S.map((q) => Object.assign(quer(q), { z: q[0] })), ['#f4f6f8', '#f4f6f8', col, col, '#23262d', '#23262d', '#33373f']);
+  B(new T.BoxGeometry(0.96, 0.32, 0.03).translate(0, 0.25, -1.54), '#e2e5ea'); B(new T.CylinderGeometry(0.11, 0.13, 0.22, 16).rotateX(Math.PI / 2).translate(0, 0.14, -1.6), '#23262d');
+  // Verkleidung vorn, Sitz, Lenker
+  const V2 = [[0.1, 0.17, 0.72], [0.3, 0.21, 0.92], [0.55, 0.24, 0.98], [0.9, 0.22, 0.88], [1.3, 0.13, 0.76], [1.62, 0.03, 0.7]]; loft(V2.map(([z, w, y]) => Object.assign([[w * 1.25, 0.3], [w * 1.1, y - 0.12], [w * 0.7, y], [0, y + 0.03]], { z })), [col, '#f4f6f8', '#f4f6f8']);
+  B(new T.CapsuleGeometry(0.17, 1.0, 6, 16).rotateX(Math.PI / 2).scale(1, 0.62, 1).translate(0, 0.64, -0.62), '#1b1d22'); B(new T.BoxGeometry(0.27, 0.34, 1.2).translate(0, 0.45, -0.62), '#f4f6f8'); B(new T.CapsuleGeometry(0.15, 0.2, 4, 14).rotateX(Math.PI / 2).scale(1, 0.6, 1).translate(0, 0.73, -1.12), col);
+  B(new T.CylinderGeometry(0.045, 0.06, 0.3, 12).rotateX(-0.45).translate(0, 1.0, 0.22), '#23262d'); B(new T.CylinderGeometry(0.022, 0.022, 0.8, 10).rotateZ(Math.PI / 2).translate(0, 1.1, 0.14), '#4a4e57'); for (const q of [-1, 1]) { B(new T.CylinderGeometry(0.034, 0.034, 0.17, 12).rotateZ(Math.PI / 2).translate(q * 0.36, 1.1, 0.14), '#101114'); B(new T.BoxGeometry(0.11, 0.08, 0.05).translate(q * 0.36, 0.99, 0.62), '#23262d'); B(new T.CylinderGeometry(0.018, 0.018, 0.2, 8).rotateZ(Math.PI / 2).translate(q * 0.28, 0.98, 0.62), '#4a4e57'); }
+  B(new T.SphereGeometry(0.22, 18, 8, 0, 6.3, 0, 1.2).scale(1, 0.75, 0.35).rotateX(-0.5).translate(0, 0.98, 0.52), '#25313d'); const G = new T.Group(), m = new T.Mesh(mergeGeometries(l), new T.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.05, clearcoat: 0.8, clearcoatRoughness: 0.12, side: T.DoubleSide })); m.castShadow = true; G.add(m); return G;
 }
 class Jet {
   constructor(A) { this.A = A; this.P = A.P; }
@@ -168,7 +177,7 @@ class Jet {
   }
   los() {
     const P = this.P, C = P.crew, K = this.plan(), B = C.boats; if (!K) { P.banner('GERADE NICHT', 'Hier geht es im Moment nicht', 2); return false; }
-    if (!this.b) { const c = P.game.playerCarInfo().colors || {}, G = jetForm(c.primary || '#e0342b'), f = this.f = buildFigure({ shirt: c.primary || '#c22a4a', trim: c.accent || '#ffffff', kind: 'driver' }); f.root.position.set(0, 0.28, -0.5); G.add(f.root); this.b = B.jet(G); this.#bojen(K); }
+    if (!this.b) { const c = P.game.playerCarInfo().colors || {}, G = jetForm(c.primary || '#e0342b'), f = this.f = buildFigure({ shirt: c.primary || '#c22a4a', trim: c.accent || '#ffffff', kind: 'driver', zivil: 1 }); f.root.position.set(0, 0.28, -0.5); G.add(f.root); this.b = B.jet(G); this.#bojen(K); }
     this.b.object.visible = true; this.tore.visible = true; if (!B.own.includes(this.b)) B.own.push(this.b); this.b.physics.reset(V.set(K.x, -1.55, K.z + 3), Math.PI / 2 * 0.6); this.b.ers = 1; C.enterBoat(this.b); C.camYaw = this.b.physics.yaw; this.i = 0; this.zeit = -3.2; this.strafe = 0; this.zahl = 9; this.#naechstes();
   }
   #bojen(K) {
@@ -189,8 +198,13 @@ class Jet {
   }
 }
 
-// ------------------------------------------------------------ Fallschirm: aus dem Flugzeug springen, im Kreis landen
-const ZIEL = [-500, 20], HOCH = 620;
+// ------------------------------------------------------------ Fallschirm: mit dem Flugzeug hoch, abspringen, im Kreis landen
+const ZIEL = [-500, 20], HOCH = 620, BAHN = 220, SITZ = [1.0, 0.92, 2.95], LINKS = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI / 2);
+// Freund fliegt gerade hoch: sein Flugzeug um ihn herum zeigen (b = Ort und Blickrichtung der Figur, sie schaut zur linken Tür raus)
+export function springerFlug(D, b, dt) {
+  const m = D.springer; if (!b) { if (m) m.group.visible = false; return; } const n = D.springer ||= (() => { const q = buildPlane({ stripe: '#19a7ff' }); D.P.game.scene.add(q.group); return q; })(), G = n.group, y = b.yaw - Math.PI / 2, s = Math.sin(y), c = Math.cos(y);
+  G.visible = true; G.rotation.set(0, y, 0); G.position.set(b.position.x - SITZ[0] * c - SITZ[2] * s, b.position.y - SITZ[1], b.position.z + SITZ[0] * s - SITZ[2] * c); n.pose(dt, G.position.y, 0, 0, false); n.turn(dt, 1);
+}
 class Schirm {
   constructor(A) { this.A = A; this.P = A.P; this.oben = false; }
   #form() {
@@ -206,16 +220,49 @@ class Schirm {
     for (let r = 0; r < 400; r += 12) for (let k = 0; k < 24; k++) { const x = -690 + Math.cos(k * 0.262) * r, z = 60 + Math.sin(k * 0.262) * r; if (x < -860 || x > -540 || Math.abs(z) > 300) continue; if (frei(x, z)) return (this.z = [x, z]); } return (this.z = ZIEL);
   }
   los() {
-    this.#form(); const P = this.P, C = P.crew, w = C.walker.physics, [zx, zz] = this.#platz(), a = Math.random() * 6.28; this.oben = true; this.offen = 0; this.vy = -6; this.neig = 0; this.punkteR = 0; this.y = HOCH; this.lande = 0;
-    const x = zx + Math.sin(a) * 250, z = zz + Math.cos(a) * 250; w.reset(V.set(x, HOCH, z), a + Math.PI); C.lastX = x; C.lastZ = z; C.camYaw = a + Math.PI; C.camPitch = 0.75; this.kreis.position.set(zx, 0.06, zz); this.kreis.visible = true; this.A.zielAn(zx, zz, 5, '#ffd23a', 0, 190); this.vx = Math.sin(w.yaw) * 14; this.vz = Math.cos(w.yaw) * 14;
-    this.ringe.forEach((r, i) => { const u = 0.16 + i * 0.13; r.position.set(x + (zx - x) * u * 1.15 + Math.sin(i * 2.4 + a) * 16, HOCH - 75 - i * 78, z + (zz - z) * u * 1.15 + Math.cos(i * 2.4 + a) * 16); r.visible = true; r.da = false; });
-    const S = P.city; this.alt = S.umkreis; const v = { low: 520, medium: 800 }[S.quality]; if (v) S.umkreis = v; P.banner('SPRUNG!', this.P.crew.touch ? 'Lenke mit dem Joystick durch die Ringe · Hand = Schirm öffnen' : 'WASD lenken, durch die Ringe · F öffnet den Schirm', 3.6); this.A.g.audio.wusch?.(3);
+    this.#form(); const P = this.P, C = P.crew, [zx, zz] = this.#platz(); this.offen = 0; this.vy = 0; this.neig = 0; this.punkteR = 0; this.lande = 0; this.y = 0;
+    this.kreis.position.set(zx, 0.06, zz); this.kreis.visible = true; this.A.zielAn(zx, zz, 5, '#ffd23a', 0, 190); for (const r of this.ringe) { r.visible = false; r.da = true; }
+    this.#abflug(zx, zz); this.oben = true; C.camFirst = true; C.camPitch = 0.14; C.camYaw = -0.75; C.dragT = 9; this.lenk(0);
+    const S = P.city; this.alt = S.umkreis; const v = { low: 520, medium: 800 }[S.quality]; if (v) S.umkreis = v; P.banner('ES GEHT HOCH', C.touch ? 'Gleich springst du ab · Hand = vorspulen' : 'Gleich springst du mit der Leertaste ab · F = vorspulen', 3);
   }
-  action() { return this.oben && !this.offen ? { text: 'Schirm öffnen', go: () => this.auf() } : { text: '', go() {} }; }
+  // Startbahn entlang, dann im Bogen um den Zielkreis bis auf Absprunghöhe
+  #abflug(zx, zz) {
+    if (!this.fm) {
+      const m = this.fm = buildPlane({ stripe: '#19a7ff' }), t = new T.Mesh(new T.PlaneGeometry(0.96, 1.22).rotateY(Math.PI / 2), new T.MeshBasicMaterial({ color: '#0b0e14' })), st = new T.Mesh(new T.BoxGeometry(0.42, 0.07, 1.06), new T.MeshStandardMaterial({ color: '#c3cad4', roughness: 0.5, metalness: 0.5 }));
+      t.position.set(SITZ[0] - 0.09, 1.99, SITZ[2]); st.position.set(SITZ[0] - 0.12, 1.36, SITZ[2]); m.group.add(t, st); m.group.rotation.order = 'YXZ'; this.A.group.add(m.group);
+    }
+    const R = this.P.city.runway || { x: -790, z: -20, l: 640 }, z0 = R.z - R.l / 2 + 40, P = [[R.x, 0.02, z0], [R.x, 0.02, z0 + 110], [R.x, 0.02, z0 + 220], [R.x, 5, z0 + 330], [R.x, 34, z0 + 470]], n = 13;
+    for (let i = 0; i <= n; i++) { const a = 0.05 + i * 0.5, u = i / n, r = BAHN; P.push([zx + Math.sin(a) * r, 80 + (HOCH - 80) * (u * 1.18 - 0.18 * u ** 4), zz + Math.cos(a) * r]); }
+    const k = this.kurve = new T.CatmullRomCurve3(P.map((q) => new T.Vector3(...q)), false, 'centripetal'); k.arcLengthDivisions = 400; this.flug = { s: 0, v: 0, l: k.getLength(), a: 0.05 + n * 0.5, reif: 0, bank: 0, pitch: 0 }; this.fm.group.visible = true; this.#brumm(true);
+  }
+  #brumm(an) {   // Motorgeräusch
+    const A = this.A.g.audio, c = A.ctx; if (!c || !A.engineBus) return; if (!an) { const b = this.ton; this.ton = null; if (b) { b.g.gain.setTargetAtTime(0, c.currentTime, 0.5); for (const o of b.o) o.stop(c.currentTime + 3); } return; }
+    if (this.ton) return; const g = c.createGain(), f = c.createBiquadFilter(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 420; f.connect(g).connect(A.engineBus); this.ton = { g, o: [58, 87.6].map((h) => { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = h; o.connect(f); o.start(); return o; }) };
+  }
+  #fliegen(dt) {
+    const P = this.P, C = P.crew, W = C.walker, p = W.physics.position, F = this.flug, G = this.fm.group, [zx, zz] = this.z, v0 = F.yaw ?? 0; F.v = Math.min(132, F.v + dt * 29); F.s += F.v * dt;
+    if (F.s < F.l) { const u = F.s / F.l; this.kurve.getPointAt(u, G.position); this.kurve.getTangentAt(u, V); }
+    else { if (!F.reif) { F.reif = 0.001; P.banner('JETZT SPRINGEN!', C.touch ? 'Sprung-Knopf oder Hand antippen' : 'Leertaste oder F', 2.6); this.A.g.audio.go?.(); } F.v = 105; const a = F.a + (F.s - F.l) / BAHN; G.position.set(zx + Math.sin(a) * BAHN, HOCH, zz + Math.cos(a) * BAHN); V.set(Math.cos(a), 0, -Math.sin(a)); }
+    F.yaw = Math.atan2(V.x, V.z); const dreh = dt ? wrap(F.yaw - v0) / dt : 0, k = 1 - Math.exp(-dt * 2.2); F.bank += (Math.max(-0.5, Math.min(0.5, dreh * 0.95)) - F.bank) * k; F.pitch += (Math.asin(Math.max(-1, Math.min(1, V.y))) - F.pitch) * (1 - Math.exp(-dt * 4)); G.rotation.set(-F.pitch, F.yaw, -F.bank);
+    this.fm.pose(dt, G.position.y, -F.bank, F.pitch, false); this.fm.turn(dt, Math.min(1, 0.45 + F.v / 90)); this.fm.blink.visible = this.A.t % 1.1 < 0.12; if (this.ton) this.ton.g.gain.setTargetAtTime(0.05 + F.v * 0.0002, this.A.g.audio.ctx.currentTime, 0.2);
+    G.updateMatrixWorld(true); this.y = G.position.y; p.set(...SITZ).applyMatrix4(G.matrixWorld); W.physics.yaw = F.yaw + Math.PI / 2; W.physics.velocity.set(0, 0, 0); W.physics.speed = 0; C.lastX = p.x; C.lastZ = p.z; C.jy = 0; C.vy = 0; C.pose = 'luke'; W.fig.animate(dt, 0, 'sit'); W.object.position.copy(p); W.object.quaternion.copy(G.quaternion).multiply(LINKS);
+    if (C.dragT > 1.3) { const w = dt ? 1 - Math.exp(-dt * 2) : 1; C.camYaw += wrap(F.yaw - (F.reif ? 0.95 : 0.75) - C.camYaw) * w; C.camPitch += (0.14 - C.camPitch) * w; }
+    const i = P.game.input, taste = i.keys.has('Space') || i.virtual.has('jump'); if (F.reif) { F.reif += dt; if (F.reif > 9 || taste && !this.sp) this.#sprung(); } this.sp = taste;
+  }
+  #sprung() {
+    const P = this.P, C = P.crew, w = C.walker.physics, F = this.flug, G = this.fm.group, [zx, zz] = this.z; if (!F) return; const s = Math.sin(F.yaw), c = Math.cos(F.yaw), x = w.position.x + c * 1.2, z = w.position.z - s * 1.2; this.flug = null; this.#brumm(false);
+    this.y = w.position.y - 0.8; this.vy = -5; this.vx = s * 34 + c * 6; this.vz = c * 34 - s * 6; w.reset(V.set(x, this.y, z), F.yaw); C.lastX = x; C.lastZ = z; C.camYaw = Math.atan2(zx - x, zz - z); this.sp = true;
+    let t = 0; const bank = F.bank; this.A.spaeter((dt) => { t += dt; if (this.flug) return false; G.position.x += s * 105 * dt; G.position.z += c * 105 * dt; G.position.y += 6 * dt; G.rotation.z = -bank * Math.max(0, 1 - t); this.fm.turn(dt, 1); if (t > 9) { G.visible = false; return false; } return true; });
+    const a = Math.atan2(x - zx, z - zz); this.ringe.forEach((r, i) => { const u = 0.16 + i * 0.13; r.position.set(x + (zx - x) * u * 1.15 + Math.sin(i * 2.4 + a) * 16, HOCH - 75 - i * 78, z + (zz - z) * u * 1.15 + Math.cos(i * 2.4 + a) * 16); r.visible = true; r.da = false; });
+    P.banner('SPRUNG!', C.touch ? 'Lenke mit dem Joystick durch die Ringe · Hand = Schirm öffnen' : 'WASD lenken, durch die Ringe · F öffnet den Schirm', 3.6); this.A.g.audio.wusch?.(3);
+  }
+  #vor() { const F = this.flug; if (F && !F.reif && F.s < F.l - 200) this.P.life.fade(() => { if (this.flug !== F) return; F.s = F.l - 60; F.v = 132; F.yaw = undefined; F.bank = 0.45; this.#fliegen(0); this.P.crew.camFirst = true; }); }
+  action() { if (this.flug) return this.flug.reif ? { text: 'Abspringen', go: () => this.#sprung() } : { text: 'Vorspulen', go: () => this.#vor() }; return this.oben && !this.offen ? { text: 'Schirm öffnen', go: () => this.auf() } : { text: '', go() {} }; }
   auf() { if (this.offen || this.y > 520) { if (!this.offen) this.P.banner('NOCH NICHT', 'Flieg erst noch ein Stück', 1.2); return; } this.offen = 0.01; this.A.g.audio.wusch?.(1.4); this.P.banner('SCHIRM IST OFFEN', this.P.crew.touch ? 'Joystick zur Seite lenkt · nach vorn = schneller runter · zurück = bremsen' : 'A/D lenken · W schneller runter · S bremsen', 3); }
+  get dist() { return this.flug ? 17 : 9; }
   // läuft anstelle vom normalen Gehen
   lenk(dt) {
-    const P = this.P, C = P.crew, W = C.walker, w = W.physics, p = w.position; dt = Math.min(dt, 0.05); const zu = P.game.paused || P.karte?.offen, K = zu ? { fwd: 0, side: 0 } : C.keys(), i = P.game.input; if (P.game.paused) return;
+    const P = this.P, C = P.crew, W = C.walker, w = W.physics, p = w.position; dt = Math.min(dt, 0.05); const zu = P.game.paused || P.karte?.offen, K = zu ? { fwd: 0, side: 0 } : C.keys(), i = P.game.input; if (P.game.paused) return; if (this.flug) { this.#fliegen(dt); return; }
     if (!this.offen) {   // freier Fall: mit den Armen steuern
       const s = Math.sin(C.camYaw), c = Math.cos(C.camYaw), tx = (s * K.fwd - c * K.side) * 27, tz = (c * K.fwd + s * K.side) * 27, k = 1 - Math.exp(-dt * 1.5); this.vx += (tx - this.vx) * k; this.vz += (tz - this.vz) * k; this.vy += (-46 - this.vy) * (1 - Math.exp(-dt * 0.55)); w.yaw += wrap(C.camYaw - w.yaw) * Math.min(1, dt * 5); this.neig += (-K.side * 0.4 - this.neig) * Math.min(1, dt * 4);
       if (i.keys.has('Space') || i.virtual.has('jump')) { if (!this.sp) this.auf(); this.sp = true; } else this.sp = false; if (this.y < 150) this.auf(); C.camPitch += (0.62 - C.camPitch) * Math.min(1, dt * 1.5);
@@ -231,7 +278,7 @@ class Schirm {
   update(dt) {
     const A = this.A, P = this.P; if (P.crew.mode !== 'foot') { A.ende(); return; } if (!this.oben) return; const p = P.crew.walker.physics.position;
     for (const r of this.ringe) { if (r.da) continue; r.scale.setScalar(1 + Math.sin(A.t * 4) * 0.04); if (p.y < r.position.y) { r.da = true; if (Math.hypot(p.x - r.position.x, p.z - r.position.z) < 10) { this.punkteR += 10; A.g.audio.coin?.(); r.material.color.set('#5affa0'); } else r.material.color.set('#ff5a5a'); } else r.material.color.set('#19e3ff'); if (p.y < r.position.y - 40) r.visible = false; }
-    A.saeule.visible = this.y > 75; const d = A.zeigPfeil(false, 2.5); A.zeig(`${Math.max(0, Math.round(this.y))} m`, `Ringe ${this.punkteR / 10}/4`, `Ziel ${Math.round(d)} m`);
+    A.saeule.visible = this.y > 75; const d = A.zeigPfeil(false, 2.5); if (this.flug) A.pfeil.visible = false; A.zeig(`${Math.max(0, Math.round(this.y))} m`, this.flug ? (this.flug.reif ? 'Spring!' : 'Steigflug') : `Ringe ${this.punkteR / 10}/4`, `Ziel ${Math.round(d)} m`);
   }
   #gelandet(boden) {
     const P = this.P, C = P.crew, w = C.walker.physics, p = w.position, [zx, zz] = this.z, d = Math.hypot(p.x - zx, p.z - zz), nass = P.city.waterAt?.(p.x, p.z); this.oben = false; p.y = Math.max(0, boden); C.landT = 0.35; w.velocity.set(this.vx * 0.3, 0, this.vz * 0.3); C.camPitch = 0.16;
@@ -239,5 +286,5 @@ class Schirm {
     if (nass || !P.city.isFree(p.x, p.z, 0.4)) { let q = null; for (let r = 2; r < 160 && !q; r += 3) for (let k = 0; k < 18 && !q; k++) { const x = p.x + Math.sin(k * 0.35) * r, z = p.z + Math.cos(k * 0.35) * r; if (P.city.isFree(x, z, 0.6) && !P.city.waterAt(x, z) && !(P.city.roofAt?.(x, z) > 1)) q = [x, z]; } if (q) { w.reset(V.set(q[0], P.city.groundAt?.(q[0], q[1]) || 0, q[1]), w.yaw); C.lastX = q[0]; C.lastZ = q[1]; C.camFirst = true; } }
     this.A.fertig(nass ? 'PLATSCH!' : d < 3 ? 'VOLLTREFFER!' : d < 15 ? 'GUT GELANDET' : 'GELANDET', `${n} Punkte · ${nass ? 'im Wasser' : `${d.toFixed(1).replace('.', ',')} m neben der Mitte`}`, n, Math.round(n / 7));
   }
-  weg() { const C = this.P.crew; this.P.city.umkreis = this.alt; for (const r of this.ringe || []) r.visible = false; const war = this.oben; this.oben = false; let t = 0; const S = this.s, K = this.kreis; if (war) { S.visible = false; K.visible = false; const w = C.walker.physics; w.position.y = 0; return; } this.A.spaeter((dt) => { t += dt; S.scale.y = Math.max(0.05, 1 - t * 1.6); S.position.y -= dt * 2; if (t > 0.7) S.visible = false; if (t > 6 && !this.oben) { K.visible = false; return false; } return !this.oben; }); }
+  weg() { const C = this.P.crew; this.P.city.umkreis = this.alt; for (const r of this.ringe || []) r.visible = false; const war = this.oben; this.oben = false; let t = 0; const S = this.s, K = this.kreis; this.#brumm(false); if (this.flug) this.fm.group.visible = false; this.flug = null; if (war) { S.visible = false; K.visible = false; const w = C.walker.physics, o = this.A.W.orte.find((q) => q.id === 'schirm'); C.walker.object.rotation.set(0, w.yaw, 0); if (o) { w.reset(V.set(o.x, 0, o.z), 0); C.lastX = o.x; C.lastZ = o.z; C.camFirst = true; } else w.position.y = 0; return; } this.A.spaeter((dt) => { t += dt; S.scale.y = Math.max(0.05, 1 - t * 1.6); S.position.y -= dt * 2; if (t > 0.7) S.visible = false; if (t > 6 && !this.oben) { K.visible = false; return false; } return !this.oben; }); }
 }
