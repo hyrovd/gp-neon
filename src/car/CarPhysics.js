@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SURFACES } from '../config.js?v=20261230143950';
+import { SURFACES } from '../config.js?v=20261230153752';
 
 // Fahrphysik im Stil eines F1-Autos (zugänglich, aber mit echten Effekten):
 // Traktion/Leistung, 8 Gänge mit Schaltpausen, Abtrieb, Bremsen mit Abtrieb, Reibungskreis, Übersteuern am Kurvenausgang.

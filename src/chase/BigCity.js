@@ -1,17 +1,17 @@
 import * as THREE from 'three';
-import { echteHaeuser } from './Haeuser.js?v=20261230143950';
+import { echteHaeuser } from './Haeuser.js?v=20261230153752';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261230143950';
-import { buildingMaterial } from './City.js?v=20261230143950';
-import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261230143950';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261230143950';
-import { kranGeo, schiff } from './Hafen.js?v=20261230143950';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume, palmen } from './Details.js?v=20261230143950';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F, Fw, fotoSaat } from '../utils/foto.js?v=20261230143950';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261230143950';
-import { stadionPlan, stadionBauen } from './Stadion.js?v=20261230143950';
-import { mehrPlan, mehrBauen } from './AktivMehr.js?v=20261230143950';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261230143950';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261230153752';
+import { buildingMaterial } from './City.js?v=20261230153752';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261230153752';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261230153752';
+import { kranGeo, schiff } from './Hafen.js?v=20261230153752';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume, palmen } from './Details.js?v=20261230153752';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F, Fw, fotoSaat } from '../utils/foto.js?v=20261230153752';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261230153752';
+import { stadionPlan, stadionBauen } from './Stadion.js?v=20261230153752';
+import { mehrPlan, mehrBauen } from './AktivMehr.js?v=20261230153752';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261230153752';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -31,7 +31,7 @@ const RUNWAY = { x: -790, z: -20, w: 38, l: 640 };
 const PEAKS = [[420, -660, 165, 230], [250, -840, 130, 200], [720, -640, 150, 200], [560, -880, 150, 220], [60, -780, 80, 180], [830, -420, 70, 140], [365, -485, 95, 135], [-380, -690, 34, 110], [-640, -640, 48, 140], [-480, -870, 70, 170], [-120, -560, 26, 90]];
 
 // Strand: ab der Linie STRAND(x) fällt der Sand flach ins Meer ab. SAND = so weit (m) kann man hineinlaufen
-const STRAND = (x) => 565 + 14 * Math.sin(x * 0.011) + 8 * Math.sin(x * 0.027 + 2), SAND = 10;
+export const STRAND = (x) => 565 + 14 * Math.sin(x * 0.011) + 8 * Math.sin(x * 0.027 + 2), SAND = 10;
 const strandHoch = (x, z) => { const d = z - STRAND(x); return d <= 0 ? 0 : d < SAND ? -2.35 * (d / SAND) ** 1.15 : -2.35 - (d - SAND) * 0.35; };
 const shore = (x, z) => Math.min(565 + 14 * Math.sin(x * 0.011) + 8 * Math.sin(x * 0.027 + 2) - z, x + 935 + 9 * Math.sin(z * 0.017), 885 - x, z + 945 + 10 * Math.sin(x * 0.013));   // + = Land
 const zone = (x, z) => (x > 640 && z > -90 ? 'hafen' : x < -545 && Math.abs(z) < 420 ? 'flug' : z > 400 ? 'strand' : z < -395 && x < -70 ? 'villa' : z < -375 ? 'berg' : Math.abs(x) < 306 && Math.abs(z) < 206 ? 'city' : 'mitte');
@@ -309,7 +309,7 @@ export class BigCity extends NetCity {
     }
     for (let tj = 0; tj < T; tj++) for (let ti = 0; ti < T; ti++) {
       const pos = [], c = [], idx = [], id = new Map();
-      const v = (i, j) => { const k = j * (n + 1) + i; if (!id.has(k)) { const x = X(i), z = X(j), h = hs[k]; id.set(k, pos.length / 3); pos.push(x, h > 0 ? h : -0.1, z); col.set(put[zone(x, z)]); if (h > 2) col.lerp(new THREE.Color('#5d6f3a'), 0.6); c.push(col.r, col.g, col.b); } return id.get(k); };
+      const v = (i, j) => { const k = j * (n + 1) + i; if (!id.has(k)) { const x = X(i), z = X(j), h = hs[k]; id.set(k, pos.length / 3); const zn = zone(x, z); pos.push(x, h > 0 ? h : zn === 'strand' && D.roadD(x, z) > 12 ? -0.012 : -0.1, z); col.set(put[zn]);   /* Sand fast auf Höhe 0, sonst schweben Schirme und Leute */ if (h > 2) col.lerp(new THREE.Color('#5d6f3a'), 0.6); c.push(col.r, col.g, col.b); } return id.get(k); };
       for (let j = tj * q; j < (tj + 1) * q; j++) for (let i = ti * q; i < (ti + 1) * q; i++) for (const tri of [[[i, j], [i, j + 1], [i + 1, j]], [[i + 1, j], [i, j + 1], [i + 1, j + 1]]]) {
         const inT = tri.some(([a, b]) => D.inTunnel(X(a), X(b), 5)), low = tri.some(([a, b]) => hs[b * (n + 1) + a] < 4 && D.roadD(X(a), X(b)) < 3);
         if (inT && low) continue;   // Tunnelöffnung
@@ -447,7 +447,13 @@ export class BigCity extends NetCity {
     const pine = mergeGeometries([col(new THREE.CylinderGeometry(0.2, 0.3, 2, 5).translate(0, 1, 0), '#5a4330'), ...[[2.1, 3.4, 2.6], [1.6, 3, 4.6], [1.05, 2.6, 6.5]].map(([a, h, y], i) => col(new THREE.ConeGeometry(a, h, 7).translate(0, y, 0), ['#2f5a30', '#376637', '#40703c'][i]))]);
     const pos = (o, P, E, Z) => { P.set(o[0], (o[3] || 0) - 0.15, o[1]); E.y = o[0] * 3; Z.setScalar(o[2]); };
     this.#tiled([[palm, mat, fein(this.quality) ? { ab: 230 } : {}]], L.palms, pos, low ? 260 : 520); if (fein(this.quality)) baeume((...a) => this.#tiled(...a), L.trees, pos, this.quality === 'ultra', this.laubT = { value: 0 }), palmen((...a) => this.#tiled(...a), L.palms, pos, false, this.laubT); else this.#tiled([[tree, mat]], L.trees, pos, low ? 220 : 430); if (fein(this.quality)) this.#tiled([[tanne(), mat]], L.pines, pos, 230); this.#tiled([[pine, mat, fein(this.quality) ? { ab: 230 } : {}]], L.pines, pos, low ? 300 : 650);
-    const um = mergeGeometries([col(new THREE.CylinderGeometry(0.04, 0.04, 2.3, 5).translate(0, 1.15, 0), '#eeeeee'), col(new THREE.ConeGeometry(1.5, 0.6, 10, 1, true).translate(0, 2.3, 0), '#ffffff'), col(new THREE.BoxGeometry(0.7, 0.25, 1.9).translate(1.4, 0.2, 0), '#ffffff')]);
+    // Sonnenschirm mit Stoffbahnen und Rand, daneben eine Liege mit Beinen, Polster und hochgestellter Lehne (y = 0.1 ist der Sand)
+    const bau = (w, h, d, x, y, z, c, rx = 0) => col(new THREE.BoxGeometry(w, h, d).rotateX(rx).translate(x, y, z), c), um = mergeGeometries([
+      col(new THREE.CylinderGeometry(0.03, 0.035, 2.75, 7).translate(0, 1.37, 0), '#e9e4da'), col(new THREE.SphereGeometry(0.06, 7, 5).translate(0, 2.78, 0), '#e9e4da'),
+      ...Array.from({ length: 8 }, (_, k) => col(new THREE.ConeGeometry(1.5, 0.55, 2, 2, true, k * Math.PI / 4, Math.PI / 4).translate(0, 2.45, 0), k % 2 ? '#fffdf6' : '#d8d2c6')),
+      ...Array.from({ length: 8 }, (_, k) => col(new THREE.CylinderGeometry(1.5, 1.52, 0.16, 2, 1, true, k * Math.PI / 4, Math.PI / 4).translate(0, 2.1, 0), k % 2 ? '#d8d2c6' : '#fffdf6')),
+      bau(0.05, 0.05, 1.9, 1.09, 0.4, 0, '#cbb796'), bau(0.05, 0.05, 1.9, 1.71, 0.4, 0, '#cbb796'), ...[[1.09, -0.8], [1.71, -0.8], [1.09, 0.75], [1.71, 0.75]].map(([x, z]) => bau(0.05, 0.42, 0.05, x, 0.2, z, '#cbb796')),
+      bau(0.6, 0.09, 1.22, 1.4, 0.46, 0.33, '#ffffff'), bau(0.6, 0.09, 0.78, 1.4, 0.66, -0.58, '#ffffff', 0.6), bau(0.44, 0.09, 0.2, 1.4, 0.88, -0.79, '#fffdf6', 0.6)]);
     this.#tiled([[um, mat]], L.umbrellas, (o, P, E) => { P.set(o[0], -0.1, o[1]); E.y = o[2] * 6; }, 300, { color: (o, C) => C.set(['#ff5a4e', '#ffd23a', '#3aa8ff', '#ffffff', '#ff8ac0'][Math.floor(o[2] * 5)]) });
     this.#inst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), fotoStoff(new THREE.MeshStandardMaterial({ color: '#5c7340', roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 'stadt', 'gras', { m: 3, natur: true }), L.parks, (o, P, E, Z) => { P.set(o[0], -0.04, o[1]); Z.set(o[2], 1, o[3]); }, { shadow: false });
   }

@@ -1,21 +1,23 @@
-import { LAEDEN, Stadtteile } from './Stadtteile.js?v=20261230143950';
-import { Laden, angezogen, autohaus } from './Laden.js?v=20261230143950';
+import { LAEDEN, Stadtteile } from './Stadtteile.js?v=20261230153752';
+import { Laden, angezogen, autohaus } from './Laden.js?v=20261230153752';
 import * as THREE from 'three';
-import { Aufzuege } from './Hoehen.js?v=20261230143950';
-import { buildFigure, person, stillFigure } from './Figure.js?v=20261230143950';
-import { People } from './Venue.js?v=20261230143950';
-import { rng } from './NetCity.js?v=20261230143950';
-import { Ski, SKI_ORT, SKI_LEN } from './Ski.js?v=20261230143950';
-import { fein } from './Details.js?v=20261230143950';
-import { einrichten, wandBild } from './Raeume.js?v=20261230143950';
-import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad, festeTeile, startPunkt } from './Villa.js?v=20261230143950';
-import { writeSave } from '../utils/storage.js?v=20261230143950';
-import { Welt } from './Welt.js?v=20261230143950';
-import { vorwaermen } from '../utils/vorwaermen.js?v=20261230143950';
-import { lade } from '../ui/Lade.js?v=20261230143950';
-import { Tuer, blatt, tuerProbe } from './Tuer.js?v=20261230143950';
-import { Stadtleben } from './Stadtleben.js?v=20261230143950';
-import { NACHBARN } from './Viertel.js?v=20261230143950';
+import { Aufzuege } from './Hoehen.js?v=20261230153752';
+import { buildFigure, person, stillFigure } from './Figure.js?v=20261230153752';
+import { People } from './Venue.js?v=20261230153752';
+import { rng } from './NetCity.js?v=20261230153752';
+import { STRAND } from './BigCity.js?v=20261230153752';
+import { SOMMER, Strandleute } from './Strandleute.js?v=20261230153752';
+import { Ski, SKI_ORT, SKI_LEN } from './Ski.js?v=20261230153752';
+import { fein } from './Details.js?v=20261230153752';
+import { einrichten, wandBild } from './Raeume.js?v=20261230153752';
+import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad, festeTeile, startPunkt } from './Villa.js?v=20261230153752';
+import { writeSave } from '../utils/storage.js?v=20261230153752';
+import { Welt } from './Welt.js?v=20261230153752';
+import { vorwaermen } from '../utils/vorwaermen.js?v=20261230153752';
+import { lade } from '../ui/Lade.js?v=20261230153752';
+import { Tuer, blatt, tuerProbe } from './Tuer.js?v=20261230153752';
+import { Stadtleben } from './Stadtleben.js?v=20261230153752';
+import { NACHBARN } from './Viertel.js?v=20261230153752';
 
 // Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
 const T = THREE, ROOM_H = 3.4;
@@ -147,7 +149,7 @@ export class Life {
   }
   // Menschen auf dem Markt und den Plätzen: stehen in kleinen Gruppen, reden, winken; Verkäufer hinter den Ständen
   #spots(n) {
-    const E = this.P.city.extra; this.crowd = []; this.spots = []; if (!E) return; const C = this.P.city, left = E.people.map((p) => [...p]), r = rng(77);
+    const E = this.P.city.extra || { people: [], stalls: [] }; this.crowd = []; this.spots = []; if (!this.P.city.extra && !this.P.city.strandOrte) return; const C = this.P.city, left = E.people.map((p) => [...p]), r = rng(77);
     for (const [x, z, yaw] of E.stalls) {   // Verkäufer neben der Theke, davor Kunden
       const s = Math.sin(yaw), c = Math.cos(yaw), at = (f, q) => [x + s * f + c * q, z + c * f - s * q], [vx, vz] = at(1.5, 1.75); this.spots.push({ x: vx, z: vz, yaw: yaw - 0.5, pose: 'talk', stall: true });
       for (const [f, q] of [[2.9, -0.5], [3.3, 0.6]].slice(0, 1 + (r() < 0.6 ? 1 : 0))) { const [kx, kz] = at(f, q); if (C.isFree(kx, kz, 0.3)) this.spots.push({ x: kx, z: kz, yaw: yaw + Math.PI, pose: 'talk' }); }
@@ -157,24 +159,32 @@ export class Life {
       const w = r() * 6.28; this.spots.push({ x: a[0], z: a[1], yaw: w, pose: bi >= 0 ? 'talk' : null }); if (bi < 0) continue; left.splice(bi, 1);
       const x = a[0] + Math.sin(w) * 1.15, z = a[1] + Math.cos(w) * 1.15; if (C.isFree(x, z, 0.3)) this.spots.push({ x, z, yaw: w + Math.PI, pose: 'talk' });
     }
-    this.crowd = Array.from({ length: n }, (_, k) => { const f = buildFigure(person(k * 5 + 1, 'draussen')); f.root.visible = false; this.group.add(f.root); return { f, k, x: 0, z: 0, yaw: 0, spot: null }; });
+    // Strand: Gäste an der Bar, Volleyball, Rettungsschwimmer, Leute an den Brettern und Spaziergänger am Wasser
+    const bei = { bar: [[-2, 3.3, Math.PI, 'talk'], [-1.1, 3.4, Math.PI, 'drink'], [1.6, 3.5, 2.6, 'talk'], [5.2, 1.5, -1.2, 'dance'], [6.3, 0.8, -1.9, 'dance']], volley: [[-2.2, -2.1, 0, 'cheer'], [2, -1.6, 0.3, null], [-1.6, 1.9, 3.1, null], [2.4, 2.3, 3.3, 'clap']], turm: [[1.9, 2.6, 0.2, 'lookup']], bretter: [[-1.4, 1.9, 3, 'talk'], [-0.3, 2, 3.6, 'talk']], decken: [[5, 2.2, 0.3, 'handy']] };
+    for (const [x, z, y, art] of C.strandOrte || []) for (const [a, b, w, pose] of bei[art] || []) { const s = Math.sin(y), c = Math.cos(y), px = x + c * a + s * b, pz = z - s * a + c * b; if (C.isFree(px, pz, 0.35) && !C.waterAt(px, pz)) this.spots.push({ x: px, z: pz, yaw: y + w, pose }); }
+    this.decken = C.deckenLeute?.length ? new Strandleute(C.deckenLeute, this.group) : null;
+    if (C.strandOrte) for (let x = -480, k = 0; x < 480; x += 34, k++) for (const q of k % 2 ? [0] : [0, 1]) this.spots.push({ x, z: STRAND(x) - 3, yaw: 0, pose: null, geh: { x, k, q } });
+    this.crowd = Array.from({ length: n }, (_, k) => { const f = buildFigure({ ...person(k * 5 + 1, 'draussen'), ...(C.strandOrte ? { mensch: SOMMER[k % 7] } : {}) }); f.root.visible = false; this.group.add(f.root); return { f, k, x: 0, z: 0, yaw: 0, spot: null }; });
   }
+  // Spaziergänger gehen am Wasser hin und her
+  #gehweg(s) { const g = s.geh, t = (this.time * 1.15 + g.k * 23) % 120; s.x = g.x + (t < 60 ? t : 120 - t) - 30; s.z = STRAND(s.x) - 3 - g.q * 0.8 - (g.k % 3); }
   #crowdTick(dt) {
-    const P = this.P, pp = P.player.physics.position, sp = Math.abs(P.player.physics.speed), driving = P.driving; let nd = 2.1; if (!this.crowd.length) return;
+    const P = this.P, pp = P.player.physics.position, sp = Math.abs(P.player.physics.speed), driving = P.driving; let nd = 2.1; if (!this.away) this.decken?.tick(dt, pp); if (!this.crowd.length) return;
     if ((this.spotT = (this.spotT || 0) - dt) <= 0) {   // die nächsten Plätze bekommen Menschen
-      this.spotT = 0.6; for (const s of this.spots) s.d = Math.hypot(s.x - pp.x, s.z - pp.z); const want = this.spots.filter((s) => s.d < 95).sort((a, b) => a.d - b.d).slice(0, this.crowd.length);
+      this.spotT = 0.6; for (const s of this.spots) if (s.geh) this.#gehweg(s);
+      for (const s of this.spots) s.d = Math.hypot(s.x - pp.x, s.z - pp.z); const want = this.spots.filter((s) => s.d < 95).sort((a, b) => a.d - b.d).slice(0, this.crowd.length);
       for (const q of this.crowd) if (q.spot && !want.includes(q.spot) && !q.h) { q.spot.q = null; q.spot = null; }
       for (const s of want) if (!s.q) { const q = this.crowd.find((c) => !c.spot); if (!q) break; q.spot = s; s.q = q; q.x = s.x; q.z = s.z; q.yaw = s.yaw; q.stop = 0; }
     }
     for (const q of this.crowd) {
       const s = q.spot, on = !!s && !this.away; q.f.root.visible = on; if (q.far) q.far.visible = false; if (!on) continue; if (q.h) { this.#fly(q, dt); continue; } const d = Math.hypot(q.x - pp.x, q.z - pp.z);
       if (driving && !s.stall && d < 9 + sp * dt) { this.#carHits(q, dt); if (q.h) continue; }
-      q.stop = Math.max(0, (q.stop || 0) - dt); const ax = s.x - q.x, az = s.z - q.z, L = Math.hypot(ax, az), go = L > 0.25; let ty = q.stop > 0 ? Math.atan2(pp.x - q.x, pp.z - q.z) : go ? Math.atan2(ax, az) : s.yaw; if (go) { const m = Math.min(1, 1.4 * dt / L); q.x += ax * m; q.z += az * m; }
-      if (!go && d > (q.isFar ? 24 : 27) && q.f.root.scale.x) {   // weit weg: stehendes Bild aus einem Teil
+      q.stop = Math.max(0, (q.stop || 0) - dt); if (s.geh) this.#gehweg(s); const ax = s.x - q.x, az = s.z - q.z, L = Math.hypot(ax, az), go = s.geh ? !(q.stop > 0) : L > 0.25; let ty = q.stop > 0 ? Math.atan2(pp.x - q.x, pp.z - q.z) : go ? Math.atan2(ax, az) : s.yaw; if (go) { const m = Math.min(1, 1.4 * dt / (L || 1)); q.x += ax * m; q.z += az * m; }
+      if (!go && !s.geh && d > (q.isFar ? 24 : 27) && q.f.root.scale.x) {   // weit weg: stehendes Bild aus einem Teil
         if (!q.far) { q.f.animate(0.5, 0, 'talk'); q.far = stillFigure(q.f); this.group.add(q.far); } q.isFar = true; q.f.root.visible = false; q.far.visible = true; q.far.position.set(q.x, 0, q.z); q.far.rotation.y = q.yaw = s.yaw; continue;
       } q.isFar = false;
       q.yaw += Math.atan2(Math.sin(ty - q.yaw), Math.cos(ty - q.yaw)) * Math.min(1, dt * 6); q.f.root.position.set(q.x, 0, q.z); q.f.root.rotation.set(0, q.yaw, 0); q.acc = (q.acc || 0) + dt; q.n = (q.n || 0) + 1;
-      if (d < 25 || (q.n + q.k) % 4 === 0) { const t = Math.floor(this.time / 3.5 + q.k * 0.5) % 3; q.f.animate(q.acc, go ? 1.4 : 0, go ? null : q.stop > 0 || (s.pose && t < 2 && (q.k + t) % 2) ? 'talk' : null); q.acc = 0; }
+      if (d < 25 || (q.n + q.k) % 4 === 0) { const t = Math.floor(this.time / 3.5 + q.k * 0.5) % 3; q.f.animate(q.acc, go ? 1.4 : 0, go ? null : q.stop > 0 ? 'talk' : s.pose && s.pose !== 'talk' ? s.pose : (s.pose && t < 2 && (q.k + t) % 2) ? 'talk' : null); q.acc = 0; }
       if (!driving && !s.stall && d < 0.7 && d > 0.01) { const w = P.crew.walker.physics.position, m = (0.7 - d) / d; w.x += (w.x - q.x) * m; w.z += (w.z - q.z) * m; } if (!driving && d < (s.stall ? 3.2 : nd)) { nd = Math.min(nd, d); this.near = q; }
     }
   }

@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261230143950';
-import { RENDER } from '../config.js?v=20261230143950';
-import { ultraFog } from './UltraAtmosphere.js?v=20261230143950';
-import { fotoGlsl, fotoEinbau } from '../utils/foto.js?v=20261230143950';
-import { an, boden, relief, L } from './F1Foto.js?v=20261230143950';
+import { grassTexture, sandTexture, snowTexture, concreteTexture } from '../utils/textures.js?v=20261230153752';
+import { RENDER } from '../config.js?v=20261230153752';
+import { ultraFog } from './UltraAtmosphere.js?v=20261230153752';
+import { fotoGlsl, fotoEinbau } from '../utils/foto.js?v=20261230153752';
+import { an, boden, relief, L } from './F1Foto.js?v=20261230153752';
 
 const hdriCache = {};   // Himmelsfotos nur einmal laden
 
@@ -22,7 +22,7 @@ const GROUND_NOISE = `
 const GRASS_PHOTO = { tex: { value: null }, on: { value: 0 } };
 let grassPhotoLoading = null;
 function loadGrassPhoto() {
-  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261230143950').then((m) => {
+  grassPhotoLoading ||= import('../../assets/tex/grass_diff.js?v=20261230153752').then((m) => {
     const img = new Image();
     img.onload = () => {
       const t = new THREE.Texture(img);
@@ -419,7 +419,7 @@ export class Environment {
     c.right = c.top = 45;
     c.near = 1;
     c.far = 400;
-    sun.shadow.bias = -0.0004;
+    sun.shadow.bias = -0.00012;   // mal 400 m Tiefe = 5 cm, mehr löst die Schatten sichtbar von den Füßen
     sun.shadow.normalBias = 0.03;
     this.sun = sun;
     this.scene.add(sun, sun.target);

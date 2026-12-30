@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { menschBauen, menschStill, menschWahl } from './Menschen.js?v=20261230143950';
+import { menschBauen, menschStill, menschWahl } from './Menschen.js?v=20261230153752';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TOEPFE, fotoKey, fotoNr, fotoStoff } from '../utils/foto.js?v=20261230143950';
+import { TOEPFE, fotoKey, fotoNr, fotoStoff } from '../utils/foto.js?v=20261230153752';
 
 // Figuren (Spieler, Polizisten, Wachleute) und Hubschrauber-Modell für die Verfolgungsjagd.
 // Jeder Körperteil ist EIN Mesh mit Farben in den Ecken -> eine Figur kostet nur 9 Zeichen-Aufträge.
@@ -208,6 +208,8 @@ export function buildFigure(look = {}) {
     work: (t) => ({ hy: 0.88, hx: 0.1, sp: 0.12, hd: 0.12, al: [-1.15 + Math.sin(t * 5) * 0.08, 0.05, -0.65 + Math.sin(t * 5) * 0.18, -0.25], ar: [-1.2 + Math.cos(t * 5) * 0.08, -0.05, -0.6 + Math.cos(t * 5) * 0.18, 0.25], ll: [-0.12, 0.2], lr: [0.08, 0.12] }),
     grab: (t) => ({ hy: 0.66, hx: 0.55, sp: 0.35, hd: -0.1, al: [-1.25, 0.05, -0.35], ar: [-1.25, -0.05, -0.35], ll: [-1.05, 1.4], lr: [-0.55, 1.3] }),
     ride: () => ({ hy: 0.92, hx: 0, sp: 0.05, hd: -0.1, al: [-1.15, 0.12, -0.35], ar: [-1.15, -0.12, -0.35] }),
+    decke: () => ({ hy: 0.12, hx: -0.28, sp: 0.06, hd: 0.12, al: [0.75, 0.22, -0.05], ar: [0.75, -0.22, -0.05], ll: [-1.3, 0.02, 0.1], lr: [-1.75, 1.0, -0.06] }),
+    knie: () => ({ hy: 0.12, hx: 0, sp: 0.2, hd: -0.1, al: [-1.15, -0.05, -0.35, -0.3], ar: [-1.15, 0.05, -0.35, 0.3], ll: [-2.25, 1.85, 0.05], lr: [-2.25, 1.85, -0.05] }),
     sit: () => ({ hy: 0.5, hx: -0.12, sp: 0.1, hd: 0, al: [-1.0, 0.08, -0.5], ar: [-1.0, -0.08, -0.5], ll: [-1.35, 1.1, 0.06], lr: [-1.35, 1.1, -0.06] }),
     talk: (t) => ({ hy: 0.91, hx: 0, sp: 0.03 + Math.sin(t * 1.7) * 0.03, sy: Math.sin(t * 1.1) * 0.12, hd: Math.sin(t * 3.1) * 0.08, al: [-0.75 + Math.sin(t * 3.3) * 0.35, 0.25 + Math.sin(t * 2.1) * 0.12, -1.25 + Math.sin(t * 4.1) * 0.35], ar: [-0.5 + Math.sin(t * 2.6 + 1) * 0.3, -0.2, -1.35 + Math.cos(t * 3.7) * 0.4], ll: [0.03, 0.06], lr: [-0.05, 0.08] }),
     jump: (t, v) => ({ hy: 0.95, hx: 0.12, sp: 0.1, hd: -0.12, al: [-1.5, 0.45, -0.7], ar: [0.75, -0.4, -0.8], ll: [-1.05, 0.95], lr: [0.35, 0.75] }),

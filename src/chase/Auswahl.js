@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { COUPS, DIFFS, moneyOf } from './Coup.js?v=20261230143950';
-import { RIVALS, BOSSES } from './StreetRace.js?v=20261230143950';
-import { writeSave } from '../utils/storage.js?v=20261230143950';
-import { kartenBilder } from '../ui/kartenBilder.js?v=20261230143950';
+import { COUPS, DIFFS, moneyOf } from './Coup.js?v=20261230153752';
+import { RIVALS, BOSSES } from './StreetRace.js?v=20261230153752';
+import { writeSave } from '../utils/storage.js?v=20261230153752';
+import { kartenBilder } from '../ui/kartenBilder.js?v=20261230153752';
 
 // "Was willst du machen?": das Menü über der echten Stadt. Karte antippen -> die Kamera fliegt hin und es geht los.
 const E = (tag, o = {}, ...k) => { const e = document.createElement(tag); if (tag === 'button') e.type = 'button'; for (const [n, v] of Object.entries(o)) { if (n === 'css') e.style.cssText = v; else if (n === 'text') e.textContent = v; else if (n === 'tu') e.addEventListener('click', v); else if (n === 'cls') e.className = v; else if (v != null && v !== false) e.setAttribute(n, v === true ? '' : v); } e.append(...k.filter((q) => q != null && q !== false)); return e; };
