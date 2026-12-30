@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fotoAn, fotoNr, F } from '../utils/foto.js?v=20261230153752';
+import { fotoAn, fotoNr, F } from '../utils/foto.js?v=20261230163028';
 
 // Zehn Sorten von allem: Bäume, Autos, Tonnen, Bänke, Kübel, Café-Tische, Hydranten und Hausformen.
 // Jede Funktion liefert fertige Geometrien (Farbe in den Eckpunkten); verteilt wird in Details.js.

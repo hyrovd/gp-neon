@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure } from './Figure.js?v=20261230153752';
-import { rng } from './NetCity.js?v=20261230153752';
-import { Tricks } from './Tricks.js?v=20261230153752';
-import { skiDeko } from './SkiDeko.js?v=20261230153752';
-import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261230153752';
-import { writeSave } from '../utils/storage.js?v=20261230153752';
-import { festeTeile } from './Villa.js?v=20261230153752';
+import { buildFigure } from './Figure.js?v=20261230163028';
+import { rng } from './NetCity.js?v=20261230163028';
+import { Tricks } from './Tricks.js?v=20261230163028';
+import { skiDeko } from './SkiDeko.js?v=20261230163028';
+import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261230163028';
+import { writeSave } from '../utils/storage.js?v=20261230163028';
+import { festeTeile } from './Villa.js?v=20261230163028';
 
 // Der Skiberg. In Apex City steht er wirklich am Nordrand der Karte (SKI_ORT), in Follower City weit außerhalb. Unten steht der Sessellift, mit dem man wirklich hochfährt.
 // z läuft talwärts (0 = Start, LEN = Ziel), Höhe kommt aus hill(x, z).
@@ -77,7 +77,8 @@ export class Ski {
     // Gondelbahn: Stützen, Seil, Kabinen, die fahren
     const lx = LX, lineY = (z) => hill(lx + middle(z), z) + 3.7 + 9.3 * Math.min(smooth(0, 70, z), smooth(0, 70, LEN - z));   /* an den Stationen tief zum Einsteigen */ this.cab = (z) => [lx + middle(z), lineY(z), z];
     this.#inst(mergeGeometries([new THREE.CylinderGeometry(0.28, 0.42, 15, 8).translate(0, 6.2, 0), box(5, 0.35, 0.4, 0, 13.5, 0)]), new THREE.MeshStandardMaterial({ color: '#59626e', metalness: 0.5, roughness: 0.45 }), Array.from({ length: 13 }, (_, k) => { const z = k * LEN / 12, x = lx + middle(z); return [x, lineY(z) - 13.6, z, 1, 1, 0]; }), true);
-    for (const s of [-2.2, 2.2]) { const pts = []; for (let z = 0; z <= LEN; z += 24) { const [x, y] = this.cab(z); pts.push(new THREE.Vector3(x + s, y, z)); } G.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#20242c' }))); }
+    for (const s of [-2.2, 2.2]) { const pts = []; for (let z = 0; z < LEN; z += z < 72 || z > LEN - 80 ? 8 : 24) { const [x, y] = this.cab(z); pts.push(new THREE.Vector3(x + s, y, z)); } { const [x, y] = this.cab(LEN); pts.push(new THREE.Vector3(x + s, y, LEN), new THREE.Vector3(x + s, y, LEN + 7)); }   // bis in die Talstation hinein
+      if (!low) G.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, 0.045, 5), new THREE.MeshStandardMaterial({ color: '#2a2f38', roughness: 0.5, metalness: 0.6 }))); G.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#20242c' }))); }
     this.cabs = new THREE.InstancedMesh(mergeGeometries([box(2.1, 0.12, 0.6, 0, -2.6, 0), box(2.1, 0.75, 0.09, 0, -2.2, 0.33), box(0.09, 2.7, 0.09, 1.12, -1.3, 0.36), box(1.2, 0.09, 0.09, 0.56, 0, 0.36), box(0.07, 0.07, 0.8, 1.06, -2.25, -0.05), box(0.07, 0.07, 0.8, -1.06, -2.25, -0.05), box(1.9, 0.06, 0.06, 0, -3.15, -0.42)]), new THREE.MeshStandardMaterial({ color: '#e0243f', roughness: 0.3, metalness: 0.3 }), 16); this.cabs.frustumCulled = false; G.add(this.cabs);
     this.#park(); const grob = G.children.slice(); this.deko = skiDeko({ G, hill, middle, LEN, LX, r: rng(41), low, snow, gipfel: G.children[1] }); this.grob = new Set(grob.filter((o) => o !== this.cabs)); this.berg = grob[0];
     if (this.welt) { const X = this.at.x, Z = this.at.z + LEN, b = this.base; this.unfest = festeTeile(P.city, X, Z, 0, [...this.deko.fest.filter(([, z]) => z > LEN - 6).map(([x, z, q]) => [x, z - LEN, q * 0.8, q * 0.8]), [b[0] + 17, 16, 4.5, 3.5], ...[-4.6, 4.6].flatMap((x) => [4, 13].map((z) => [b[0] + x, z, 0.3, 0.3]))]); }
@@ -100,7 +101,8 @@ export class Ski {
     const g = new THREE.Group(), x = middle(z), cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const c = cv.getContext('2d'); c.fillStyle = col; c.fillRect(0, 0, 512, 96); c.fillStyle = '#fff'; c.font = 'italic 900 76px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, 256, 52);
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 });
     for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 7, 12), m); p.position.set(s * 10, hill(x + s * 10, z) + 3, 0); g.add(p); }
-    const b = new THREE.Mesh(new THREE.PlaneGeometry(20, 2.4), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, side: THREE.DoubleSide })); b.rotation.y = Math.PI; b.position.y = hill(x, z) + 6.2; g.add(b); g.position.set(x, 0, z); return g;
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(20, 2.4), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 })); b.rotation.y = Math.PI; b.position.set(0, hill(x, z) + 6.2, -0.05); g.add(b); { const h = b.clone(); h.rotation.set(0, 0, 0); h.position.z = 0.05; g.add(h); }   // von beiden Seiten lesbar
+    g.position.set(x, 0, z); return g;
   }
   // Talstation: Liftgebäude mit Schild, Hütte, Schild "SKIPARK"
   #park() {
@@ -113,7 +115,16 @@ export class Ski {
     const sign = (t, col, w, h) => { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 200; const c = cv.getContext('2d'); c.fillStyle = col; c.fillRect(0, 0, 1024, 200); c.fillStyle = '#fff'; c.font = 'italic 900 132px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, 512, 108); const x = new THREE.CanvasTexture(cv); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; return add(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: x, roughness: 0.6, emissive: '#ffffff', emissiveMap: x, emissiveIntensity: 0.35 }), 0, 0, 0); };
     sign('SKILIFT', '#e0243f', 9, 1.76).position.set(0, top + 0.1, 10.75);
     // gemütliche Hütte neben dem Lift
-    const H = [17, 12]; add(new THREE.BoxGeometry(9, 3.4, 7), wood, H[0], 1.7, H[1]); const roof = new THREE.CylinderGeometry(0.01, 6.3, 3, 4, 1).rotateY(Math.PI / 4); add(roof, snow, H[0], 4.9, H[1]).scale.set(1.15, 1, 0.95); for (const s of [-2.6, 0, 2.6]) add(new THREE.BoxGeometry(1.3, 1.2, 0.1), warm, H[0] + s, 1.9, H[1] + 3.52); add(new THREE.BoxGeometry(0.8, 2, 0.8), fotoAn('stadt') ? holz(M('#7d7a74', 0.9), 'bruchstein', { m: 1.6 }) : steel, H[0] + 2.5, 5.4, H[1] - 1);
+    const H = [17, 12]; add(new THREE.BoxGeometry(9, 3.4, 7), wood, H[0], 1.7, H[1]); const roof = new THREE.CylinderGeometry(0.01, 6.3, 3, 4, 1).rotateY(Math.PI / 4); add(roof, snow, H[0], 4.9, H[1]).scale.set(1.15, 1, 0.95); add(new THREE.BoxGeometry(0.8, 2, 0.8), fotoAn('stadt') ? holz(M('#7d7a74', 0.9), 'bruchstein', { m: 1.6 }) : steel, H[0] + 2.5, 5.4, H[1] - 1);
+    {   // Tür, Vordach, Bank, Fensterrahmen und Balken
+      const [hx, hz] = H, bk = holz(M('#5a351c'), 'bretter'), hell = holz(M('#b98a58'), 'bretter'), v = hz + 3.5;
+      add(new THREE.BoxGeometry(1.15, 2.15, 0.12), bk, hx - 1.3, 1.12, v + 0.05); add(new THREE.BoxGeometry(0.1, 0.1, 0.12), steel, hx - 0.92, 1.1, v + 0.15);
+      for (const d of [-0.66, 0.66]) add(new THREE.BoxGeometry(0.14, 2.35, 0.18), hell, hx - 1.3 + d, 1.17, v + 0.08); add(new THREE.BoxGeometry(1.46, 0.16, 0.18), hell, hx - 1.3, 2.32, v + 0.08);
+      for (const f of [-3.2, 1, 3]) { add(new THREE.BoxGeometry(1.2, 1.1, 0.1), warm, hx + f, 1.85, v + 0.02); for (const d of [-0.65, 0, 0.65]) add(new THREE.BoxGeometry(d ? 0.12 : 0.05, 1.3, 0.14), hell, hx + f + d, 1.85, v + 0.05); for (const d of [-0.6, 0, 0.6]) add(new THREE.BoxGeometry(1.36, d ? 0.12 : 0.05, 0.14), hell, hx + f, 1.85 + d, v + 0.05); }
+      add(new THREE.BoxGeometry(9.6, 0.2, 2.4), hell, hx, 0.02, v + 1.2); for (const d of [-4.4, -2.4, 0, 2.2, 4.4]) add(new THREE.BoxGeometry(0.16, 2.9, 0.16), bk, hx + d, 1.5, v + 2.2); const dach = add(new THREE.BoxGeometry(10, 0.14, 2.9), bk, hx, 3.05, v + 1.2); dach.rotation.x = 0.16; const sch = add(new THREE.BoxGeometry(10.1, 0.18, 3), snow, hx, 3.2, v + 1.2); sch.rotation.x = 0.16;
+      add(new THREE.BoxGeometry(2.6, 0.1, 0.45), bk, hx + 2, 0.55, v + 0.45); for (const d of [-1.1, 1.1]) add(new THREE.BoxGeometry(0.12, 0.45, 0.4), bk, hx + 2 + d, 0.32, v + 0.45);
+      for (const a of [-4.5, 4.5]) for (const b of [-3.5, 3.5]) add(new THREE.BoxGeometry(0.34, 3.5, 0.34), bk, hx + a, 1.72, hz + b); add(new THREE.BoxGeometry(0.95, 0.18, 0.95), snow, hx + 2.5, 6.48, hz - 1);
+    }
     // Eingangsbogen
     const A = -LX + 2; for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.35, 0.4, 7.6, 12), wood, A + s * 9, 3.6, 46); sign('SKIPARK', '#1f7bff', 17, 3.3).position.set(A, 6.4, 45.8); const b = sign('SKIPARK', '#1f7bff', 17, 3.3); b.position.set(A, 6.4, 46.2); G.children[G.children.length - 2].rotation.y = Math.PI;
     this.ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.9, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7fd8ff', transparent: true, opacity: 0.9, depthWrite: false })); this.ring.position.set(0, 0.16, 9); G.add(this.ring);
