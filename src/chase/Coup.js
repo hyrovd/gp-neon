@@ -1,16 +1,16 @@
-import { Tuer, blatt, zimmerBereit } from './Tuer.js?v=20261230201503';
+import { Tuer, blatt, zimmerBereit } from './Tuer.js?v=20261230232346';
 import * as THREE from 'three';
-import { buildBag, buildFigure } from './Figure.js?v=20261230201503';
-import { Flight } from './Flight.js?v=20261230201503';
-import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261230201503';
-import { halle } from './Halle.js?v=20261230201503';
-import { tresorDeko } from './Tresor.js?v=20261230201503';
-import { Passanten } from './Viertel.js?v=20261230201503';
-import { writeSave } from '../utils/storage.js?v=20261230201503';
-import { fotoAn, fotoLaden } from '../utils/foto.js?v=20261230201503';
-import { innenFertig, innenStoff } from './Raeume.js?v=20261230201503';
-import { Einbruch } from './Einbruch.js?v=20261230201503';
-import { Stil } from './Stil.js?v=20261230201503';
+import { buildBag, buildFigure } from './Figure.js?v=20261230232346';
+import { Flight } from './Flight.js?v=20261230232346';
+import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261230232346';
+import { halle } from './Halle.js?v=20261230232346';
+import { tresorDeko } from './Tresor.js?v=20261230232346';
+import { Passanten } from './Viertel.js?v=20261230232346';
+import { writeSave } from '../utils/storage.js?v=20261230232346';
+import { fotoAn, fotoLaden } from '../utils/foto.js?v=20261230232346';
+import { innenFertig, innenStoff } from './Raeume.js?v=20261230232346';
+import { Einbruch } from './Einbruch.js?v=20261230232346';
+import { Stil } from './Stil.js?v=20261230232346';
 
 // "Der große Coup": hinfahren, hineinlaufen, Kameras + Laser ausweichen, Tresor knacken, Taschen holen, mit dem Hubschrauber fliehen.
 // Die Räume liegen direkt im Gebäude (Außenhülle wird ausgeblendet, solange man drin ist). Keine Waffen, keine Verletzten.
@@ -424,7 +424,7 @@ export class Coup {
   // Sicht frei? Geduckt verdecken auch die niedrigen Vitrinen
   #blocked(x0, z0, x1, z1, duck) {
     const ax = x0 + this.place.x, az = z0 + this.place.z, dx = x1 - x0, dz = z1 - z0;
-    return this.solids.some((b) => { if (b.off || (b.low && !duck)) return false; let a = 0, e = 1; for (const [o, d, lo, hi] of [[ax, dx, b.x0, b.x1], [az, dz, b.z0, b.z1]]) { if (Math.abs(d) < 1e-6) { if (o < lo || o > hi) return false; continue; } let p = (lo - o) / d, q = (hi - o) / d; if (p > q) [p, q] = [q, p]; a = Math.max(a, p); e = Math.min(e, q); if (a > e) return false; } return true; });
+    return this.solids.some((b) => { if (b.off || b.seil || (b.low && !duck)) return false; let a = 0, e = 1; for (const [o, d, lo, hi] of [[ax, dx, b.x0, b.x1], [az, dz, b.z0, b.z1]]) { if (Math.abs(d) < 1e-6) { if (o < lo || o > hi) return false; continue; } let p = (lo - o) / d, q = (hi - o) / d; if (p > q) [p, q] = [q, p]; a = Math.max(a, p); e = Math.min(e, q); if (a > e) return false; } return true; });
   }
   // liefert, wie deutlich er dich sieht (0 … 1). In offenen Räumen fällt man nur auf, wenn man rennt, schleicht oder im Personalbereich ist
   #guardTick(g, dt, x, z, duck, run, zone) {
@@ -448,12 +448,30 @@ export class Coup {
     } else { g.hm = false; if (g.visit?.on && (g.visit.t -= dt) > 0) { v = 0; [tx, tz] = g.visit.at; pose = Math.floor(this.time / 3) % 2 ? 'talk' : pose; } else if (g.wait > 0) { g.wait -= dt; v = 0; tx = g.x + Math.sin(g.yaw + Math.cos(g.wait * 2) * 0.05); tz = g.z + Math.cos(g.yaw + Math.cos(g.wait * 2) * 0.05); g.look = Math.sin(g.wait * 2.6) * 0.7; } else [tx, tz] = g.path[g.i]; }
     const ex = tx - g.x, ez = tz - g.z, e = Math.hypot(ex, ez);
     if (v && e < 0.25 && !this.alarm) { if (g.visit && g.i === g.visit.i && (this.inside || this.p.duo?.mateInside)) g.visit.on = true; g.i = (g.i + 1) % g.path.length; g.wait = 1.2 + (g.i % 2) * 1.2; }
-    let a = Math.atan2(ex, ez); if ((this.alarm || such || g.heim > 0) && v && e > 1) for (const w of [0, 0.6, -0.6, 1.2, -1.2, 1.7, -1.7]) { const q = [g.x + Math.sin(a + w) * 0.9 + this.place.x, g.z + Math.cos(a + w) * 0.9 + this.place.z]; if (!this.solids.some((b) => !b.off && q[0] > b.x0 - 0.35 && q[0] < b.x1 + 0.35 && q[1] > b.z0 - 0.35 && q[1] < b.z1 + 0.35)) { a += w; break; } }
+    let a = Math.atan2(ex, ez); if ((this.alarm || such || g.heim > 0) && v && e > 1) { const w0 = this.#weg(g, tx, tz, dt); if (w0) a = Math.atan2(w0[0] - g.x, w0[1] - g.z); else for (const w of [0, 0.6, -0.6, 1.2, -1.2, 1.7, -1.7]) { const q = [g.x + Math.sin(a + w) * 0.9 + this.place.x, g.z + Math.cos(a + w) * 0.9 + this.place.z]; if (!this.solids.some((b) => !b.off && q[0] > b.x0 - 0.35 && q[0] < b.x1 + 0.35 && q[1] > b.z0 - 0.35 && q[1] < b.z1 + 0.35)) { a += w; break; } } }
     g.v += (v - g.v) * Math.min(1, dt * 6); if (e > 0.05) g.yaw += wrap(a - g.yaw) * Math.min(1, dt * (this.alarm ? 7 : 3.2)); g.x += Math.sin(a) * g.v * dt * (v ? 1 : 0); g.z += Math.cos(a) * g.v * dt * (v ? 1 : 0);
     void md; g.tkNow = !!tk; const y = g.yaw + (g.wait > 0 ? g.look || 0 : 0); g.f.root.position.set(g.x, 0.02, g.z); g.f.root.rotation.y = y; g.f.animate(dt || 0.016, v ? g.v : 0, pose);
     g.fan.position.x = g.x; g.fan.position.z = g.z; g.fan.rotation.y = y; g.fan.visible = g.down <= 0 && !this.alarm; g.fan.material.opacity = hit && odd ? 0.5 : this.open && !zone ? 0.09 : 0.22; g.fan.material.color.set(hit && odd ? '#ff6a3a' : '#ffd77a');
     g.mark.visible = !this.alarm && (g.see > 0.12 || g.hear > 0.3); g.mark.material.map = g.see > 0.12 ? g.q2 : g.q1;
     const now = g.wait > 0 ? clear && d < R && Math.abs(wrap(Math.atan2(dx, dz) - y)) < 0.44 : hit; return now ? odd : 0;
+  }
+  // Weg der Wache um Möbel herum: Raster mit 0,5 m, vom Ziel aus geflutet. Liefert den nächsten Punkt zum Hinlaufen oder null
+  #weg(g, tx, tz, dt) {
+    const S = 0.5, W = this.place.w / 2 - 0.6, x0 = -W, z0 = this.zA + 0.5, nx = Math.floor(2 * W / S) + 1, nz = Math.floor((-0.5 - z0) / S) + 1; if (nx < 2 || nz < 2) return null;
+    const px = this.place.x, pz = this.place.z, zu = (x, z, r) => this.solids.some((b) => !b.off && x + px > b.x0 - r && x + px < b.x1 + r && z + pz > b.z0 - r && z + pz < b.z1 + r);
+    const naechste = (N, x, z) => { let best = -1, bd = 9; for (let k = 0; k < N.length; k++) if (N[k]) { const d = Math.hypot(x0 + (k % nx) * S - x, z0 + Math.floor(k / nx) * S - z); if (d < bd) { bd = d; best = k; } } return bd < 1.6 ? best : -1; };
+    g.wegT = (g.wegT || 0) - dt;
+    if (!g.wegF || g.wegT <= 0 || Math.hypot(tx - g.wegX, tz - g.wegZ) > 0.7) {
+      g.wegT = 2; g.wegX = tx; g.wegZ = tz; const N = new Uint8Array(nx * nz); for (let k = 0; k < N.length; k++) N[k] = zu(x0 + (k % nx) * S, z0 + Math.floor(k / nx) * S, 0.34) ? 0 : 1;
+      const F = g.wegF = new Int32Array(nx * nz).fill(-1), s = naechste(N, tx, tz), Q = []; if (s >= 0) { F[s] = 0; Q.push(s); }
+      for (let i = 0; i < Q.length; i++) { const k = Q[i], cx = k % nx; for (const [n, ok] of [[k - 1, cx > 0], [k + 1, cx < nx - 1], [k - nx, k >= nx], [k + nx, k < nx * (nz - 1)]]) if (ok && N[n] && F[n] < 0) { F[n] = F[k] + 1; Q.push(n); } }
+    }
+    const F = g.wegF, frei = (x, z) => { const d = Math.hypot(x - g.x, z - g.z), n = Math.ceil(d / 0.2); for (let i = 1; i <= n; i++) if (zu(g.x + (x - g.x) * i / n, g.z + (z - g.z) * i / n, 0.28)) return false; return true; };
+    if (frei(tx, tz)) return [tx, tz];
+    let k = -1, bd = 1.6; for (let i = 0; i < F.length; i++) if (F[i] >= 0) { const d = Math.hypot(x0 + (i % nx) * S - g.x, z0 + Math.floor(i / nx) * S - g.z); if (d < bd) { bd = d; k = i; } } if (k < 0) return null;
+    let ziel = [x0 + (k % nx) * S, z0 + Math.floor(k / nx) * S];
+    for (let i = 0; i < 12 && F[k] > 0; i++) { const cx = k % nx, n = [[k - 1, cx > 0], [k + 1, cx < nx - 1], [k - nx, k >= nx], [k + nx, k < nx * (nz - 1)]].find(([q, ok]) => ok && F[q] === F[k] - 1); if (!n) break; k = n[0]; const p = [x0 + (k % nx) * S, z0 + Math.floor(k / nx) * S]; if (frei(p[0], p[1])) ziel = p; else if (i > 1) break; }
+    return ziel;
   }
   // ---- zu zweit
   #duoTick(dt) {

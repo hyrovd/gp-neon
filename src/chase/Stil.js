@@ -20,15 +20,15 @@ export class Stil {
   }
   neu() { this.muenzen = 3; this.maxSus = 0; this.knapp = 0; this.alarm = false; this.flug = null; this.kreuz = new Map(); this.m.visible = false; }
   // nur in der Halle und solange alles ruhig ist
-  get darf() { const C = this.C, P = this.P; if (!C.inside || C.alarm || C.safe || this.flug || this.muenzen < 1 || P.over || P.crew.busy || P.cine.locked || P.tuer?.aktiv || P.duo?.talk >= 0) return false; return C.local(P.crew.walker.physics.position)[1] > C.zA + 0.2; }
+  get darf() { const C = this.C, P = this.P; if (!C.inside || C.alarm || C.safe || this.flug || this.muenzen < 1 || P.over || P.crew.busy || P.cine.locked || P.duo?.talk >= 0) return false; return C.local(P.crew.walker.physics.position)[1] > C.zA + 0.2; }
 
   frei(x, z) { const C = this.C, X = x + C.place.x, Z = z + C.place.z, W = C.place.w / 2 - 1.1; return Math.abs(x) < W && z < -0.7 && z > C.zA + 0.7 && !C.solids.some((b) => !b.off && X > b.x0 - 0.3 && X < b.x1 + 0.3 && Z > b.z0 - 0.3 && Z < b.z1 + 0.3); }
   werfen() {
     if (!this.darf) return; const C = this.C, K = this.P.crew, [x, z] = C.local(K.walker.physics.position), a = K.camYaw, s = Math.sin(a), c = Math.cos(a); let r = WURF; while (r > 1.5 && !this.frei(x + s * r, z + c * r)) r -= 0.25;
     if (r <= 1.5) return this.P.banner('ZU ENG', 'Wirf die Münze in den Raum hinein', 1.4);
-    this.muenzen--; this.flug = { x, z, X: x + s * r, Z: z + c * r, t: 0, d: 0.35 + r * 0.05 }; this.P.duo?.send('muenze', +this.flug.X.toFixed(1), +this.flug.Z.toFixed(1)); this.P.game.audio.click();
+    this.muenzen--; this.flug = { x, z, X: x + s * r, Z: z + c * r, t: 0, d: 0.35 + r * 0.05 }; this.P.duo?.send('muenze', +this.flug.X.toFixed(2), +this.flug.Z.toFixed(2)); this.P.game.audio.click();
   }
-  net(t, a) { if (t !== 'muenze') return false; const x = +a[0], z = +a[1]; if (Number.isFinite(x) && Number.isFinite(z) && this.frei(x, z)) this.landet(x, z); return true; }
+  net(t, a) { if (t !== 'muenze') return false; const x = +a[0], z = +a[1]; const C = this.C; if (Number.isFinite(x) && Number.isFinite(z) && Math.abs(x) < C.place.w / 2 && z < 0 && z > C.zA) this.landet(x, z); return true; }   // nur grob prüfen: der Werfer hat schon genau geprüft, und gerundet läge sie sonst manchmal knapp „außerhalb“
   // Klimpern: der nächste Wachmann in der Nähe geht nachsehen (das rechnet nur der Host)
   landet(x, z) {
     const C = this.C, D = this.P.duo; this.m.visible = true; this.m.rotation.set(0, 0, 0); this.m.position.set(x, 0.05, z); this.ring.position.set(x, 0.06, z); this.ringT = 0; this.ring.visible = true; this.liegt = 6; this.P.game.audio.coin?.();

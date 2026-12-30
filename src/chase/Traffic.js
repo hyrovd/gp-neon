@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { N, roadLine, PITCH } from './City.js?v=20261230201503';
-import { echtAn, echtAuto, echtRad } from './Modelle.js?v=20261230201503';
-import { TYPEN, alltag, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261230201503';
+import { N, roadLine, PITCH } from './City.js?v=20261230232346';
+import { echtAn, echtAuto, echtRad } from './Modelle.js?v=20261230232346';
+import { TYPEN, alltag, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261230232346';
 
 // Stadtverkehr: einfache Autos (Kleinwagen, Taxis, Lieferwagen) fahren auf der LINKEN Spur (wie in Japan),
 // biegen an Kreuzungen zufällig ab und bremsen vor Hindernissen. Zwei Zeichen-Aufträge für alle

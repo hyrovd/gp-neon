@@ -1,8 +1,8 @@
 import * as T from 'three';
-import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261230201503';
-import { belebt, neuUhr } from '../world/Leute.js?v=20261230201503';
-import { fotoFarben } from './Varianten.js?v=20261230201503';
-import { fotoStoff } from '../utils/foto.js?v=20261230201503';
+import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261230232346';
+import { belebt, neuUhr } from '../world/Leute.js?v=20261230232346';
+import { fotoFarben } from './Varianten.js?v=20261230232346';
+import { fotoStoff } from '../utils/foto.js?v=20261230232346';
 
 // Geheime Insel (Ende der Flugzeug-Flucht): Vulkanberg mit Wasserfall, Hangar im Fels, Pfahlhaus, Steg mit Schnellboot, Lagerfeuer, Dschungel, Brandung.
 // x = entlang der Landebahn, z = quer (Bahn liegt bei |z| < 13). Boden y = 0.24, Wasser etwa y = wy.

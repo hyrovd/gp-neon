@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person } from './Figure.js?v=20261230201503';
-import { innenStoff } from './Raeume.js?v=20261230201503';
-import { fotoAn } from '../utils/foto.js?v=20261230201503';
+import { buildFigure, person } from './Figure.js?v=20261230232346';
+import { innenStoff } from './Raeume.js?v=20261230232346';
+import { fotoAn } from '../utils/foto.js?v=20261230232346';
 
 // Einrichtung und Leute für Bank und Casino (der Juwelier hat nachts zu und steht in Coup.js).
 // Alle Koordinaten sind Raum-Koordinaten: Tür bei z = 0, nach innen negativ.
@@ -73,6 +73,7 @@ export function buildBank(C, { box, mat, gold, dark, W, zA }) {
   const posts = []; for (const [a, b] of [[1, -3.6], [4, -3.6], [7, -3.6], [1, -5.6], [4, -5.6], [7, -5.6]]) posts.push([a, 0, b]);
   inst(G, mergeGeometries([new T.CylinderGeometry(0.03, 0.03, 0.95, 10).translate(0, 0.48, 0), new T.CylinderGeometry(0.17, 0.19, 0.04, 20).translate(0, 0.02, 0), new T.SphereGeometry(0.05, 12, 8).translate(0, 0.97, 0)]), gold, posts);
   const rope = innenStoff(mat('#8d1229', { roughness: 0.9 }), 'samt'); for (const b of [-3.6, -5.6]) for (const a of [1, 4]) { const q = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(a, 0.9, b), new T.Vector3(a + 1.5, 0.68, b), new T.Vector3(a + 3, 0.9, b)]), 14, 0.025, 7), rope); G.add(q); }
+  for (const b of [-3.6, -5.6]) C.solids.push({ x0: 0.92 + C.place.x, x1: 7.08 + C.place.x, z0: b - 0.08 + C.place.z, z1: b + 0.08 + C.place.z, low: true, seil: true });   // Absperrseile: fest, aber man sieht durch
   for (let k = 0; k < 4; k++) P.add(6.4 - k * 1.45, -4.6 + (k % 2) * 0.15, Math.PI / 2, k === 1 ? 'talk' : null, 'guest');
   // Sitzecke + Pflanzen + Schreibpult
   const sofa = innenStoff(mat('#24405a', { roughness: 0.85 }), 'leder'), leaf = mat('#3f7a43', { roughness: 0.8 }), pot = innenStoff(mat('#c9bfae', { roughness: 0.5 }), 'beton');
@@ -167,7 +168,7 @@ export function buildStore(C, { box, mat, gold, dark, W, D, zA, zB }) {
   if (casino) {   // Lagerraum: Regale mit Kisten, Chip-Koffer, Getränke
     const wood = innenStoff(mat('#9a6a3a', { roughness: 0.9 }), 'laminat'), rack = innenStoff(mat('#4c535d', { roughness: 0.5, metalness: 0.5 }), 'stahl');
     for (const s of [-1]) for (let k = 0; k < 3; k++) { const x = s * (W - 1.2), z = zB - 2.2 - k * 3.1; if (z < -D + 1.6) break; box(x - 0.55, x + 0.55, z - 1.3, z + 1.3, 2.3, rack); G.children[G.children.length - 1].visible = false; for (const y of [0.1, 0.85, 1.6, 2.3]) box(x - 0.55, x + 0.55, z - 1.3, z + 1.3, 0.05, rack, { y, deco: true }); for (const a of [-0.52, 0.52]) for (const b of [-1.27, 1.27]) box(x + a - 0.03, x + a + 0.03, z + b - 0.03, z + b + 0.03, 2.35, rack, { deco: true }); for (let q = 0; q < 9; q++) M.push([x, [0.36, 1.11, 1.86][Math.floor(q / 3)], z - 0.8 + (q % 3) * 0.8, (q * 1.7) % 0.3]); }
-    for (const [a, b] of [[-6, zB - 3], [-5.1, zB - 3.2], [-5.5, zB - 2.2], [3.5, zB - 2.6]]) M.push([a, 0.27, b, a * 0.3], [a + 0.1, 0.78, b, a * 0.7]); C.solids.push({ x0: -6.5 + C.place.x, x1: -4.6 + C.place.x, z0: zB - 3.6 + C.place.z, z1: zB - 1.8 + C.place.z, low: true, h: 1.05 });
+    for (const [a, b] of [[-6, zB - 3], [-5.1, zB - 3.2], [-5.5, zB - 2.2], [3.5, zB - 2.6]]) M.push([a, 0.27, b, a * 0.3], [a + 0.1, 0.78, b, a * 0.7]); C.solids.push({ x0: -6.5 + C.place.x, x1: -4.6 + C.place.x, z0: zB - 3.6 + C.place.z, z1: zB - 1.8 + C.place.z, low: true, h: 1.05 }, { x0: 3.15 + C.place.x, x1: 3.95 + C.place.x, z0: zB - 2.95 + C.place.z, z1: zB - 2.25 + C.place.z, low: true, h: 1.05 });
     inst(G, new T.BoxGeometry(0.62, 0.5, 0.56), wood, M, ['#b0804a', '#8f6236', '#c29560', '#7c6a58']);
   } else {        // Wand aus Schließfächern
     const t = canvas(256, 256, (x) => { x.fillStyle = '#7f8791'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 4; i++) for (let j = 0; j < 8; j++) { const g = x.createLinearGradient(0, j * 32, 0, j * 32 + 32); g.addColorStop(0, '#c3c9d1'); g.addColorStop(1, '#8d949e'); x.fillStyle = g; x.fillRect(i * 64 + 2, j * 32 + 2, 60, 28); x.fillStyle = '#d8b25a'; x.beginPath(); x.arc(i * 64 + 48, j * 32 + 16, 4, 0, 7); x.fill(); x.fillStyle = '#3a3f47'; x.fillRect(i * 64 + 8, j * 32 + 11, 18, 8); } }, [1, 1]);
@@ -195,5 +196,5 @@ export function buildStore(C, { box, mat, gold, dark, W, D, zA, zB }) {
   }
   // Flur: Spinde, Rohre, Warnstreifen
   const hz = canvas(128, 32, (x) => { x.fillStyle = '#e9b41c'; x.fillRect(0, 0, 128, 32); x.fillStyle = '#16171b'; for (let k = -1; k < 5; k++) { x.beginPath(); x.moveTo(k * 32, 32); x.lineTo(k * 32 + 16, 32); x.lineTo(k * 32 + 32, 0); x.lineTo(k * 32 + 16, 0); x.fill(); } }, [W * 0.9, 1]), st = new T.Mesh(new T.PlaneGeometry(W * 1.9, 0.18), new T.MeshStandardMaterial({ map: hz, roughness: 0.7 })); st.position.set(0, 0.9, zB + 0.27); G.add(st);
-  const lk = []; for (let k = 0; k < 7; k++) lk.push([-W + 0.35, 1, zB + 0.6 + k * 0.62]); inst(G, new T.BoxGeometry(0.5, 2, 0.58), innenStoff(mat('#3f5a72', { roughness: 0.45, metalness: 0.4 }), 'stahl'), lk.filter((q) => q[2] < zA - 0.5 && Math.abs(q[2] - mz) > 1.15));
+  const lk = []; for (let k = 0; k < 7; k++) lk.push([-W + 0.35, 1, zB + 0.6 + k * 0.62]); inst(G, new T.BoxGeometry(0.5, 2, 0.58), innenStoff(mat('#3f5a72', { roughness: 0.45, metalness: 0.4 }), 'stahl'), lk.filter((q) => q[2] < zA - 0.5 && Math.abs(q[2] - mz) > 1.15 && C.solids.push({ x0: q[0] - 0.25 + C.place.x, x1: q[0] + 0.25 + C.place.x, z0: q[2] - 0.29 + C.place.z, z1: q[2] + 0.29 + C.place.z })));
 }

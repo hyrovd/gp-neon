@@ -1,11 +1,11 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fein, baeume } from './Details.js?v=20261230201503';
-import { moebel, AUTOS, AUTO_L } from './Varianten.js?v=20261230201503';
-import { parkauto, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261230201503';
+import { fein, baeume } from './Details.js?v=20261230232346';
+import { moebel, AUTOS, AUTO_L } from './Varianten.js?v=20261230232346';
+import { parkauto, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261230232346';
 const autolack = autoLack();
-import { fotoNachFarbe } from './Figure.js?v=20261230201503';
-import { fotoAn, fotoStoff } from '../utils/foto.js?v=20261230201503';
+import { fotoNachFarbe } from './Figure.js?v=20261230232346';
+import { fotoAn, fotoStoff } from '../utils/foto.js?v=20261230232346';
 
 // Farbe -> Foto für Stände, Möbel, Wassertanks und Dachtechnik
 const HOLZ = 'bretterhell', STOFF = { '#6b3f22': HOLZ, '#b98350': HOLZ, '#4a2c18': HOLZ, '#8a5a34': HOLZ, '#8b6b45': HOLZ, '#7d5030': HOLZ, '#8a5a38': HOLZ, '#6b4e35': HOLZ, '#c9a06c': HOLZ, '#5e3b22': HOLZ, '#a5743f': HOLZ,

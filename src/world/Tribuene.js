@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Topf, box, cyl, kugel } from './Topf.js?v=20261230201503';
-import { teile } from './F1Foto.js?v=20261230201503';
+import { Topf, box, cyl, kugel } from './Topf.js?v=20261230232346';
+import { teile } from './F1Foto.js?v=20261230232346';
 
 // Mehr Bauteile für die Tribünen (Hoch und Ultra): Verkleidung hinten und seitlich, Geländer, Dachträger, Strahler, Fahnen, Treppenturm.
 // Eine Geometrie für alle Tribünen, gezeichnet als Instanzen je Streckenbereich. Maße wie das Grundmodell: 31 m breit, z von -9 bis 2, Dach auf 11 m.
