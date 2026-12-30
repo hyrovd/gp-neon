@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { moebel, baum, AUTOS, BAEUME, mitFoto, verbinde } from './Varianten.js?v=20261230192554';
-import { echtAn } from './Modelle.js?v=20261230192554';
-import { parkauto, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261230192554';
-import { fotoAn, fotoStoff, fotoSaat } from '../utils/foto.js?v=20261230192554';
+import { moebel, baum, AUTOS, BAEUME, mitFoto, verbinde } from './Varianten.js?v=20261230194819';
+import { echtAn } from './Modelle.js?v=20261230194819';
+import { parkauto, autoLack, ALLTAG_LACK } from './Alltag.js?v=20261230194819';
+import { fotoAn, fotoStoff, fotoSaat } from '../utils/foto.js?v=20261230194819';
 
 // Feine Details für die Stadt: Straße (Pfützen, Gullys, Reifenspuren), Gras aus einzelnen Halmen, Teile an den Häusern.
 // Nur auf "Hoch" und "Ultra"; auf "Niedrig" und "Mittel" bleibt alles wie vorher (Handy).

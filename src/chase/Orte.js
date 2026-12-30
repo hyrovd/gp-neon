@@ -1,7 +1,7 @@
 import * as T from 'three';
-import { fein } from './Details.js?v=20261230192554';
-import { mitFoto, verbinde } from './Varianten.js?v=20261230192554';
-import { fotoStoff } from '../utils/foto.js?v=20261230192554';
+import { fein } from './Details.js?v=20261230194819';
+import { mitFoto, verbinde } from './Varianten.js?v=20261230194819';
+import { fotoStoff } from '../utils/foto.js?v=20261230194819';
 
 // Besondere Orte in Apex City: Villen mit Terrasse und Pool, Flugplatz mit Terminal und echten Flugzeugen, Strand und Stadtpark.
 // Feste Sachen stehen im Stadtplan (ortePlan), das Aussehen kommt aus orteBauen.
@@ -26,13 +26,13 @@ export function ortePlan({ shore, kept, free, solid, roadD }, L) {
     const E = [['brunnen', -25, -25, 7.5], ['spiel', 25, -25, 9], ['pavillon', -25, 25, 6.5], ['korb', 25, 25, 9.5]], weg = (x, z) => { const q = Math.hypot(x, z); return (q > 14 && q < 21) || ((Math.abs(x) < 3 || Math.abs(z) < 3) && q > 11); };
     L.trees = L.trees.filter(([x, z]) => { const a = x - cx, b = z - cz; if (Math.abs(a) > w / 2 || Math.abs(b) > w / 2) return true; return !weg(a, b) && !E.some(([, u, v, r]) => Math.hypot(a - u, b - v) < r + 1.5); });
     for (let k = -3; k <= 3; k++) if (k) for (const [a, b] of [[k * 11, 36.5], [k * 11, -36.5], [36.5, k * 11], [-36.5, k * 11]]) if (!L.trees.some(([x, z]) => Math.hypot(x - cx - a, z - cz - b) < 4) && free(cx + a, cz + b, 1, 1, 0, 0.5, 2)) L.trees.push([cx + a, cz + b, 0.85 + h2(a, b) * 0.4]);
-    for (const [art, a, b] of E) L.park.push([cx + a, cz + b, 0, art]); solid(cx - 25, cz - 25, 9, 9, 0, 0, 1); for (const a of [-3, 3]) for (const b of [-3, 3]) solid(cx - 25 + a, cz + 25 + b, 0.8, 0.8, 0, 0, 1); solid(cx + 25, cz + 31.8, 0.9, 0.9, 0, 0, 1); solid(cx + 22, cz - 25, 5, 3, 0, 0, 1); solid(cx + 29.5, cz - 27, 0.8, 5, 0, 0, 1);
+    for (const [art, a, b] of E) L.park.push([cx + a, cz + b, 0, art]); solid(cx - 25, cz - 25, 9, 9, 0, 0, 1, 4.5); for (let k = 0; k < 8; k++) { const w = (k + 0.5) * PI / 4, m = (k + 1) * PI / 4; solid(cx - 25 + Math.cos(w) * 4.05, cz + 25 + Math.sin(w) * 4.05, 0.8, 0.8, 0, 0, 1, 0.16); if (k !== 1 && k !== 5) solid(cx - 25 + Math.cos(m) * 3.75, cz + 25 + Math.sin(m) * 3.75, 3, 0.16, PI / 2 - m, 0, 1); }   /* Brunnen rund, Pavillon: Pfosten und Geländer, zwei Seiten offen */ solid(cx + 25, cz + 31.8, 0.9, 0.9, 0, 0, 1); solid(cx + 22, cz - 25, 5, 3, 0, 0, 1); solid(cx + 29.5, cz - 27, 0.8, 5, 0, 0, 1);
   }
   // ---- Strand: Rettungstürme, Bars, Volleyball, Boote, Bretter, Decken
   L.strand = []; const arten = ['decken', 'turm', 'volley', 'decken', 'bar', 'bretter', 'decken', 'boote'], fuss = { turm: [4, 4], bar: [9, 6], boote: [11, 5] }; let n = 0;
   for (let x = -760; x < 720; x += 19) for (const z0 of [519, 533]) {
     const art = arten[n % arten.length], x1 = x + h2(x, z0) * 6, z = z0 + h2(z0, x) * 4, [w, d] = fuss[art] || [9, 7]; if (shore(x1, z) < (art === 'boote' ? 5 : 9) || kept(x1, z, 8) || roadD(x1, z) < 6 || !free(x1, z, w, d, 0, 1, 5)) continue; n++;
-    L.umbrellas = L.umbrellas.filter(([a, b]) => Math.abs(a - x1) > w / 2 + 2 || Math.abs(b - z) > d / 2 + 2); L.strand.push([x1, z, art === 'boote' ? 0 : (h2(x, 3) - 0.5) * 0.5, art]); if (fuss[art]) solid(x1, z, w - (art === 'bar' ? 2.7 : 1), d - (art === 'bar' ? 2.7 : 1), L.strand[L.strand.length - 1][2], 0, 1);
+    L.umbrellas = L.umbrellas.filter(([a, b]) => Math.abs(a - x1) > w / 2 + 2 || Math.abs(b - z) > d / 2 + 2); L.strand.push([x1, z, art === 'boote' ? 0 : (h2(x, 3) - 0.5) * 0.5, art]); L.palms = L.palms.filter(([a, b]) => Math.abs(a - x1) > w / 2 + 0.5 || Math.abs(b - z) > d / 2 + 0.5); const y1 = L.strand[L.strand.length - 1][2], [bw, bd, bz] = { turm: [3, 3, 0], bar: [7, 4.8, 0.2], boote: [9.8, 4.9, 0.25] }[art] || []; if (bw) solid(x1 + Math.sin(y1) * bz, z + Math.cos(y1) * bz, bw, bd, y1, 0, 1);
   }
   // ---- Flugplatz: Terminal, Tankwagen, Treppen, Gepäckwagen
   const t = TERMINAL; L.terminal = free(t.x, t.z, t.w, t.d, 0, 1, 3) && !kept(t.x, t.z, 13) ? t : null; if (L.terminal) solid(t.x, t.z, t.w, t.d, 0, t.h);

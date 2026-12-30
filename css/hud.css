@@ -458,7 +458,7 @@ body.flyover-mode #coin-feed, body.flyover-mode #coins, body.flyover-mode #slip-
 #pursuit .pu-map { position: absolute; left: 18px; bottom: 18px; width: 180px; height: 180px; border-radius: 50%; border: 3px solid rgba(120,140,255,0.55); box-shadow: 0 0 24px rgba(80,60,255,0.35); background: #0d0e18; }
 #pursuit .pu-speed { position: absolute; right: 26px; bottom: 22px; text-align: right; }
 #pursuit .pu-speed b { display: block; font: 900 58px/1 var(--mono, monospace); text-shadow: 0 0 18px rgba(39,231,255,0.5), 0 2px 6px #000; }
-#pursuit .pu-speed small { font: 700 13px system-ui; color: #9fb3d9; }
+#pursuit .pu-speed small { font: 700 13px system-ui; color: #e2eaff; text-shadow: 0 1px 3px #000, 0 0 6px rgba(0,0,0,0.6); }
 #pursuit .pu-coins { position: absolute; right: 26px; top: 76px; font: 800 18px system-ui; color: #ffd23a; text-shadow: 0 1px 4px #000; }
 #pursuit .pu-banner { position: absolute; top: 26%; left: 50%; transform: translateX(-50%); text-align: center; }
 #pursuit .pu-banner b { display: block; font: 900 34px/1.05 system-ui; letter-spacing: .03em; background: linear-gradient(90deg, #ff3b5c, #fff, #3b8bff); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 10px rgba(0,0,0,.7)); }
@@ -522,8 +522,8 @@ body.touch-mode #pursuit .pu-speed b { font-size: 38px; }
 #pursuit .pu-hold { position: absolute; left: 10px; right: 10px; bottom: 3px; height: 3px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden; }
 #pursuit .pu-hold i { display: block; height: 100%; width: 0; background: #ffd23a; }
 #pursuit .pu-nitro { position: absolute; right: 22px; bottom: 112px; width: 150px; text-align: right; }
-#pursuit .pu-nitro span { font: 900 11px system-ui; letter-spacing: .15em; color: #7fd8ff; }
-#pursuit .pu-nitro div { height: 8px; margin-top: 3px; border-radius: 4px; background: rgba(255,255,255,0.12); overflow: hidden; }
+#pursuit .pu-nitro span { font: 900 11px system-ui; letter-spacing: .15em; color: #a9e6ff; text-shadow: 0 1px 3px #000, 0 0 6px rgba(0,0,0,0.6); }
+#pursuit .pu-nitro div { height: 8px; margin-top: 3px; border-radius: 4px; background: rgba(10,16,34,0.45); overflow: hidden; }
 #pursuit .pu-nitro i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #1f6bff, #27e7ff); transition: width .1s; }
 #pursuit .pu-nitro.on i { background: linear-gradient(90deg, #27e7ff, #fff); box-shadow: 0 0 12px #27e7ff; }
 #pursuit .pu-result h2.win { color: #ffd23a; }

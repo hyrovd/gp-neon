@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fotoGlsl, fotoEinbau, fotoKey } from '../utils/foto.js?v=20261230192554';
-import { an, L } from './F1Foto.js?v=20261230192554';
+import { fotoGlsl, fotoEinbau, fotoKey } from '../utils/foto.js?v=20261230194819';
+import { an, L } from './F1Foto.js?v=20261230194819';
 
 // Echt aussehende Bäume nur für die Grafikstufe Ultra (statt der einfachen Blender-Bäume).
 // Trick wie in modernen Spielen: Stamm + Äste sind echte 3D-Röhren, das Laub besteht aus

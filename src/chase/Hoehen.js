@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { hill, SKI_ORT } from './Ski.js?v=20261230192554';
+import { hill, SKI_ORT } from './Ski.js?v=20261230194819';
 
 // Alles, was mit Höhe zu tun hat: Berge zu Fuß hochlaufen, von Dächern fallen, Aufzüge auf die Hochhäuser.
 const ST = 8;

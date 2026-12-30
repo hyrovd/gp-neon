@@ -1,7 +1,7 @@
-import { BAHN, ST } from './Stadion.js?v=20261230192554';
+import { BAHN, ST } from './Stadion.js?v=20261230194819';
 import * as T from 'three';
-import { himmelFoto, himmelHdr } from '../world/Environment.js?v=20261230192554';
-import { LICHT, LICHTKARTE, SCHEINWERFER } from '../world/Wolkenschatten.js?v=20261230192554';
+import { himmelFoto, himmelHdr } from '../world/Environment.js?v=20261230194819';
+import { LICHT, LICHTKARTE, SCHEINWERFER } from '../world/Wolkenschatten.js?v=20261230194819';
 
 // Echtes Tageslicht in Apex City: Die Sonne wandert über den Himmel, Schatten, Farben und Spiegelungen wandern mit,
 // abends wird es golden, nachts leuchten Mond, Fenster, Laternen und Scheinwerfer.
@@ -51,6 +51,8 @@ void main() { vec3 d = normalize(vDir); float u = atan(d.z, d.x) * 0.15915494 + 
   #include <colorspace_fragment>
   #endif
 }`;
+// Farben der Nachtlichter (Rot, Grün, Blau): Laternen warm, Orte in ihrer Neonfarbe
+const WARM = [1, 0.7, 0.4], NEON = { juwelier: [0.35, 0.8, 1.15], bank: [1.1, 0.8, 0.4], casino: [1.2, 0.3, 0.7], disco: [0.9, 0.3, 1.25], drift: [1.15, 0.3, 1.0], korb: [1.05, 0.95, 0.8], skate: [0.35, 1.05, 0.95], kart: [1.15, 0.45, 0.25], rennen: [1.15, 0.4, 0.3], sonst: [1, 0.78, 0.52] };
 const azimut = (v) => Math.atan2(v.z, v.x) / (Math.PI * 2);
 const MITTE = { tag: 0.604 - 0.5, abend: 0.6457 - 0.5 };   // wo die Sonne in den Fotos steht
 
@@ -75,11 +77,14 @@ export class Tageslicht {
   }
   // Lichtkarte: wie hell die Laternen jede Stelle der Stadt machen (2 Meter fein)
   #karte(c) {
-    const N = 1024, W = Math.max(c.w, c.h) * c.cell, d = new Uint8Array(N * N), k = W / N, R = Math.ceil(19 / k);
+    const N = 1024, W = Math.max(c.w, c.h) * c.cell, d = new Uint8Array(N * N * 4), k = W / N, R = Math.ceil(19 / k);
     this.leben = this.P.life?.leben; const mehr = (this.leben?.orte || []).flatMap((o) => [[-3, 3], [3, 3], [0, 5]].map(([a, b]) => ({ x: o.x + a * Math.cos(o.yaw) + b * Math.sin(o.yaw), z: o.z - a * Math.sin(o.yaw) + b * Math.cos(o.yaw), frei: 0.3 }))).concat((this.P.life?.doors || []).map((d) => ({ x: d.sx, z: d.sz, yaw: 0, frei: 0.4 }))).concat(c.stadion ? BAHN.P.filter((_, i) => i % Math.max(1, Math.round(BAHN.n / BAHN.len * 9)) === 0).map((p) => ({ x: ST.x + p.x, z: ST.z + p.z, yaw: 0, frei: 0.9 })) : []);   // Marktstände, Foodtrucks und Straßenkunst haben eigene Lampen
     this.gasse = this.P.coup?.ein?.orte || null; if (this.gasse) for (const q of Object.values(this.gasse)) if (q) mehr.push({ x: q.x, z: q.z, yaw: 0, frei: 0.45 });   // Lampen an den Eingängen beim Überfall
     const f1 = this.P.life?.welt?.f1; if (f1?.welt) for (const [x, z] of [[-9, -4], [0, -4], [9, -4], [-9, 5], [0, 5], [9, 5], [-9, 15], [0, 15], [9, 15]]) { const q = f1.welt(x, z); mehr.push({ x: q.x, z: q.z, yaw: 0, frei: 0.8 }); }   // Boxengarage und Fahrerlager
-    for (const o of [...(c.lampen || []), ...mehr]) { const x = (o.x - (o.frei ? 0 : 1.6 * Math.cos(o.yaw)) - c.ox) / k, z = (o.z + (o.frei ? 0 : 1.6 * Math.sin(o.yaw)) - c.oz) / k; for (let j = Math.floor(z) - R; j <= z + R; j++) for (let i = Math.floor(x) - R; i <= x + R; i++) { if (i < 0 || j < 0 || i >= N || j >= N) continue; const r = Math.hypot(i + 0.5 - x, j + 0.5 - z) * k; if (r < 19) d[j * N + i] = Math.min(255, d[j * N + i] + 190 * (o.frei || 1) / (1 + (r / 6.5) ** 2) ** 2 * (1 - (r / 19) ** 2)); } }
+    // Neonlicht: jeder Ort zum Mitmachen leuchtet nachts in seiner Farbe
+    const ziele = this.P.life?.welt?.ziele || []; this.zielN = ziele.length;
+    for (const o of ziele) { const t = o.tuer, x = t ? t.sx : o.x, z = t ? t.sz : o.z, yaw = (t ? t.yaw : o.yaw) || 0; if (!Number.isFinite(x + z)) continue; const f = NEON[o.id] || NEON.sonst; for (const q of [1, 6]) mehr.push({ x: x + Math.sin(yaw) * q, z: z + Math.cos(yaw) * q, yaw: 0, frei: q === 1 ? 0.5 : 0.36, f }); }
+    for (const o of [...(c.lampen || []), ...mehr]) { const F = o.f || WARM; const x = (o.x - (o.frei ? 0 : 1.6 * Math.cos(o.yaw)) - c.ox) / k, z = (o.z + (o.frei ? 0 : 1.6 * Math.sin(o.yaw)) - c.oz) / k; for (let j = Math.floor(z) - R; j <= z + R; j++) for (let i = Math.floor(x) - R; i <= x + R; i++) { if (i < 0 || j < 0 || i >= N || j >= N) continue; const r = Math.hypot(i + 0.5 - x, j + 0.5 - z) * k; if (r < 19) { const v = 190 * (o.frei || 1) / (1 + (r / 6.5) ** 2) ** 2 * (1 - (r / 19) ** 2), n = (j * N + i) * 4; for (let q = 0; q < 3; q++) d[n + q] = Math.min(255, d[n + q] + v * F[q]); } } }
     LICHTKARTE.dispose(); LICHTKARTE.image = { data: d, width: N, height: N }; LICHTKARTE.needsUpdate = true; this.lage = [c.ox, c.oz, 1 / W];
   }
   get drin() { return !!(this.P.coup?.inside || this.P.life?.inside); }
@@ -106,7 +111,7 @@ export class Tageslicht {
     g.exposure = b.hell * mix(1, 1.3, N); if (!(regen > 0)) g.renderer.toneMappingExposure = g.exposure;
     e.nachtK = nacht; g.postfx?.setNight(N); for (const [m, c] of this.lampen) m.color.copy(c).multiplyScalar(mix(0.3, 1.15, nacht)); if (P.wetter?.uL) P.wetter.uL.value = mix(1, 0.12, nacht);
     for (const o of [e.skyDome, e.skyMesh, e.clouds, e.stars]) if (o && this.kuppel.visible) o.visible = false;
-    if ((P.life?.leben && P.life.leben !== this.leben) || (P.coup?.ein?.orte || null) !== this.gasse) this.#karte(P.city);
+    if ((P.life?.leben && P.life.leben !== this.leben) || (P.coup?.ein?.orte || null) !== this.gasse || (P.life?.welt?.ziele?.length || 0) !== this.zielN) this.#karte(P.city);
     LICHT.set(this.lage, 1);
     LICHT[0] = weich(0.25, 0.8, nacht); if (LICHT[0] > 0) this.#scheinwerfer();
     this.#umgebung(hoehe);

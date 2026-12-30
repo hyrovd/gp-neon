@@ -1,17 +1,17 @@
 import * as THREE from 'three';
-import { echteHaeuser } from './Haeuser.js?v=20261230192554';
+import { echteHaeuser } from './Haeuser.js?v=20261230194819';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261230192554';
-import { buildingMaterial } from './City.js?v=20261230192554';
-import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261230192554';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261230192554';
-import { kranGeo, schiff } from './Hafen.js?v=20261230192554';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume, palmen } from './Details.js?v=20261230192554';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F, Fw, fotoSaat } from '../utils/foto.js?v=20261230192554';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261230192554';
-import { stadionPlan, stadionBauen } from './Stadion.js?v=20261230192554';
-import { mehrPlan, mehrBauen } from './AktivMehr.js?v=20261230192554';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261230192554';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20261230194819';
+import { buildingMaterial } from './City.js?v=20261230194819';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20261230194819';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20261230194819';
+import { kranGeo, schiff } from './Hafen.js?v=20261230194819';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume, palmen } from './Details.js?v=20261230194819';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F, Fw, fotoSaat } from '../utils/foto.js?v=20261230194819';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20261230194819';
+import { stadionPlan, stadionBauen } from './Stadion.js?v=20261230194819';
+import { mehrPlan, mehrBauen } from './AktivMehr.js?v=20261230194819';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20261230194819';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -168,6 +168,10 @@ function layout() {
   stadionPlan(L, grid, roof, cells, solid); mehrPlan({ kept, free, solid, cells }, L, grid, roof);
   for (const [t, r] of [[L.trees, 0.3], [L.palms, 0.28], [L.pines, 0.34]]) for (const [x, z, k, h] of t) if (!h) solid(x, z, 1.9, 1.9, 0, 0, 1, r * Math.max(0.7, Math.min(1.6, k || 1)));
   umlandPlan({ edges, walk, zone, kept, free, solid, height, inTunnel }, L);
+  // Kleine Sachen am Strand: nur genaue Formen, nichts im Raster. fuss = nur für Menschen, Autos fahren drüber. Je Teil [x, z, Breite, Tiefe, Radius, fuss]
+  const klein = (x, z, yaw, teile) => { const c = Math.cos(yaw), s = Math.sin(yaw); for (const [a, b, w, d, q = 0, f = 1] of teile) formen.push({ x: x + a * c + b * s, z: z - a * s + b * c, h: 0, c, s, hw: w / 2, hl: d / 2, r: q, o: -1, fuss: f }); };
+  const TEILE = { volley: [[-4.4, 0, 0, 0, 0.15, 0], [4.4, 0, 0, 0, 0.15, 0], [0, 0, 8.8, 0.2, 0, 0]], bretter: [[0, 0.3, 7, 0.7], [4.2, 0.6, 0, 0, 0.1]], turm: [[-0.9, 2.1, 1, 1.2]], decken: [[-3.3, -2.5, 0, 0, 0.1], [0.1, 0.1, 0, 0, 0.1], [2.9, -2.1, 0, 0, 0.1]] };
+  for (const [x, z, yaw, art] of L.strand || []) if (TEILE[art]) klein(x, z, yaw, TEILE[art]); for (const [x, z, q] of L.umbrellas) klein(x, z, q * 6, [[0, 0, 0, 0, 0.15], [1.4, 0, 0.7, 1.95]]);
   const rest = grid.map((v, o) => (fest[o] ? 0 : v));   // Berge und Wasser: bleiben im Raster
   return { map: { w: NC, h: NC, cell: CELL, ox: -H, oz: -H, grid, rest, formen: formen.filter((f) => f.o < 0 || grid[f.o]), nodes: R.nodes, edges, roads: edges.map((e) => [e[2], 0, e[5]]) }, L, roof, height, roadD, inTunnel, tunnel, zone };
 }

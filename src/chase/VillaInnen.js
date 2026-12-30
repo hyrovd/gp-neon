@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261230192554';
-import { nachFarbe } from './Raeume.js?v=20261230192554';
+import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261230194819';
+import { nachFarbe } from './Raeume.js?v=20261230194819';
 
 // Farbe -> Foto (auf "Niedrig" ohne Wirkung)
 const MATT = { edelholz: '#6b4226 #7d4d2c', eiche: '#8a5e3a #c79f6c #8a5628', wandputz: '#f4efe6', samt: '#31486b #3a5680 #a3142f', wolle: '#e9d8b8 #7a5a8a #1f7a4d #e9edf5', leder: '#e4dccb', teppich: '#2f4f7a #a08a5c' };

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 export const SCHEINWERFER = 4;
 // [0] = Stärke, Ursprung x, Ursprung z, 1 / Größe der Lichtkarte; danach je Auto zwei Felder: Ort x, y, z und Richtung x, y, z. Ein Feld für alle Materialien (three kopiert es nicht).
 export const LICHT = new Float32Array((SCHEINWERFER * 2 + 1) * 4);
-export const LICHTKARTE = new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat);
+export const LICHTKARTE = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
 LICHTKARTE.minFilter = LICHTKARTE.magFilter = THREE.LinearFilter; LICHTKARTE.unpackAlignment = 1; LICHTKARTE.needsUpdate = true; LICHTKARTE.clone = () => LICHTKARTE;
 
 const C = THREE.ShaderChunk, alt = 'getDirectionalLightInfo( directionalLight, directLight );';
@@ -22,9 +22,9 @@ uniform vec4 uLicht[${SCHEINWERFER * 2 + 1}]; uniform sampler2D tLicht;
 float strahl(vec3 w, vec3 n, vec3 o, vec3 r) { vec3 d = w - o; float q = dot(d, d) + 0.01; d *= inversesqrt(q); return clamp((dot(d, r) - 0.78) * 5.3, 0.0, 1.0) * clamp(1.0 - q * 0.00033, 0.0, 1.0) / (1.0 + q * 0.008) * (0.35 + 0.65 * max(-dot(n, d), 0.0)); }
 vec3 nachtLicht(vec3 vp, vec3 vn) {
   vec3 w = cameraPosition + vp * mat3(viewMatrix), n = vn * mat3(viewMatrix);
-  float a = textureLod(tLicht, (w.xz - uLicht[0].yz) * uLicht[0].w, 0.0).r * clamp((10.0 - w.y) * 0.143, 0.0, 1.0) * (0.45 + 0.55 * max(n.y, 0.0));
+  vec3 a = textureLod(tLicht, (w.xz - uLicht[0].yz) * uLicht[0].w, 0.0).rgb * clamp((10.0 - w.y) * 0.143, 0.0, 1.0) * (0.45 + 0.55 * max(n.y, 0.0));
   float b = ${Array.from({ length: SCHEINWERFER }, (_, i) => `strahl(w, n, uLicht[${i * 2 + 1}].xyz, uLicht[${i * 2 + 2}].xyz)`).join(' + ')};
-  return (vec3(13.0, 9.1, 5.2) * a + vec3(22.0, 20.7, 18.0) * b) * uLicht[0].x * step(abs(w.x), 4500.0);
+  return (13.0 * a + vec3(22.0, 20.7, 18.0) * b) * uLicht[0].x * step(abs(w.x), 4500.0);
 }
 #endif`;
   C.lights_fragment_begin = C.lights_fragment_begin.replace(alt, `${alt}\n\t\t#if NUM_DIR_LIGHT_SHADOWS > 0 && UNROLLED_LOOP_INDEX == 0\n\t\tdirectLight.color *= wolkeSchatten( geometryPosition );\n\t\t#endif`)
