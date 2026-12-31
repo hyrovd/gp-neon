@@ -1,7 +1,7 @@
-import { QUELLEN } from './quellen.js?v=20261231132308';
-import { ownSong } from '../audio/OwnSong.js?v=20261231132308';
-import { CONTROLLER_HILFE } from '../core/Controller.js?v=20261231132308';
-import { ACTION_NAMES, keyName, DEFAULT_SETTINGS, angepasst, mobil } from '../core/Settings.js?v=20261231132308';
+import { QUELLEN } from './quellen.js?v=20261231134320';
+import { ownSong } from '../audio/OwnSong.js?v=20261231134320';
+import { CONTROLLER_HILFE } from '../core/Controller.js?v=20261231134320';
+import { ACTION_NAMES, keyName, DEFAULT_SETTINGS, angepasst, mobil } from '../core/Settings.js?v=20261231134320';
 
 // Einstellungs-Menü mit Reitern. Jede Zeile ist in TABS beschrieben – neue Einstellungen einfach dort ergänzen.
 const TABS = [

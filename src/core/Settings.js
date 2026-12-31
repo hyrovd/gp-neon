@@ -1,4 +1,4 @@
-import { CONTROLS } from '../config.js?v=20261231132308';
+import { CONTROLS } from '../config.js?v=20261231134320';
 
 // Alle Einstellungen des Spielers. Werden im Browser gespeichert.
 // settings.get('camera.distance'), settings.set('camera.distance', 1.2), settings.onChange(fn)
@@ -17,7 +17,7 @@ export const DEFAULT_SETTINGS = {
 };
 
 // Handy oder iPad (Finger ist die Haupteingabe): weniger Grafikleistung, dafür sehr viele Bildpunkte
-export const mobil = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+export const mobil = () => typeof matchMedia !== 'undefined' && (matchMedia('(pointer: coarse)').matches || IPAD);
 
 // Voreinstellungen: die Qualität stellt alles andere passend um. Danach darf man Einzelnes ändern.
 export const VOREINSTELLUNG = {
@@ -28,8 +28,10 @@ export const VOREINSTELLUNG = {
 };
 export const angepasst = (g) => Object.entries(VOREINSTELLUNG[g.quality] || {}).some(([k, v]) => g[k] !== v);
 
+// iPad, auch mit angesteckter Tastatur oder Maus (meldet sich dann wie ein Mac)
+const IPAD = /iPad/.test(navigator.userAgent) || /Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1;
 function guessQuality() {
-  const touch = matchMedia('(pointer: coarse)').matches;
+  const touch = matchMedia('(pointer: coarse)').matches || IPAD;
   const small = Math.min(screen.width, screen.height) < 600;
   const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
   if (touch && small && weak) return 'low';
@@ -55,6 +57,9 @@ export class Settings {
     this.data = deepMerge(DEFAULT_SETTINGS, saved);
     // Erster Start: Grafikstufe passend zum Gerät wählen (Handy/Tablet/schwacher PC -> Mittel)
     if (!saved.graphics?.quality) this.data.graphics.quality = guessQuality();
+    // Tablets starten auf Mittel: einmal zurückstellen, wer danach selbst Hoch oder Ultra wählt, behält es
+    else if ((IPAD || matchMedia('(pointer: coarse)').matches) && !saved.tabletMittel && ['high', 'ultra'].includes(saved.graphics.quality)) { this.data.graphics.quality = 'medium'; Object.assign(this.data.graphics, VOREINSTELLUNG.medium); }
+    this.data.tabletMittel = true;
     const g = this.data.graphics, V = VOREINSTELLUNG[g.quality]; if (V && !saved.graphics?.schatten) { g.schatten = saved.graphics?.shadows === false ? 'aus' : V.schatten; g.spiegel = V.spiegel; }   // Einstellungen von früher übernehmen
     this.listeners = [];
   }

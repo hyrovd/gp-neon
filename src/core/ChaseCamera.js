@@ -125,7 +125,12 @@ export class ChaseCamera {
     this.shake = Math.max(this.shake * Math.exp(-6 * dt), ph.surface !== 'road' ? 0.04 * speedFrac : 0, speedFrac > 0.85 ? 0.01 : 0);
     const s = !cs.shake ? 0 : m.fpv ? (this.shake > 0.08 ? this.shake * 0.5 : 0) : this.shake;   // Cockpit: nur bei Einschlägen wackeln
     this.camera.position.copy(this.pos).add(new THREE.Vector3((Math.random() - 0.5) * s, (Math.random() - 0.5) * s, 0));
-    this.camera.lookAt(this.look);
+    // Umschauen mit dem rechten Stick (Controller): Blick um das Auto drehen, im Cockpit nur den Kopf
+    const zu = this.schau || 0; this.dreh = (this.dreh || 0) + (zu - (this.dreh || 0)) * (Math.abs(zu) > 3 ? 1 : 1 - Math.exp(-7 * dt)); if (!zu && Math.abs(this.dreh) > 3) this.dreh = 0;
+    if (Math.abs(this.dreh) > 0.002) {
+      const s1 = Math.sin(this.dreh), c1 = Math.cos(this.dreh), um = m.rigid ? this.camera.position : ph.position, r = (v) => { const x = v.x - um.x, z = v.z - um.z; return new THREE.Vector3(um.x + x * c1 + z * s1, v.y, um.z - x * s1 + z * c1); };
+      if (!m.rigid) this.camera.position.copy(r(this.camera.position)); this.camera.lookAt(r(this.look));
+    } else this.camera.lookAt(this.look);
     if (m.fpv && this.roll) this.camera.rotateZ(this.roll);   // Kopf neigt sich in der Kurve
     const fov = THREE.MathUtils.lerp(m.fov[0], m.fov[1], speedFrac ** 1.5) + cs.fov;
     if (Math.abs(this.camera.fov - fov) > 0.01) {

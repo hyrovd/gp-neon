@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure } from './Figure.js?v=20261231132308';
-import { rng } from './NetCity.js?v=20261231132308';
-import { Tricks } from './Tricks.js?v=20261231132308';
-import { skiDeko } from './SkiDeko.js?v=20261231132308';
-import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261231132308';
-import { writeSave } from '../utils/storage.js?v=20261231132308';
-import { festeTeile } from './Villa.js?v=20261231132308';
+import { buildFigure } from './Figure.js?v=20261231134320';
+import { rng } from './NetCity.js?v=20261231134320';
+import { Tricks } from './Tricks.js?v=20261231134320';
+import { skiDeko } from './SkiDeko.js?v=20261231134320';
+import { fotoAn, fotoLaden, fotoStoff } from '../utils/foto.js?v=20261231134320';
+import { writeSave } from '../utils/storage.js?v=20261231134320';
+import { festeTeile } from './Villa.js?v=20261231134320';
 
 // Der Skiberg. In Apex City steht er wirklich am Nordrand der Karte (SKI_ORT), in Follower City weit außerhalb. Unten steht der Sessellift, mit dem man wirklich hochfährt.
 // z läuft talwärts (0 = Start, LEN = Ziel), Höhe kommt aus hill(x, z).

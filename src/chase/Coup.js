@@ -1,16 +1,16 @@
-import { Tuer, blatt, zimmerBereit } from './Tuer.js?v=20261231132308';
+import { Tuer, blatt, zimmerBereit } from './Tuer.js?v=20261231134320';
 import * as THREE from 'three';
-import { buildBag, buildFigure } from './Figure.js?v=20261231132308';
-import { Flight } from './Flight.js?v=20261231132308';
-import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261231132308';
-import { halle } from './Halle.js?v=20261231132308';
-import { tresorDeko } from './Tresor.js?v=20261231132308';
-import { Passanten } from './Viertel.js?v=20261231132308';
-import { writeSave } from '../utils/storage.js?v=20261231132308';
-import { fotoAn, fotoLaden } from '../utils/foto.js?v=20261231132308';
-import { innenFertig, innenStoff } from './Raeume.js?v=20261231132308';
-import { Einbruch } from './Einbruch.js?v=20261231132308';
-import { Stil } from './Stil.js?v=20261231132308';
+import { buildBag, buildFigure } from './Figure.js?v=20261231134320';
+import { Flight } from './Flight.js?v=20261231134320';
+import { buildBank, buildCasino, buildStore } from './Venue.js?v=20261231134320';
+import { halle } from './Halle.js?v=20261231134320';
+import { tresorDeko } from './Tresor.js?v=20261231134320';
+import { Passanten } from './Viertel.js?v=20261231134320';
+import { writeSave } from '../utils/storage.js?v=20261231134320';
+import { fotoAn, fotoLaden } from '../utils/foto.js?v=20261231134320';
+import { innenFertig, innenStoff } from './Raeume.js?v=20261231134320';
+import { Einbruch } from './Einbruch.js?v=20261231134320';
+import { Stil } from './Stil.js?v=20261231134320';
 
 // "Der große Coup": hinfahren, hineinlaufen, Kameras + Laser ausweichen, Tresor knacken, Taschen holen, mit dem Hubschrauber fliehen.
 // Die Räume liegen direkt im Gebäude (Außenhülle wird ausgeblendet, solange man drin ist). Keine Waffen, keine Verletzten.
@@ -225,7 +225,7 @@ export class Coup {
   melden(why) { this.#alarm(why); }
   auf() { this.#opened(); }
   schloss(n, name, fertig) { this.#openSafe(); Object.assign(this.safe, { n, name, fertig }); }
-  cancelTipp(t) { this.el.querySelector('small').textContent = t; }
+  cancelTipp(t) { this.el.querySelector('small').textContent = this.p.game.pad.satz(t); }
   #lamps(on) { this.lights[0].intensity = on ? (this.open ? 60 : 46) : 0; this.lights[1].intensity = on ? 26 : 0; this.hemi.intensity = on ? (this.open ? 0.42 : 0.14) : 0; if (this.ein?.dunkel && !this.spaeht) { this.lights[0].intensity *= 0.16; this.lights[1].intensity *= 0.3; this.hemi.intensity *= 0.6; } }
   // drinnen sieht man die Stadt nicht -> gar nicht erst zeichnen (außer in Filmszenen draußen)
   // Alarm: alle Lampen im Haus pulsieren rot (läuft auch während der Filmszenen)
@@ -354,7 +354,7 @@ export class Coup {
 
   #ui() {
     const e = this.el = document.createElement('div'); e.className = 'coup-safe hidden';
-    e.innerHTML = '<canvas width="300" height="300"></canvas><b></b><small>Drück F oder tippe, wenn der Zeiger im grünen Feld ist</small><button type="button">Abbrechen</button>';
+    e.innerHTML = '<canvas width="300" height="300"></canvas><b></b><small></small><button type="button">Abbrechen</button>';
     e.addEventListener('pointerdown', (v) => { v.preventDefault(); v.stopPropagation(); if (v.target.tagName === 'BUTTON') this.cancelSafe(); else this.#stop(); });
     this.p.el.appendChild(e); this.cx = e.querySelector('canvas').getContext('2d'); this.lbl = e.querySelector('b');
     const s = this.susEl = document.createElement('div'); s.className = 'coup-sus hidden'; s.innerHTML = '<span></span><i><b></b></i>'; this.p.el.appendChild(s); this.susB = s.querySelector('b'); this.susT = s.querySelector('span');

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { t as i18n } from '../i18n/i18n.js?v=20261231132308';
+import { t as i18n } from '../i18n/i18n.js?v=20261231134320';
 
 // Große Karte (Taste M oder Tipp auf die kleine Karte): Fadenkreuz in der Mitte, die Karte schiebt man darunter.
 // Im Freien Leben fliegt man von dort, wo man steht, zum gewählten Punkt. Beim Überfall und mit Sternen nur zum Ansehen.

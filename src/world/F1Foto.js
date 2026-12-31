@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoNr, F, TOEPFE } from '../utils/foto.js?v=20261231132308';
-import { lineAttributes } from './UltraRoad.js?v=20261231132308';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoNr, F, TOEPFE } from '../utils/foto.js?v=20261231134320';
+import { lineAttributes } from './UltraRoad.js?v=20261231134320';
 
 // Echte Fotos auf Strecke, Boden, Bauten und Bäumen der F1-Strecken (Topf 'f1').
 // Alle Funktionen tun auf Niedrig nichts: dort bleibt alles wie gemalt.

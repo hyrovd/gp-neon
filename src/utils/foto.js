@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { lade } from '../ui/Lade.js?v=20261231132308';
-import { MITTEL } from './fotoListe.js?v=20261231132308';
+import { lade } from '../ui/Lade.js?v=20261231134320';
+import { MITTEL } from './fotoListe.js?v=20261231134320';
 
 // Foto-Topf: echte Fotos (Poly Haven, CC0) für Boden, Wände, Dächer … Ein Topf = ein Stapel Bilder in EINER Textur (Farbe) + EINER (Relief + Glanz).
 // Die Shader holen sich ihr Foto über die Weltposition. Bis der Topf geladen ist (uFA = 0), sieht alles aus wie ohne Fotos.
@@ -17,7 +17,7 @@ export const TOEPFE = {
 };
 const GROSS = { figur: 512 };   // größte Bildgröße je Topf (sonst 1024)
 // Handy und iPad haben wenig Grafikspeicher: dort nur eine Auswahl, der Rest nimmt das ähnlichste Bild
-const KLEIN = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 2 : 1;   // Handy und iPad: halbe Bildgröße, sonst reicht der Speicher nicht
+const KLEIN = typeof matchMedia !== 'undefined' && (matchMedia('(pointer: coarse)').matches || /Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1) ? 2 : 1;   // Handy und iPad: halbe Bildgröße, sonst reicht der Speicher nicht
 const STATT = { ziegelbraun: 'ziegelrot', ziegelmoos: 'ziegelalt', ziegelmuster: 'ziegelrot', sandblock: 'ziegelhell', schichtstein: 'naturstein', betonfassade: 'beton', betonschicht: 'beton', putzblau: 'putz', putzrot: 'putzalt', stuck: 'putz', putzgrob: 'putzkaputt', schiefer: 'dachgrau', dachton: 'dachrot', bitumen: 'betonboden', holzgruen: 'holzblau', rostwelle: 'wellblech', containerblech: 'wellblech', asphaltgrob: 'asphaltneu', asphaltbox: 'asphaltflick', klinker: 'naturstein', kopfmoos: 'kopfstein', kopfbunt: 'kopfstein', rasenstein: 'pflaster', waldboden: 'laub', matschspur: 'matsch', graslang: 'gras', grasfels: 'graswild', sandwellen: 'sand', flusskies: 'kies', felsgrau: 'fels', klippe: 'felswand', felsriss: 'fels', moosfels: 'fels', schneefeld: 'schnee', schneespur: 'schnee', rindeweide: 'rinde', rindeplatane: 'rinde', rindekirsche: 'rinde', rindetanne: 'kiefer', eukalyptus: 'rinde', gitterrost: 'fabrikblech', laminat: 'bretterhell', paneel: 'bretter', terrakotta: 'platten', garagenboden: 'betonboden', gummimatte: 'betonboden', blechblau: 'fabrikblech',
   marmorader: 'marmor', terrazzo: 'fliesen', fliesenblau: 'fliesen', diagparkett: 'parkett', dielendunkel: 'eiche', kirschholz: 'eiche', rosenholz: 'edelholz', decke: 'wandputz', lederbraun: 'leder', cord: 'wolle', leinen: 'teppich', ziegelweiss: 'ziegelrot', sandstein: 'naturstein', strick: 'wolle', melange: 'jersey', popeline: 'jersey', lederweiss: 'leder', frottee: 'teppich' };
 for (const [t, l] of Object.entries(TOEPFE)) { const alias = {}; if (KLEIN > 1) TOEPFE[t] = l.filter((n) => { const e = STATT[n]; if (e && l.includes(e)) { alias[n] = e; return false; } return true; }); Object.defineProperty(TOEPFE[t], 'nr', { value: (n) => TOEPFE[t].indexOf(alias[n] || n) }); }
