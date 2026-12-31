@@ -1,4 +1,4 @@
-import { CONTROLS } from '../config.js?v=20261231134320';
+import { CONTROLS } from '../config.js?v=20261231140354';
 
 // Alle Einstellungen des Spielers. Werden im Browser gespeichert.
 // settings.get('camera.distance'), settings.set('camera.distance', 1.2), settings.onChange(fn)
@@ -60,6 +60,7 @@ export class Settings {
     // Tablets starten auf Mittel: einmal zurückstellen, wer danach selbst Hoch oder Ultra wählt, behält es
     else if ((IPAD || matchMedia('(pointer: coarse)').matches) && !saved.tabletMittel && ['high', 'ultra'].includes(saved.graphics.quality)) { this.data.graphics.quality = 'medium'; Object.assign(this.data.graphics, VOREINSTELLUNG.medium); }
     this.data.tabletMittel = true;
+    this.#wache();
     const g = this.data.graphics, V = VOREINSTELLUNG[g.quality]; if (V && !saved.graphics?.schatten) { g.schatten = saved.graphics?.shadows === false ? 'aus' : V.schatten; g.spiegel = V.spiegel; }   // Einstellungen von früher übernehmen
     this.listeners = [];
   }
@@ -84,6 +85,19 @@ export class Settings {
     if (!section || section === 'graphics') { const g = this.data.graphics; g.quality = guessQuality(); Object.assign(g, VOREINSTELLUNG[g.quality]); }   // passend zum Gerät, nicht immer "Hoch"
     this.save();
     this.listeners.forEach((fn) => fn(section || '*', null));
+  }
+
+  // Handy und iPad: Hat der Browser das Spiel beim letzten Mal einfach zugemacht (Speicher voll), geht es eine Grafikstufe tiefer weiter.
+  // Merker steht nur, solange das Spiel sichtbar ist; normales Schließen, Wechseln und Neuladen löschen ihn.
+  #wache() {
+    if (!mobil()) return; const K = 'apex.offen', R = 'apex.runter';
+    try {
+      const tiefer = { ultra: 'medium', high: 'medium', medium: 'low' }[this.data.graphics.quality];
+      if ((localStorage.getItem(K) || localStorage.getItem(R)) && tiefer) { this.data.graphics.quality = tiefer; Object.assign(this.data.graphics, VOREINSTELLUNG[tiefer]); this.abgestuerzt = tiefer; this.save(); }
+      localStorage.removeItem(R);
+      const an = () => { try { if (document.hidden) localStorage.removeItem(K); else localStorage.setItem(K, '1'); } catch {} }; an();
+      document.addEventListener('visibilitychange', an); addEventListener('pagehide', () => { try { localStorage.removeItem(K); } catch {} }); addEventListener('pageshow', an);
+    } catch {}
   }
 
   save() {

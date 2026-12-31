@@ -905,6 +905,8 @@ export default {
   "RT halten: flieg drüber": "Hold RT: fly over it",
   "Über die Schanzen! In der Luft: Stick zurück = Backflip, vor = Frontflip, zur Seite = 360": "Hit the jumps! In the air: stick back = backflip, forward = frontflip, sideways = 360",
   "Drück Y: Bohrer an und aus. Nicht zu heiß werden lassen!": "Press Y: drill on and off. Don't let it overheat!",
+  "Tippe einmal auf den Bildschirm: Vollbild": "Tap the screen once: fullscreen",
+  "Grafik eine Stufe runter": "Graphics lowered one step", "Das Spiel war zu schwer für dein Gerät. Ändern: Einstellungen → Grafik": "The game was too heavy for your device. Change it: Settings → Graphics",
   "Automatisch flüssig (Auflösung anpassen)": "Always smooth (adjusts resolution)",
   "Automatisch": "Automatic",
   "Team-Funk": "Team radio",

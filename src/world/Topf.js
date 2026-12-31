@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { fotoAn, TOEPFE } from '../utils/foto.js?v=20261231134320';
+import { fotoAn, TOEPFE } from '../utils/foto.js?v=20261231140354';
 
 // Sammelt viele gefärbte Einzelteile und macht daraus ein einziges Mesh (ein Zeichen-Aufruf)
 const M = new THREE.Matrix4(), W = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), C = new THREE.Color(), V = new THREE.Vector3(), N3 = new THREE.Matrix3();

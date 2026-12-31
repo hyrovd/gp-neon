@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { lade } from '../ui/Lade.js?v=20261231134320';
-import { MITTEL } from './fotoListe.js?v=20261231134320';
+import { lade } from '../ui/Lade.js?v=20261231140354';
+import { MITTEL } from './fotoListe.js?v=20261231140354';
 
 // Foto-Topf: echte Fotos (Poly Haven, CC0) für Boden, Wände, Dächer … Ein Topf = ein Stapel Bilder in EINER Textur (Farbe) + EINER (Relief + Glanz).
 // Die Shader holen sich ihr Foto über die Weltposition. Bis der Topf geladen ist (uFA = 0), sieht alles aus wie ohne Fotos.
@@ -106,22 +106,34 @@ export function modellLader({ dateien, auspacken, bilder, u, setz, name, vorab =
   };
 }
 
+// Handy und iPad: höchstens drei Bilder gleichzeitig, und als Text holen statt als Modul (Module bleiben für immer im Speicher). So bleibt der Berg beim Laden klein, sonst macht Safari die Seite zu.
+let frei = 3; const wartet = [];
+async function fotoDatei(n) {
+  if (KLEIN === 1) return import(`../../assets/tex/foto/${n}.js`);
+  if (frei > 0) frei--; else await new Promise((ok) => wartet.push(ok));
+  let weg = false; const fertig = () => { if (weg) return; weg = true; if (wartet.length) wartet.shift()(); else frei++; };
+  try {
+    const r = await fetch(new URL(`../../assets/tex/foto/${n}.js`, import.meta.url)); if (!r.ok) throw 0;
+    const s = await r.text(), hol = (k) => { const m = `export const ${k} = '`, a = s.indexOf(m), b = a + m.length; return a < 0 ? null : s.slice(b, s.indexOf("'", b)); };
+    const c = hol('c'); if (!c || c.length < 99) throw 0; return { c, n: hol('n'), fertig };
+  } catch { try { return { ...(await import(`../../assets/tex/foto/${n}.js`)), fertig }; } catch (e) { fertig(); throw e; } }
+}
 // Topf laden (einmal je Stufe). Vor dem Bau der Materialien aufrufen, damit die Stufe feststeht.
 export function fotoLaden(name, quality) {
   const T = holTopf(name), st = fotoStufe(quality); if (!st) { leeren(...Object.keys(topf)); return Promise.resolve(); }
-  const S = st === 1 ? 256 : (GROSS[name] || 1024) / KLEIN, N = st === 1 ? 0 : 512 / KLEIN; T.stufe = st;
+  const GR = KLEIN > 1 && name !== 'stadt', S = st === 1 || GR ? 256 : (GROSS[name] || 1024) / KLEIN, N = st === 1 || GR ? 0 : 512 / KLEIN; T.stufe = st;
   if (T.laden && T.S === S && T.N === N) return T.laden;   // Farbe UND Relief müssen passen
   const nr = ++T.nr; T.S = S; T.N = N;   // nur das neueste Laden darf seine Bilder einsetzen
   const L = TOEPFE[name];
   return (T.laden = lade((async () => {
     const v = DICHT && S >= 512, SL = stufen(S), C = stapel(L.length, S, true, v), R = N ? stapel(L.length, N, false) : null;
     await Promise.all(L.map(async (n, i) => {
-      const m = await import(`../../assets/tex/foto/${n}.js`); if (T.nr !== nr) return;
-      const [a, b] = await Promise.all([bild(m.c, 'webp', S, v), N ? bild(m.n, 'jpeg', N) : null]); if (v) SL.forEach(([, o, k], e) => C.mipmaps[e].data.set(a.subarray(o, o + k), i * k)); else C.image.data.set(a, i * S * S * 4); if (b) R.image.data.set(b, i * N * N * 4);
+      const m = await fotoDatei(n), fertig = m.fertig || (() => {}); if (T.nr !== nr) { fertig(); return; }
+      const [a, b] = await Promise.all([bild(m.c, 'webp', S, v), N ? bild(m.n, 'jpeg', N) : null]); if (v) SL.forEach(([, o, k], e) => C.mipmaps[e].data.set(a.subarray(o, o + k), i * k)); else C.image.data.set(a, i * S * S * 4); if (b) R.image.data.set(b, i * N * N * 4); fertig();
     }));
     if (T.nr !== nr) return;
     C.needsUpdate = true; T.uFC.value.dispose(); T.uFC.value = C; T.uFN.value.dispose(); if (R) R.needsUpdate = true; T.uFN.value = R || leer(128, 128, 200); T.uFA.value = 1;
-  })().catch((e) => { console.warn('Fotos nicht geladen', name, e); if (T.nr === nr) { T.laden = null; T.S = T.N = 0; } })));
+  })().catch((e) => { console.warn('Fotos nicht geladen', name, e); frei = 3; while (wartet.length) wartet.shift()(); if (T.nr === nr) { T.laden = null; T.S = T.N = 0; } })));
 }
 // Topf ganz leeren (Speicher frei); alles sieht dann aus wie ohne Fotos, bis fotoLaden ihn wieder füllt
 function leeren(...namen) {

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { buildFigure } from './Figure.js?v=20261231134320';
-import { freundSchirm, springerFlug } from './Aktiv.js?v=20261231134320';
-import { nameTag } from '../online/Friends.js?v=20261231134320';
-import { validAvatar } from '../utils/avatar.js?v=20261231134320';
+import { buildFigure } from './Figure.js?v=20261231140354';
+import { freundSchirm, springerFlug } from './Aktiv.js?v=20261231140354';
+import { nameTag } from '../online/Friends.js?v=20261231140354';
+import { validAvatar } from '../utils/avatar.js?v=20261231140354';
 
 // Der große Coup ZU ZWEIT. Läuft über denselben Raum wie die Freunde-Rennen:
 //  d  = mein Zustand (Position, Auto, Haltung …), ev = wichtige Ereignisse (werden wiederholt, bis sie angekommen sind),

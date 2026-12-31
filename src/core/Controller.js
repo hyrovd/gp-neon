@@ -1,4 +1,5 @@
-import { t } from '../i18n/i18n.js?v=20261231134320';
+import { t } from '../i18n/i18n.js?v=20261231140354';
+import { mobil } from './Settings.js?v=20261231140354';
 
 // Controller (Xbox, PlayStation, Switch Pro …). Er drückt dieselben Tasten wie die Tastatur, dadurch geht er überall: Auto, zu Fuß, Luft, Karte, Handy, Menüs.
 // Sticks und Schultertasten sind stufenlos.
@@ -9,7 +10,8 @@ const A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, LT = 6, RT = 7, ZURUECK = 8, S
 export class Controller {
   constructor(spiel) {
     this.g = spiel; this.da = false; this.halt = new Map(); this.war = []; this.fokus = null; this.wdh = 0; this.stick = false; this.lenkt = false; this.rennt = false;
-    addEventListener('gamepadconnected', (e) => { if (e.gamepad.mapping !== 'standard' && !e.gamepad.buttons?.length) return; spiel.toast?.('🎮 Controller verbunden', 'Belegung: Einstellungen → Steuerung'); });
+    addEventListener('gamepadconnected', (e) => { if (e.gamepad.mapping !== 'standard' && !e.gamepad.buttons?.length) return; this.#festhalten(); spiel.toast?.('🎮 Controller verbunden', this.leiste ? 'Tippe einmal auf den Bildschirm: Vollbild' : 'Belegung: Einstellungen → Steuerung'); });
+    addEventListener('pointerup', (e) => { if (e.isTrusted && (this.da || navigator.getGamepads?.()?.[0]) && !e.target?.closest?.('input')) this.#vollbild(); }, true);
     addEventListener('gamepaddisconnected', () => this.los());
     for (const n of ['pointerdown', 'keydown']) addEventListener(n, (e) => { if (e.isTrusted) { this.#markiere(null); this.zeigt = false; } }, true);
   }
@@ -17,6 +19,11 @@ export class Controller {
     if (an === this.halt.has(code)) return; if (an) this.halt.set(code, 1); else this.halt.delete(code);
     document.body.dispatchEvent(new KeyboardEvent(an ? 'keydown' : 'keyup', { code, key: code === 'Escape' ? 'Escape' : code === 'Enter' ? 'Enter' : code, bubbles: true, cancelable: true }));
   }
+  // iPad: In Safari bedient der Controller auch die Leiste des Browsers (A = Suchleiste). Im Vollbild oder vom Home-Bildschirm gestartet gibt es keine.
+  get leiste() { return mobil() && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches && !(document.fullscreenElement || document.webkitFullscreenElement) && !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen); }
+  #vollbild() { if (!this.leiste) return; const d = document.documentElement; try { (d.requestFullscreen?.({ navigationUI: 'hide' }) || d.webkitRequestFullscreen?.())?.catch?.(() => {}); } catch {} this.#festhalten(); }
+  // Die Seite behält den Fokus, damit Tasten im Spiel landen
+  #festhalten() { const c = this.g.renderer?.domElement; if (!c) return; if (c.tabIndex !== -1 || !c.hasAttribute('tabindex')) { c.tabIndex = -1; c.style.outline = 'none'; } if (!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) c.focus({ preventScroll: true }); }
   #tipp(code) { this.#taste(code, true); this.#taste(code, false); }
   #code(aktion) { return (this.g.input.bindings[aktion] || []).find((c) => c !== 'Space'); }
   // alles loslassen

@@ -1,6 +1,6 @@
 // Was komplett hinter Häusern und Wänden steckt, wird nicht gezeichnet.
 // Die Grafikkarte meldet, ob von einem Teil etwas zu sehen war. Wenn nicht, wird es ausgelassen und nur noch sein unsichtbarer Kasten geprüft.
-// Schatten bleiben immer vollständig. Im Zweifel wird gezeichnet. Bisher nur auf Hoch an: auf den anderen Stufen wich das Bild in der Ferne leicht ab.
+// Abgeschaltet seit 31.12.2026 (nur noch mit ?verdeckt): Beim schnellen Drehen tauchten Teile ein paar Bilder zu spät auf, das flackerte.
 import * as THREE from 'three';
 
 const PRUEF = 8, KASTEN = 2, RUHE = 90, SELBST = 4;   // große Kacheln (Kasten ist fast immer irgendwo zu sehen): das Teil selbst alle 4 Bilder zeichnen und dabei prüfen

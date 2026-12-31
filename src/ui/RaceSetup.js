@@ -1,9 +1,9 @@
-import { FOLLOWER } from '../flags.js?v=20261231134320';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261231134320';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261231134320';
-import { formatTime } from '../utils/format.js?v=20261231134320';
-import { trackSvg } from './trackSvg.js?v=20261231134320';
-import { COMPOUNDS, lapMultiplier } from '../config.js?v=20261231134320';
+import { FOLLOWER } from '../flags.js?v=20261231140354';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261231140354';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20261231140354';
+import { formatTime } from '../utils/format.js?v=20261231140354';
+import { trackSvg } from './trackSvg.js?v=20261231140354';
+import { COMPOUNDS, lapMultiplier } from '../config.js?v=20261231140354';
 
 // Erklärung zum Flügel-Setup (wie beim echten Renningenieur)
 function wingHint(w, rec, auto) {
