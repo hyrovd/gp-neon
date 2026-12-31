@@ -1,14 +1,14 @@
 // Verfolgungsjagd auswählen: Karte, Modus und Auto nur antippen – los geht es erst mit "Weiter".
-import { FOLLOWER } from '../flags.js?v=20261231002123';
-import { icon } from './icons.js?v=20261231002123';
-import { kartenBilder } from './kartenBilder.js?v=20261231002123';
-import { writeSave } from '../utils/storage.js?v=20261231002123';
-import { checkpointsFor, startStarsFor } from '../chase/Mission.js?v=20261231002123';
-import { canUpgradeGt } from './GtShop.js?v=20261231002123';
-import { gtTotal } from '../progress/ChaseTuning.js?v=20261231002123';
-import { COUPS, DIFFS, moneyOf } from '../chase/Coup.js?v=20261231002123';
-import { RIVALS, BOSSES } from '../chase/StreetRace.js?v=20261231002123';
-import { ownSong } from '../audio/OwnSong.js?v=20261231002123';
+import { FOLLOWER } from '../flags.js?v=20261231131609';
+import { icon } from './icons.js?v=20261231131609';
+import { kartenBilder } from './kartenBilder.js?v=20261231131609';
+import { writeSave } from '../utils/storage.js?v=20261231131609';
+import { checkpointsFor, startStarsFor } from '../chase/Mission.js?v=20261231131609';
+import { canUpgradeGt } from './GtShop.js?v=20261231131609';
+import { gtTotal } from '../progress/ChaseTuning.js?v=20261231131609';
+import { COUPS, DIFFS, moneyOf } from '../chase/Coup.js?v=20261231131609';
+import { RIVALS, BOSSES } from '../chase/StreetRace.js?v=20261231131609';
+import { ownSong } from '../audio/OwnSong.js?v=20261231131609';
 
 // Was fürs Straßenrennen gewählt ist (Gegner, Art) + neue Zufalls-Strecke
 export const streetOptions = (save) => { const s = save.pursuit?.street || {}; return { type: s.type === 'drift' ? 'drift' : 'race', place: ['berg', 'hafen'].includes(s.place) ? s.place : 'neon', diff: Math.max(0, Math.min(3, s.diff ?? 0)), boss: s.diff === 4 ? Math.min(BOSSES.length - 1, s.boss || 0) : null, seed: 1 + Math.floor(Math.random() * 1e9) }; };

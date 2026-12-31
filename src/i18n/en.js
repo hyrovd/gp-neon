@@ -875,6 +875,10 @@ export default {
   "Schnell, dunkel, Flutlicht.": "Fast, dark, floodlights.",
   "Parkdeck": "Parking Deck",
   // Einstellungen und Foto
+  "Stellt alles hier unten passend ein. Danach kannst du Einzelnes ändern.": "Sets everything below to match. You can change single options afterwards.",
+  "Bilder pro Sekunde (FPS)": "Frames per second (FPS)",
+  "Ungefähr, passend zu deinem Bildschirm. Auto läuft am ruhigsten.": "Roughly, to match your screen. Auto runs smoothest.",
+  "Auflösung": "Resolution", "Live-Spiegelung im Autolack": "Live reflections on the car", "Angepasst": "Customised", "Max": "Max",
   "Automatisch flüssig (Auflösung anpassen)": "Always smooth (adjusts resolution)",
   "Automatisch": "Automatic",
   "Team-Funk": "Team radio",

@@ -1,4 +1,4 @@
-import { CONTROLS } from '../config.js?v=20261231002123';
+import { CONTROLS } from '../config.js?v=20261231131609';
 
 // Alle Einstellungen des Spielers. Werden im Browser gespeichert.
 // settings.get('camera.distance'), settings.set('camera.distance', 1.2), settings.onChange(fn)
@@ -10,7 +10,7 @@ export const DEFAULT_SETTINGS = {
   device: 'auto',                       // 'auto' | 'pc' | 'touch'  (Handy-/Tablet-Modus)
   camera: { mode: 0, distance: 1, height: 1, fov: 0, shake: true, smooth: 1 },
   audio: { master: 0.8, engine: 0.8, effects: 0.9, ambience: 0.7, music: 0.6 },
-  graphics: { auto: true, quality: 'high', shadows: true, crowd: true, speedEffects: true, fps: false, ms: false },
+  graphics: { auto: true, quality: 'high', bilder: 'auto', aufl: 100, schatten: 'hoch', spiegel: false, crowd: true, speedEffects: true, fps: false, ms: false },
   hud: { radio: true, minimap: true, minimapRotate: false, units: 'kmh', positionTower: true },
   race: { laps: 3, difficulty: 'normal', grid: 'middle', opponents: 10, assistBrake: false, assistSteer: true, racingLine: true, flyover: true },
   touch: { steering: 'buttons', sensitivity: 1, size: 1, opacity: 0.85 },
@@ -18,6 +18,15 @@ export const DEFAULT_SETTINGS = {
 
 // Handy oder iPad (Finger ist die Haupteingabe): weniger Grafikleistung, dafür sehr viele Bildpunkte
 export const mobil = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+
+// Voreinstellungen: die Qualität stellt alles andere passend um. Danach darf man Einzelnes ändern.
+export const VOREINSTELLUNG = {
+  low: { aufl: 100, schatten: 'aus', spiegel: false, crowd: true, speedEffects: true },
+  medium: { aufl: 100, schatten: 'mittel', spiegel: false, crowd: true, speedEffects: true },
+  high: { aufl: 100, schatten: 'hoch', spiegel: false, crowd: true, speedEffects: true },
+  ultra: { aufl: 100, schatten: 'ultra', spiegel: true, crowd: true, speedEffects: true },
+};
+export const angepasst = (g) => Object.entries(VOREINSTELLUNG[g.quality] || {}).some(([k, v]) => g[k] !== v);
 
 function guessQuality() {
   const touch = matchMedia('(pointer: coarse)').matches;
@@ -46,6 +55,7 @@ export class Settings {
     this.data = deepMerge(DEFAULT_SETTINGS, saved);
     // Erster Start: Grafikstufe passend zum Gerät wählen (Handy/Tablet/schwacher PC -> Mittel)
     if (!saved.graphics?.quality) this.data.graphics.quality = guessQuality();
+    const g = this.data.graphics, V = VOREINSTELLUNG[g.quality]; if (V && !saved.graphics?.schatten) { g.schatten = saved.graphics?.shadows === false ? 'aus' : V.schatten; g.spiegel = V.spiegel; }   // Einstellungen von früher übernehmen
     this.listeners = [];
   }
 
@@ -58,6 +68,7 @@ export class Settings {
     const last = keys.pop();
     const obj = keys.reduce((o, k) => o[k], this.data);
     obj[last] = value;
+    if (path === 'graphics.quality') Object.assign(this.data.graphics, VOREINSTELLUNG[value]);
     this.save();
     this.listeners.forEach((fn) => fn(path, value));
   }
@@ -65,7 +76,7 @@ export class Settings {
   reset(section) {
     if (section) this.data[section] = structuredClone(DEFAULT_SETTINGS[section]);
     else this.data = structuredClone(DEFAULT_SETTINGS);
-    if (!section || section === 'graphics') this.data.graphics.quality = guessQuality();   // passend zum Gerät, nicht immer "Hoch"
+    if (!section || section === 'graphics') { const g = this.data.graphics; g.quality = guessQuality(); Object.assign(g, VOREINSTELLUNG[g.quality]); }   // passend zum Gerät, nicht immer "Hoch"
     this.save();
     this.listeners.forEach((fn) => fn(section || '*', null));
   }

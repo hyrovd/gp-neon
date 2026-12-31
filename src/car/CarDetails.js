@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildWheel, clean } from '../chase/CarLoft.js?v=20261231002123';
-import { fotoAn } from '../utils/foto.js?v=20261231002123';
+import { buildWheel, clean } from '../chase/CarLoft.js?v=20261231131609';
+import { fotoAn } from '../utils/foto.js?v=20261231131609';
 
 // Sichtcarbon: echtes 2x2-Köper-Gewebe, berechnet aus der Lage im Auto (die Teile haben keine UV). Jedes Faserbündel glänzt nur quer zu
 // seiner Richtung, deshalb kippen Kette und Schuss je nach Blick zwischen hell und dunkel. Mittlere Entfernung: weiche Köper-Streifen, fern: glatt.

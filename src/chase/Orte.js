@@ -1,7 +1,7 @@
 import * as T from 'three';
-import { fein } from './Details.js?v=20261231002123';
-import { mitFoto, verbinde } from './Varianten.js?v=20261231002123';
-import { fotoStoff } from '../utils/foto.js?v=20261231002123';
+import { fein } from './Details.js?v=20261231131609';
+import { mitFoto, verbinde } from './Varianten.js?v=20261231131609';
+import { fotoStoff } from '../utils/foto.js?v=20261231131609';
 
 // Besondere Orte in Apex City: Villen mit Terrasse und Pool, Flugplatz mit Terminal und echten Flugzeugen, Strand und Stadtpark.
 // Feste Sachen stehen im Stadtplan (ortePlan), das Aussehen kommt aus orteBauen.

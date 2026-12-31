@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261231002123';
-import { nachFarbe } from './Raeume.js?v=20261231002123';
+import { Topf, box, cyl, ring, kugel } from '../world/Topf.js?v=20261231131609';
+import { nachFarbe } from './Raeume.js?v=20261231131609';
 
 // Mehr Leben in Juwelier, Bank und Casino: Hallenwände, Technik-Gang und Tresorraum.
 // Alles Kleine wird zu drei Meshes zusammengefasst (matt, Metall, leuchtend). Feste Teile stehen nur dicht an der Wand.

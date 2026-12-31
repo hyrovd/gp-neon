@@ -55,7 +55,8 @@ export class LiveReflections {
     const vis = hide.map((o) => o.visible);
     for (const o of hide) o.visible = false;
     renderer.setRenderTarget(this.rt, this.face);
-    renderer.render(scene, faceCam);
+    renderer.nurFertige = true;   // was noch übersetzt wird, fehlt kurz im Spiegelbild – sonst steht das ganze Bild
+    try { renderer.render(scene, faceCam); } finally { renderer.nurFertige = false; }
     hide.forEach((o, i) => (o.visible = vis[i]));
     car.object.visible = true;
     renderer.setRenderTarget(prevRT);

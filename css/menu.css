@@ -108,6 +108,7 @@ body.touch-mode #tower { display: none; }
 .row.foot { border: 0; justify-content: flex-end; padding-top: 18px; }
 .row-label { font: 600 17px var(--font); letter-spacing: .03em; }
 .row-label small { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; font-weight: 500; }
+.row-label small.eigen { display: inline-block; margin: 0 0 0 8px; padding: 1px 8px; border-radius: 9px; color: #0b1020; background: #27c7ff; font-weight: 700; }
 .row-ctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .seg { background: rgba(255,255,255,.05); padding: 4px; gap: 4px; flex-wrap: nowrap; }
 .seg button { border: 0; cursor: pointer; padding: 9px 14px; color: var(--muted); background: transparent; font: 700 14px var(--font); letter-spacing: .05em; }

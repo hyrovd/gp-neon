@@ -1,7 +1,7 @@
 import * as T from 'three';
-import { fein } from './Details.js?v=20261231002123';
-import { mitFoto, verbinde } from './Varianten.js?v=20261231002123';
-import { fotoAn, fotoStoff } from '../utils/foto.js?v=20261231002123';
+import { fein } from './Details.js?v=20261231131609';
+import { mitFoto, verbinde } from './Varianten.js?v=20261231131609';
+import { fotoAn, fotoStoff } from '../utils/foto.js?v=20261231131609';
 
 // Straßenränder außerhalb der Innenstadt (Bergstraße, Hafen, Villen, Flugplatz): Strommasten mit Leitungen, Felsen, Plakatwände,
 // Leitplanken und Kurvenschilder, Leitpfosten, Büsche, dazu Fässer, Paletten, Kisten und Gabelstapler im Hafen.

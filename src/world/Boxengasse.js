@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { TEAMS } from '../config.js?v=20261231002123';
-import { Topf, box, cyl, ring, kugel } from './Topf.js?v=20261231002123';
-import { belebt, fest, neuUhr, HAUT, HAAR } from './Leute.js?v=20261231002123';
-import { stoff, teile } from './F1Foto.js?v=20261231002123';
+import { TEAMS } from '../config.js?v=20261231131609';
+import { Topf, box, cyl, ring, kugel } from './Topf.js?v=20261231131609';
+import { belebt, fest, neuUhr, HAUT, HAAR } from './Leute.js?v=20261231131609';
+import { stoff, teile } from './F1Foto.js?v=20261231131609';
 
 // Boxenanlage an der Start-Ziel-Geraden: elf offene Garagen mit Autos und Technik, Lounge mit Balkon, Dachterrasse, Rennleitung-Turm,
 // Boxengasse mit Kommandoständen und dahinter das Fahrerlager mit Teamhäusern und Lastern.

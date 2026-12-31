@@ -1,6 +1,6 @@
-import { QUELLEN } from './quellen.js?v=20261231002123';
-import { ownSong } from '../audio/OwnSong.js?v=20261231002123';
-import { ACTION_NAMES, keyName, DEFAULT_SETTINGS } from '../core/Settings.js?v=20261231002123';
+import { QUELLEN } from './quellen.js?v=20261231131609';
+import { ownSong } from '../audio/OwnSong.js?v=20261231131609';
+import { ACTION_NAMES, keyName, DEFAULT_SETTINGS, angepasst, mobil } from '../core/Settings.js?v=20261231131609';
 
 // Einstellungs-Menü mit Reitern. Jede Zeile ist in TABS beschrieben – neue Einstellungen einfach dort ergänzen.
 const TABS = [
@@ -33,9 +33,12 @@ const TABS = [
     { type: 'test-sound', label: 'Ton testen' },
   ] },
   { id: 'graphics', name: 'Grafik', rows: [
+    { type: 'choice', path: 'graphics.quality', label: 'Qualität', hint: 'Stellt alles hier unten passend ein. Danach kannst du Einzelnes ändern.', options: [['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch'], ['ultra', 'Ultra']] },
+    { type: 'choice', path: 'graphics.bilder', label: 'Bilder pro Sekunde (FPS)', hint: 'Ungefähr, passend zu deinem Bildschirm. Auto läuft am ruhigsten.', options: [['auto', 'Auto'], [30, '30'], [60, '60'], [100, '100'], [144, '144'], [0, 'Max']] },
     { type: 'toggle', path: 'graphics.auto', label: 'Automatisch flüssig (Auflösung anpassen)' },
-    { type: 'choice', path: 'graphics.quality', label: 'Qualität', options: [['low', 'Niedrig'], ['medium', 'Mittel'], ['high', 'Hoch'], ['ultra', 'Ultra']] },
-    { type: 'toggle', path: 'graphics.shadows', label: 'Schatten' },
+    { type: 'range', path: 'graphics.aufl', label: 'Auflösung', min: 50, max: 100, step: 10, fmt: (v) => `${v} %` },
+    { type: 'choice', path: 'graphics.schatten', label: 'Schatten', options: [['aus', 'Aus'], ['mittel', 'Mittel'], ['hoch', 'Hoch'], ['ultra', 'Ultra']] },
+    { type: 'toggle', path: 'graphics.spiegel', label: 'Live-Spiegelung im Autolack', nur: (g) => g.quality === 'ultra' && !mobil() },
     { type: 'toggle', path: 'graphics.crowd', label: 'Zuschauer' },
     { type: 'toggle', path: 'graphics.speedEffects', label: 'Tempo-Effekte' },
     { type: 'toggle', path: 'graphics.fps', label: 'FPS anzeigen' },
@@ -163,12 +166,13 @@ export class SettingsMenu {
     if (r.type === 'test-sound') {
       return `<div class="row"><span class="row-label">${r.label}</span><span class="row-ctl"><button class="btn cyan small" data-test-sound>Abspielen</button></span></div>`;
     }
-    const v = s.get(r.path);
+    if (r.nur && !r.nur(s.data.graphics)) return '';
+    const v = s.get(r.path), eigen = r.path === 'graphics.quality' && angepasst(s.data.graphics) ? '<small class="eigen">Angepasst</small>' : '';
     if (r.type === 'toggle') {
       return `<div class="row"><span class="row-label">${r.label}${r.hint ? `<small>${r.hint}</small>` : ''}</span><span class="row-ctl"><button class="switch ${v ? 'on' : ''}" data-toggle="${r.path}" role="switch" aria-checked="${v}"><i></i></button></span></div>`;
     }
     if (r.type === 'choice') {
-      return `<div class="row"><span class="row-label">${r.label}${r.hint ? `<small>${r.hint}</small>` : ''}</span><span class="row-ctl seg">${r.options.map(([k, n]) => `<button class="${v === k ? 'on' : ''}" data-set="${r.path}" data-val="${k}" data-num="${typeof k === 'number'}">${n}</button>`).join('')}</span></div>`;
+      return `<div class="row"><span class="row-label">${r.label}${eigen}${r.hint ? `<small>${r.hint}</small>` : ''}</span><span class="row-ctl seg">${r.options.map(([k, n]) => `<button class="${v === k ? 'on' : ''}" data-set="${r.path}" data-val="${k}" data-num="${typeof k === 'number'}">${n}</button>`).join('')}</span></div>`;
     }
     if (r.type === 'range') {
       const pct = ((v - r.min) / (r.max - r.min)) * 100;
