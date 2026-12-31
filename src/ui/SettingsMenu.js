@@ -1,6 +1,7 @@
-import { QUELLEN } from './quellen.js?v=20261231131609';
-import { ownSong } from '../audio/OwnSong.js?v=20261231131609';
-import { ACTION_NAMES, keyName, DEFAULT_SETTINGS, angepasst, mobil } from '../core/Settings.js?v=20261231131609';
+import { QUELLEN } from './quellen.js?v=20261231132308';
+import { ownSong } from '../audio/OwnSong.js?v=20261231132308';
+import { CONTROLLER_HILFE } from '../core/Controller.js?v=20261231132308';
+import { ACTION_NAMES, keyName, DEFAULT_SETTINGS, angepasst, mobil } from '../core/Settings.js?v=20261231132308';
 
 // Einstellungs-Menü mit Reitern. Jede Zeile ist in TABS beschrieben – neue Einstellungen einfach dort ergänzen.
 const TABS = [
@@ -8,6 +9,7 @@ const TABS = [
     { type: 'choice', path: 'lang', label: 'Sprache', options: [['de', 'Deutsch'], ['en', 'English']] },
     { type: 'device', label: 'Modus', hint: 'PC = Tastatur, Handy = Touch-Knöpfe. Jederzeit umschaltbar.' },
     { type: 'range', path: 'touch.sensitivity', label: 'Lenk-Empfindlichkeit', hint: 'Gilt für Tastatur und Touch. Weniger = sanfter und langsamer lenken.', min: 0.1, max: 2, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+    { type: 'pad' },
     { type: 'keys' },
   ] },
   { id: 'touch', name: 'Touch', rows: [
@@ -139,6 +141,7 @@ export class SettingsMenu {
 
   #row(r) {
     const s = this.settings;
+    if (r.type === 'pad') return `<div class="row pad-hilfe"><span class="row-label">🎮 Controller<small>Einfach anstecken oder per Bluetooth verbinden und eine Taste drücken.</small>${CONTROLLER_HILFE.map(([a, b]) => `<small><b>${a}</b>: <span>${b}</span></small>`).join('')}</span></div>`;
     if (r.type === 'keys') {
       const c = s.data.controls;
       return Object.keys(ACTION_NAMES).filter((a) => c[a]).map((a) => {

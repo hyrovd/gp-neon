@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person, fotoNachFarbe } from './Figure.js?v=20261231131609';
-import { Tricks } from './Tricks.js?v=20261231131609';
-import { fotoStoff } from '../utils/foto.js?v=20261231131609';
+import { buildFigure, person, fotoNachFarbe } from './Figure.js?v=20261231132308';
+import { Tricks } from './Tricks.js?v=20261231132308';
+import { fotoStoff } from '../utils/foto.js?v=20261231132308';
 const ZIP_FOTO = { '#8a6a45': 'bretter', '#6f6a62': 'fels', '#3a3f4a': 'fabrikblech' };
-import { writeSave } from '../utils/storage.js?v=20261231131609';
+import { writeSave } from '../utils/storage.js?v=20261231132308';
 
 // Zweiter Teil der Aktivitäten: Pizza, Straßenrennen, Kart, Skatepark, Zipline, goldene Helme und Tagesaufträge.
 const T = THREE, V = new T.Vector3(), PI = Math.PI;

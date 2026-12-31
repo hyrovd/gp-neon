@@ -44,9 +44,9 @@ export class PlayerController {
         if (Math.abs(steer) > 0.05 && Math.sign(steer) === Math.sign(aim) && Math.abs(aim) > Math.abs(steer)) steer += (aim - steer) * k;
       }
     }
-    let throttle = i.isDown('throttle') ? 1 : 0;
+    let throttle = i.isDown('throttle') ? i.gas ?? 1 : 0;   // Controller: stufenlos
     // Motorrad: Leertaste macht dort den Wheelie statt zu bremsen
-    let brake = (car.streetKind === 'bike' ? i.virtual.has('brake') || i.bindings.brake.some((c) => c !== 'Space' && i.keys.has(c)) : i.isDown('brake')) ? 1 : 0;
+    let brake = (car.streetKind === 'bike' ? i.virtual.has('brake') || i.bindings.brake.some((c) => c !== 'Space' && i.keys.has(c)) : i.isDown('brake')) ? i.keys.has('Space') ? 1 : i.bremse ?? 1 : 0;
     return { throttle, brake, steer, drs: i.isDown('drs'), boost: i.isDown('boost'), handbrake: i.isDown('drs') };
   }
 }

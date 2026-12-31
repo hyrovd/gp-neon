@@ -205,3 +205,7 @@ body.touch-mode .panel { backdrop-filter: none; }
 .quellen p { margin: 3px 0; }
 .quellen a { color: #7fd0ff; }
 .quellen span { opacity: .7; }
+
+/* Controller: gewählter Knopf */
+.pad-fokus { outline: 3px solid #fff !important; outline-offset: 2px; scale: 1.07; filter: brightness(1.35); box-shadow: 0 0 18px rgba(39, 199, 255, .65) !important; }
+.pad-hilfe b { color: #fff; }
