@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person } from './Figure.js?v=20270101133318';
-import { writeSave } from '../utils/storage.js?v=20270101133318';
-import { buildPlane } from './Flieger.js?v=20270101133318';
-import { MEHR, Pizza, Rennen, Kart, Skate, Zip, Helme, Auftraege } from './AktivMehr.js?v=20270101133318';
+import { buildFigure, person } from './Figure.js?v=20270101230446';
+import { writeSave } from '../utils/storage.js?v=20270101230446';
+import { buildPlane } from './Flieger.js?v=20270101230446';
+import { MEHR, Pizza, Rennen, Kart, Skate, Zip, Helme, Auftraege } from './AktivMehr.js?v=20270101230446';
 
 // Aktivitäten in Apex City: Taxi fahren, Körbe werfen, Jetski-Rennen, Fallschirm. Jede hat einen Ort mit Ring, einen Rekord und ein paar Coins.
 const T = THREE, V = new T.Vector3();
@@ -72,7 +72,7 @@ export class Aktiv {
 class Taxi {
   constructor(A) { this.A = A; this.P = A.P; this.n = 0; }
   los() {
-    const P = this.P, C = P.crew, S = P.city, o = this.A.W.orte.find((q) => q.id === 'taxi'), q = S.nearest(o.x, o.z), a = S.net.at(q.e, q.s, -2.6);
+    const P = this.P, C = P.crew, S = P.city, o = this.A.W.orte.find((q) => q.id === 'taxi'), q = S.nearest(o.x, o.z), a = S.net.at(q.e, q.s, 2.6);
     this.car = C.klau.neu('t', new T.Color('#f2b21c'), a.x, a.z, a.yaw); C.enterCar(this.car); this.fahrten = 0; this.coins = 0; this.gast ||= [3, 7, 12, 18].map((k, i) => { const f = buildFigure(person(k, 'guest', i % 2 === 0)); f.root.visible = false; this.A.group.add(f.root); return f; }); this.neu();
     P.banner('TAXI', 'Hol die Leute ab und bring sie pünktlich ans Ziel', 3);
   }

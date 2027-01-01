@@ -1,17 +1,17 @@
 import * as THREE from 'three';
-import { echteHaeuser } from './Haeuser.js?v=20270101133318';
+import { echteHaeuser } from './Haeuser.js?v=20270101230446';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20270101133318';
-import { buildingMaterial } from './City.js?v=20270101133318';
-import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20270101133318';
-import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20270101133318';
-import { kranGeo, schiff } from './Hafen.js?v=20270101133318';
-import { fein, Gras, hausTeile, parker, strassenLeben, baeume, palmen } from './Details.js?v=20270101133318';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F, Fw, fotoSaat } from '../utils/foto.js?v=20270101133318';
-import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20270101133318';
-import { stadionPlan, stadionBauen } from './Stadion.js?v=20270101133318';
-import { mehrPlan, mehrBauen } from './AktivMehr.js?v=20270101133318';
-import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20270101133318';
+import { NetCity, NOISE, worldPos, rng, edt } from './NetCity.js?v=20270101230446';
+import { buildingMaterial } from './City.js?v=20270101230446';
+import { ortePlan, orteBauen, betonTex } from './Orte.js?v=20270101230446';
+import { umlandPlan, umlandBauen, tanne } from './Umland.js?v=20270101230446';
+import { kranGeo, schiff } from './Hafen.js?v=20270101230446';
+import { fein, Gras, hausTeile, parker, strassenLeben, baeume, palmen } from './Details.js?v=20270101230446';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoStoff, F, Fw, fotoSaat } from '../utils/foto.js?v=20270101230446';
+import { hausform, DACH_H, AUTO_L } from './Varianten.js?v=20270101230446';
+import { stadionPlan, stadionBauen } from './Stadion.js?v=20270101230446';
+import { mehrPlan, mehrBauen } from './AktivMehr.js?v=20270101230446';
+import { baueViertel, HAEUSER, PARKER, LAENGE } from './Viertel.js?v=20270101230446';
 
 // Apex City: eigene große Stadt bei Tag (2 x 2 km), komplett berechnet.
 // Mitte: Hochhäuser · Süden: Strand · Osten: Hafen · Westen: Flugplatz · Nordwesten: Villen · Nordosten: Berge mit Tunnel · außen herum: Autobahn.
@@ -222,7 +222,7 @@ export class BigCity extends NetCity {
     const r = rng(99), L = this.ramps = []; this.docks = [];
     for (let t = 0; t < 400 && L.length < 9; t++) {
       const { e, s } = this.randomSpot(45, r); if (e.name === 'tunnel' || (t < 250 && e.kind === 'road' && e.w > 12)) continue;
-      const dir = r() < 0.5 ? 1 : -1, lat = -dir * e.w * 0.25, p = this.at(e, s, lat), q = this.at(e, s + dir * 60, lat); if (Math.abs(Math.atan2(Math.sin(q.yaw - p.yaw), Math.cos(q.yaw - p.yaw))) > 0.12) continue;   // Landung muss gerade sein
+      const dir = r() < 0.5 ? 1 : -1, lat = dir * e.w * 0.25, p = this.at(e, s, lat), q = this.at(e, s + dir * 60, lat); if (Math.abs(Math.atan2(Math.sin(q.yaw - p.yaw), Math.cos(q.yaw - p.yaw))) > 0.12) continue;   // Landung muss gerade sein
       if (this.obstacles.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 75) || L.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 260)) continue;
       const yaw = p.yaw + (dir > 0 ? 0 : Math.PI), o = { x: p.x, z: p.z, yaw, w: Math.min(4.6, e.w * 0.42), l: 9.5, h: 1.75, sx: Math.sin(yaw), cz: Math.cos(yaw) }; L.push(o);
       const s1 = s + dir * o.l; this.obstacles.push({ x: p.x, z: p.z, yaw, e, s0: Math.min(s, s1) - 1, s1: Math.max(s, s1) + 1, side: Math.sign(lat) });

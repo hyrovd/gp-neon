@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { lade } from '../ui/Lade.js?v=20270101133318';
-import { MITTEL } from './fotoListe.js?v=20270101133318';
+import { lade } from '../ui/Lade.js?v=20270101230446';
+import { MITTEL } from './fotoListe.js?v=20270101230446';
 
 // Foto-Topf: echte Fotos (Poly Haven, CC0) für Boden, Wände, Dächer … Ein Topf = ein Stapel Bilder in EINER Textur (Farbe) + EINER (Relief + Glanz).
 // Die Shader holen sich ihr Foto über die Weltposition. Bis der Topf geladen ist (uFA = 0), sieht alles aus wie ohne Fotos.

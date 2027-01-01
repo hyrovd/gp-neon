@@ -1,16 +1,16 @@
-import { Tuer, blatt, zimmerBereit } from './Tuer.js?v=20270101133318';
+import { Tuer, blatt, zimmerBereit } from './Tuer.js?v=20270101230446';
 import * as THREE from 'three';
-import { buildBag, buildFigure } from './Figure.js?v=20270101133318';
-import { Flight } from './Flight.js?v=20270101133318';
-import { buildBank, buildCasino, buildStore } from './Venue.js?v=20270101133318';
-import { halle } from './Halle.js?v=20270101133318';
-import { tresorDeko } from './Tresor.js?v=20270101133318';
-import { Passanten } from './Viertel.js?v=20270101133318';
-import { writeSave } from '../utils/storage.js?v=20270101133318';
-import { fotoAn, fotoLaden } from '../utils/foto.js?v=20270101133318';
-import { innenFertig, innenStoff } from './Raeume.js?v=20270101133318';
-import { Einbruch } from './Einbruch.js?v=20270101133318';
-import { Stil } from './Stil.js?v=20270101133318';
+import { buildBag, buildFigure } from './Figure.js?v=20270101230446';
+import { Flight } from './Flight.js?v=20270101230446';
+import { buildBank, buildCasino, buildStore } from './Venue.js?v=20270101230446';
+import { halle } from './Halle.js?v=20270101230446';
+import { tresorDeko } from './Tresor.js?v=20270101230446';
+import { Passanten } from './Viertel.js?v=20270101230446';
+import { writeSave } from '../utils/storage.js?v=20270101230446';
+import { fotoAn, fotoLaden } from '../utils/foto.js?v=20270101230446';
+import { innenFertig, innenStoff } from './Raeume.js?v=20270101230446';
+import { Einbruch } from './Einbruch.js?v=20270101230446';
+import { Stil } from './Stil.js?v=20270101230446';
 
 // "Der große Coup": hinfahren, hineinlaufen, Kameras + Laser ausweichen, Tresor knacken, Taschen holen, mit dem Hubschrauber fliehen.
 // Die Räume liegen direkt im Gebäude (Außenhülle wird ausgeblendet, solange man drin ist). Keine Waffen, keine Verletzten.
@@ -43,7 +43,7 @@ export class Coup {
     this.#room(); this.#marker(); this.#ui(); this.leute = new Passanten(this); this.#ereignis(); this.ein = new Einbruch(this); this.stil = new Stil(this);
     { const L = [...this.lights, this.hemi], frei = () => !this.inside && !p.tuer && !p.over && !this.gone; zimmerBereit(p, { raum: this.room, lampen: L, weiter: frei, licht: (an) => { if (!frei()) return; if (an) this.#lamps(true); else this.#lamps(false); this.room.visible = an || !!this.spaeht; } }).then(() => { this.raumFertig = true; }); }
     // Auto steht so, dass die Fahrt zum Ziel nach vorn losgeht (auf der richtigen Spur)
-    { const n = p.city.net, ph = p.player.physics, a = n.nearest(ph.position.x, ph.position.z), q = n.at(a.e, a.s), s = (this.place.x - q.x) * q.dx + (this.place.z - q.z) * q.dz > 0 ? 1 : -1, o = n.at(a.e, a.s, -2.6 * s); ph.reset(new THREE.Vector3(o.x, 0, o.z), q.yaw + (s > 0 ? 0 : Math.PI)); p.player.syncVisual(0); }
+    { const n = p.city.net, ph = p.player.physics, a = n.nearest(ph.position.x, ph.position.z), q = n.at(a.e, a.s), s = (this.place.x - q.x) * q.dx + (this.place.z - q.z) * q.dz > 0 ? 1 : -1, o = n.at(a.e, a.s, 2.6 * s); ph.reset(new THREE.Vector3(o.x, 0, o.z), q.yaw + (s > 0 ? 0 : Math.PI)); p.player.syncVisual(0); }
     p.crew.escape = d.plane ? 'plane' : 'heli';
     this.#intro();
   }

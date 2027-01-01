@@ -1,9 +1,9 @@
-import { mobil } from '../core/Settings.js?v=20270101133318';
+import { mobil } from '../core/Settings.js?v=20270101230446';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, fotoStoff, F } from '../utils/foto.js?v=20270101133318';
-import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20270101133318';
-import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20270101133318';
+import { fotoAn, fotoGlsl, fotoEinbau, fotoKey, fotoLaden, fotoStoff, F } from '../utils/foto.js?v=20270101230446';
+import { STRASSE_NASS, STRASSE_RINGE, strasseNass } from './Wetter.js?v=20270101230446';
+import { fein, STRASSE, STRASSE_KORN } from './Details.js?v=20270101230446';
 
 // Stadt mit freiem Straßen-Netz (Kreuzungen + Kanten statt Gitter): Grundlage für Follower City und die große Stadt.
 // map (alles in Metern): { w, h, cell, ox, oz, grid (0 frei, 1 niedrig, 2 hoch, 3 Wasser), nodes [[x, z]], edges [[a, b, breite, art, name, [x, z, …]]], roads [[breite, _, [x, z, …]]] }
@@ -128,7 +128,7 @@ export class NetCity {
     return { e, s: e.len / 2 };
   }
 
-  // Weg zum Ziel: Punkt `ahead` Meter voraus auf der Route (linke Spur), plus wie eng es bis dahin wird
+  // Weg zum Ziel: Punkt `ahead` Meter voraus auf der Route (rechte Spur), plus wie eng es bis dahin wird
   route(x, z, gx, gz, ahead, memo, fx = 0, fz = 0) {
     const from = this.nearest(x, z), to = this.nearest(gx, gz);
     const p0 = this.at(from.e, from.s);
@@ -161,7 +161,7 @@ export class NetCity {
       const st = this.at(e, s), y2 = st.yaw + (dir > 0 ? 0 : Math.PI);
       turn = Math.max(turn, Math.abs(Math.atan2(Math.sin(y2 - py), Math.cos(y2 - py))));
     }
-    const lane = end ? 0 : -dir * Math.min(2.6, e.w * 0.24), p = this.at(e, s, lane);
+    const lane = end ? 0 : dir * Math.min(2.6, e.w * 0.24), p = this.at(e, s, lane);
     return { x: p.x, z: p.z, turn, end };
   }
 
@@ -322,13 +322,13 @@ export class NetCity {
       for (const [s, sd] of [[s0, side], [s0 + 19, -side]]) {
         const p = this.at(e, s, sd * q), o = { x: p.x, z: p.z, yaw: p.yaw, hw: q - 0.2, hl: 0.5, e, s0: s - 1, s1: s + 1, side: sd };
         bars.push(o); this.marks.push(o); this.obstacles.push(o);
-        for (let k = 1; k <= 3; k++) cones.push(this.at(e, s - k * 3, sd * (q + (k - 2) * 0.8)));
+        for (let k = 1; k <= 3; k++) cones.push(this.at(e, s - sd * k * 3, sd * (q + (k - 2) * 0.8)));
       }
     }
     const busy = new Set(used);
     for (let t = 0; t < 60 && trucks.length < 7; t++) {
       const e = good[Math.floor(r() * good.length)]; if (busy.has(e.id)) continue; busy.add(e.id);
-      const s = 25 + r() * (e.len - 50), side = r() < 0.5 ? 1 : -1, p = this.at(e, s, side * (e.w / 2 - 1.5)), o = { x: p.x, z: p.z, yaw: p.yaw, hw: 1.25, hl: 3.7, e, s0: s - 4, s1: s + 4, side };
+      const s = 25 + r() * (e.len - 50), side = r() < 0.5 ? 1 : -1, p = this.at(e, s, side * (e.w / 2 - 1.5)), o = { x: p.x, z: p.z, yaw: p.yaw + (side > 0 ? 0 : Math.PI), hw: 1.25, hl: 3.7, e, s0: s - 4, s1: s + 4, side };
       trucks.push(o); this.marks.push(o); this.obstacles.push(o);
     }
     const tex = new THREE.CanvasTexture((() => {

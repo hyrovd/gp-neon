@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { N, roadLine, PITCH } from './City.js?v=20270101133318';
-import { echtAn, echtAuto, echtRad } from './Modelle.js?v=20270101133318';
-import { TYPEN, alltag, autoLack, ALLTAG_LACK } from './Alltag.js?v=20270101133318';
+import { N, roadLine, PITCH } from './City.js?v=20270101230446';
+import { echtAn, echtAuto, echtRad } from './Modelle.js?v=20270101230446';
+import { TYPEN, alltag, autoLack, ALLTAG_LACK } from './Alltag.js?v=20270101230446';
 
-// Stadtverkehr: einfache Autos (Kleinwagen, Taxis, Lieferwagen) fahren auf der LINKEN Spur (wie in Japan),
+// Stadtverkehr: einfache Autos (Kleinwagen, Taxis, Lieferwagen) fahren auf der rechten Spur (Rechtsverkehr),
 // biegen an Kreuzungen zufällig ab und bremsen vor Hindernissen. Zwei Zeichen-Aufträge für alle
 // (Karosserie + Lichter als InstancedMesh). Rammt man sie, schleudern sie weg.
 
-const LANE = 4.4;
+const LANE = -4.4;   // minus = rechts in Fahrtrichtung
 const R = 1.15;   // Kollisionskreis (2 pro Auto)
 
 // Wie oft welche Form fährt (Nummern aus Alltag.js); 't' = Taxi mit Schild
@@ -42,7 +42,7 @@ export class Traffic {
     if (n) {
       for (let t = 0; t < 30; t++) {
         const q = n.randomSpot(8);
-        c.e = q.e; c.s = q.s; c.dir = Math.random() < 0.5 ? 1 : -1; c.lat = -c.dir * Math.min(2.6, c.e.w * 0.24);
+        c.e = q.e; c.s = q.s; c.dir = Math.random() < 0.5 ? 1 : -1; c.lat = c.dir * Math.min(2.6, c.e.w * 0.24);
         this.#toWorld(c);
         const d = p ? c.pos.distanceTo(p) : 1e9;
         if (d >= minD && d <= maxD) break;
@@ -216,7 +216,7 @@ export class Traffic {
 
   // neues Straßennetz: Spur halten, an Kreuzungen weiterfahren oder abbiegen, vor Kurven langsamer
   #netStep(c, dt, block) {
-    const n = this.city.net, e = c.e, base = -c.dir * Math.min(2.6, e.w * 0.24);
+    const n = this.city.net, e = c.e, base = c.dir * Math.min(2.6, e.w * 0.24);
     let tgt = base, near = 1e9;
     for (const o of this.city.obstacles) {
       if (o.e !== e) continue;
@@ -239,7 +239,7 @@ export class Traffic {
       const nd = c.dir > 0 ? e.b : e.a, over = c.dir > 0 ? c.s - e.len : -c.s, o = n.adj[nd].filter((q) => q.e !== e);
       const q = o.length ? o[Math.floor(Math.random() * o.length)] : { e };
       c.e = q.e; c.dir = q.e.a === nd ? 1 : -1; c.s = c.dir > 0 ? over : q.e.len - over;
-      c.lat = -c.dir * Math.min(2.6, q.e.w * 0.24);
+      c.lat = c.dir * Math.min(2.6, q.e.w * 0.24);
     }
     this.#toWorld(c);
   }

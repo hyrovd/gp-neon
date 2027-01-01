@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { moebel, baum, AUTOS, BAEUME, mitFoto, verbinde } from './Varianten.js?v=20270101133318';
-import { echtAn } from './Modelle.js?v=20270101133318';
-import { parkauto, autoLack, ALLTAG_LACK } from './Alltag.js?v=20270101133318';
-import { fotoAn, fotoStoff, fotoSaat } from '../utils/foto.js?v=20270101133318';
+import { moebel, baum, AUTOS, BAEUME, mitFoto, verbinde } from './Varianten.js?v=20270101230446';
+import { echtAn } from './Modelle.js?v=20270101230446';
+import { parkauto, autoLack, ALLTAG_LACK } from './Alltag.js?v=20270101230446';
+import { fotoAn, fotoStoff, fotoSaat } from '../utils/foto.js?v=20270101230446';
 
 // Feine Details für die Stadt: Straße (Pfützen, Gullys, Reifenspuren), Gras aus einzelnen Halmen, Teile an den Häusern.
 // Nur auf "Hoch" und "Ultra"; auf "Niedrig" und "Mittel" bleibt alles wie vorher (Handy).
@@ -169,7 +169,7 @@ const MOEBEL = {
 const LACK = ['#c9ced4', '#1f2a44', '#8d1f24', '#2f5b46', '#e8e6df', '#20242a', '#c58a2a', '#3d6f9e'];
 // frei(x, z) = Platz gehört niemand anderem; feste Autos meldet die Stadt selbst an
 export function parker(frei) {
-  const L = []; for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) { const cx = -250 + i * 100, cz = -150 + j * 100; for (let s = 0; s < 4; s++) for (let k = 0; k < 9; k++) { const a = -28 + k * 7, h = h2(cx + k * 3, cz + s * 11 + k); if (h > 0.62) continue; const [x, z, yaw] = s < 2 ? [cx + a, cz + (s ? -42.2 : 42.2), Math.PI / 2] : [cx + (s === 2 ? 42.2 : -42.2), cz + a, 0]; if ([-2, 0, 2].every((o) => frei(x + Math.sin(yaw) * o, z + Math.cos(yaw) * o, 3.4))) L.push([x, z, yaw + (h < 0.06 ? Math.PI : 0), Math.floor(h * 100) % LACK.length, Math.floor(h2(x * 0.31 + 9, z * 0.47) * AUTOS)]); } }
+  const L = []; for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) { const cx = -250 + i * 100, cz = -150 + j * 100; for (let s = 0; s < 4; s++) for (let k = 0; k < 9; k++) { const a = -28 + k * 7, h = h2(cx + k * 3, cz + s * 11 + k); if (h > 0.62) continue; const [x, z, yaw] = s < 2 ? [cx + a, cz + (s ? -42.2 : 42.2), s ? Math.PI / 2 : -Math.PI / 2] : [cx + (s === 2 ? 42.2 : -42.2), cz + a, s === 2 ? 0 : Math.PI]; if ([-2, 0, 2].every((o) => frei(x + Math.sin(yaw) * o, z + Math.cos(yaw) * o, 3.4))) L.push([x, z, yaw, Math.floor(h * 100) % LACK.length, Math.floor(h2(x * 0.31 + 9, z * 0.47) * AUTOS)]); } }
   return L;
 }
 // Welche Sorte steht wo? Jedes Viertel (250-m-Feld) hat je drei eigene Sorten, wie in echten Städten. Zusammen kommen alle zehn vor.

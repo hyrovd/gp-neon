@@ -1,16 +1,16 @@
-import { skiHoch } from './Ski.js?v=20270101133318';
-import { Sprint } from './Sprint.js?v=20270101133318';
+import { skiHoch } from './Ski.js?v=20270101230446';
+import { Sprint } from './Sprint.js?v=20270101230446';
 import * as THREE from 'three';
-import { landHoch, schrittHoch } from './Hoehen.js?v=20270101133318';
-import { buildFigure, buildHelicopter } from './Figure.js?v=20270101133318';
-import { buildPlane, FlugFX } from './Flieger.js?v=20270101133318';
-import { makeStreetCar } from './StreetCar.js?v=20270101133318';
-import { Car } from '../car/Car.js?v=20270101133318';
-import { Boats } from './Boats.js?v=20270101133318';
-import { Klau } from './Klau.js?v=20270101133318';
-import { makeBike } from './Bike.js?v=20270101133318';
-import { Entry, doorOf } from './Entry.js?v=20270101133318';
-import { N, roadLine, PITCH, ROAD } from './City.js?v=20270101133318';
+import { landHoch, schrittHoch } from './Hoehen.js?v=20270101230446';
+import { buildFigure, buildHelicopter } from './Figure.js?v=20270101230446';
+import { buildPlane, FlugFX } from './Flieger.js?v=20270101230446';
+import { makeStreetCar } from './StreetCar.js?v=20270101230446';
+import { Car } from '../car/Car.js?v=20270101230446';
+import { Boats } from './Boats.js?v=20270101230446';
+import { Klau } from './Klau.js?v=20270101230446';
+import { makeBike } from './Bike.js?v=20270101230446';
+import { Entry, doorOf } from './Entry.js?v=20270101230446';
+import { N, roadLine, PITCH, ROAD } from './City.js?v=20270101230446';
 
 // Aussteigen, laufen, umsteigen, fliegen.
 // Der Spieler "ist" immer genau EIN Ding: Auto, Figur oder Hubschrauber. Alle haben .physics (position, velocity, yaw, …),
@@ -164,10 +164,10 @@ export class Crew {
     const C = this.P.city, pp = this.P.player.physics.position;
     for (let t = 0; t < 60; t++) {
       let x, z, yaw;
-      if (C.net) { const q = C.net.randomSpot(14), s = Math.random() < 0.5 ? 1 : -1, a = C.net.at(q.e, q.s, s * (q.e.w / 2 - 1.15)); x = a.x; z = a.z; yaw = a.yaw + (s > 0 ? Math.PI : 0); }
+      if (C.net) { const q = C.net.randomSpot(14), s = Math.random() < 0.5 ? 1 : -1, a = C.net.at(q.e, q.s, s * (q.e.w / 2 - 1.15)); x = a.x; z = a.z; yaw = a.yaw + (s > 0 ? 0 : Math.PI); }
       else {
         const ax = Math.random() < 0.5, L = roadLine(Math.floor(Math.random() * (N + 1))), s = Math.random() < 0.5 ? 1 : -1, u = roadLine(Math.floor(Math.random() * N)) + 18 + Math.random() * (PITCH - 36);
-        if (ax) { x = L + s * 7.7; z = u; yaw = s > 0 ? 0 : Math.PI; } else { x = u; z = L - s * 7.7; yaw = s > 0 ? Math.PI / 2 : -Math.PI / 2; }
+        if (ax) { x = L + s * 7.7; z = u; yaw = s > 0 ? Math.PI : 0; } else { x = u; z = L - s * 7.7; yaw = s > 0 ? -Math.PI / 2 : Math.PI / 2; }
       }
       const d = Math.hypot(x - pp.x, z - pp.z);
       if (d < min || d > max || !C.isFree(x, z, 1.3) || this.fleet.some((o) => o !== car && Math.hypot(o.physics.position.x - x, o.physics.position.z - z) < 30)) continue;

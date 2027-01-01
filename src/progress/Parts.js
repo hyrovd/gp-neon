@@ -1,4 +1,4 @@
-import { TEAMS } from '../config.js?v=20270101133318';
+import { TEAMS } from '../config.js?v=20270101230446';
 // Baukasten: Das eigene Auto startet LEER. Man kauft die Bauteile der Reihe nach
 // (Karosserie -> Motor -> Räder -> Nase -> Frontflügel -> Seitenkästen -> Heckflügel).
 // Jedes Teil verändert das 3D-Modell (Form) und die Fahrwerte (Multiplikatoren).

@@ -1,38 +1,38 @@
-import { mobil } from '../core/Settings.js?v=20270101133318';
-import { BAHN, ST } from './Stadion.js?v=20270101133318';
-import { bergPlatz } from './Ski.js?v=20270101133318';
-import { stadtteil } from './Stadtteile.js?v=20270101133318';
-import { Karte } from './Karte.js?v=20270101133318';
+import { mobil } from '../core/Settings.js?v=20270101230446';
+import { BAHN, ST } from './Stadion.js?v=20270101230446';
+import { bergPlatz } from './Ski.js?v=20270101230446';
+import { stadtteil } from './Stadtteile.js?v=20270101230446';
+import { Karte } from './Karte.js?v=20270101230446';
 import * as THREE from 'three';
-import { JagdFX, Lichtbalken } from './JagdFX.js?v=20270101133318';
-import { Tageslicht } from './Tageslicht.js?v=20270101133318';
-import { City, N, roadLine, PITCH, ROAD, SIZE, carBeam } from './City.js?v=20270101133318';
-import { IslandCity } from './IslandCity.js?v=20270101133318';
-import { BigCity, BIG_SIZE } from './BigCity.js?v=20270101133318';
-import { Traffic } from './Traffic.js?v=20270101133318';
-import { PursuitExtras } from './Extras.js?v=20270101133318';
-import { makeStreetCar } from './StreetCar.js?v=20270101133318';
-import { GtCockpit } from './GtCockpit.js?v=20270101133318';
-import { gtApply, gtLook } from '../progress/ChaseTuning.js?v=20270101133318';
-import { Life } from './Life.js?v=20270101133318';
-import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20270101133318';
-import { Environment } from '../world/Environment.js?v=20270101133318';
-import { Car } from '../car/Car.js?v=20270101133318';
-import { Umwerfen } from './Umwerfen.js?v=20270101133318';
-import { Wetter } from './Wetter.js?v=20270101133318';
-import { Luft } from './Luft.js?v=20270101133318';
-import { resolveCollisions } from '../race/Collisions.js?v=20270101133318';
-import { Sparks } from '../world/Sparks.js?v=20270101133318';
-import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20270101133318';
-import { writeSave } from '../utils/storage.js?v=20270101133318';
-import { LiveReflections } from '../world/LiveReflections.js?v=20270101133318';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20270101133318';
-import { Duo } from './Duo.js?v=20270101133318';
-import { Crew, roofAt } from './Crew.js?v=20270101133318';
-import { Cine, Replay } from './Cine.js?v=20270101133318';
-import { Coup, COUPS } from './Coup.js?v=20270101133318';
-import { buildHelicopter } from './Figure.js?v=20270101133318';
-import { StreetRace } from './StreetRace.js?v=20270101133318';
+import { JagdFX, Lichtbalken } from './JagdFX.js?v=20270101230446';
+import { Tageslicht } from './Tageslicht.js?v=20270101230446';
+import { City, N, roadLine, PITCH, ROAD, SIZE, carBeam } from './City.js?v=20270101230446';
+import { IslandCity } from './IslandCity.js?v=20270101230446';
+import { BigCity, BIG_SIZE } from './BigCity.js?v=20270101230446';
+import { Traffic } from './Traffic.js?v=20270101230446';
+import { PursuitExtras } from './Extras.js?v=20270101230446';
+import { makeStreetCar } from './StreetCar.js?v=20270101230446';
+import { GtCockpit } from './GtCockpit.js?v=20270101230446';
+import { gtApply, gtLook } from '../progress/ChaseTuning.js?v=20270101230446';
+import { Life } from './Life.js?v=20270101230446';
+import { Mission, checkpointsFor, startStarsFor } from './Mission.js?v=20270101230446';
+import { Environment } from '../world/Environment.js?v=20270101230446';
+import { Car } from '../car/Car.js?v=20270101230446';
+import { Umwerfen } from './Umwerfen.js?v=20270101230446';
+import { Wetter } from './Wetter.js?v=20270101230446';
+import { Luft } from './Luft.js?v=20270101230446';
+import { resolveCollisions } from '../race/Collisions.js?v=20270101230446';
+import { Sparks } from '../world/Sparks.js?v=20270101230446';
+import { ultraPaint, tyreText } from '../car/UltraCar.js?v=20270101230446';
+import { writeSave } from '../utils/storage.js?v=20270101230446';
+import { LiveReflections } from '../world/LiveReflections.js?v=20270101230446';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20270101230446';
+import { Duo } from './Duo.js?v=20270101230446';
+import { Crew, roofAt } from './Crew.js?v=20270101230446';
+import { Cine, Replay } from './Cine.js?v=20270101230446';
+import { Coup, COUPS } from './Coup.js?v=20270101230446';
+import { buildHelicopter } from './Figure.js?v=20270101230446';
+import { StreetRace } from './StreetRace.js?v=20270101230446';
 
 // 🚨 Verfolgungsjagd: frei durch das Neon-Viertel fahren, die Polizei abhängen.
 // Kein Rennen – keine Runden, kein Ziel. Fahndungs-Sterne 1–6:
@@ -110,8 +110,8 @@ class PoliceAI {
     const v = node(best[0], best[1]);
     const dx = v.x - pos.x, dz = v.z - pos.z;
     const along = Math.abs(dx) > Math.abs(dz);
-    // linke Spur (wie in Japan) – nicht in der Mitte, dort stehen die Pfeiler der Hochbahn
-    this.wp = v.clone().add(along ? new THREE.Vector3(0, 0, -Math.sign(dx) * 3.5) : new THREE.Vector3(Math.sign(dz) * 3.5, 0, 0));
+    // rechte Spur – nicht in der Mitte, dort stehen die Pfeiler der Hochbahn
+    this.wp = v.clone().add(along ? new THREE.Vector3(0, 0, Math.sign(dx) * 3.5) : new THREE.Vector3(-Math.sign(dz) * 3.5, 0, 0));
     // geht es an dieser Kreuzung um die Ecke? (dann vorher bremsen)
     const ndx = Math.sign(gi - best[0]), ndz = Math.sign(gj - best[1]);
     const straight = along ? ndx === Math.sign(dx) : ndz === Math.sign(dz);
@@ -269,7 +269,7 @@ export class Pursuit {
     const n = this.city.net, pp = this.player.physics.position;
     let v = null;
     for (let t = 0; t < 30; t++) {
-      const q = n.randomSpot(), a = n.at(q.e, q.s, -2.6);
+      const q = n.randomSpot(), a = n.at(q.e, q.s, 2.6);
       v = new THREE.Vector3(a.x, 0, a.z); v.yaw = a.yaw; v.q = q;
       const d = v.distanceTo(pp);
       if (d >= minD && d <= maxD && n.isFree(a.x, a.z, 1.6)) return v;
@@ -381,8 +381,8 @@ export class Pursuit {
     if (ultra) { ultraPaint(g.player.body); tyreText(g.player); if (!mobil() && g.settings.data.graphics.spiegel) { g.reflect = new LiveReflections(); g.reflect.attach(g.player); g.reflectHide = null; } }
     this.player = g.player;
     const [si, sj] = [3, 5];
-    if (this.city.net) { const n = this.city.net, e = n.edges.find((x) => x.name === 'nord') || n.edges[0], a = n.at(e, e.len * 0.25, -2.6); this.#place(g.player, new THREE.Vector3(a.x, 0, a.z), a.yaw); }
-    else this.#place(g.player, node(si, sj).add(new THREE.Vector3(3.5, 0, -30)), 0);
+    if (this.city.net) { const n = this.city.net, e = n.edges.find((x) => x.name === 'nord') || n.edges[0], a = n.at(e, e.len * 0.25, 2.6); this.#place(g.player, new THREE.Vector3(a.x, 0, a.z), a.yaw); }
+    else this.#place(g.player, node(si, sj).add(new THREE.Vector3(-3.5, 0, -30)), 0);
     // Stadtverkehr
     this.traffic = new Traffic(this.city, this.street ? 14 : q === 'low' ? 24 : 44);
     g.scene.add(this.traffic.group);
@@ -525,7 +525,7 @@ export class Pursuit {
     const [i, j] = this.city.nodeAt(ph.position.x, ph.position.z);
     const v = node(i, j);
     const alongX = Math.abs(ph.forward.x) > Math.abs(ph.forward.z);
-    this.#place(this.player, v.clone().add(alongX ? new THREE.Vector3(-Math.sign(ph.forward.x) * 14, 0, 3.5) : new THREE.Vector3(3.5, 0, -Math.sign(ph.forward.z) * 14)), alongX ? Math.sign(ph.forward.x) * Math.PI / 2 : ph.forward.z >= 0 ? 0 : Math.PI);
+    this.#place(this.player, v.clone().add(alongX ? new THREE.Vector3(-Math.sign(ph.forward.x) * 14, 0, Math.sign(ph.forward.x) * 3.5) : new THREE.Vector3((ph.forward.z >= 0 ? -1 : 1) * 3.5, 0, -Math.sign(ph.forward.z) * 14)), alongX ? Math.sign(ph.forward.x) * Math.PI / 2 : ph.forward.z >= 0 ? 0 : Math.PI);
   }
 
   #lightBar(car) { car.lights = new Lichtbalken(car); }
@@ -568,7 +568,7 @@ export class Pursuit {
     free.sees = false;
     free.role = Math.random() < 0.38 ? 'cut' : 'chase';
     if (best.yaw != null) this.#place(free, best, best.yaw);
-    else this.#place(free, best.clone().add(new THREE.Vector3(Math.cos(snap) * 3.5, 0, -Math.sin(snap) * 3.5)), snap);
+    else this.#place(free, best.clone().add(new THREE.Vector3(-Math.cos(snap) * 3.5, 0, Math.sin(snap) * 3.5)), snap);
     if (!this.game.cars.includes(free)) this.game.cars.push(free);
     return free;
   }

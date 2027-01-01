@@ -1,23 +1,23 @@
-import { LAEDEN, Stadtteile } from './Stadtteile.js?v=20270101133318';
-import { Laden, angezogen, autohaus } from './Laden.js?v=20270101133318';
+import { LAEDEN, Stadtteile } from './Stadtteile.js?v=20270101230446';
+import { Laden, angezogen, autohaus } from './Laden.js?v=20270101230446';
 import * as THREE from 'three';
-import { Aufzuege } from './Hoehen.js?v=20270101133318';
-import { buildFigure, person, stillFigure } from './Figure.js?v=20270101133318';
-import { People } from './Venue.js?v=20270101133318';
-import { rng } from './NetCity.js?v=20270101133318';
-import { STRAND } from './BigCity.js?v=20270101133318';
-import { SOMMER, Strandleute } from './Strandleute.js?v=20270101133318';
-import { Ski, SKI_ORT, SKI_LEN } from './Ski.js?v=20270101133318';
-import { fein } from './Details.js?v=20270101133318';
-import { einrichten, wandBild } from './Raeume.js?v=20270101133318';
-import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad, festeTeile, startPunkt } from './Villa.js?v=20270101133318';
-import { writeSave } from '../utils/storage.js?v=20270101133318';
-import { Welt } from './Welt.js?v=20270101133318';
-import { vorwaermen } from '../utils/vorwaermen.js?v=20270101133318';
-import { lade } from '../ui/Lade.js?v=20270101133318';
-import { Tuer, blatt, tuerProbe } from './Tuer.js?v=20270101133318';
-import { Stadtleben } from './Stadtleben.js?v=20270101133318';
-import { NACHBARN } from './Viertel.js?v=20270101133318';
+import { Aufzuege } from './Hoehen.js?v=20270101230446';
+import { buildFigure, person, stillFigure } from './Figure.js?v=20270101230446';
+import { People } from './Venue.js?v=20270101230446';
+import { rng } from './NetCity.js?v=20270101230446';
+import { STRAND } from './BigCity.js?v=20270101230446';
+import { SOMMER, Strandleute } from './Strandleute.js?v=20270101230446';
+import { Ski, SKI_ORT, SKI_LEN } from './Ski.js?v=20270101230446';
+import { fein } from './Details.js?v=20270101230446';
+import { einrichten, wandBild } from './Raeume.js?v=20270101230446';
+import { villaSite, villaWalls, buildVilla, furnishVilla, padSite, buildPad, festeTeile, startPunkt } from './Villa.js?v=20270101230446';
+import { writeSave } from '../utils/storage.js?v=20270101230446';
+import { Welt } from './Welt.js?v=20270101230446';
+import { vorwaermen } from '../utils/vorwaermen.js?v=20270101230446';
+import { lade } from '../ui/Lade.js?v=20270101230446';
+import { Tuer, blatt, tuerProbe } from './Tuer.js?v=20270101230446';
+import { Stadtleben } from './Stadtleben.js?v=20270101230446';
+import { NACHBARN } from './Viertel.js?v=20270101230446';
 
 // Freies Leben: keine Polizei. Herumfahren, aussteigen, in Häuser gehen, in der Follower City Ski fahren.
 const T = THREE, ROOM_H = 3.4;
@@ -88,7 +88,7 @@ export class Life {
       for (let t = 0; t < 300; t++) {
         const s = n.randomSpot(14), k = Math.random() < 0.5 ? 1 : -1, a = n.at(s.e, s.s, k * (s.e.w / 2 - 1.15)), d = Math.hypot(a.x - v.x, a.z - v.z);
         if (d > 330 || im(a.x, a.z) || !C.isFree(a.x, a.z, 1.3) || F.some((o) => o !== c && Math.hypot(o.physics.position.x - a.x, o.physics.position.z - a.z) < 30)) continue;
-        P.crew.netPark(c, a.x, a.z, a.yaw + (k > 0 ? Math.PI : 0)); neu = true; break;
+        P.crew.netPark(c, a.x, a.z, a.yaw + (k > 0 ? 0 : Math.PI)); neu = true; break;
       }
     }
     if (neu && P.duo) P.duo.send('fleet', P.duo.cars.slice(1).map((c) => { const q = c.physics; return [+q.position.x.toFixed(1), +q.position.z.toFixed(1), +q.yaw.toFixed(2)]; }));

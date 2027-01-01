@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { COUPS } from './Coup.js?v=20270101133318';
-import { writeSave } from '../utils/storage.js?v=20270101133318';
-import { Smartphone } from './Smartphone.js?v=20270101133318';
-import { Auswahl } from './Auswahl.js?v=20270101133318';
-import { F1Gelaende, f1Platz } from './F1Gelaende.js?v=20270101133318';
-import { StadionRennen, ST } from './Stadion.js?v=20270101133318';
-import { Aktiv, AKTIV } from './Aktiv.js?v=20270101133318';
+import { COUPS } from './Coup.js?v=20270101230446';
+import { writeSave } from '../utils/storage.js?v=20270101230446';
+import { Smartphone } from './Smartphone.js?v=20270101230446';
+import { Auswahl } from './Auswahl.js?v=20270101230446';
+import { F1Gelaende, f1Platz } from './F1Gelaende.js?v=20270101230446';
+import { StadionRennen, ST } from './Stadion.js?v=20270101230446';
+import { Aktiv, AKTIV } from './Aktiv.js?v=20270101230446';
 
 // Eine Welt: Orte in Apex City, an denen Rennen und Coups starten, und das Handy zum Springen (Taste T).
 const T = THREE;
@@ -89,7 +89,7 @@ export class Welt {
   angekommen(t) { if (t.dann) { t.dann(); return; } const o = t.o; this.P.banner((t.name || '').toUpperCase(), o?.los && !o.haus && this.frei(o) ? (document.body.classList.contains('touch-mode') ? 'Tipp auf den Knopf, dann geht es los' : 'Drück F, dann geht es los') : '', 2); }
   #auto(x, z) {   // Auto an den Straßenrand neben dem Ziel
     const P = this.P, C = P.city, q = C.nearest(x, z), c = P.crew.car; if (!q?.e) return;
-    for (let k = 0; k < 30; k++) for (const sd of [1, -1]) { const s = q.s + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 5; if (s < 8 || s > q.e.len - 8) continue; const a = C.net.at(q.e, s, sd * (q.e.w / 2 - 1.3)); if (Math.hypot(a.x - x, a.z - z) < 4 || !C.isFree(a.x, a.z, 1.3) || (P.crew.fleet || []).some((f) => f !== c && Math.hypot(f.physics.position.x - a.x, f.physics.position.z - a.z) < 6)) continue; P.crew.netPark(c, a.x, a.z, a.yaw + (sd > 0 ? Math.PI : 0)); return; }
+    for (let k = 0; k < 30; k++) for (const sd of [1, -1]) { const s = q.s + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 5; if (s < 8 || s > q.e.len - 8) continue; const a = C.net.at(q.e, s, sd * (q.e.w / 2 - 1.3)); if (Math.hypot(a.x - x, a.z - z) < 4 || !C.isFree(a.x, a.z, 1.3) || (P.crew.fleet || []).some((f) => f !== c && Math.hypot(f.physics.position.x - a.x, f.physics.position.z - a.z) < 6)) continue; P.crew.netPark(c, a.x, a.z, a.yaw + (sd > 0 ? 0 : Math.PI)); return; }
   }
   // Beim Betreten der Stadt: im Haus oder dort, wo man zuletzt gestartet ist
   ankommen(id) { const o = this.ziele.find((q) => q.id === id) || this.ziele[0]; if (o) this.hin(o, id && id !== 'home'); }

@@ -81,6 +81,13 @@ void main() { vec3 d = normalize(vD); vec2 p = d.xz / (max(d.y, 0.0) + 0.16) * 1
       fragmentShader: 'varying vec2 vP; uniform float uB, r0, r1; void main() { float t = (length(vP) - r0) / (r1 - r0); vec3 c = clamp(vec3(1.5 - abs(t - 0.95) * 4.0, 1.4 - abs(t - 0.55) * 4.0, 1.5 - abs(t - 0.18) * 4.0), 0.0, 1.0); gl_FragColor = vec4(c, sin(t * 3.14159) * uB * 0.3 * smoothstep(0.0, 0.25, normalize(vP).y)); }' }));
     this.bw = new THREE.Vector3(Math.sin(w), 0, Math.cos(w)).multiplyScalar(r * 0.7); this.regenbogen.rotation.y = w; this.regenbogen.visible = false; this.regenbogen.frustumCulled = false; G.add(this.regenbogen);
   }
+  // Regen kostet Leistung: er kommt nur, wenn das Spiel gerade flüssig läuft, und hört auf, sobald es dadurch ruckelt
+  #tempo() {
+    const g = this.P.game, n = performance.now(), m = (this.mess ||= { ab: n, zu: n, n: 0, gut: 0, lahm: 0 }); if (n - m.zu > 700) { m.ab = n; m.n = 0; } else m.n++; m.zu = n;
+    if (n - m.ab < 1500) return; const ziel = Math.min(60, +g.settings.data.graphics.bilder || 60), q = m.n * 1000 / (n - m.ab) / ziel; m.ab = n; m.n = 0; m.q = q;
+    m.gut = q > 0.93 && (g.dynScale || 1) >= 1 ? m.gut + 1 : 0; m.lahm = q < 0.85 || (g.dynScale || 1) < 0.9 ? m.lahm + 1 : 0;
+    if (this.an && m.lahm >= 2) { this.schauer(false); this.next = 600; }   // zehn Minuten Ruhe, dann neu versuchen
+  }
   // Regen an/aus (Überblendung in ein paar Sekunden)
   schauer(an, dauer) {
     const e = this.P.game.env; if (an === this.an) return; if (an && (e.rain || e.rainFade || e.dryFade)) { this.next = 5; return; }
@@ -88,7 +95,8 @@ void main() { vec3 d = normalize(vD); vec2 p = d.xz / (max(d.y, 0.0) + 0.16) * 1
   }
   update(dt) {
     const P = this.P, g = P.game, e = g.env, cam = g.camera.position, drin = !!(P.coup?.inside || P.life?.away); WZEIT.value = (WZEIT.value + dt) % 1000;
-    if (!P.over && !P.cine?.locked && (this.next -= dt) <= 0) this.schauer(!this.an);
+    this.#tempo();
+    if (!P.over && !P.cine?.locked && (this.next -= dt) <= 0) { if (this.an || this.mess.gut >= 4) this.schauer(!this.an); else this.next = 15; }
     this.k += Math.max(-dt / 9, Math.min(dt / 7, (this.an ? 1 : 0) - this.k)); const k = this.k;
     NASS.value += ((this.an ? 1 : 0) - NASS.value) * (1 - Math.exp(-dt / (this.an ? 6 : 26))); if (!this.an && NASS.value < 0.004) NASS.value = 0;
     REGEN.value = k; PERLEN.value += ((this.an ? 1 : 0) - PERLEN.value) * (1 - Math.exp(-dt / (this.an ? 4 : 18)));

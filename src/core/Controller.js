@@ -1,5 +1,5 @@
-import { t } from '../i18n/i18n.js?v=20270101133318';
-import { mobil } from './Settings.js?v=20270101133318';
+import { t } from '../i18n/i18n.js?v=20270101230446';
+import { mobil } from './Settings.js?v=20270101230446';
 
 // Controller (Xbox, PlayStation, Switch Pro …). Er drückt dieselben Tasten wie die Tastatur, dadurch geht er überall: Auto, zu Fuß, Luft, Karte, Handy, Menüs.
 // Sticks und Schultertasten sind stufenlos.

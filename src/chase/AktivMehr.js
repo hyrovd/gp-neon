@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildFigure, person, fotoNachFarbe } from './Figure.js?v=20270101133318';
-import { Tricks } from './Tricks.js?v=20270101133318';
-import { fotoStoff } from '../utils/foto.js?v=20270101133318';
+import { buildFigure, person, fotoNachFarbe } from './Figure.js?v=20270101230446';
+import { Tricks } from './Tricks.js?v=20270101230446';
+import { fotoStoff } from '../utils/foto.js?v=20270101230446';
 const ZIP_FOTO = { '#8a6a45': 'bretter', '#6f6a62': 'fels', '#3a3f4a': 'fabrikblech' };
-import { writeSave } from '../utils/storage.js?v=20270101133318';
+import { writeSave } from '../utils/storage.js?v=20270101230446';
 
 // Zweiter Teil der Aktivitäten: Pizza, Straßenrennen, Kart, Skatepark, Zipline, goldene Helme und Tagesaufträge.
 const T = THREE, V = new T.Vector3(), PI = Math.PI;
@@ -76,7 +76,7 @@ export function mehrBauen(city, L) {
 export class Pizza {
   constructor(A) { this.A = A; this.P = A.P; }
   los() {
-    const P = this.P, C = P.crew, o = this.A.W.orte.find((q) => q.id === 'pizza'), q = P.city.nearest(o.x, o.z), a = P.city.net.at(q.e, q.s, -2.6); this.car = C.klau.neu(0, new T.Color('#d8261c'), a.x, a.z, a.yaw);
+    const P = this.P, C = P.crew, o = this.A.W.orte.find((q) => q.id === 'pizza'), q = P.city.nearest(o.x, o.z), a = P.city.net.at(q.e, q.s, 2.6); this.car = C.klau.neu(0, new T.Color('#d8261c'), a.x, a.z, a.yaw);
     if (!this.box) { const g = [bx(0, 0, 0, 0.62, 0.36, 0.62, '#f4f1e8'), bx(0, 0.12, 0, 0.64, 0.1, 0.64, '#d8261c'), bx(0, 0.36, 0, 0.66, 0.05, 0.66, '#d8261c')]; this.box = new T.Mesh(mergeGeometries(g), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })); this.gast = [5, 9, 14, 21].map((k, i) => { const f = buildFigure(person(k, 'guest', i % 2 === 1)); f.root.visible = false; this.A.group.add(f.root); return f; }); }
     this.car.body.add(this.box); this.box.position.set(0, this.car.roofY - 0.04, -0.25); C.enterCar(this.car); this.rest = 14; this.n = 0; this.coins = 0; this.neu(); P.banner('HEISSE PIZZA', 'Bring sie zu den Leuten, bevor die Zeit um ist', 3);
   }

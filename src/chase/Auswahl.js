@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { COUPS, DIFFS, moneyOf } from './Coup.js?v=20270101133318';
-import { RIVALS, BOSSES } from './StreetRace.js?v=20270101133318';
-import { writeSave } from '../utils/storage.js?v=20270101133318';
-import { kartenBilder } from '../ui/kartenBilder.js?v=20270101133318';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20270101133318';
-import { trackSvg } from '../ui/trackSvg.js?v=20270101133318';
-import { FOLLOWER } from '../flags.js?v=20270101133318';
-import { formatTime } from '../utils/format.js?v=20270101133318';
+import { COUPS, DIFFS, moneyOf } from './Coup.js?v=20270101230446';
+import { RIVALS, BOSSES } from './StreetRace.js?v=20270101230446';
+import { writeSave } from '../utils/storage.js?v=20270101230446';
+import { kartenBilder } from '../ui/kartenBilder.js?v=20270101230446';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20270101230446';
+import { trackSvg } from '../ui/trackSvg.js?v=20270101230446';
+import { FOLLOWER } from '../flags.js?v=20270101230446';
+import { formatTime } from '../utils/format.js?v=20270101230446';
 
 // "Was willst du machen?": das Menü über der echten Stadt. Karte antippen -> die Kamera fliegt hin und es geht los.
 const E = (tag, o = {}, ...k) => { const e = document.createElement(tag); if (tag === 'button') e.type = 'button'; for (const [n, v] of Object.entries(o)) { if (n === 'css') e.style.cssText = v; else if (n === 'text') e.textContent = v; else if (n === 'tu') e.addEventListener('click', v); else if (n === 'cls') e.className = v; else if (v != null && v !== false) e.setAttribute(n, v === true ? '' : v); } e.append(...k.filter((q) => q != null && q !== false)); return e; };

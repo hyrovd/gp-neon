@@ -1,7 +1,7 @@
-import { BAHN, ST } from './Stadion.js?v=20270101133318';
+import { BAHN, ST } from './Stadion.js?v=20270101230446';
 import * as T from 'three';
-import { himmelFoto, himmelHdr } from '../world/Environment.js?v=20270101133318';
-import { LICHT, LICHTKARTE, SCHEINWERFER } from '../world/Wolkenschatten.js?v=20270101133318';
+import { himmelFoto, himmelHdr } from '../world/Environment.js?v=20270101230446';
+import { LICHT, LICHTKARTE, SCHEINWERFER } from '../world/Wolkenschatten.js?v=20270101230446';
 
 // Echtes Tageslicht in Apex City: Die Sonne wandert über den Himmel, Schatten, Farben und Spiegelungen wandern mit,
 // abends wird es golden, nachts leuchten Mond, Fenster, Laternen und Scheinwerfer.
