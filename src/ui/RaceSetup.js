@@ -1,9 +1,9 @@
-import { FOLLOWER } from '../flags.js?v=20261231140354';
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261231140354';
-import { TIMES, WEATHER } from '../world/Environment.js?v=20261231140354';
-import { formatTime } from '../utils/format.js?v=20261231140354';
-import { trackSvg } from './trackSvg.js?v=20261231140354';
-import { COMPOUNDS, lapMultiplier } from '../config.js?v=20261231140354';
+import { FOLLOWER } from '../flags.js?v=20270101133318';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20270101133318';
+import { TIMES, WEATHER } from '../world/Environment.js?v=20270101133318';
+import { formatTime } from '../utils/format.js?v=20270101133318';
+import { trackSvg } from './trackSvg.js?v=20270101133318';
+import { COMPOUNDS, lapMultiplier } from '../config.js?v=20270101133318';
 
 // Erklärung zum Flügel-Setup (wie beim echten Renningenieur)
 function wingHint(w, rec, auto) {
@@ -28,7 +28,7 @@ export class RaceSetupView {
   constructor(game, mode) {
     this.game = game;
     this.mode = mode;
-    this.sel = { track: 'neonRing', time: 'auto', weather: 'auto', tyre: 'medium', wing: 'auto', medalGhost: '0' };
+    this.sel = { track: game.save.f1?.track || 'neonRing', time: 'auto', weather: 'auto', tyre: 'medium', wing: 'auto', medalGhost: '0' };
   }
 
   render() {

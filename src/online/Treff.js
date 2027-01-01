@@ -1,10 +1,11 @@
-import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20261231140354';
-import { COUPS } from '../chase/Coup.js?v=20261231140354';
-import { EMOTES } from './Friends.js?v=20261231140354';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20270101133318';
+import { COUPS } from '../chase/Coup.js?v=20270101133318';
+import { EMOTES } from './Friends.js?v=20270101133318';
 
 // Freunde in der Stadt: übers Handy einladen, zusammen leben, "Mitmachen?" fragen und danach wieder in die Stadt.
 // Läuft über den normalen Freunde-Raum; das Feld lobby.stadt sagt, dass die Stadt der Treffpunkt ist.
 const DREI = { race: 'F1-Rennen', street: 'Midnight Drift', coup: 'Überfall' };
+const RUNDEN = [1, 3, 5, 10];
 const STRECKEN = () => Object.keys(TRACK_LAYOUTS).filter((k) => !TRACK_LAYOUTS[k].custom && k !== 'follower');
 
 export class Treff {
@@ -34,11 +35,11 @@ export class Treff {
   // ------------------------------------------------------------ Mitmachen?
   // o = { art: 'race' | 'street' | 'coup', n: Überfall 1-3 }
   vorschlagen(o) {
-    const L = STRECKEN(), v = { t: Date.now(), art: o.art, n: o.n || 1, d: Math.min(3, Math.max(0, this.g.save.pursuit?.diff ?? 1)), track: L[Math.floor(Math.random() * L.length)] };
+    const L = STRECKEN(), v = { t: Date.now(), art: o.art, n: o.n || 1, d: Math.min(3, Math.max(0, this.g.save.pursuit?.diff ?? 1)), track: L.includes(o.track) ? o.track : L[Math.floor(Math.random() * L.length)], r: RUNDEN.includes(o.r) ? o.r : 3 };
     if (this.mein && Date.now() - this.mein.t < 4000) return; this.mein = v; this.#sende({ vor: v }); this.g.pursuit?.banner(`${this.name()} wird gefragt …`, this.#was(v), 2.6);
   }
   #was(v) { return v.art === 'race' ? `${DREI.race}: ${TRACK_LAYOUTS[v.track]?.name || ''}` : v.art === 'coup' ? `${DREI.coup}: ${COUPS[v.n - 1]?.name || ''}` : DREI.street; }
-  #sauber(v) { return v && typeof v === 'object' && Number.isFinite(v.t) && DREI[v.art] && [1, 2, 3].includes(v.n) && [0, 1, 2, 3].includes(v.d) && STRECKEN().includes(v.track) ? { t: v.t, art: v.art, n: v.n, d: v.d, track: v.track } : null; }
+  #sauber(v) { return v && typeof v === 'object' && Number.isFinite(v.t) && DREI[v.art] && [1, 2, 3].includes(v.n) && [0, 1, 2, 3].includes(v.d) && STRECKEN().includes(v.track) ? { t: v.t, art: v.art, n: v.n, d: v.d, track: v.track, r: RUNDEN.includes(v.r) ? v.r : 3 } : null; }
   sag(ja) {
     const v = this.frage; if (!v) return; this.zu(); this.#sende({ antw: { t: v.t, ja: ja ? 1 : 0 }, ...(ja && !this.f.isHost ? { ready: true } : {}) }); if (ja) { if (this.f.isHost) this.plan = v; this.#text('Gleich geht es los …'); setTimeout(() => { if (!this.frage) this.zu(); }, 5000); this.#schau(); }
   }
@@ -64,7 +65,7 @@ export class Treff {
     if (!f.isHost && f.lobby.fmode === 'life' && me.state === 'lobby' && !me.ready && !g.loadingNow && !drin) { this.heim = Date.now(); this.#text(`Du gehst zu ${this.name()} in die Stadt …`); this.#sende({ ready: true }); }
     if (f.isHost && !f.starting && !g.loadingNow && pr.ready) {
       const frei = g.inMenu ? !!this.heim : !!g.pursuit?.lifeMap && !drin;
-      if (this.plan) { const v = this.plan; this.plan = null; f.setLobby(v.art === 'race' ? { fmode: 'race', track: v.track, laps: 3 } : v.art === 'coup' ? { fmode: 'coup', coup: v.n, diff: v.d } : { fmode: 'street', stype: 'race', splace: 'neon' }); f.start(); } else if (f.lobby.fmode === 'life' && pr.state === 'lobby' && frei && f.players().length === 2) f.start();
+      if (this.plan) { const v = this.plan; this.plan = null; f.setLobby(v.art === 'race' ? { fmode: 'race', track: v.track, laps: v.r || 3 } : v.art === 'coup' ? { fmode: 'coup', coup: v.n, diff: v.d } : { fmode: 'street', stype: 'race', splace: 'neon' }); f.start(); } else if (f.lobby.fmode === 'life' && pr.state === 'lobby' && frei && f.players().length === 2) f.start();
     }
     // Frage vom Freund
     const v = this.#sauber(pr.vor); if (v && v.t !== this.gesehen) { this.gesehen = v.t; if (drin && g.pursuit.lifeMap) { this.frage = v; this.#text(`${this.name()} fragt: Mitmachen? ${this.#was(v)}`, '<div><button class="btn small cyan" data-tf="ja">Ja</button><button class="btn small ghost" data-tf="nein">Nein</button></div>'); clearTimeout(this.frT); this.frT = setTimeout(() => this.sag(false), 25000); } }

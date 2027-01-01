@@ -1,13 +1,17 @@
 import * as THREE from 'three';
-import { COUPS, DIFFS, moneyOf } from './Coup.js?v=20261231140354';
-import { RIVALS, BOSSES } from './StreetRace.js?v=20261231140354';
-import { writeSave } from '../utils/storage.js?v=20261231140354';
-import { kartenBilder } from '../ui/kartenBilder.js?v=20261231140354';
+import { COUPS, DIFFS, moneyOf } from './Coup.js?v=20270101133318';
+import { RIVALS, BOSSES } from './StreetRace.js?v=20270101133318';
+import { writeSave } from '../utils/storage.js?v=20270101133318';
+import { kartenBilder } from '../ui/kartenBilder.js?v=20270101133318';
+import { TRACK_LAYOUTS } from '../track/TrackLayouts.js?v=20270101133318';
+import { trackSvg } from '../ui/trackSvg.js?v=20270101133318';
+import { FOLLOWER } from '../flags.js?v=20270101133318';
+import { formatTime } from '../utils/format.js?v=20270101133318';
 
 // "Was willst du machen?": das Menü über der echten Stadt. Karte antippen -> die Kamera fliegt hin und es geht los.
 const E = (tag, o = {}, ...k) => { const e = document.createElement(tag); if (tag === 'button') e.type = 'button'; for (const [n, v] of Object.entries(o)) { if (n === 'css') e.style.cssText = v; else if (n === 'text') e.textContent = v; else if (n === 'tu') e.addEventListener('click', v); else if (n === 'cls') e.className = v; else if (v != null && v !== false) e.setAttribute(n, v === true ? '' : v); } e.append(...k.filter((q) => q != null && q !== false)); return e; };
 const KARTEN = [
-  ['f1', '🏎️', 'F1-Rennen', 'Ab in die Box und einsteigen', 'stadion', '#ff2e55', 'f1'],
+  ['f1', '🏎️', 'F1-Rennen', 'Strecke aussuchen und losfahren', 'stadion', '#ff2e55', 'f1'],
   ['coup', '💰', 'Überfall', 'Juwelier, Bank oder Casino', 'coup', '#ffd23a', 'bank'],
   ['leben', '🏡', 'Freies Leben', 'Villa, Läden und Leute', 'villa', '#5bffa0', 'home'],
   ['drift', '🌙', 'Midnight Drift', 'Straßenrennen 1 gegen 1', 'street', '#b45bff', 'drift'],
@@ -61,8 +65,7 @@ export class Auswahl {
   // ------------------------------------------------------------ Seiten
   waehle(id) {
     const g = this.g;
-    if (id === 'f1') { if (this.duo) { this.zurueck(); g.treff.vorschlagen({ art: 'race' }); } else this.#hin('f1'); }
-    else if (id === 'ski') this.#hin('ski');
+    if (id === 'ski') this.#hin('ski');
     else if (id === 'freunde') { if (this.duo) { g.friends.leave(); this.oeffne(null); } else { this.#zu(); g.heimOrt = null; g.menueVonStadt('friends'); } }
     else this.oeffne(id);
   }
@@ -72,7 +75,7 @@ export class Auswahl {
   }
   #hinweis(t) { this.hint.textContent = t; this.hint.classList.remove('an'); void this.hint.offsetWidth; this.hint.classList.add('an'); }
   oeffne(id) {
-    this.seite = id; const K = id && KARTEN.find((q) => q[0] === id), f = { leben: () => this.#leben(), spass: () => this.#spass(), coup: () => this.#coup(), drift: () => this.#drift(), jagd: () => this.#jagd() }[id];
+    this.seite = id; const K = id && KARTEN.find((q) => q[0] === id), f = { f1: () => this.#f1(), leben: () => this.#leben(), spass: () => this.#spass(), coup: () => this.#coup(), drift: () => this.#drift(), jagd: () => this.#jagd() }[id];
     this.el.classList.toggle('tief', !!id); this.hint = E('span', { cls: 'aw-hint' }); this.#zeigAuf(K?.[6]);
     this.kopf.replaceChildren(id ? E('button', { cls: 'aw-back', 'aria-label': 'Zurück', text: '‹', tu: () => this.oeffne(null) }) : '', E('h2', { text: K ? K[2] : 'Was willst du machen?' }), this.hint, E('button', { cls: 'aw-stadt', 'data-aw': 'stadt', tu: () => this.zurueck() }, E('b', { text: 'Zurück in die Stadt' }), E('kbd', { text: 'Esc' })));
     const pos = this.feld.scrollTop, teile = f ? f() : this.#start(), go = teile.at(-1).classList.contains('aw-go') ? teile.pop() : null; this.feld.replaceChildren(...teile); this.feld.scrollTop = this.letzte === id ? pos : 0; if (this.letzte !== id || !id) { this.feld.classList.remove('rein'); void this.feld.offsetWidth; this.feld.classList.add('rein'); } this.letzte = id;
@@ -96,6 +99,27 @@ export class Auswahl {
     return [this.#reihe('Ziel', COUPS.map((c, i) => [i + 1, c.icon, c.name, `${moneyOf(i, d)} Coins je Tasche`, i + 1 > max && 'Schaffe zuerst den Überfall davor']), n, (v) => this.#los({ playCoup: v }), true),
       this.#reihe('Wie schwer?', DIFFS.map((q, i) => [i, q.icon, q.name, q.plane ? 'Flucht im Flugzeug' : 'Flucht im Hubschrauber']), d, (v) => this.#los({ diff: v })),
       this.#go('Hinfliegen und starten', () => { const id = COUPS[n - 1].id; if (this.duo) { this.zurueck(); this.g.treff.vorschlagen({ art: 'coup', n }); return; } this.#hin(id, () => { this.#los({ map: 'big', mode: 'coup', playCoup: n, diff: d }); this.g.heimOrt = id; this.g.startPursuit(true, null); }); })];
+  }
+  // F1: Strecke, Rennart, Runden, Gegner und Wetter. Das Stadion liegt in der Stadt, alle anderen Strecken werden geladen.
+  #f1() {
+    const g = this.g, duo = this.duo, s = g.save.f1 ||= {}, rs = g.settings.data.race, best = g.save.bestLaps || {}, mitStadion = !duo && !!this.P.city.stadion, set = (o) => { Object.assign(s, o); writeSave(g.save); };
+    const ids = Object.keys(TRACK_LAYOUTS).filter((id) => (FOLLOWER || id !== 'followerCity') && (!duo || !TRACK_LAYOUTS[id].custom)), track = s.track === 'stadion' && mitStadion ? 'stadion' : ids.includes(s.track) ? s.track : 'neonRing';
+    const art = !duo && ['timetrial', 'knockout'].includes(s.art) ? s.art : 'race', wetter = ['clear', 'rain'].includes(s.wetter) ? s.wetter : 'auto', T = TRACK_LAYOUTS[track], LAND = { park: 'Park', coast: 'Küste', desert: 'Wüste', mountain: 'Berge', city: 'Stadt', harbor: 'Hafen', polar: 'Winter', follower: 'Follower City' };
+    const karte = (id, bild, name, sub) => E('button', { cls: id === track ? 'an' : '', 'data-wert': id, tu: () => { set({ track: id }); this.oeffne('f1'); } }, bild, E('span', {}, E('b', { text: name }), E('small', { text: sub })));
+    const karten = ids.map((id) => { const b = E('i', { cls: 'aw-str' }), L = TRACK_LAYOUTS[id]; b.innerHTML = trackSvg(id); return karte(id, b, L.name, best[id] ? `Beste ${formatTime(best[id])}` : L.custom ? 'Eigene' : LAND[L.theme?.scenery] || 'Strecke'); });
+    if (mitStadion) karten.unshift(karte('stadion', E('i', { text: '🏟️' }), 'Stadion', 'Direkt in der Stadt'));
+    const teile = [E('section', { cls: 'gross' }, E('h3', { text: 'Strecke' }), E('div', { cls: 'aw-reihe strecken' }, ...karten))];
+    if (track === 'stadion') return [...teile, this.#go('Hinfliegen und starten', () => this.#hin('f1', () => this.W.arena?.start()))];
+    if (!duo) teile.push(this.#reihe('Was?', [['race', '🏁', 'Rennen', 'Gegen andere Autos'], ['timetrial', '⏱️', 'Zeitfahren', 'Gegen deine Bestzeit'], ['knockout', '💥', 'Knockout', 'Der Letzte fliegt raus']], art, (v) => set({ art: v })));
+    if (art === 'race') teile.push(this.#reihe('Runden', [1, 3, 5, 10].map((n) => [n, '🔁', String(n), n > 3 ? 'Mehr Coins' : n === 1 ? 'Ganz kurz' : 'Normal']), duo ? s.runden || 3 : rs.laps, (v) => { set({ runden: v }); g.settings.set('race.laps', v); }));
+    if (!duo && art !== 'timetrial') teile.push(this.#reihe('Gegner', [['easy', '🙂', 'Leicht', 'Zum Üben'], ['normal', '😎', 'Normal', 'Fair'], ['hard', '🔥', 'Schwer', 'Richtig schnell'], ['pro', '👑', 'Profi', 'Nur für Könner']], rs.difficulty, (v) => g.settings.set('race.difficulty', v)));
+    if (!duo) teile.push(this.#reihe('Wetter', [['auto', '🌍', 'Wie die Strecke', 'Passt immer'], ['clear', '☀️', 'Sonne', 'Trocken'], ['rain', '🌧️', 'Regen', 'Rutschig, mit Regenreifen']], wetter, (v) => set({ wetter: v })));
+    teile.push(this.#go(duo ? 'Freund fragen' : 'Rennen starten', () => {
+      if (duo) { const r = [1, 3, 5, 10].includes(s.runden) ? s.runden : 3; this.zurueck(); g.treff.vorschlagen({ art: 'race', track, r }); return; }
+      const th = T.theme || {}, w = wetter === 'auto' ? th.weather : wetter; this.#zu(); g.heimat = true; g.heimOrt = 'f1';
+      g.startFromMenu(art, { track, time: th.time, weather: w, tyre: w === 'rain' ? 'inter' : 'medium', championship: false });
+    }));
+    return teile;
   }
   #drift() {
     const s = this.nass, q = s.street || {}, type = q.type === 'drift' ? 'drift' : 'race', place = ['berg', 'hafen'].includes(q.place) ? q.place : 'neon', diff = Math.max(0, Math.min(4, q.diff ?? 0)), set = (o) => this.#los({ street: { ...(this.nass.street || {}), type, place, diff, ...o } }), nb = q.boss || 0, B = BOSSES[Math.min(4, nb)];
